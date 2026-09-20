@@ -1,0 +1,749 @@
+package com.nandu.harmonix.data.source
+
+import com.nandu.harmonix.data.model.MovieAlbum
+import com.nandu.harmonix.data.model.Track
+import com.nandu.harmonix.data.remote.AppHttp
+import com.nandu.harmonix.data.remote.arr
+import com.nandu.harmonix.data.remote.asArr
+import com.nandu.harmonix.data.remote.asObj
+import com.nandu.harmonix.data.remote.asStr
+import com.nandu.harmonix.data.remote.obj
+import com.nandu.harmonix.data.remote.str
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import java.net.URLEncoder
+import java.util.Calendar
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * JioSaavn source — the primary backend. Ported from `SaavnSource` in
+ * `lib/services/music_sources.dart`. Endpoints hit `www.jiosaavn.com/api.php`
+ * with the shared params `_format=json&_marker=0&api_version=4&ctx=web6dot0`
+ * (no auth). Stream URLs are decrypted on-device via [SaavnDes].
+ *
+ * The YouTube cross-source fallback is provided via [YouTubeFallback], wired in
+ * Stage 4; until then it is a no-op and Saavn returns its own (possibly empty) result.
+ */
+@Singleton
+class SaavnSource @Inject constructor(
+    private val http: AppHttp,
+    private val cache: MusicCache,
+    private val ytFallback: YouTubeFallback,
+) : MusicSource {
+
+    override val name = "Saavn"
+
+    /** track.id -> resolved CDN url (mirrors static `_resolvedUrlCache`). */
+    private val resolvedUrlCache = HashMap<String, String>()
+
+    /** albumId -> consolidated album (mirrors static `_synthesizedAlbums`). */
+    private val synthesizedAlbums = HashMap<String, MovieAlbum>()
+
+    private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
+
+    override suspend fun search(query: String, limit: Int): List<Track> {
+        val cacheKey = "search_${query.lowercase().trim()}_$limit"
+        cache.getTracks(cacheKey)?.takeIf { it.isNotEmpty() }?.let { return it }
+
+        try {
+            val url = "https://www.jiosaavn.com/api.php?__call=search.getResults&q=${enc(query)}" +
+                "&_format=json&_marker=0&api_version=4&ctx=web6dot0&n=$limit&p=1"
+            val data = http.getJson(url, timeoutMs = 4000)
+            val tracks = extractResults(data).map { toTrack(it) }
+            if (tracks.isNotEmpty()) {
+                cache.putTracks(cacheKey, tracks)
+                return tracks
+            }
+        } catch (_: Exception) {
+        }
+
+        // Fast fallback to YouTube if Saavn has 0 results for a niche query.
+        return try {
+            val yt = ytFallback.search(query, limit)
+            if (yt.isNotEmpty()) cache.putTracks(cacheKey, yt)
+            yt
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    override suspend fun trending(limit: Int, forceRefresh: Boolean): List<Track> {
+        val cal = Calendar.getInstance()
+        val hour = cal.get(Calendar.HOUR_OF_DAY)
+        val timeBlock = hour / 3
+        val cacheKey = "trending_${cal.get(Calendar.YEAR)}_${cal.get(Calendar.MONTH) + 1}_" +
+            "${cal.get(Calendar.DAY_OF_MONTH)}_b$timeBlock"
+
+        if (!forceRefresh) {
+            cache.getTracks(cacheKey)?.takeIf { it.isNotEmpty() }?.let { return it }
+        }
+
+        try {
+            val queries = seedQueries(cal, hour).toMutableList()
+            val results = coroutineScope {
+                queries.map { q -> async { search(q, limit = 14) } }.map { it.await() }
+            }
+
+            // Interleave then dedup by "title|artist".
+            val merged = ArrayList<Track>()
+            val seen = HashSet<String>()
+            val maxLen = results.maxOfOrNull { it.size } ?: 0
+            for (i in 0 until maxLen) {
+                for (list in results) {
+                    if (i < list.size) {
+                        val t = list[i]
+                        val key = "${t.title.lowercase()}|${t.artist.lowercase()}"
+                        if (seen.add(key)) merged.add(t)
+                    }
+                }
+            }
+            if (merged.isNotEmpty()) {
+                // Telugu-forward home feed: stable-sort Telugu tracks to the front while
+                // preserving the interleave order within each group (user request).
+                val ordered = merged.sortedByDescending { looksTelugu(it) }
+                cache.putTracks(cacheKey, ordered, ttlMs = MusicCache.TTL_3H)
+                return ordered
+            }
+        } catch (_: Exception) {
+        }
+
+        return search("telugu tamil south top trending hits", limit)
+    }
+
+    /** Day-of-week + time-of-day rotating seed queries (Dart `trending` L753-820). */
+    private fun seedQueries(cal: Calendar, hour: Int): List<String> {
+        // Calendar.MONDAY=2 .. SUNDAY=1; map to the Dart weekday buckets.
+        val south = when (cal.get(Calendar.DAY_OF_WEEK)) {
+            Calendar.MONDAY -> listOf(
+                "telugu latest chartbusters", "tamil viral hits 2025",
+                "malayalam fresh melodies", "sid sriram romantic hits",
+                "kannada top trending songs",
+            )
+            Calendar.TUESDAY -> listOf(
+                "telugu mass dance hits", "anirudh blockbuster songs",
+                "dsp energetic numbers", "tamil top 50 viral", "kannada mass beats",
+            )
+            Calendar.WEDNESDAY -> listOf(
+                "telugu soul melodies", "santhosh narayanan hits",
+                "malayalam indie chill", "tamil acoustic unplugged",
+                "ar rahman classics modern",
+            )
+            Calendar.THURSDAY -> listOf(
+                "hesham abdul wahab melodies", "telugu trending reels songs",
+                "tamil love tracklist", "kannada romantic hits", "thaman s party songs",
+            )
+            Calendar.FRIDAY -> listOf(
+                "weekend party south hits", "anirudh dance bangers",
+                "telugu club dance beats", "tamil hype tracks",
+                "sushin shyam electronic beats",
+            )
+            Calendar.SATURDAY -> listOf(
+                "south indian superhit songs", "telugu dance chartbusters",
+                "tamil high energy hits", "harris jayaraj evergreen",
+                "yuvan shankar raja vibes",
+            )
+            else -> listOf(
+                "sunday chill south melodies", "telugu soothing acoustic",
+                "tamil feel good hits", "malayalam golden melodies", "indie south acoustic",
+            )
+        }.toMutableList()
+
+        if (hour >= 21 || hour < 5) south.add("slowed reverb south midnight")
+        else if (hour in 5..10) south.add("morning coffee south acoustic")
+        // Telugu-forward home feed (user request): always lead with two evergreen Telugu
+        // seeds so the merged/interleaved result skews Telugu regardless of weekday.
+        south.add(0, "telugu superhit songs 2025")
+        south.add(1, "telugu melody hits")
+        return south
+    }
+
+    /**
+     * Heuristic "is this a Telugu track", used only to order the home feed Telugu-first.
+     * True when title/artist/album carries Telugu script (Unicode U+0C00–U+0C7F) or the
+     * literal word "telugu". Ordering only — never filtering — so nothing is ever hidden.
+     */
+    private fun looksTelugu(t: Track): Boolean {
+        val hay = "${t.title} ${t.artist} ${t.album.orEmpty()}"
+        if (hay.contains("telugu", ignoreCase = true)) return true
+        return hay.any { it.code in 0x0C00..0x0C7F }
+    }
+
+    override suspend fun resolve(track: Track, dataSaver: Boolean): Track {
+        val stream = track.streamUrl
+        if (stream != null && stream.startsWith("http") && !stream.contains("jiotunepreview")) {
+            return track
+        }
+        resolvedUrlCache[track.id]?.let { return track.copy(streamUrl = it) }
+
+        val bitrate = if (dataSaver) "96" else "320"
+        val encUrl = track.streamUrl ?: ""
+
+        // 1. Instant on-device DES decryption (no network).
+        if (encUrl.isNotEmpty() && !encUrl.startsWith("http")) {
+            SaavnDes.decrypt(encUrl, bitrate)?.takeIf { it.startsWith("http") }?.let {
+                resolvedUrlCache[track.id] = it
+                return track.copy(streamUrl = it)
+            }
+        }
+
+        // 2. JioSaavn auth-token network fallback (short-lived; small TTL + timeout).
+        try {
+            if (encUrl.isNotEmpty() && !encUrl.startsWith("http")) {
+                val bitrates = if (dataSaver) listOf("96", "160", "320") else listOf("320", "160", "96")
+                for (br in bitrates) {
+                    val url = "https://www.jiosaavn.com/api.php?__call=song.generateAuthToken" +
+                        "&url=${enc(encUrl)}&bitrate=$br&api_version=4&_format=json&ctx=web6dot0&_marker=0"
+                    val data = http.getJson(url, ttlMs = 1200, timeoutMs = 1200)
+                    val link = data.str("auth_url")
+                    if (!link.isNullOrEmpty()) {
+                        resolvedUrlCache[track.id] = link
+                        return track.copy(streamUrl = link)
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
+
+        // 3. Cross-source YouTube fallback (Stage 4).
+        try {
+            val fb = ytFallback.searchAndResolve("${track.title} ${track.artist}", track)
+            if (fb?.streamUrl?.startsWith("http") == true) {
+                resolvedUrlCache[track.id] = fb.streamUrl
+                return fb
+            }
+        } catch (_: Exception) {
+        }
+
+        return track
+    }
+
+    /** Result list lives at `results` | `data.results` | `data`. */
+    private fun extractResults(data: JsonObject): List<JsonObject> {
+        val raw: JsonElement? = data["results"]
+            ?: data.obj("data")?.get("results")
+            ?: data["data"]
+        return raw.asArr().mapNotNull { it.asObj() }
+    }
+
+    /** JSON -> Track. Pre-decrypts the stream URL at parse time (Dart `_toTrack`). */
+    private fun toTrack(r: JsonObject): Track {
+        val rawTitle = (r.str("title") ?: r.str("name") ?: "Unknown")
+        var img = r.str("image")?.replace("150x150", "500x500")?.replace("50x50", "500x500")
+
+        val moreInfo = r.obj("more_info")
+        val encUrl = moreInfo.str("encrypted_media_url")
+        var resolvedDirectUrl: String? = null
+        if (!encUrl.isNullOrEmpty()) {
+            resolvedDirectUrl = SaavnDes.decrypt(encUrl, "96") ?: SaavnDes.decrypt(encUrl, "160")
+            if (resolvedDirectUrl != null) {
+                val songId = r.str("id") ?: rawTitle
+                resolvedUrlCache[songId] = resolvedDirectUrl
+            }
+        }
+
+        var artistStr = "Unknown Artist"
+        val subtitle = r.str("subtitle")
+        if (!subtitle.isNullOrEmpty()) {
+            artistStr = subtitle
+        } else {
+            val primaryArtists = moreInfo.obj("artistMap").arr("primary_artists")
+            if (primaryArtists != null) {
+                val primary = primaryArtists.mapNotNull { it.asObj().str("name") }
+                    .filter { it.isNotEmpty() }
+                    .joinToString(", ")
+                if (primary.isNotEmpty()) artistStr = primary
+            }
+        }
+
+        val durRaw = moreInfo.str("duration") ?: r.str("duration")
+        val durMs = durRaw?.trim()?.toLongOrNull()?.let { it * 1000 }
+
+        return Track(
+            id = r.str("id") ?: rawTitle,
+            title = decodeHtml(rawTitle),
+            artist = decodeHtml(artistStr),
+            album = decodeHtml(moreInfo.str("album") ?: ""),
+            imageUrl = img,
+            streamUrl = resolvedDirectUrl ?: encUrl,
+            source = Track.SOURCE_SAAVN,
+            durationMs = durMs,
+            year = r.str("year"),
+        )
+    }
+
+    // ---- Albums (movie soundtracks) ----------------------------------------
+    // Ported from `SaavnSource.searchAlbums` / `getAlbumDetails` + their heuristic
+    // helpers. JioSaavn has no clean "album" entity for Indian film music, so the
+    // Flutter app consolidates raw album + song results into de-duplicated movie
+    // editions (grouped by normalized movie name + language + year). Preserved 1:1.
+
+    /** Mutable accumulator for one movie edition during consolidation. */
+    private class MovieGroup(
+        var canonicalTitle: String,
+        val norm: String,
+        var image: String?,
+        var music: String?,
+        var year: String?,
+        var language: String,
+        var albumId: String?,
+        var officialSongCount: Int,
+    )
+
+    /** Search JioSaavn for consolidated full-movie albums. */
+    suspend fun searchAlbums(query: String, limit: Int = 15): List<MovieAlbum> {
+        val cleanQ = query.trim()
+        if (cleanQ.isEmpty()) return emptyList()
+
+        try {
+            val albumUrl = "https://www.jiosaavn.com/api.php?__call=search.getAlbumResults" +
+                "&q=${enc(cleanQ)}&_format=json&_marker=0&api_version=4&ctx=web6dot0&n=30&p=1"
+            val songUrl = "https://www.jiosaavn.com/api.php?__call=search.getResults" +
+                "&q=${enc(cleanQ)}&_format=json&_marker=0&api_version=4&ctx=web6dot0&n=40&p=1"
+
+            val (albumData, songData) = coroutineScope {
+                val a = async { runCatching { http.getJson(albumUrl, timeoutMs = 6000) }.getOrNull() }
+                val s = async { runCatching { http.getJson(songUrl, timeoutMs = 6000) }.getOrNull() }
+                a.await() to s.await()
+            }
+
+            val albumResults = (albumData?.get("results") as? JsonElement
+                ?: albumData?.obj("data")?.get("results"))
+                .asArr().mapNotNull { it.asObj() }
+            val songResults = (songData?.get("results") as? JsonElement
+                ?: songData?.obj("data")?.get("results"))
+                .asArr().mapNotNull { it.asObj() }
+
+            val parsedTracks = songResults.map { toTrack(it) }
+            val movieGroups = LinkedHashMap<String, MovieGroup>()
+
+            fun registerMovieEntity(
+                rawTitle: String,
+                image: String? = null,
+                music: String? = null,
+                year: String? = null,
+                lang: String? = null,
+                albumId: String? = null,
+                officialSongCount: Int? = null,
+            ) {
+                if (isDialogueOrJunk(rawTitle)) return
+                if (isCompilationTitle(rawTitle) && !rawTitle.lowercase().contains("from")) return
+
+                val movieTitle = extractMovieName(rawTitle, fallback = rawTitle)
+                val norm = normalizeMovieName(movieTitle)
+                if (norm.length < 2) return
+
+                val cleanYear = if (year != null && year.length == 4) year else ""
+                val cleanLang = lang?.lowercase()?.trim().orEmpty()
+                val targetKey = when {
+                    cleanYear.isNotEmpty() -> "${norm}_${cleanLang}_$cleanYear"
+                    cleanLang.isNotEmpty() -> "${norm}_$cleanLang"
+                    else -> norm
+                }
+
+                val group = movieGroups.getOrPut(targetKey) {
+                    var displayTitle = movieTitle
+                    if (cleanLang.isNotEmpty() && !movieTitle.lowercase().contains(cleanLang)) {
+                        val capLang = cleanLang.replaceFirstChar { it.uppercase() }
+                        displayTitle = "$movieTitle ($capLang)"
+                    }
+                    if (cleanYear.isNotEmpty() && !displayTitle.contains(cleanYear)) {
+                        displayTitle = "$displayTitle ($cleanYear)"
+                    }
+                    MovieGroup(
+                        canonicalTitle = displayTitle,
+                        norm = norm,
+                        image = image,
+                        music = music,
+                        year = if (cleanYear.isNotEmpty()) cleanYear else year,
+                        language = cleanLang,
+                        albumId = albumId,
+                        officialSongCount = officialSongCount ?: 0,
+                    )
+                }
+
+                if (!albumId.isNullOrEmpty()) {
+                    if (group.albumId == null || (officialSongCount ?: 0) > group.officialSongCount) {
+                        group.albumId = albumId
+                        group.officialSongCount = officialSongCount ?: 0
+                    }
+                }
+                if (group.image == null && image != null) group.image = image
+                if (group.music.isNullOrEmpty() && !music.isNullOrEmpty()) group.music = music
+                if (group.year == null && year != null) group.year = year
+                if (group.language.isEmpty() && cleanLang.isNotEmpty()) group.language = cleanLang
+            }
+
+            // 1. Official album results.
+            for (a in albumResults) {
+                val title = a.str("title") ?: a.str("name") ?: ""
+                val img = a.str("image")?.replace("150x150", "500x500")?.replace("50x50", "500x500")
+                val music = a.obj("more_info").str("music") ?: a.str("subtitle")
+                val songCount = (a.obj("more_info").str("song_count") ?: a.str("song_count"))
+                    ?.trim()?.toIntOrNull() ?: 0
+                registerMovieEntity(
+                    rawTitle = title, image = img, music = music,
+                    year = a.str("year"), lang = a.str("language"),
+                    albumId = a.str("id"), officialSongCount = songCount,
+                )
+            }
+
+            // 2. Songs with explicit (From "Movie") provenance.
+            for (s in songResults) {
+                val title = s.str("title") ?: s.str("name") ?: ""
+                val alb = s.obj("more_info").str("album") ?: s.str("album") ?: ""
+                val img = s.str("image")?.replace("150x150", "500x500")?.replace("50x50", "500x500")
+                val primaryArtists = s.obj("more_info").obj("artistMap").arr("primary_artists")
+                val music = if (primaryArtists != null) {
+                    primaryArtists.mapNotNull { it.asObj().str("name") }
+                        .filter { it.isNotEmpty() }.joinToString(", ")
+                } else {
+                    s.str("subtitle")
+                }
+                if (title.lowercase().contains("from") || alb.lowercase().contains("from")) {
+                    registerMovieEntity(
+                        rawTitle = if (title.lowercase().contains("from")) title else alb,
+                        image = img, music = music, year = s.str("year"), lang = s.str("language"),
+                    )
+                }
+            }
+
+            val qNorm = normalizeMovieName(cleanQ)
+            if (qNorm.length >= 3 && movieGroups.values.none { it.norm == qNorm }) {
+                registerMovieEntity(rawTitle = cleanQ)
+            }
+
+            // 3. Assemble one unified MovieAlbum per edition with verified tracks.
+            val finalAlbums = ArrayList<MovieAlbum>()
+            for (group in movieGroups.values) {
+                val canonicalTitle = group.canonicalTitle
+                val movieNorm = group.norm
+                val groupLang = group.language.lowercase().trim()
+                val groupYear = group.year?.toIntOrNull()
+
+                val movieTracks = ArrayList<Track>()
+                val seenSongKeys = HashSet<String>()
+
+                for (t in parsedTracks) {
+                    if (isDialogueOrJunk(t.title) || isDialogueOrJunk(t.album ?: "")) continue
+                    if (groupLang.isNotEmpty() && t.album != null && crossLanguage(t.album!!, groupLang)) continue
+
+                    val trackYear = t.year?.toIntOrNull()
+                    if (groupYear != null && trackYear != null && kotlin.math.abs(groupYear - trackYear) > 3) continue
+
+                    if (isSongFromMovie(t.title, t.album ?: "", canonicalTitle, movieNorm)) {
+                        val cleanTitle = cleanSongTitle(t.title)
+                        val songKey = normalizeMovieName(cleanTitle)
+                        if (songKey.isNotEmpty() && seenSongKeys.add(songKey)) {
+                            movieTracks.add(t.copy(title = cleanTitle))
+                        }
+                    }
+                }
+
+                if (movieTracks.isNotEmpty() || (group.albumId != null && group.officialSongCount > 1)) {
+                    val effectiveAlbumId = group.albumId ?: "movie_${slug(canonicalTitle)}"
+                    val musicDir = group.music ?: movieTracks.firstOrNull()?.artist ?: "Soundtrack"
+                    val coverImage = group.image ?: movieTracks.firstOrNull()?.imageUrl
+
+                    val album = MovieAlbum(
+                        id = effectiveAlbumId,
+                        title = canonicalTitle,
+                        subtitle = "$musicDir • Full Movie Album",
+                        imageUrl = coverImage,
+                        year = group.year,
+                        language = group.language.ifEmpty { null },
+                        songCount = if (movieTracks.isNotEmpty()) movieTracks.size else group.officialSongCount,
+                        musicDirector = musicDir,
+                        tracks = movieTracks,
+                    )
+                    synthesizedAlbums[effectiveAlbumId] = album
+                    synthesizedAlbums["movie_${slug(canonicalTitle)}"] = album
+                    finalAlbums.add(album)
+                }
+            }
+
+            finalAlbums.sortWith(Comparator { a, b ->
+                val aMatch = normalizeMovieName(a.title).let { it == qNorm || it.startsWith(qNorm) }
+                val bMatch = normalizeMovieName(b.title).let { it == qNorm || it.startsWith(qNorm) }
+                when {
+                    aMatch && !bMatch -> -1
+                    !aMatch && bMatch -> 1
+                    else -> b.songCount.compareTo(a.songCount)
+                }
+            })
+            return finalAlbums
+        } catch (_: Exception) {
+            return emptyList()
+        }
+    }
+
+    /** Fetch a complete full-movie album tracklist + metadata by album id. */
+    suspend fun getAlbumDetails(albumId: String): MovieAlbum? {
+        if (albumId.isEmpty()) return null
+        synthesizedAlbums[albumId]?.let { if (it.tracks.size > 1) return it }
+
+        try {
+            var movieQuery = ""
+            var officialMusic: String? = null
+            var officialImg: String? = null
+            var officialYear: String? = null
+            var officialLang: String? = null
+            var baseTracks: List<Track> = emptyList()
+
+            if (!albumId.startsWith("movie_")) {
+                val url = "https://www.jiosaavn.com/api.php?__call=content.getAlbumDetails" +
+                    "&albumid=${enc(albumId)}&_format=json&_marker=0&api_version=4&ctx=web6dot0"
+                val data = http.getJson(url, timeoutMs = 6000)
+                if (data["id"] != null || data["title"] != null) {
+                    val rawTitle = data.str("title") ?: data.str("name") ?: ""
+                    movieQuery = extractMovieName(rawTitle, fallback = rawTitle)
+                    officialMusic = data.obj("more_info").str("music") ?: data.str("subtitle")
+                    officialImg = data.str("image")?.replace("150x150", "500x500")?.replace("50x50", "500x500")
+                    officialYear = data.str("year")
+                    officialLang = data.str("language")
+                    val songsRaw = data["list"] ?: data["songs"]
+                    baseTracks = songsRaw.asArr().mapNotNull { it.asObj() }.map { toTrack(it) }
+                }
+            } else {
+                val existing = synthesizedAlbums[albumId]
+                if (existing != null) {
+                    movieQuery = existing.title
+                    officialMusic = existing.musicDirector
+                    officialImg = existing.imageUrl
+                    officialYear = existing.year
+                    officialLang = existing.language
+                    baseTracks = existing.tracks
+                } else {
+                    movieQuery = albumId.removePrefix("movie_").replace("_", " ")
+                }
+            }
+
+            if (movieQuery.isEmpty() && baseTracks.isEmpty()) return synthesizedAlbums[albumId]
+
+            val fullTracklist = ArrayList<Track>()
+            val seenSongKeys = HashSet<String>()
+
+            // 1. Base official album tracks.
+            for (t in baseTracks) {
+                if (isDialogueOrJunk(t.title)) continue
+                val cleanT = cleanSongTitle(t.title)
+                val key = normalizeMovieName(cleanT)
+                if (key.isNotEmpty() && seenSongKeys.add(key)) fullTracklist.add(t.copy(title = cleanT))
+            }
+
+            // Authentic official album (>1) → return immediately (no cross-language mixing).
+            if (fullTracklist.size > 1) {
+                val musicDir = officialMusic ?: fullTracklist.first().artist
+                val coverImg = officialImg ?: fullTracklist.first().imageUrl
+                val album = MovieAlbum(
+                    id = albumId,
+                    title = movieQuery.ifEmpty { baseTracks.firstOrNull()?.album ?: "Album" },
+                    subtitle = "$musicDir • Full Movie Album",
+                    imageUrl = coverImg,
+                    year = officialYear,
+                    language = officialLang,
+                    songCount = fullTracklist.size,
+                    musicDirector = musicDir,
+                    tracks = fullTracklist,
+                )
+                synthesizedAlbums[albumId] = album
+                return album
+            }
+
+            // 2. Otherwise search for movie songs in the same language.
+            val cleanLang = officialLang?.lowercase()?.trim().orEmpty()
+            val searchQuery = if (cleanLang.isNotEmpty() && !movieQuery.lowercase().contains(cleanLang)) {
+                "$movieQuery $cleanLang"
+            } else {
+                movieQuery
+            }
+            val searchSongUrl = "https://www.jiosaavn.com/api.php?__call=search.getResults" +
+                "&q=${enc(searchQuery)}&_format=json&_marker=0&api_version=4&ctx=web6dot0&n=40&p=1"
+            val songData = http.getJson(searchSongUrl, timeoutMs = 6000)
+            val searchedTracks = songData["results"].asArr().mapNotNull { it.asObj() }.map { toTrack(it) }
+            val movieNorm = normalizeMovieName(movieQuery)
+            val targetYear = officialYear?.toIntOrNull()
+
+            for (t in searchedTracks) {
+                if (isDialogueOrJunk(t.title) || isDialogueOrJunk(t.album ?: "")) continue
+                if (cleanLang.isNotEmpty() && t.album != null && crossLanguage(t.album!!, cleanLang)) continue
+                val trackYear = t.year?.toIntOrNull()
+                if (targetYear != null && trackYear != null && kotlin.math.abs(targetYear - trackYear) > 3) continue
+
+                if (isSongFromMovie(t.title, t.album ?: "", movieQuery, movieNorm)) {
+                    val cleanT = cleanSongTitle(t.title)
+                    val key = normalizeMovieName(cleanT)
+                    if (key.isNotEmpty() && seenSongKeys.add(key)) fullTracklist.add(t.copy(title = cleanT))
+                }
+            }
+
+            val musicDir = officialMusic ?: fullTracklist.firstOrNull()?.artist ?: "Various Artists"
+            val coverImg = officialImg ?: fullTracklist.firstOrNull()?.imageUrl
+            val enriched = MovieAlbum(
+                id = albumId,
+                title = movieQuery,
+                subtitle = "$musicDir • Full Movie Album",
+                imageUrl = coverImg,
+                year = officialYear,
+                language = officialLang,
+                songCount = fullTracklist.size,
+                musicDirector = musicDir,
+                tracks = fullTracklist,
+            )
+            synthesizedAlbums[albumId] = enriched
+            synthesizedAlbums["movie_${slug(movieQuery)}"] = enriched
+            return enriched
+        } catch (_: Exception) {
+        }
+        return synthesizedAlbums[albumId]
+    }
+
+    /** True if [album] names a language other than [groupLang] (avoid mixing editions). */
+    private fun crossLanguage(album: String, groupLang: String): Boolean {
+        val a = album.lowercase()
+        if (a.contains("tamil") && groupLang == "telugu") return true
+        if (a.contains("hindi") && groupLang == "telugu") return true
+        if (a.contains("telugu") && groupLang == "hindi") return true
+        if (a.contains("tamil") && groupLang == "hindi") return true
+        if (a.contains("telugu") && groupLang == "tamil") return true
+        if (a.contains("hindi") && groupLang == "tamil") return true
+        if (a.contains("malayalam") && groupLang != "malayalam") return true
+        if (a.contains("kannada") && groupLang != "kannada") return true
+        return false
+    }
+
+    companion object {
+        private fun tokenize(text: String): List<String> =
+            text.lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
+
+        private fun normalizeMovieName(name: String): String =
+            name.lowercase().replace(Regex("[^a-z0-9]"), "").trim()
+
+        private fun slug(name: String): String =
+            name.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim()
+
+        private val COMPILATION_MARKERS = listOf(
+            "hits", "best of", "top 10", "top 20", "top 50", "top 100", "chartbuster",
+            "celebration", "celebrations", "valentine", "monsoon", "summer", "peppy",
+            "romantic", "motivational", "superhits", "blockbuster", "jukebox", "special",
+            "collection", "collections", "duets", "tribute", "anniversary", "greatest",
+            "essentials", "compilation", "anthology", "mashup", "remixes", "party mix",
+            "dj mix", "acoustic hits", "melody hits", "golden melodies",
+        )
+
+        private fun isCompilationTitle(text: String): Boolean {
+            val t = text.lowercase()
+            return COMPILATION_MARKERS.any { t.contains(it) }
+        }
+
+        private val JUNK_MARKERS = listOf(
+            "dialogue", "trailer theme", "teaser theme", "kumauni", "ringtone", "dj remix", "mashup",
+        )
+
+        private fun isDialogueOrJunk(title: String): Boolean {
+            val t = title.lowercase()
+            return JUNK_MARKERS.any { t.contains(it) }
+        }
+
+        private val FROM_MOVIE = Regex(
+            "(?:from|\\(from|\\[from)\\s+[\"“”']?([^)\"“”'\\]\\-]+)",
+            RegexOption.IGNORE_CASE,
+        )
+        private val BRACKET_LANG_TAG = Regex(
+            "\\s*[(\\[](?:Telugu|Tamil|Hindi|Kannada|Malayalam|Bengali|Bhojpuri|Punjabi|Marathi|Gujarati|Audio|Lyrical|Video|Single|OST|Original|Soundtrack|Dialogues|Theme|Trailer|Teaser|Score|Background Score|BGM|Deluxe|Deluxe Edition|Remix|Mashup)[)\\]]",
+            RegexOption.IGNORE_CASE,
+        )
+        private val TRAILING_LANG_TAG = Regex(
+            "\\s*-\\s*(?:Telugu|Tamil|Hindi|Kannada|Malayalam|Bengali|Bhojpuri|Punjabi|Marathi|Gujarati|Audio|Lyrical|Video|Single|OST|Original|Soundtrack|Dialogues|Theme|Trailer|Teaser|Kumauni album|Official Remix|Remix|Mashup|Original Background Score).*$",
+            RegexOption.IGNORE_CASE,
+        )
+        private val TRAILING_OST = Regex(
+            "\\s+(?:OST|Original Soundtrack|Original Motion Picture Soundtrack|Original Score|Background Score|BGM|Vol\\s*-\\s*\\d+|Vol\\s*\\d+|Side\\s*-\\s*[A-Z]|Side\\s*[A-Z]|Trailer Theme|Teaser Theme|Theme|Dialogues|Deluxe Edition|Deluxe)$",
+            RegexOption.IGNORE_CASE,
+        )
+        private val OPEN_CLOSE_BRACKETS = Regex("[(\\[\\])]")
+        private val TRAILING_PUNCT = Regex("[\\s\\-_:|,]+$")
+
+        private fun extractMovieName(title: String, fallback: String = ""): String {
+            var t = decodeHtml(title)
+            FROM_MOVIE.find(t)?.let { t = it.groupValues[1].trim() }
+            t = t.replace(BRACKET_LANG_TAG, "")
+            t = t.replace(TRAILING_LANG_TAG, "")
+            t = t.replace(TRAILING_OST, "")
+            t = t.replace(OPEN_CLOSE_BRACKETS, "")
+            t = t.replace(TRAILING_PUNCT, "").trim()
+            return if (t.length >= 2) t else fallback.trim()
+        }
+
+        private val FROM_PAREN = Regex("\\(from\\s+[^)]+\\)", RegexOption.IGNORE_CASE)
+        private val FROM_SQUARE = Regex("\\[from\\s+[^\\]]+\\]", RegexOption.IGNORE_CASE)
+        private val ANY_BRACKET = Regex("\\[[^\\]]*\\]|\\([^)]*\\)")
+        private val SONG_TRAILING_TAG = Regex(
+            "\\s*-\\s*(?:Telugu|Tamil|Hindi|Kannada|Malayalam|Bengali|Bhojpuri|Audio|Lyrical|Video|Single|OST|Original|Soundtrack|Full Song|HD|Lyric Video|Remix).*$",
+            RegexOption.IGNORE_CASE,
+        )
+
+        private fun cleanSongTitle(title: String): String {
+            var t = decodeHtml(title)
+            t = t.replace(FROM_PAREN, "")
+            t = t.replace(FROM_SQUARE, "")
+            t = t.replace(ANY_BRACKET, "")
+            t = t.replace(SONG_TRAILING_TAG, "")
+            return t.trim()
+        }
+
+        private fun isSongFromMovie(
+            trackTitle: String,
+            trackAlbum: String,
+            movieName: String,
+            movieNorm: String,
+        ): Boolean {
+            val tTitle = decodeHtml(trackTitle).lowercase()
+            val tAlb = decodeHtml(trackAlbum).lowercase()
+
+            // 1. Explicit (From "Movie") provenance in title or album.
+            for (text in listOf(tTitle, tAlb)) {
+                val m = FROM_MOVIE.find(text) ?: continue
+                val extractedNorm = normalizeMovieName(m.groupValues[1])
+                if (extractedNorm == movieNorm) return true
+                if (extractedNorm.startsWith(movieNorm) && extractedNorm.length <= movieNorm.length + 4) return true
+                if (movieNorm.length >= 5 && extractedNorm.contains(movieNorm)) return true
+            }
+
+            if (isCompilationTitle(tAlb)) return false
+
+            val albClean = extractMovieName(tAlb, fallback = tAlb)
+            val albCleanNorm = normalizeMovieName(albClean)
+            val albNorm = normalizeMovieName(tAlb)
+            if (albCleanNorm == movieNorm || albNorm == movieNorm) return true
+
+            val movieTokens = tokenize(movieName)
+            val albTokens = tokenize(albClean)
+            if (movieTokens.isEmpty() || albTokens.isEmpty()) return false
+
+            if (movieTokens.size == 1) {
+                val singleToken = movieTokens.first()
+                if (albTokens.first() == singleToken && albTokens.size <= 4) return true
+                if (albTokens.contains(singleToken) && albTokens.size <= 2) return true
+                return false
+            }
+
+            val mLen = movieTokens.size
+            var i = 0
+            while (i <= albTokens.size - mLen) {
+                var match = true
+                for (j in 0 until mLen) {
+                    if (albTokens[i + j] != movieTokens[j]) {
+                        match = false
+                        break
+                    }
+                }
+                if (match && albTokens.size <= mLen + 3) return true
+                i++
+            }
+            return false
+        }
+    }
+}

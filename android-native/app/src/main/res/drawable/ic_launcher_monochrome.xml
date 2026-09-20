@@ -1,0 +1,28 @@
+<!--
+  Monochrome layer for Android 13+ themed icons. Single fill colour (the system
+  tints it); the play triangle is drawn in the same colour so the whole mark reads
+  as one silhouette. Same geometry/transform as ic_launcher_foreground.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:pivotX="50"
+        android:pivotY="50"
+        android:scaleX="1.08"
+        android:scaleY="1.08"
+        android:translateX="4"
+        android:translateY="4">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M27,23 A7,7 0 0 1 34,30 V70 A7,7 0 0 1 27,77 A7,7 0 0 1 20,70 V30 A7,7 0 0 1 27,23 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M73,23 A7,7 0 0 1 80,30 V70 A7,7 0 0 1 73,77 A7,7 0 0 1 66,70 V30 A7,7 0 0 1 73,23 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M40,37 L40,63 L60,50 Z" />
+    </group>
+</vector>

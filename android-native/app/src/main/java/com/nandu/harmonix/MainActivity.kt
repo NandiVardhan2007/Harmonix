@@ -1,0 +1,82 @@
+package com.nandu.harmonix
+
+import android.content.ComponentName
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
+import com.nandu.harmonix.playback.PlaybackService
+import com.nandu.harmonix.ui.HarmonixRoot
+import com.nandu.harmonix.ui.splash.AnimatedSplash
+import com.nandu.harmonix.ui.settings.SettingsViewModel
+import com.nandu.harmonix.ui.theme.HarmonixColors
+import com.nandu.harmonix.ui.theme.HarmonixTheme
+import dagger.hilt.android.AndroidEntryPoint
+
+/**
+ * Single-activity Compose host. Replaces the Flutter `MainActivity`
+ * (which extended AudioServiceActivity). The onboarding first-run gate is
+ * intentionally gone — launch goes straight to the tabbed shell.
+ *
+ * Connects a [MediaController] to [PlaybackService] across the started lifecycle. The UI
+ * drives playback through the injected PlaybackManager (via PlayerViewModel), but this
+ * controller connection is what binds/starts the MediaSessionService so it can promote
+ * itself to a foreground service and post the lock-screen notification while playing.
+ */
+@AndroidEntryPoint
+class MainActivity : ComponentActivity() {
+
+    private var controllerFuture: ListenableFuture<MediaController>? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // Must run before super.onCreate to swap the splash theme for Theme.Harmonix.
+        installSplashScreen()
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        setContent {
+            val settingsVm: SettingsViewModel = hiltViewModel()
+            val settings by settingsVm.state.collectAsStateWithLifecycle()
+            var showIntro by rememberSaveable { mutableStateOf(true) }
+            HarmonixTheme(
+                darkTheme = settings.isDarkMode,
+                accentIndex = settings.appAccentIndex,
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = HarmonixColors.Background,
+                ) {
+                    HarmonixRoot()
+                    // Animated intro overlays the app on first launch, then reveals it.
+                    if (showIntro) {
+                        AnimatedSplash(onFinished = { showIntro = false })
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
+        controllerFuture = MediaController.Builder(this, token).buildAsync()
+    }
+
+    override fun onStop() {
+        controllerFuture?.let { MediaController.releaseFuture(it) }
+        controllerFuture = null
+        super.onStop()
+    }
+}

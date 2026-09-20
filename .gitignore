@@ -1,0 +1,53 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.history
+.svn/
+
+# IntelliJ / Android Studio
+*.iml
+*.ipr
+*.iws
+.idea/
+captures/
+.navigation/
+
+# The .vscode folder contains launch configuration and tasks you configure in
+# VS Code which you may wish to be included in version control, so this line
+# is commented out by default.
+#.vscode/
+
+# Gradle / Android build
+.gradle/
+build/
+android-native/.gradle/
+android-native/build/
+android-native/app/build/
+android-native/local.properties
+android-native/.cxx/
+
+# NEVER commit signing keys or their passwords. Keep these ignored.
+*.keystore
+*.jks
+key.properties
+local.properties
+
+# Binaries & Archives
+*.apk
+*.aab
+*.zip
+*.tar.gz
+
+# AI coding-assistant tooling (installed skills / agent bundles — not app code)
+.agents/
+.claude/skills/
+skills-lock.json
+
+# Local Scratch and Environment Secrets
+scratch/
+.env*
+*.local

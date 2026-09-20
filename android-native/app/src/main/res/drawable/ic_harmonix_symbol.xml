@@ -1,0 +1,23 @@
+<!--
+  Harmonix symbol for in-app use (transparent background): two white "H" bars with
+  a red play triangle. Tint via the play-triangle fill stays brand-red; recolour the
+  bars with a Compose ColorFilter if a monochrome treatment is needed.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="60dp"
+    android:height="54dp"
+    android:viewportWidth="60"
+    android:viewportHeight="54">
+    <!-- Left bar (pill); coords shifted from the 100-grid by (-20,-23) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M7,0 A7,7 0 0 1 14,7 V47 A7,7 0 0 1 7,54 A7,7 0 0 1 0,47 V7 A7,7 0 0 1 7,0 Z" />
+    <!-- Right bar (pill) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M53,0 A7,7 0 0 1 60,7 V47 A7,7 0 0 1 53,54 A7,7 0 0 1 46,47 V7 A7,7 0 0 1 53,0 Z" />
+    <!-- Play triangle (brand red) -->
+    <path
+        android:fillColor="#FF2D2D"
+        android:pathData="M20,14 L20,40 L40,27 Z" />
+</vector>

@@ -1,0 +1,40 @@
+package com.nandu.harmonix.ui.library
+
+import androidx.lifecycle.ViewModel
+import com.nandu.harmonix.data.model.CustomPlaylist
+import com.nandu.harmonix.data.model.Track
+import com.nandu.harmonix.data.source.HistoryRepository
+import com.nandu.harmonix.data.source.LibraryRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.StateFlow
+import javax.inject.Inject
+
+/**
+ * Compose-facing wrapper over the singleton [LibraryRepository] + [HistoryRepository].
+ * Holds no state of its own — re-exposes their flows and forwards mutations, so every
+ * screen and every [com.nandu.harmonix.ui.components.TrackTile] observes the same liked/
+ * playlist truth (the repos outlive each ViewModel). Replaces the read/command surface
+ * of the Flutter `libraryProvider` + `historyProvider`.
+ */
+@HiltViewModel
+class LibraryViewModel @Inject constructor(
+    private val library: LibraryRepository,
+    private val history: HistoryRepository,
+) : ViewModel() {
+
+    val liked: StateFlow<List<Track>> = library.liked
+    val playlists: StateFlow<List<CustomPlaylist>> = library.playlists
+    val recentlyPlayed: StateFlow<List<Track>> = history.history
+
+    fun isLiked(t: Track): Boolean = library.isLiked(t)
+    fun toggleLike(t: Track) = library.toggleLike(t)
+
+    fun createPlaylist(name: String) = library.createPlaylist(name)
+    fun createPlaylistWithTracks(name: String, tracks: List<Track>) =
+        library.createPlaylistWithTracks(name, tracks)
+    fun deletePlaylist(id: String) = library.deletePlaylist(id)
+    fun addTrackToPlaylist(playlistId: String, track: Track) =
+        library.addTrackToPlaylist(playlistId, track)
+    fun removeTrackFromPlaylist(playlistId: String, trackId: String) =
+        library.removeTrackFromPlaylist(playlistId, trackId)
+}

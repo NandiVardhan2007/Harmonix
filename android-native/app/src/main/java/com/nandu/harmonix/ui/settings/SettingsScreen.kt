@@ -1,0 +1,488 @@
+package com.nandu.harmonix.ui.settings
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.AutoMode
+import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.CompareArrows
+import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.FileUpload
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.HighQuality
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.MovieFilter
+import androidx.compose.material.icons.rounded.PhonelinkRing
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.SystemUpdateAlt
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nandu.harmonix.data.model.Track
+import com.nandu.harmonix.ui.components.LocalSnackbar
+import com.nandu.harmonix.ui.downloads.DownloadViewModel
+import com.nandu.harmonix.ui.importer.UnifiedImportSheet
+import com.nandu.harmonix.ui.library.LibraryViewModel
+import com.nandu.harmonix.ui.local.LocalMusicViewModel
+import com.nandu.harmonix.ui.player.PlayerViewModel
+import com.nandu.harmonix.ui.theme.HarmonixColors
+import com.nandu.harmonix.ui.update.UpdateDialog
+import com.nandu.harmonix.ui.update.UpdateViewModel
+
+/**
+ * Account & Settings. Direct port of `settings_screen.dart`, adapted for native Android:
+ * profile hero + stats, Streaming & Audio Engine, Downloads & Offline Storage, Universal
+ * Importer & Backup, and About. Onboarding was removed per the migration brief, so the
+ * "Replay Welcome Tour" row and the hostile `exit(0)` row are dropped. Triggers the Stage-8
+ * UnifiedImportSheet, UpdateDialog and the Backup sheet built here.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    onBack: () -> Unit,
+    onOpenEqualizer: () -> Unit,
+    settingsVm: SettingsViewModel = hiltViewModel(),
+    playerVm: PlayerViewModel = hiltViewModel(),
+    libraryVm: LibraryViewModel = hiltViewModel(),
+    downloadVm: DownloadViewModel = hiltViewModel(),
+    localVm: LocalMusicViewModel = hiltViewModel(),
+    backupVm: BackupViewModel = hiltViewModel(),
+    updateVm: UpdateViewModel = hiltViewModel(),
+) {
+    val settings by settingsVm.state.collectAsStateWithLifecycle()
+    val player by playerVm.state.collectAsStateWithLifecycle()
+    val liked by libraryVm.liked.collectAsStateWithLifecycle()
+    val downloads by downloadVm.downloads.collectAsStateWithLifecycle()
+    val localTracks by localVm.tracks.collectAsStateWithLifecycle()
+    val localScanning by localVm.isScanning.collectAsStateWithLifecycle()
+    val pendingUpdate by updateVm.available.collectAsStateWithLifecycle()
+    val checkingUpdate by updateVm.checking.collectAsStateWithLifecycle()
+    val snackbar = LocalSnackbar.current
+
+    var showImport by remember { mutableStateOf(false) }
+    var showBackup by remember { mutableStateOf(false) }
+
+    val totalSongs = downloads.size
+    val totalBytes = downloadVm.totalSizeBytes
+    val displayName = settings.userName.ifEmpty { "Harmonix Listener" }
+    val userInitial = displayName.firstOrNull()?.uppercaseChar()?.toString() ?: "H"
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(horizontal = 16.dp),
+    ) {
+        // Top bar.
+        item {
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.ArrowBack, "Back",
+                    tint = HarmonixColors.White,
+                    modifier = Modifier.size(24.dp).clickable(onClick = onBack),
+                )
+                Spacer(Modifier.width(12.dp))
+                Text("Account & Settings", color = HarmonixColors.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp)
+            }
+            Spacer(Modifier.size(8.dp))
+        }
+
+        // Profile hero.
+        item {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(HarmonixColors.Surface)
+                    .border(1.dp, HarmonixColors.White40.copy(alpha = 0.08f), RoundedCornerShape(20.dp))
+                    .padding(20.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier
+                            .size(58.dp)
+                            .clip(CircleShape)
+                            .background(HarmonixColors.SurfaceHi)
+                            .border(2.dp, HarmonixColors.Accent.copy(alpha = 0.8f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(userInitial, color = HarmonixColors.White, fontSize = 24.sp, fontWeight = FontWeight.Black) }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(displayName, color = HarmonixColors.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                            Spacer(Modifier.width(6.dp))
+                            Icon(Icons.Rounded.Verified, null, tint = HarmonixColors.Accent, modifier = Modifier.size(17.dp))
+                        }
+                        Spacer(Modifier.size(6.dp))
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(HarmonixColors.White40.copy(alpha = 0.06f))
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                        ) { Text(settings.userCountry.ifEmpty { "India 🇮🇳" }, color = HarmonixColors.Subtle, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp) }
+                    }
+                }
+                Spacer(Modifier.size(16.dp))
+                HorizontalDivider(color = HarmonixColors.White40.copy(alpha = 0.06f))
+                Spacer(Modifier.size(14.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
+                    AccountStat("Liked Songs", "${liked.size}", Icons.Rounded.Favorite, Color(0xFFFF4B72))
+                    AccountStat("Downloads", "$totalSongs", Icons.Rounded.DownloadDone, HarmonixColors.Accent)
+                    AccountStat("Storage", formatBytes(totalBytes), Icons.Rounded.CloudDone, HarmonixColors.Cyan)
+                }
+            }
+            Spacer(Modifier.size(24.dp))
+        }
+
+        // Streaming & Audio Engine.
+        item { SectionHeader("Streaming & Audio Engine") }
+        item {
+            SettingsCard {
+                MenuRow(
+                    Icons.Rounded.GraphicEq, "Streaming Quality",
+                    "${settings.streamingQuality} kbps (${qualityLabel(settings.streamingQuality)})",
+                    options = QUALITY_OPTIONS, selected = settings.streamingQuality,
+                ) { settingsVm.setStreamingQuality(it) }
+                RowDivider()
+                NavRow(Icons.Rounded.Tune, "Studio Parametric Equalizer", "Multi-band frequency curves, bass boost & rotary dials", onClick = onOpenEqualizer)
+                RowDivider()
+                SwitchRow(Icons.Rounded.Sync, "Gapless Preloading", "Pre-buffers the next track for instantaneous transitions", settings.gaplessPlayback) { settingsVm.setGaplessPlayback(it) }
+                RowDivider()
+                SwitchRow(Icons.Rounded.AutoMode, "Smart Infinite Autoplay", "Auto-queues recommendations when your queue ends", player.isAutoplayEnabled) { playerVm.setAutoplayEnabled(it) }
+                RowDivider()
+                MenuRow(
+                    Icons.Rounded.CompareArrows, "Studio Crossfade",
+                    if (player.crossfadeSeconds == 0) "Off (Gapless)" else "${player.crossfadeSeconds} seconds transition",
+                    options = CROSSFADE_OPTIONS, selected = player.crossfadeSeconds,
+                ) { playerVm.setCrossfadeSeconds(it) }
+            }
+            Spacer(Modifier.size(20.dp))
+        }
+
+        // Downloads & Offline Storage.
+        item { SectionHeader("Downloads & Offline Storage") }
+        item {
+            SettingsCard {
+                MenuRow(
+                    Icons.Rounded.HighQuality, "Download Audio Quality",
+                    "${settings.downloadQuality} kbps (${qualityLabel(settings.downloadQuality)})",
+                    options = QUALITY_OPTIONS, selected = settings.downloadQuality,
+                ) { settingsVm.setDownloadQuality(it) }
+                RowDivider()
+                SwitchRow(Icons.Rounded.Wifi, "Auto-Download Liked Songs on Wi-Fi", "Automatically saves your liked songs for offline listening", settings.autoDownloadLikedOnWifi) { settingsVm.setAutoDownloadLikedOnWifi(it) }
+                RowDivider()
+                ActionRow(
+                    Icons.Rounded.Storage, "Offline Storage Used",
+                    "$totalSongs songs (${formatBytes(totalBytes)})",
+                    actionLabel = if (totalSongs > 0) "Clear" else null,
+                    actionColor = HarmonixColors.AccentBright,
+                ) {
+                    downloadVm.clearAll()
+                    snackbar("All downloads cleared")
+                }
+                RowDivider()
+                ActionRow(
+                    Icons.Rounded.PhonelinkRing, "Device Music Scanner",
+                    "${localTracks.size} local device songs discovered",
+                    actionLabel = if (localScanning) null else "Rescan",
+                    actionColor = HarmonixColors.Accent,
+                    trailingBusy = localScanning,
+                ) {
+                    localVm.scan()
+                    snackbar("Scanning device for music…")
+                }
+            }
+            Spacer(Modifier.size(20.dp))
+        }
+
+        // Universal Importer & Backup.
+        item { SectionHeader("Universal Importer & Backup") }
+        item {
+            SettingsCard {
+                NavRow(Icons.Rounded.SwapHoriz, "Universal Playlist Importer", "Auto-detects Spotify & YouTube Music playlist links") { showImport = true }
+                RowDivider()
+                NavRow(Icons.Rounded.Backup, "Backup & Restore Library", "Export/Import playlists, history & favorites to JSON or M3U") { showBackup = true }
+            }
+            Spacer(Modifier.size(20.dp))
+        }
+
+        // About.
+        item { SectionHeader("About & Community") }
+        item {
+            SettingsCard {
+                NavRow(
+                    if (checkingUpdate) null else Icons.Rounded.SystemUpdateAlt,
+                    "Check for Updates",
+                    "Check GitHub releases for the latest app features & fixes",
+                    trailingBusy = checkingUpdate,
+                ) {
+                    updateVm.check(manual = true) { info ->
+                        when {
+                            info == null -> snackbar("Unable to check for updates. Check your connection.")
+                            !info.hasUpdate -> snackbar("Harmonix v${info.currentVersion} is up to date!")
+                            else -> {} // dialog shown via pendingUpdate
+                        }
+                    }
+                }
+                RowDivider()
+                ActionRow(Icons.Rounded.Info, "Harmonix Music", "320kbps HD Audio & Real-Time Synced Lyrics Engine", actionLabel = "v1.0.0", actionColor = HarmonixColors.Faint) {}
+                RowDivider()
+                SwitchRow(Icons.Rounded.MovieFilter, "Canvas Video Covers", "Play looping video artwork on the Now Playing screen", settings.canvasOn) { settingsVm.setCanvas(it) }
+                RowDivider()
+                NavRow(Icons.Rounded.Shield, "Privacy Policy & Transparency", "Zero telemetry, local storage only, open-source terms") {
+                    snackbar("Zero telemetry • 100% local storage • Direct API streaming • GPLv3 open source")
+                }
+            }
+            Spacer(Modifier.size(100.dp))
+        }
+    }
+
+    if (showImport) UnifiedImportSheet(onDismiss = { showImport = false })
+    if (showBackup) BackupSheet(onDismiss = { showBackup = false }, liked = liked, backupVm = backupVm, snackbar = snackbar)
+    pendingUpdate?.let { UpdateDialog(info = it, vm = updateVm) }
+}
+
+/* ── Backup & Restore sheet ─────────────────────────────────────────── */
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BackupSheet(onDismiss: () -> Unit, liked: List<Track>, backupVm: BackupViewModel, snackbar: (String) -> Unit) {
+    val restorePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) { backupVm.restoreJson(uri) { snackbar(it) }; onDismiss() }
+    }
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = HarmonixColors.SurfaceAlt,
+    ) {
+        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(HarmonixColors.Cyan.copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Rounded.Backup, null, tint = HarmonixColors.Cyan, modifier = Modifier.size(20.dp)) }
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text("Data Freedom & Portability", color = HarmonixColors.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Zero walled gardens • Your library is 100% yours", color = HarmonixColors.Cyan, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Spacer(Modifier.size(16.dp))
+            NavRow(Icons.Rounded.FileUpload, "Export JSON Library Backup", "Complete backup of all playlists & preferences") {
+                backupVm.exportJson { snackbar(it) }; onDismiss()
+            }
+            RowDivider()
+            NavRow(Icons.AutoMirrored.Rounded.QueueMusic, "Export Liked Songs to M3U8", "Standard playlist compatible with VLC & media players") {
+                backupVm.exportLikedM3u(liked) { snackbar(it) }; onDismiss()
+            }
+            RowDivider()
+            NavRow(Icons.Rounded.FileDownload, "Restore Library from JSON Backup", "Restore all playlists, history, and favorites from a file") {
+                restorePicker.launch("*/*")
+            }
+        }
+    }
+}
+
+/* ── Reusable rows ──────────────────────────────────────────────────── */
+
+@Composable
+private fun SettingsCard(content: @Composable () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(HarmonixColors.Surface)
+            .border(1.dp, HarmonixColors.White40.copy(alpha = 0.08f), RoundedCornerShape(20.dp)),
+    ) { content() }
+}
+
+@Composable
+private fun SectionHeader(title: String) {
+    Text(
+        title.uppercase(),
+        color = HarmonixColors.Subtle,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.sp,
+        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+    )
+}
+
+@Composable
+private fun RowDivider() = HorizontalDivider(color = HarmonixColors.White40.copy(alpha = 0.08f))
+
+@Composable
+private fun RowScaffold(
+    icon: ImageVector?,
+    title: String,
+    subtitle: String,
+    trailing: @Composable (() -> Unit)? = null,
+    onClick: (() -> Unit)? = null,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+            if (icon != null) Icon(icon, null, tint = HarmonixColors.Accent, modifier = Modifier.size(22.dp))
+            else CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = HarmonixColors.Accent)
+        }
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = HarmonixColors.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text(subtitle, color = HarmonixColors.Subtle, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        trailing?.let { Spacer(Modifier.width(8.dp)); it() }
+    }
+}
+
+@Composable
+private fun NavRow(icon: ImageVector?, title: String, subtitle: String, trailingBusy: Boolean = false, onClick: () -> Unit) {
+    RowScaffold(icon, title, subtitle, trailing = {
+        if (trailingBusy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = HarmonixColors.Accent)
+        else Icon(Icons.Rounded.ChevronRight, null, tint = HarmonixColors.Subtle, modifier = Modifier.size(22.dp))
+    }, onClick = onClick)
+}
+
+@Composable
+private fun SwitchRow(icon: ImageVector, title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    RowScaffold(icon, title, subtitle, trailing = {
+        Switch(
+            checked = checked, onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = HarmonixColors.White,
+                checkedTrackColor = HarmonixColors.Accent,
+                uncheckedThumbColor = HarmonixColors.Subtle,
+                uncheckedTrackColor = HarmonixColors.SurfaceHi,
+                uncheckedBorderColor = HarmonixColors.White40.copy(alpha = 0.2f),
+            ),
+        )
+    })
+}
+
+@Composable
+private fun ActionRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    actionLabel: String?,
+    actionColor: Color,
+    trailingBusy: Boolean = false,
+    onAction: () -> Unit,
+) {
+    RowScaffold(icon, title, subtitle, trailing = {
+        when {
+            trailingBusy -> CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = HarmonixColors.Accent)
+            actionLabel != null -> Text(
+                actionLabel, color = actionColor, fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onAction).padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+        }
+    })
+}
+
+@Composable
+private fun MenuRow(icon: ImageVector, title: String, subtitle: String, options: List<Pair<Int, String>>, selected: Int, onSelect: (Int) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        RowScaffold(icon, title, subtitle, trailing = {
+            Icon(Icons.Rounded.ArrowDropDown, null, tint = HarmonixColors.Subtle, modifier = Modifier.size(24.dp))
+        }, onClick = { expanded = true })
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { (value, label) ->
+                DropdownMenuItem(
+                    text = { Text(label, color = if (value == selected) HarmonixColors.Accent else HarmonixColors.White) },
+                    onClick = { onSelect(value); expanded = false },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccountStat(label: String, value: String, icon: ImageVector, color: Color) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = color, modifier = Modifier.size(14.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(value, color = color, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+        }
+        Spacer(Modifier.size(2.dp))
+        Text(label, color = HarmonixColors.Subtle, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+/* ── Helpers ────────────────────────────────────────────────────────── */
+
+private val QUALITY_OPTIONS = listOf(320 to "320 kbps (Lossless Studio HD)", 160 to "160 kbps (Standard)", 96 to "96 kbps (Data Saver)")
+private val CROSSFADE_OPTIONS = listOf(0 to "Off (0s)", 2 to "2 seconds", 3 to "3 seconds", 5 to "5 seconds (Smooth)")
+
+private fun qualityLabel(kbps: Int): String = when (kbps) {
+    320 -> "Lossless Studio HD"
+    160 -> "Standard"
+    else -> "Data Saver"
+}
+
+private fun formatBytes(bytes: Long): String = when {
+    bytes < 1024 -> "$bytes B"
+    bytes < 1024 * 1024 -> "%.1f KB".format(bytes / 1024.0)
+    bytes < 1024L * 1024 * 1024 -> "%.1f MB".format(bytes / (1024.0 * 1024))
+    else -> "%.1f GB".format(bytes / (1024.0 * 1024 * 1024))
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Harmonix</string>
+    <string name="notification_channel_playback">Harmonix Music Playback</string>
+    <string name="notification_channel_playback_desc">Harmonix audio playback and lock screen controls</string>
+</resources>

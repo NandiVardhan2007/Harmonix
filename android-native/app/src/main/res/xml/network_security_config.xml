@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!--
+      Cleartext is permitted app-wide to match the Flutter app's usesCleartextTraffic=true.
+      A few lyric providers (KuGou: mobilecdn/krcs/lyrics.kugou.com) are HTTP-only.
+    -->
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system"/>
+        </trust-anchors>
+    </base-config>
+</network-security-config>

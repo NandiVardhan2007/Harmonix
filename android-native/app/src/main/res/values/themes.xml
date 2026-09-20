@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Launch/base theme handed off to Compose. Pure-black canvas (YouTube Music look). -->
+    <style name="Theme.Harmonix" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <!--
+      Cold-start splash (androidx core-splashscreen). Pure-black canvas with the
+      Harmonix mark centred, handed off to Theme.Harmonix once Compose is ready.
+      On Android 12+ the platform draws this natively; the library back-ports it
+      to older APIs.
+    -->
+    <style name="Theme.Harmonix.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@android:color/black</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.Harmonix</item>
+    </style>
+</resources>

@@ -1,0 +1,225 @@
+package com.nandu.harmonix.ui
+
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.nandu.harmonix.ui.album.AlbumScreen
+import com.nandu.harmonix.ui.album.encodeAlbumArg
+import com.nandu.harmonix.ui.collection.CollectionScreen
+import com.nandu.harmonix.ui.equalizer.EqualizerScreen
+import com.nandu.harmonix.ui.components.LocalSnackbar
+import com.nandu.harmonix.ui.components.LocalTrackSheets
+import com.nandu.harmonix.ui.components.TrackSheets
+import com.nandu.harmonix.ui.components.rememberTrackSheetController
+import com.nandu.harmonix.ui.home.HomeScreen
+import com.nandu.harmonix.ui.library.LibraryScreen
+import com.nandu.harmonix.ui.library.PlaylistScreen
+import com.nandu.harmonix.ui.lyrics.LyricsScreen
+import com.nandu.harmonix.ui.navigation.HarmonixNavBar
+import com.nandu.harmonix.ui.navigation.TopLevelDestination
+import com.nandu.harmonix.ui.player.MiniPlayer
+import com.nandu.harmonix.ui.player.NowPlayingScreen
+import com.nandu.harmonix.ui.settings.SettingsScreen
+import com.nandu.harmonix.ui.sleep.SleepTimerCompletionDialog
+import com.nandu.harmonix.ui.search.SearchScreen
+import com.nandu.harmonix.ui.theme.AppMotion
+import com.nandu.harmonix.ui.theme.HarmonixColors
+import com.nandu.harmonix.ui.update.UpdateDialog
+import com.nandu.harmonix.ui.update.UpdateViewModel
+import kotlinx.coroutines.launch
+
+/** Detail (non-tab) routes layered over the four top-level tabs. */
+private object Routes {
+    const val NOW_PLAYING = "nowplaying"
+    const val LYRICS = "lyrics"
+    const val EQUALIZER = "equalizer"
+    const val COLLECTION = "collection/{collectionId}"
+    const val ALBUM = "album/{albumJson}"
+    const val PLAYLIST = "playlist/{playlistId}"
+    fun collection(id: String) = "collection/$id"
+    fun album(albumJson: String) = "album/$albumJson"
+    fun playlist(id: String) = "playlist/$id"
+}
+
+/**
+ * Root shell. The four tabs (Home/Search/Library/Settings) sit under a flat nav bar with
+ * the mini-player docked above it; detail screens (Now Playing, Collection, Album) push
+ * on top. Now Playing is full-bleed (no chrome, slides up from the bottom); Collection and
+ * Album keep the mini-player but drop the tab bar, matching the Flutter navigation.
+ *
+ * Provides the app-wide [LocalSnackbar] + [LocalTrackSheets] so any [TrackTile]/screen can
+ * raise the shared options/add-to-playlist sheets and SnackBars (ports what the Flutter
+ * app did via `ScaffoldMessenger` + `TrackTile.showTrackOptionsSheet`).
+ */
+@Composable
+fun HarmonixRoot() {
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route
+
+    val topLevel = backStackEntry?.destination?.hierarchy
+        ?.firstNotNullOfOrNull { dest ->
+            TopLevelDestination.entries.firstOrNull { it.route == dest.route }
+        }
+        ?: TopLevelDestination.Home
+
+    val isNowPlaying = currentRoute == Routes.NOW_PLAYING
+    val isDetail = currentRoute == Routes.COLLECTION || currentRoute == Routes.ALBUM ||
+        currentRoute == Routes.PLAYLIST
+    // Tab bar only on top-level tabs; mini-player everywhere except full-screen Now Playing.
+    val showNavBar = !isNowPlaying && !isDetail
+    val showMiniPlayer = !isNowPlaying
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val sheetController = rememberTrackSheetController()
+
+    val openNowPlaying: () -> Unit = {
+        navController.navigate(Routes.NOW_PLAYING) { launchSingleTop = true }
+    }
+
+    val showSnackbar: (String) -> Unit = { message ->
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
+    CompositionLocalProvider(
+        LocalSnackbar provides showSnackbar,
+        LocalTrackSheets provides sheetController,
+    ) {
+        Scaffold(
+            containerColor = HarmonixColors.Background,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            bottomBar = {
+                Column {
+                    if (showMiniPlayer) MiniPlayer(onExpand = openNowPlaying)
+                    if (showNavBar) {
+                        HarmonixNavBar(
+                            current = topLevel,
+                            onSelect = { dest ->
+                                navController.navigate(dest.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                        )
+                    }
+                }
+            },
+        ) { innerPadding ->
+            NavHost(
+                navController = navController,
+                startDestination = TopLevelDestination.Home.route,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            ) {
+                composable(TopLevelDestination.Home.route) {
+                    HomeScreen(
+                        onOpenCollection = { navController.navigate(Routes.collection(it)) },
+                        onOpenSettings = { navController.navigate(TopLevelDestination.Settings.route) },
+                    )
+                }
+                composable(TopLevelDestination.Search.route) {
+                    SearchScreen(
+                        onOpenCollection = { navController.navigate(Routes.collection(it)) },
+                        onOpenAlbum = { navController.navigate(Routes.album(encodeAlbumArg(it))) },
+                    )
+                }
+                composable(TopLevelDestination.Library.route) {
+                    LibraryScreen(
+                        onOpenPlaylist = { navController.navigate(Routes.playlist(it)) },
+                    )
+                }
+                composable(TopLevelDestination.Settings.route) {
+                    SettingsScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenEqualizer = { navController.navigate(Routes.EQUALIZER) { launchSingleTop = true } },
+                    )
+                }
+
+                composable(Routes.COLLECTION) {
+                    CollectionScreen(onBack = { navController.popBackStack() })
+                }
+                composable(Routes.ALBUM) {
+                    AlbumScreen(onBack = { navController.popBackStack() })
+                }
+                composable(Routes.PLAYLIST) { entry ->
+                    PlaylistScreen(
+                        playlistId = entry.arguments?.getString("playlistId").orEmpty(),
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+                composable(
+                    route = Routes.NOW_PLAYING,
+                    enterTransition = { slideInVertically(tween(AppMotion.page)) { it } },
+                    exitTransition = { fadeOut(tween(AppMotion.fast)) },
+                    popExitTransition = { slideOutVertically(tween(AppMotion.page)) { it } },
+                ) {
+                    NowPlayingScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenLyrics = { navController.navigate(Routes.LYRICS) { launchSingleTop = true } },
+                        onOpenEqualizer = { navController.navigate(Routes.EQUALIZER) { launchSingleTop = true } },
+                    )
+                }
+                composable(
+                    route = Routes.EQUALIZER,
+                    enterTransition = { slideInVertically(tween(AppMotion.page)) { it } },
+                    exitTransition = { fadeOut(tween(AppMotion.fast)) },
+                    popExitTransition = { slideOutVertically(tween(AppMotion.page)) { it } },
+                ) {
+                    EqualizerScreen(onBack = { navController.popBackStack() })
+                }
+                composable(
+                    route = Routes.LYRICS,
+                    enterTransition = { slideInVertically(tween(AppMotion.page)) { it } },
+                    exitTransition = { fadeOut(tween(AppMotion.fast)) },
+                    popExitTransition = { slideOutVertically(tween(AppMotion.page)) { it } },
+                ) {
+                    LyricsScreen(onBack = { navController.popBackStack() })
+                }
+            }
+        }
+    }
+
+    // Shared options / add-to-playlist sheets, driven by LocalTrackSheets.
+    TrackSheets(controller = sheetController)
+
+    // App-wide sleep-timer completion prompt (ports the global listener in main.dart).
+    SleepTimerCompletionDialog()
+
+    // Silent update check on launch; the dialog appears only when a newer release exists
+    // (ports the startup check in main.dart). Manual checks live in Settings.
+    val updateVm: UpdateViewModel = hiltViewModel()
+    val pendingUpdate by updateVm.available.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { updateVm.check(manual = false) }
+    pendingUpdate?.let { UpdateDialog(info = it, vm = updateVm) }
+}

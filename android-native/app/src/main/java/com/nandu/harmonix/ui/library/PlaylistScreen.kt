@@ -1,0 +1,231 @@
+package com.nandu.harmonix.ui.library
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBackIos
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nandu.harmonix.ui.components.CoverImage
+import com.nandu.harmonix.ui.components.LocalSnackbar
+import com.nandu.harmonix.ui.components.PressableScale
+import com.nandu.harmonix.ui.components.TrackTile
+import com.nandu.harmonix.ui.downloads.DownloadViewModel
+import com.nandu.harmonix.ui.player.PlayerViewModel
+import com.nandu.harmonix.ui.theme.AppSpacing
+import com.nandu.harmonix.ui.theme.HarmonixColors
+
+/**
+ * Custom / imported playlist detail. This is the screen that was missing — imports create
+ * a [com.nandu.harmonix.data.model.CustomPlaylist] via `createPlaylistWithTracks`, but there
+ * was no route to open one, so imported songs appeared nowhere. Reads the playlist
+ * reactively from [LibraryViewModel.playlists] by id (millis-string, URL-safe path arg).
+ *
+ * Uses the same art-forward, monochrome-chrome header as [com.nandu.harmonix.ui.collection.CollectionScreen]
+ * (first track's blurred artwork scrimmed to black), and the shared [TrackTile] with an
+ * `onRemove` that removes the track from *this* playlist. Play/Shuffle/Download-all +
+ * delete-playlist actions match the premium-app baseline.
+ */
+@Composable
+fun PlaylistScreen(
+    playlistId: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    library: LibraryViewModel = hiltViewModel(),
+    player: PlayerViewModel = hiltViewModel(),
+    downloadVm: DownloadViewModel = hiltViewModel(),
+) {
+    val playlists by library.playlists.collectAsStateWithLifecycle()
+    val playerState by player.state.collectAsStateWithLifecycle()
+    val snackbar = LocalSnackbar.current
+
+    val playlist = playlists.firstOrNull { it.id == playlistId }
+
+    // Playlist was deleted out from under us (e.g. delete then back-stack redraw) — bounce.
+    if (playlist == null) {
+        Box(modifier = modifier.fillMaxSize().background(HarmonixColors.Background)) {
+            IconButton(onClick = onBack, modifier = Modifier.padding(top = AppSpacing.xs, start = AppSpacing.xs)) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBackIos, "Back", tint = HarmonixColors.White, modifier = Modifier.size(20.dp))
+            }
+            Text(
+                "Playlist not found",
+                color = HarmonixColors.Faint,
+                modifier = Modifier.align(Alignment.Center),
+            )
+        }
+        return
+    }
+
+    val tracks = playlist.tracks
+    val headerArt = tracks.firstOrNull()?.imageUrl
+    val isCurrentQueue = tracks.isNotEmpty() &&
+        playerState.queue.firstOrNull()?.id == tracks.first().id
+
+    Box(modifier = modifier.fillMaxSize().background(HarmonixColors.Background)) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 100.dp),
+        ) {
+            item {
+                Box(modifier = Modifier.fillMaxWidth().height(280.dp)) {
+                    if (headerArt != null) {
+                        CoverImage(url = headerArt, modifier = Modifier.fillMaxSize().blur(40.dp), radius = 0.dp)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    0f to Color.Black.copy(alpha = 0.35f),
+                                    0.6f to HarmonixColors.Background.copy(alpha = 0.6f),
+                                    1f to HarmonixColors.Background,
+                                ),
+                            ),
+                    )
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+                    ) {
+                        Text(
+                            "PLAYLIST",
+                            color = HarmonixColors.Accent,
+                            fontWeight = FontWeight.Black,
+                            style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            playlist.name,
+                            color = HarmonixColors.White,
+                            fontWeight = FontWeight.Black,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            style = androidx.compose.material3.MaterialTheme.typography.headlineMedium,
+                        )
+                        Spacer(Modifier.height(AppSpacing.xs))
+                        Text(
+                            "${tracks.size} ${if (tracks.size == 1) "song" else "songs"}",
+                            color = HarmonixColors.Faint,
+                            fontWeight = FontWeight.SemiBold,
+                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            }
+
+            if (tracks.isNotEmpty()) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = AppSpacing.md, vertical = AppSpacing.xs),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = {
+                                player.playQueue(tracks, 0)
+                                player.toggleShuffle()
+                            }) {
+                                Icon(Icons.Rounded.Shuffle, "Shuffle Play", tint = HarmonixColors.Subtle, modifier = Modifier.size(26.dp))
+                            }
+                            IconButton(onClick = {
+                                downloadVm.downloadPlaylist(tracks)
+                                snackbar("Downloading ${tracks.size} songs from \"${playlist.name}\"")
+                            }) {
+                                Icon(Icons.Rounded.Download, "Download all", tint = HarmonixColors.Subtle, modifier = Modifier.size(26.dp))
+                            }
+                            IconButton(onClick = {
+                                library.deletePlaylist(playlist.id)
+                                snackbar("Deleted playlist \"${playlist.name}\"")
+                                onBack()
+                            }) {
+                                Icon(Icons.Rounded.DeleteOutline, "Delete playlist", tint = HarmonixColors.Subtle, modifier = Modifier.size(26.dp))
+                            }
+                        }
+                        PressableScale(
+                            onTap = {
+                                if (isCurrentQueue) player.togglePlay()
+                                else player.playQueue(tracks, 0)
+                            },
+                            pressedScale = 0.9f,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .clip(CircleShape)
+                                    .background(HarmonixColors.Accent),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = if (isCurrentQueue && playerState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                    contentDescription = if (isCurrentQueue && playerState.isPlaying) "Pause" else "Play",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(32.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                items(tracks.size, key = { "${tracks[it].source}:${tracks[it].id}:$it" }) { i ->
+                    val track = tracks[i]
+                    TrackTile(
+                        track = track,
+                        queue = tracks,
+                        index = i,
+                        showIndex = true,
+                        onRemove = {
+                            library.removeTrackFromPlaylist(playlist.id, track.id)
+                            snackbar("Removed \"${track.title}\"")
+                        },
+                    )
+                }
+            } else {
+                item {
+                    Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
+                        Text("This playlist is empty", color = HarmonixColors.Faint)
+                    }
+                }
+            }
+        }
+
+        IconButton(
+            onClick = onBack,
+            modifier = Modifier.padding(top = AppSpacing.xs, start = AppSpacing.xs),
+        ) {
+            Icon(Icons.AutoMirrored.Rounded.ArrowBackIos, "Back", tint = HarmonixColors.White, modifier = Modifier.size(20.dp))
+        }
+    }
+}

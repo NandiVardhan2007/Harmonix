@@ -1,0 +1,191 @@
+package com.nandu.harmonix.data.source
+
+import android.content.Context
+import com.nandu.harmonix.data.model.CustomPlaylist
+import com.nandu.harmonix.data.model.Track
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Liked songs + custom playlists, persisted locally. Singleton source of truth that
+ * outlives every ViewModel (mirrors the app-global Flutter `libraryProvider`).
+ *
+ * Direct port of `LibraryNotifier` in `lib/providers/library_provider.dart`:
+ * - Liked list is newest-first; toggleLike prepends.
+ * - isLiked / toggle match on **(id, source)** — NOT streamUrl (looser than Track.equals).
+ * - Playlist add-track dedups on **id only**; remove-track filters on id.
+ * - No rename, no per-playlist reorder (parity — those never existed).
+ *
+ * Storage: SharedPreferences, each collection a single JSON array string via
+ * kotlinx.serialization. Keys are kept identical to the Flutter app for readability.
+ * The like→auto-download-on-Wi-Fi side effect is deferred to Stage 7 (downloads).
+ */
+@Singleton
+class LibraryRepository @Inject constructor(
+    @ApplicationContext context: Context,
+) {
+    private val prefs = context.getSharedPreferences("harmonix_library", Context.MODE_PRIVATE)
+    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val json = Json { ignoreUnknownKeys = true }
+
+    private val _liked = MutableStateFlow<List<Track>>(emptyList())
+    val liked: StateFlow<List<Track>> = _liked.asStateFlow()
+
+    private val _playlists = MutableStateFlow<List<CustomPlaylist>>(emptyList())
+    val playlists: StateFlow<List<CustomPlaylist>> = _playlists.asStateFlow()
+
+    init {
+        scope.launch { load() }
+    }
+
+    private fun load() {
+        runCatching {
+            prefs.getString(KEY_LIKED, null)?.let { raw ->
+                _liked.value = json.decodeFromString(ListSerializer(Track.serializer()), raw)
+            }
+        }
+        runCatching {
+            prefs.getString(KEY_PLAYLISTS, null)?.let { raw ->
+                _playlists.value = json.decodeFromString(ListSerializer(CustomPlaylist.serializer()), raw)
+            }
+        }
+    }
+
+    private fun saveLiked() {
+        val snapshot = _liked.value
+        scope.launch {
+            runCatching {
+                prefs.edit()
+                    .putString(KEY_LIKED, json.encodeToString(ListSerializer(Track.serializer()), snapshot))
+                    .apply()
+            }
+        }
+    }
+
+    private fun savePlaylists() {
+        val snapshot = _playlists.value
+        scope.launch {
+            runCatching {
+                prefs.edit()
+                    .putString(KEY_PLAYLISTS, json.encodeToString(ListSerializer(CustomPlaylist.serializer()), snapshot))
+                    .apply()
+            }
+        }
+    }
+
+    // ---- Liked ---------------------------------------------------------------------
+
+    /** Match on (id, source) — the Flutter `isLiked` rule. */
+    fun isLiked(t: Track): Boolean = _liked.value.any { it.id == t.id && it.source == t.source }
+
+    /** Ports `toggleLike`: remove on (id, source) match, else prepend (newest-first). */
+    fun toggleLike(t: Track) {
+        val exists = isLiked(t)
+        _liked.value = if (exists) {
+            _liked.value.filterNot { it.id == t.id && it.source == t.source }
+        } else {
+            listOf(t) + _liked.value
+        }
+        saveLiked()
+        // TODO(Stage 7): if !exists && settings.autoDownloadLikedOnWifi → downloadTrack(t).
+    }
+
+    // ---- Playlists -----------------------------------------------------------------
+
+    /** Ports `createPlaylist`: trims, no-op on empty, appends an empty playlist. */
+    fun createPlaylist(name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        _playlists.value = _playlists.value + CustomPlaylist(
+            id = System.currentTimeMillis().toString(),
+            name = trimmed,
+            tracks = emptyList(),
+            createdAt = System.currentTimeMillis(),
+        )
+        savePlaylists()
+    }
+
+    /** Ports `createPlaylistWithTracks`. */
+    fun createPlaylistWithTracks(name: String, tracks: List<Track>) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        _playlists.value = _playlists.value + CustomPlaylist(
+            id = System.currentTimeMillis().toString(),
+            name = trimmed,
+            tracks = tracks,
+            createdAt = System.currentTimeMillis(),
+        )
+        savePlaylists()
+    }
+
+    fun deletePlaylist(playlistId: String) {
+        _playlists.value = _playlists.value.filterNot { it.id == playlistId }
+        savePlaylists()
+    }
+
+    /** Ports `addTrackToPlaylist`: dedup on **id only**, no-op if already present. */
+    fun addTrackToPlaylist(playlistId: String, track: Track) {
+        _playlists.value = _playlists.value.map { p ->
+            if (p.id == playlistId) {
+                if (p.tracks.any { it.id == track.id }) p
+                else p.copy(tracks = p.tracks + track)
+            } else {
+                p
+            }
+        }
+        savePlaylists()
+    }
+
+    fun removeTrackFromPlaylist(playlistId: String, trackId: String) {
+        _playlists.value = _playlists.value.map { p ->
+            if (p.id == playlistId) p.copy(tracks = p.tracks.filterNot { it.id == trackId })
+            else p
+        }
+        savePlaylists()
+    }
+
+    /**
+     * Replace liked + playlists wholesale from a restored backup and persist. Used by
+     * [BackupRepository.restoreFromJson]; either argument may be null to leave that
+     * collection untouched.
+     */
+    fun restoreCollections(liked: List<Track>?, playlists: List<CustomPlaylist>?) {
+        if (liked != null) {
+            _liked.value = liked
+            saveLiked()
+        }
+        if (playlists != null) {
+            _playlists.value = playlists
+            savePlaylists()
+        }
+    }
+
+    /** Serialized snapshots for backup export (single JSON array strings). */
+    fun likedJson(): String = json.encodeToString(ListSerializer(Track.serializer()), _liked.value)
+    fun playlistsJson(): String = json.encodeToString(ListSerializer(CustomPlaylist.serializer()), _playlists.value)
+
+    /** Smart Replace: rewrite every reference (liked + playlists) to [oldTrackId]. id-only. */
+    fun replaceTrack(oldTrackId: String, newTrack: Track) {
+        _liked.value = _liked.value.map { if (it.id == oldTrackId) newTrack else it }
+        _playlists.value = _playlists.value.map { p ->
+            p.copy(tracks = p.tracks.map { if (it.id == oldTrackId) newTrack else it })
+        }
+        saveLiked()
+        savePlaylists()
+    }
+
+    private companion object {
+        const val KEY_LIKED = "liked_tracks_v2"
+        const val KEY_PLAYLISTS = "custom_playlists_v2"
+    }
+}

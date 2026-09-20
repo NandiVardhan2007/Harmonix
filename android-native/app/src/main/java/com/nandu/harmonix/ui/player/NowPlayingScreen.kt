@@ -1,0 +1,389 @@
+package com.nandu.harmonix.ui.player
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nandu.harmonix.data.model.Track
+import com.nandu.harmonix.playback.RepeatMode
+import com.nandu.harmonix.ui.components.CoverImage
+import com.nandu.harmonix.ui.components.LocalSnackbar
+import com.nandu.harmonix.ui.components.LocalTrackSheets
+import com.nandu.harmonix.ui.components.PressableScale
+import com.nandu.harmonix.ui.library.LibraryViewModel
+import com.nandu.harmonix.ui.sleep.SleepTimerSheet
+import com.nandu.harmonix.ui.theme.AppMotion
+import com.nandu.harmonix.ui.theme.HarmonixColors
+
+/**
+ * Full-screen Now Playing. Direct port of `now_playing_screen.dart`.
+ *
+ * Ambient blurred-artwork backdrop + black gradient scrim; a grab-handle top bar
+ * (dismiss / "NOW PLAYING" / options); the signature artwork that shrinks to 0.82 when
+ * paused and springs back on resume; title/artist + like; a thin white progress slider
+ * with elapsed/-remaining; and the shuffle / prev / play-pause / next / repeat transport
+ * row, then the LYRICS glass pill.
+ *
+ * The Flutter screen tinted shadows/active controls with an extracted dominant colour;
+ * that Palette pass is deferred (Stage 5 uses the fixed accent). The LYRICS pill opens
+ * the lyrics sheet in Flutter — that sheet is Stage 6, so for now it surfaces a short note.
+ */
+@Composable
+fun NowPlayingScreen(
+    onBack: () -> Unit,
+    onOpenLyrics: () -> Unit,
+    onOpenEqualizer: () -> Unit,
+    modifier: Modifier = Modifier,
+    player: PlayerViewModel = hiltViewModel(),
+    library: LibraryViewModel = hiltViewModel(),
+) {
+    val state by player.state.collectAsStateWithLifecycle()
+    val positionMs by player.positionMs.collectAsStateWithLifecycle()
+    val durationMs by player.durationMs.collectAsStateWithLifecycle()
+    val liked by library.liked.collectAsStateWithLifecycle()
+    val sheets = LocalTrackSheets.current
+    var showSleepSheet by remember { mutableStateOf(false) }
+    var showDeviceSheet by remember { mutableStateOf(false) }
+
+    val track = state.current
+    if (track == null) {
+        Box(
+            modifier = modifier.fillMaxSize().background(Color.Black),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("Nothing playing right now", color = HarmonixColors.White)
+        }
+        return
+    }
+
+    val accent = HarmonixColors.Accent
+    val isLiked = liked.any { it.id == track.id }
+    val artScale by animateFloatAsState(
+        targetValue = if (state.isPlaying) 1f else 0.82f,
+        animationSpec = tween(AppMotion.slow),
+        label = "artScale",
+    )
+
+    Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
+        // Ambient blurred artwork.
+        CoverImage(
+            url = track.imageUrl,
+            modifier = Modifier.fillMaxSize().blur(60.dp),
+            radius = 0.dp,
+        )
+        // Gradient scrim.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.32f),
+                        0.5f to Color.Black.copy(alpha = 0.55f),
+                        1f to Color.Black.copy(alpha = 0.82f),
+                    ),
+                ),
+        )
+
+        Column(modifier = Modifier.fillMaxSize().padding(top = 24.dp, bottom = 28.dp)) {
+            // Top bar.
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 8.dp, bottom = 4.dp)
+                        .size(width = 38.dp, height = 5.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(Color.White.copy(alpha = 0.3f)),
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PressableScale(onTap = onBack, haptic = false) {
+                        Box(Modifier.padding(10.dp)) {
+                            Icon(Icons.Rounded.KeyboardArrowDown, "Close", tint = Color.White, modifier = Modifier.size(30.dp))
+                        }
+                    }
+                    Text(
+                        "NOW PLAYING",
+                        color = Color.White.copy(alpha = 0.7f),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp,
+                        letterSpacing = 2.sp,
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        PressableScale(onTap = { showDeviceSheet = true }, haptic = false) {
+                            Box(Modifier.padding(8.dp)) {
+                                Icon(Icons.Rounded.Cast, "Audio output & devices", tint = Color.White, modifier = Modifier.size(22.dp))
+                            }
+                        }
+                        PressableScale(onTap = onOpenEqualizer, haptic = false) {
+                            Box(Modifier.padding(8.dp)) {
+                                Icon(Icons.Rounded.GraphicEq, "Equalizer", tint = Color.White, modifier = Modifier.size(22.dp))
+                            }
+                        }
+                        PressableScale(onTap = { showSleepSheet = true }, haptic = false) {
+                            Box(Modifier.padding(8.dp)) {
+                                Icon(Icons.Rounded.Bedtime, "Sleep timer", tint = Color.White, modifier = Modifier.size(22.dp))
+                            }
+                        }
+                        PressableScale(onTap = { sheets.showOptions(track) }, haptic = false) {
+                            Box(Modifier.padding(8.dp)) {
+                                Icon(Icons.Rounded.MoreHoriz, "Options", tint = Color.White)
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            // Artwork.
+            Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp)) {
+                PressableScale(
+                    onTap = { player.togglePlay() },
+                    haptic = false,
+                    pressedScale = 0.97f,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1f)
+                            .graphicsLayer {
+                                scaleX = artScale
+                                scaleY = artScale
+                            },
+                    ) {
+                        CoverImage(
+                            url = track.imageUrl,
+                            modifier = Modifier.fillMaxSize(),
+                            radius = 24.dp,
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            // Title + artist + like.
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        track.title,
+                        color = Color.White,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 26.sp,
+                        letterSpacing = (-0.6).sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        track.artist,
+                        color = Color.White.copy(alpha = 0.72f),
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 17.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                PressableScale(onTap = { library.toggleLike(track) }, pressedScale = 0.8f) {
+                    Box(Modifier.padding(8.dp)) {
+                        Icon(
+                            imageVector = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                            contentDescription = if (isLiked) "Unlike" else "Like",
+                            tint = if (isLiked) accent else Color.White.copy(alpha = 0.85f),
+                            modifier = Modifier.size(28.dp),
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
+
+            // Progress.
+            ProgressBar(
+                positionMs = positionMs,
+                durationMs = durationMs,
+                onSeek = { player.seekTo(it) },
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            // Transport.
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CircleControl(Icons.Rounded.Shuffle, active = state.shuffle, accent = accent, size = 24.dp) { player.toggleShuffle() }
+                CircleControl(Icons.Rounded.SkipPrevious, accent = accent, size = 38.dp) { player.previous() }
+                // Play/pause disc.
+                PressableScale(onTap = { player.togglePlay() }, pressedScale = 0.9f) {
+                    Box(
+                        modifier = Modifier
+                            .size(78.dp)
+                            .clip(CircleShape)
+                            .background(Color.White),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = if (state.isPlaying) "Pause" else "Play",
+                            tint = Color.Black,
+                            modifier = Modifier.size(44.dp),
+                        )
+                    }
+                }
+                CircleControl(Icons.Rounded.SkipNext, accent = accent, size = 38.dp) { player.next() }
+                CircleControl(
+                    icon = if (state.repeat == RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                    active = state.repeat != RepeatMode.OFF,
+                    accent = accent,
+                    size = 24.dp,
+                ) { player.cycleRepeat() }
+            }
+
+            Spacer(Modifier.height(20.dp))
+
+            // Lyrics pill → full-screen live lyrics.
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                PressableScale(onTap = onOpenLyrics, haptic = false) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Color.White.copy(alpha = 0.14f))
+                            .padding(horizontal = 22.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.Lyrics, null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "LYRICS",
+                            color = Color.White.copy(alpha = 0.8f),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            letterSpacing = 2.sp,
+                        )
+                    }
+                }
+            }
+        }
+
+        if (showSleepSheet) {
+            SleepTimerSheet(onDismiss = { showSleepSheet = false })
+        }
+        if (showDeviceSheet) {
+            DevicePickerSheet(onDismiss = { showDeviceSheet = false })
+        }
+    }
+}
+
+@Composable
+private fun ProgressBar(positionMs: Long, durationMs: Long, onSeek: (Long) -> Unit) {
+    var dragValue by remember { mutableStateOf<Float?>(null) }
+    val max = durationMs.coerceAtLeast(0L).toFloat()
+    val current = (dragValue ?: positionMs.toFloat()).coerceIn(0f, if (max > 0f) max else 1f)
+
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp)) {
+        Slider(
+            value = current,
+            onValueChange = { dragValue = it },
+            onValueChangeFinished = {
+                dragValue?.let { onSeek(it.toLong()) }
+                dragValue = null
+            },
+            valueRange = 0f..(if (max > 0f) max else 1f),
+            colors = SliderDefaults.colors(
+                thumbColor = Color.White,
+                activeTrackColor = Color.White,
+                inactiveTrackColor = Color.White.copy(alpha = 0.24f),
+            ),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(formatMs(current.toLong()), color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+            Text("-${formatMs((max - current).toLong())}", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun CircleControl(icon: ImageVector, accent: Color, size: androidx.compose.ui.unit.Dp, active: Boolean = false, onTap: () -> Unit) {
+    PressableScale(onTap = onTap, pressedScale = 0.82f) {
+        Box(Modifier.padding(8.dp)) {
+            Icon(
+                icon,
+                null,
+                tint = if (active) accent else Color.White.copy(alpha = 0.85f),
+                modifier = Modifier.size(size),
+            )
+        }
+    }
+}
+
+private fun formatMs(ms: Long): String {
+    if (ms <= 0L) return "0:00"
+    val totalSec = ms / 1000
+    return "${totalSec / 60}:${(totalSec % 60).toString().padStart(2, '0')}"
+}

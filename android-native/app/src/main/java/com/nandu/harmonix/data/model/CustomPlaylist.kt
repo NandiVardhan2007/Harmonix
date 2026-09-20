@@ -1,0 +1,21 @@
+package com.nandu.harmonix.data.model
+
+import kotlinx.serialization.Serializable
+
+/**
+ * A user-created playlist. Ported from the `CustomPlaylist` class defined inside
+ * `lib/providers/library_provider.dart`.
+ *
+ * [id] is the creation timestamp in millis (as a string), matching the Flutter app
+ * (`'${DateTime.now().millisecondsSinceEpoch}'`). [createdAt] is stored as epoch
+ * millis rather than the Dart ISO-8601 string — the native store is independent, so
+ * there is no cross-app JSON to stay byte-compatible with; only the shape needs to
+ * round-trip within this app.
+ */
+@Serializable
+data class CustomPlaylist(
+    val id: String,
+    val name: String,
+    val tracks: List<Track> = emptyList(),
+    val createdAt: Long = 0L,
+)
