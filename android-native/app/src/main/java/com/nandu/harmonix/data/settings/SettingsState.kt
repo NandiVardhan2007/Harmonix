@@ -38,7 +38,8 @@ data class SettingsState(
     val hideVideoSongs: Boolean = false,
     val highRefreshRate: Boolean = true,
     val autoDownloadLikedOnWifi: Boolean = false,
-    // Cloud-sync backend origin, e.g. "https://harmonix-api.example.com". Empty =
-    // sync disabled (the app works fully offline; this is opt-in config, not a secret).
-    val syncBaseUrl: String = "",
+    // Cloud-sync backend origin. Defaults to the deployed Harmonix sync API on Render
+    // (a public endpoint, not a secret — the app only reaches it with a Firebase token).
+    // Empty would disable sync (app still works fully offline).
+    val syncBaseUrl: String = "https://harmonix-backend-uvh9.onrender.com",
 )
