@@ -1,8 +1,13 @@
 <!--
   Harmonix adaptive-icon foreground: two rounded "H" bars + a red play triangle.
-  Paths use the 100-unit brand grid (symbol centred at 50,50); the wrapping group
-  scales it 1.08x and shifts +4,+4 so it sits centred within the 108dp adaptive
-  canvas, comfortably inside the 66dp safe zone.
+  Paths use the 100-unit brand grid (symbol centred at 50,50). The wrapping group
+  scales 0.78x about that centre and shifts +4,+4 so the whole mark lands centred
+  on the 108dp canvas (54,54) with every corner inside the 66dp circular safe zone
+  (art's farthest corner sits ~31.5 units from centre < the 33-unit safe radius).
+  This is what lets the icon render intact under ANY launcher mask — circle
+  (Pixel/stock), squircle (Samsung), rounded-square (Xiaomi) — instead of having the
+  H bars clipped on circular-mask devices. Do not scale the art back up past ~0.82
+  or the corners re-enter the clip region on aggressive circular masks.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
@@ -12,8 +17,8 @@
     <group
         android:pivotX="50"
         android:pivotY="50"
-        android:scaleX="1.08"
-        android:scaleY="1.08"
+        android:scaleX="0.78"
+        android:scaleY="0.78"
         android:translateX="4"
         android:translateY="4">
         <!-- Left bar (pill) -->
@@ -24,9 +29,9 @@
         <path
             android:fillColor="#FFFFFF"
             android:pathData="M73,23 A7,7 0 0 1 80,30 V70 A7,7 0 0 1 73,77 A7,7 0 0 1 66,70 V30 A7,7 0 0 1 73,23 Z" />
-        <!-- Play triangle (brand red) -->
+        <!-- Play triangle (brand red #FF0033) -->
         <path
-            android:fillColor="#FF2D2D"
+            android:fillColor="#FF0033"
             android:pathData="M40,37 L40,63 L60,50 Z" />
     </group>
 </vector>

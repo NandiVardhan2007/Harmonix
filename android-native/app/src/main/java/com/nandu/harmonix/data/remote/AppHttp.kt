@@ -205,4 +205,58 @@ class AppHttp @Inject constructor() {
             json.parseToJsonElement(respBody).jsonObject
         }
     }
+
+    /**
+     * GET with a bearer token, parsed to a [JsonObject]. Uncached — the cloud-sync client
+     * must never serve a stale or other-user response from the in-memory cache.
+     */
+    suspend fun getJsonAuthed(
+        url: String,
+        bearer: String,
+        timeoutMs: Long = DEFAULT_TIMEOUT_MS,
+    ): JsonObject = withContext(Dispatchers.IO) {
+        val call = client.newBuilder()
+            .callTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+            .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+            .build()
+            .newCall(
+                Request.Builder().url(url)
+                    .header("User-Agent", UA)
+                    .header("Accept", "application/json")
+                    .header("Authorization", "Bearer $bearer")
+                    .get().build(),
+            )
+        call.execute().use { res ->
+            if (!res.isSuccessful) throw IllegalStateException("HTTP ${res.code} for $url")
+            val respBody = res.body?.string() ?: throw IllegalStateException("Empty body for $url")
+            json.parseToJsonElement(respBody).jsonObject
+        }
+    }
+
+    /**
+     * PUT a JSON body, parsed to a [JsonObject]. Uncached. Used by the cloud-sync client to
+     * upsert the whole-library document.
+     */
+    suspend fun putJson(
+        url: String,
+        body: String,
+        headers: Map<String, String> = emptyMap(),
+        timeoutMs: Long = DEFAULT_TIMEOUT_MS,
+    ): JsonObject = withContext(Dispatchers.IO) {
+        val builder = Request.Builder().url(url)
+            .header("User-Agent", UA)
+            .header("Content-Type", "application/json")
+        headers.forEach { (k, v) -> builder.header(k, v) }
+        val reqBody = body.toRequestBody("application/json".toMediaType())
+        val call = client.newBuilder()
+            .callTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+            .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+            .build()
+            .newCall(builder.put(reqBody).build())
+        call.execute().use { res ->
+            if (!res.isSuccessful) throw IllegalStateException("HTTP ${res.code} for $url")
+            val respBody = res.body?.string() ?: throw IllegalStateException("Empty body for $url")
+            json.parseToJsonElement(respBody).jsonObject
+        }
+    }
 }

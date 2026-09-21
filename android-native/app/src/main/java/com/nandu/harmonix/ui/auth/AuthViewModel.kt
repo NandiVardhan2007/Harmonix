@@ -1,0 +1,180 @@
+package com.nandu.harmonix.ui.auth
+
+import android.content.Context
+import android.util.Patterns
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.nandu.harmonix.data.auth.AuthRepository
+import com.nandu.harmonix.data.auth.AuthUser
+import com.nandu.harmonix.data.settings.SettingsRepository
+import com.nandu.harmonix.data.sync.SyncRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+/** Which form the auth screen is showing. */
+enum class AuthMode { SIGN_IN, SIGN_UP }
+
+/** Transient UI state for the auth screen (form-independent of the session state). */
+data class AuthUiState(
+    val mode: AuthMode = AuthMode.SIGN_IN,
+    val busy: Boolean = false,
+    val error: String? = null,
+    val info: String? = null,
+)
+
+/**
+ * Drives the auth screen and exposes the app-wide session state.
+ *
+ * [session] is the single source of truth for "is someone signed in" — the app root
+ * observes it to gate the tabbed shell behind [com.nandu.harmonix.ui.auth.AuthScreen].
+ * All Firebase work goes through [AuthRepository]; this class only validates input,
+ * flips busy/error state, and (on success) mirrors the display name into local settings
+ * so the existing Settings profile hero shows the real name with no other changes.
+ */
+@HiltViewModel
+class AuthViewModel @Inject constructor(
+    private val auth: AuthRepository,
+    private val settings: SettingsRepository,
+    private val sync: SyncRepository,
+) : ViewModel() {
+
+    /** null = signed out (show auth), non-null = signed in (show app). */
+    val session: StateFlow<AuthUser?> = auth.authState.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = auth.currentUser,
+    )
+
+    private val _ui = MutableStateFlow(AuthUiState())
+    val ui: StateFlow<AuthUiState> = _ui.asStateFlow()
+
+    fun switchMode(mode: AuthMode) {
+        _ui.value = _ui.value.copy(mode = mode, error = null, info = null)
+    }
+
+    fun clearMessages() {
+        _ui.value = _ui.value.copy(error = null, info = null)
+    }
+
+    fun signInWithEmail(email: String, password: String) {
+        val err = validate(email = email, password = password)
+        if (err != null) { _ui.value = _ui.value.copy(error = err); return }
+        launchBusy {
+            auth.signInWithEmail(email, password)
+                .onSuccess { syncName(it) }
+                .onFailure { fail(it) }
+        }
+    }
+
+    fun register(name: String, email: String, password: String, confirm: String) {
+        val err = validate(name = name, email = email, password = password, confirm = confirm)
+        if (err != null) { _ui.value = _ui.value.copy(error = err); return }
+        launchBusy {
+            auth.registerWithEmail(name, email, password)
+                .onSuccess { syncName(it) }
+                .onFailure { fail(it) }
+        }
+    }
+
+    fun signInWithGoogle(context: Context) {
+        launchBusy {
+            runCatching { GoogleSignInHelper.getIdToken(context) }
+                .onFailure {
+                    // A dismissed sheet is not an error — just stop the spinner quietly.
+                    if (it is GoogleSignInHelper.CancelledException) {
+                        _ui.value = _ui.value.copy(busy = false)
+                    } else {
+                        fail(it, "Google sign-in failed. Please try again.")
+                    }
+                }
+                .onSuccess { token ->
+                    auth.signInWithGoogle(token)
+                        .onSuccess { syncName(it) }
+                        .onFailure { fail(it) }
+                }
+        }
+    }
+
+    /** Sign out; [session] flips to null and the app root swaps back to [AuthScreen]. */
+    fun signOut() {
+        auth.signOut()
+    }
+
+    fun sendPasswordReset(email: String) {
+        if (!email.isValidEmail()) {
+            _ui.value = _ui.value.copy(error = "Enter your email above first, then tap reset.")
+            return
+        }
+        launchBusy {
+            auth.sendPasswordReset(email)
+                .onSuccess { _ui.value = _ui.value.copy(busy = false, info = "Password reset email sent to $email") }
+                .onFailure { fail(it) }
+        }
+    }
+
+    /**
+     * On a successful sign-in: mirror the display name into local settings for the profile
+     * hero, then kick off a background library sync. The sync is fire-and-forget — it never
+     * blocks the gate, and no-ops cleanly when no backend URL is configured (offline default).
+     */
+    private fun syncName(user: AuthUser) {
+        _ui.value = _ui.value.copy(busy = false, error = null)
+        val name = user.displayName?.takeIf { it.isNotBlank() }
+            ?: user.email?.substringBefore("@")
+        if (!name.isNullOrBlank()) {
+            viewModelScope.launch { settings.setUserName(name) }
+        }
+        viewModelScope.launch { runCatching { sync.sync() } }
+    }
+
+    private inline fun launchBusy(crossinline block: suspend () -> Unit) {
+        _ui.value = _ui.value.copy(busy = true, error = null, info = null)
+        viewModelScope.launch { block() }
+    }
+
+    private fun fail(t: Throwable, fallback: String = "Something went wrong. Please try again.") {
+        _ui.value = _ui.value.copy(busy = false, error = t.friendlyMessage(fallback))
+    }
+
+    /** Returns a user-facing error string, or null if the fields are valid. */
+    private fun validate(
+        name: String? = null,
+        email: String,
+        password: String,
+        confirm: String? = null,
+    ): String? = when {
+        name != null && name.isBlank() -> "Please enter your name."
+        email.isBlank() -> "Please enter your email."
+        !email.isValidEmail() -> "That email doesn't look right."
+        password.isBlank() -> "Please enter your password."
+        password.length < 6 -> "Password must be at least 6 characters."
+        confirm != null && password != confirm -> "Passwords don't match."
+        else -> null
+    }
+
+    private fun String.isValidEmail() =
+        isNotBlank() && Patterns.EMAIL_ADDRESS.matcher(trim()).matches()
+
+    private fun Throwable.friendlyMessage(fallback: String): String {
+        val m = message?.lowercase() ?: return fallback
+        return when {
+            "password is invalid" in m || "incorrect" in m || "malformed" in m || "invalid-credential" in m ->
+                "Incorrect email or password."
+            "no user record" in m || "user-not-found" in m ->
+                "No account found with that email."
+            "email address is already in use" in m || "already in use" in m ->
+                "An account with that email already exists. Try signing in."
+            "network" in m ->
+                "Network error. Check your connection and try again."
+            "blocked all requests" in m || "unusual activity" in m ->
+                "Too many attempts. Please wait a moment and try again."
+            else -> fallback
+        }
+    }
+}

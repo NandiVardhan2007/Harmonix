@@ -38,4 +38,7 @@ data class SettingsState(
     val hideVideoSongs: Boolean = false,
     val highRefreshRate: Boolean = true,
     val autoDownloadLikedOnWifi: Boolean = false,
+    // Cloud-sync backend origin, e.g. "https://harmonix-api.example.com". Empty =
+    // sync disabled (the app works fully offline; this is opt-in config, not a secret).
+    val syncBaseUrl: String = "",
 )

@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
+    alias(libs.plugins.google.services)
 }
 
 android {
@@ -54,7 +55,10 @@ android {
             }
         }
         debug {
-            applicationIdSuffix = ".debug"
+            // No applicationIdSuffix: debug and release share the package
+            // `com.nandu.harmonix` so the single google-services.json client
+            // matches both variants. (Re-add a `.debug` suffix only if you also
+            // register a second Android app for it in the Firebase console.)
             isMinifyEnabled = false
         }
     }
@@ -142,6 +146,14 @@ dependencies {
 
     // YouTube extraction
     implementation(libs.newpipeextractor)
+
+    // Firebase Auth (Google + email/password) + Credential Manager for Google Sign-In
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services)
+    implementation(libs.googleid)
+    implementation(libs.kotlinx.coroutines.play.services)
 
     // Java 8+ desugaring (for NewPipe on minSdk 24)
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.3")

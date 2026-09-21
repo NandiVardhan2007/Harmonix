@@ -6,6 +6,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
@@ -20,6 +25,8 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.nandu.harmonix.playback.PlaybackService
 import com.nandu.harmonix.ui.HarmonixRoot
+import com.nandu.harmonix.ui.auth.AuthScreen
+import com.nandu.harmonix.ui.auth.AuthViewModel
 import com.nandu.harmonix.ui.splash.AnimatedSplash
 import com.nandu.harmonix.ui.settings.SettingsViewModel
 import com.nandu.harmonix.ui.theme.HarmonixColors
@@ -28,8 +35,9 @@ import dagger.hilt.android.AndroidEntryPoint
 
 /**
  * Single-activity Compose host. Replaces the Flutter `MainActivity`
- * (which extended AudioServiceActivity). The onboarding first-run gate is
- * intentionally gone — launch goes straight to the tabbed shell.
+ * (which extended AudioServiceActivity). The old onboarding first-run gate is
+ * gone; instead a required sign-in gate (see [AuthViewModel.session]) shows
+ * [AuthScreen] until the user authenticates, then reveals the tabbed shell.
  *
  * Connects a [MediaController] to [PlaybackService] across the started lifecycle. The UI
  * drives playback through the injected PlaybackManager (via PlayerViewModel), but this
@@ -49,6 +57,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settingsVm: SettingsViewModel = hiltViewModel()
             val settings by settingsVm.state.collectAsStateWithLifecycle()
+            val authVm: AuthViewModel = hiltViewModel()
+            val session by authVm.session.collectAsStateWithLifecycle()
             var showIntro by rememberSaveable { mutableStateOf(true) }
             HarmonixTheme(
                 darkTheme = settings.isDarkMode,
@@ -58,8 +68,16 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = HarmonixColors.Background,
                 ) {
-                    HarmonixRoot()
-                    // Animated intro overlays the app on first launch, then reveals it.
+                    // Sign-in gate: no session → AuthScreen; signed in → the tabbed app.
+                    // Crossfaded so login/logout transitions don't snap.
+                    AnimatedContent(
+                        targetState = session != null,
+                        transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(200)) },
+                        label = "authGate",
+                    ) { signedIn ->
+                        if (signedIn) HarmonixRoot() else AuthScreen(vm = authVm)
+                    }
+                    // Animated intro overlays everything on first launch, then reveals it.
                     if (showIntro) {
                         AnimatedSplash(onFinished = { showIntro = false })
                     }

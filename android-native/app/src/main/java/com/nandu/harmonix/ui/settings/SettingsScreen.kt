@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.AutoMode
@@ -45,6 +46,7 @@ import androidx.compose.material.icons.rounded.SystemUpdateAlt
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -100,8 +102,10 @@ fun SettingsScreen(
     localVm: LocalMusicViewModel = hiltViewModel(),
     backupVm: BackupViewModel = hiltViewModel(),
     updateVm: UpdateViewModel = hiltViewModel(),
+    authVm: com.nandu.harmonix.ui.auth.AuthViewModel = hiltViewModel(),
 ) {
     val settings by settingsVm.state.collectAsStateWithLifecycle()
+    val session by authVm.session.collectAsStateWithLifecycle()
     val player by playerVm.state.collectAsStateWithLifecycle()
     val liked by libraryVm.liked.collectAsStateWithLifecycle()
     val downloads by downloadVm.downloads.collectAsStateWithLifecycle()
@@ -113,11 +117,13 @@ fun SettingsScreen(
 
     var showImport by remember { mutableStateOf(false) }
     var showBackup by remember { mutableStateOf(false) }
+    var showSignOut by remember { mutableStateOf(false) }
 
     val totalSongs = downloads.size
     val totalBytes = downloadVm.totalSizeBytes
     val displayName = settings.userName.ifEmpty { "Harmonix Listener" }
     val userInitial = displayName.firstOrNull()?.uppercaseChar()?.toString() ?: "H"
+    val userEmail = session?.email.orEmpty()
 
     LazyColumn(
         modifier = Modifier
@@ -175,6 +181,10 @@ fun SettingsScreen(
                                 .background(HarmonixColors.White40.copy(alpha = 0.06f))
                                 .padding(horizontal = 8.dp, vertical = 3.dp),
                         ) { Text(settings.userCountry.ifEmpty { "India 🇮🇳" }, color = HarmonixColors.Subtle, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp) }
+                        if (userEmail.isNotEmpty()) {
+                            Spacer(Modifier.size(5.dp))
+                            Text(userEmail, color = HarmonixColors.Faint, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
                 Spacer(Modifier.size(16.dp))
@@ -288,6 +298,20 @@ fun SettingsScreen(
                     snackbar("Zero telemetry • 100% local storage • Direct API streaming • GPLv3 open source")
                 }
             }
+            Spacer(Modifier.size(20.dp))
+        }
+
+        // Account.
+        item { SectionHeader("Account") }
+        item {
+            SettingsCard {
+                ActionRow(
+                    Icons.AutoMirrored.Rounded.Logout, "Sign Out",
+                    if (userEmail.isNotEmpty()) "Signed in as $userEmail" else "Sign out of your Harmonix account",
+                    actionLabel = "Sign Out",
+                    actionColor = HarmonixColors.AccentBright,
+                ) { showSignOut = true }
+            }
             Spacer(Modifier.size(100.dp))
         }
     }
@@ -295,6 +319,39 @@ fun SettingsScreen(
     if (showImport) UnifiedImportSheet(onDismiss = { showImport = false })
     if (showBackup) BackupSheet(onDismiss = { showBackup = false }, liked = liked, backupVm = backupVm, snackbar = snackbar)
     pendingUpdate?.let { UpdateDialog(info = it, vm = updateVm) }
+
+    if (showSignOut) {
+        AlertDialog(
+            onDismissRequest = { showSignOut = false },
+            containerColor = HarmonixColors.SurfaceAlt,
+            titleContentColor = HarmonixColors.White,
+            textContentColor = HarmonixColors.Subtle,
+            title = { Text("Sign out?", fontWeight = FontWeight.Bold) },
+            text = { Text("Your downloads, playlists, and liked songs stay on this device — nothing is deleted. You'll need to sign in again to keep using Harmonix.") },
+            confirmButton = {
+                Text(
+                    "Sign Out",
+                    color = HarmonixColors.AccentBright,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { showSignOut = false; authVm.signOut() }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+            },
+            dismissButton = {
+                Text(
+                    "Cancel",
+                    color = HarmonixColors.Subtle,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { showSignOut = false }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+            },
+        )
+    }
 }
 
 /* ── Backup & Restore sheet ─────────────────────────────────────────── */

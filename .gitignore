@@ -29,6 +29,7 @@ android-native/build/
 android-native/app/build/
 android-native/local.properties
 android-native/.cxx/
+android-native/.kotlin/
 
 # NEVER commit signing keys or their passwords. Keep these ignored.
 *.keystore

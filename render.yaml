@@ -1,0 +1,22 @@
+# Render Blueprint for the Harmonix sync backend.
+# Deploys the backend/ subdirectory of this repo as a Node web service.
+# Secret values (MONGODB_URI, Firebase service account) are marked sync:false so
+# Render prompts for them in the dashboard and they are NEVER committed here.
+services:
+  - type: web
+    name: harmonix-backend
+    runtime: node
+    rootDir: backend
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: MONGODB_DB
+        value: harmonix
+      - key: MONGODB_URI
+        sync: false
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON
+        sync: false
+      # CORS_ORIGINS left unset — the Android app is not browser-origin-bound.
