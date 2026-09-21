@@ -1,6 +1,7 @@
 package com.nandu.harmonix.ui
 
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -209,9 +210,10 @@ fun HarmonixRoot() {
                 }
                 composable(
                     route = Routes.NOW_PLAYING,
-                    enterTransition = { slideInVertically(tween(AppMotion.page)) { it } },
+                    // Expand: slide up while fading in for a richer sheet-open feel.
+                    enterTransition = { slideInVertically(tween(AppMotion.page)) { it } + fadeIn(tween(AppMotion.page)) },
                     exitTransition = { fadeOut(tween(AppMotion.fast)) },
-                    popExitTransition = { slideOutVertically(tween(AppMotion.page)) { it } },
+                    popExitTransition = { slideOutVertically(tween(AppMotion.page)) { it } + fadeOut(tween(AppMotion.page)) },
                 ) {
                     NowPlayingScreen(
                         onBack = { navController.popBackStack() },

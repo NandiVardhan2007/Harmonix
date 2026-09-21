@@ -21,7 +21,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBackIos
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -135,9 +134,7 @@ fun ArtistScreen(
             // Loading.
             if (loading && tracks.isEmpty()) {
                 item {
-                    Box(Modifier.fillMaxWidth().padding(AppSpacing.xxl), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = HarmonixColors.Accent)
-                    }
+                    com.nandu.harmonix.ui.components.TrackListSkeleton(count = 8)
                 }
             }
 
@@ -169,7 +166,7 @@ fun ArtistScreen(
             if (tracks.isNotEmpty()) {
                 item { SectionHeader("Popular") }
                 items(tracks.size, key = { "${tracks[it].source}:${tracks[it].id}:$it" }) { i ->
-                    TrackTile(track = tracks[i], queue = tracks, index = i, showIndex = true)
+                    TrackTile(track = tracks[i], queue = tracks, index = i, showIndex = true, modifier = Modifier.animateItem())
                 }
             }
 

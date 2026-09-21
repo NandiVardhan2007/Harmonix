@@ -21,7 +21,6 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -196,9 +195,7 @@ fun CollectionScreen(
             // Track list / states.
             when (val t = tracksAsync) {
                 is Async.Loading -> item {
-                    Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = HarmonixColors.Accent)
-                    }
+                    com.nandu.harmonix.ui.components.TrackListSkeleton(count = 8)
                 }
                 is Async.Error -> item {
                     Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
@@ -215,7 +212,7 @@ fun CollectionScreen(
                     } else {
                         val list = t.value
                         items(list.size, key = { "${list[it].source}:${list[it].id}:$it" }) { i ->
-                            TrackTile(track = list[i], queue = list, index = i, showIndex = true)
+                            TrackTile(track = list[i], queue = list, index = i, showIndex = true, modifier = Modifier.animateItem())
                         }
                     }
                 }

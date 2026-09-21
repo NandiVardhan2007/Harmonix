@@ -47,6 +47,7 @@ import com.nandu.harmonix.data.source.CollectionRepository
 import com.nandu.harmonix.ui.components.CoverImage
 import com.nandu.harmonix.ui.components.PressableScale
 import com.nandu.harmonix.ui.components.TrackTile
+import com.nandu.harmonix.ui.components.shimmer
 import com.nandu.harmonix.ui.player.PlayerViewModel
 import com.nandu.harmonix.ui.theme.AppRadius
 import com.nandu.harmonix.ui.theme.AppSpacing
@@ -399,9 +400,9 @@ private fun QuickPicksSkeleton() {
                 modifier = Modifier.padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(48.dp).clip(RoundedCornerShape(6.dp)).background(HarmonixColors.SurfaceHi.copy(alpha = 0.6f)))
+                Box(Modifier.size(48.dp).clip(RoundedCornerShape(6.dp)).shimmer())
                 Spacer(Modifier.width(AppSpacing.sm))
-                Box(Modifier.height(14.dp).weight(1f).clip(RoundedCornerShape(4.dp)).background(HarmonixColors.SurfaceHi.copy(alpha = 0.6f)))
+                Box(Modifier.height(14.dp).weight(1f).clip(RoundedCornerShape(4.dp)).shimmer())
             }
         }
     }
@@ -416,7 +417,7 @@ private fun ShelfSkeleton() {
         userScrollEnabled = false,
     ) {
         items(4) {
-            Box(Modifier.size(140.dp).clip(RoundedCornerShape(AppRadius.sm)).background(HarmonixColors.SurfaceHi.copy(alpha = 0.6f)))
+            Box(Modifier.size(140.dp).clip(RoundedCornerShape(AppRadius.sm)).shimmer())
         }
     }
 }

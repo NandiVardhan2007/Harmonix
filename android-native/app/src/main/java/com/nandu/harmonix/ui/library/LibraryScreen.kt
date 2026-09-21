@@ -1,5 +1,12 @@
 package com.nandu.harmonix.ui.library
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +43,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
@@ -166,11 +175,25 @@ fun LibraryScreen(
             }
         }
 
-        when (tab) {
-            LibraryTab.Playlists -> PlaylistsTab(playlists, sort, onOpenPlaylist)
-            LibraryTab.Songs -> SongsTab(liked, sort, player)
-            LibraryTab.Downloads -> DownloadsTab(downloads.values.map { it.track }, downloadVm)
-            LibraryTab.History -> HistoryTab(history, player) { library.clearHistory() }
+        // Tab content glides in the direction of travel as you switch tabs.
+        AnimatedContent(
+            targetState = tab,
+            transitionSpec = {
+                val dir = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                (slideInHorizontally(androidx.compose.animation.core.tween(260)) { w -> dir * w / 5 } +
+                    fadeIn(androidx.compose.animation.core.tween(220))) togetherWith
+                    fadeOut(androidx.compose.animation.core.tween(120))
+            },
+            label = "libraryTab",
+        ) { t ->
+            Box(Modifier.fillMaxSize()) {
+                when (t) {
+                    LibraryTab.Playlists -> PlaylistsTab(playlists, sort, onOpenPlaylist)
+                    LibraryTab.Songs -> SongsTab(liked, sort, player)
+                    LibraryTab.Downloads -> DownloadsTab(downloads.values.map { it.track }, downloadVm)
+                    LibraryTab.History -> HistoryTab(history, player) { library.clearHistory() }
+                }
+            }
         }
     }
 
@@ -198,7 +221,7 @@ private fun PlaylistsTab(playlists: List<CustomPlaylist>, sort: SortMode, onOpen
     }
     LazyColumn(contentPadding = PaddingValues(bottom = 120.dp)) {
         items(sorted.size, key = { "pl:${sorted[it].id}" }) { i ->
-            PlaylistRow(playlist = sorted[i], onOpen = { onOpen(sorted[i].id) })
+            PlaylistRow(playlist = sorted[i], onOpen = { onOpen(sorted[i].id) }, modifier = Modifier.animateItem())
         }
     }
 }
@@ -236,7 +259,7 @@ private fun SongsTab(liked: List<Track>, sort: SortMode, player: PlayerViewModel
             }
         }
         items(sorted.size, key = { "${sorted[it].source}:${sorted[it].id}" }) { i ->
-            TrackTile(track = sorted[i], queue = sorted, index = i)
+            TrackTile(track = sorted[i], queue = sorted, index = i, modifier = Modifier.animateItem())
         }
     }
 }
@@ -263,7 +286,7 @@ private fun DownloadsTab(downloaded: List<Track>, downloadVm: DownloadViewModel)
         if (downloaded.isNotEmpty()) {
             item { TabSectionLabel("Downloaded · ${downloaded.size}") }
             items(downloaded.size, key = { "${downloaded[it].source}:${downloaded[it].id}" }) { i ->
-                TrackTile(track = downloaded[i], queue = downloaded, index = i)
+                TrackTile(track = downloaded[i], queue = downloaded, index = i, modifier = Modifier.animateItem())
             }
         }
     }
@@ -296,23 +319,34 @@ private fun HistoryTab(history: List<Track>, player: PlayerViewModel, onClear: (
             }
         }
         items(history.size, key = { "h:${history[it].source}:${history[it].id}:$it" }) { i ->
-            TrackTile(track = history[i], queue = history, index = i)
+            TrackTile(track = history[i], queue = history, index = i, modifier = Modifier.animateItem())
         }
     }
 }
 
 @Composable
 private fun FilterChip(label: String, selected: Boolean, onTap: () -> Unit) {
+    // Fill + label crossfade instead of snapping; the active chip sits slightly larger.
+    val bg by animateColorAsState(
+        if (selected) HarmonixColors.White else HarmonixColors.SurfaceHi,
+        label = "chipBg",
+    )
+    val fg by animateColorAsState(
+        if (selected) Color.Black else HarmonixColors.White,
+        label = "chipFg",
+    )
+    val scale by animateFloatAsState(if (selected) 1.05f else 1f, label = "chipScale")
     PressableScale(onTap = onTap, pressedScale = 0.94f, haptic = false) {
         Box(
             modifier = Modifier
+                .graphicsLayer { scaleX = scale; scaleY = scale }
                 .clip(RoundedCornerShape(AppRadius.full))
-                .background(if (selected) HarmonixColors.White else HarmonixColors.SurfaceHi)
+                .background(bg)
                 .padding(horizontal = AppSpacing.md, vertical = 8.dp),
         ) {
             Text(
                 label,
-                color = if (selected) Color.Black else HarmonixColors.White,
+                color = fg,
                 fontWeight = FontWeight.SemiBold,
                 style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
             )
@@ -372,8 +406,23 @@ private fun DownloadingRow(progress: Float) {
 
 @Composable
 private fun EmptyTab(icon: ImageVector, title: String, subtitle: String) {
+    // Gentle spring entrance so the empty state eases in rather than snapping.
+    val reduced = com.nandu.harmonix.ui.components.LocalReducedMotion.current
+    val enter = remember { androidx.compose.animation.core.Animatable(if (reduced) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (!reduced) enter.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = androidx.compose.animation.core.Spring.StiffnessLow))
+    }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(AppSpacing.xl)) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .padding(AppSpacing.xl)
+                .graphicsLayer {
+                    alpha = enter.value
+                    val s = 0.85f + 0.15f * enter.value
+                    scaleX = s; scaleY = s
+                },
+        ) {
             Box(
                 modifier = Modifier
                     .size(96.dp)
@@ -392,8 +441,8 @@ private fun EmptyTab(icon: ImageVector, title: String, subtitle: String) {
 }
 
 @Composable
-private fun PlaylistRow(playlist: CustomPlaylist, onOpen: () -> Unit) {
-    PressableScale(onTap = onOpen, pressedScale = 0.98f) {
+private fun PlaylistRow(playlist: CustomPlaylist, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    PressableScale(onTap = onOpen, pressedScale = 0.98f, modifier = modifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

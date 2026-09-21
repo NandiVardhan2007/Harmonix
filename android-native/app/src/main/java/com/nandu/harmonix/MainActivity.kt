@@ -66,6 +66,10 @@ class MainActivity : ComponentActivity() {
                 darkTheme = settings.isDarkMode,
                 accentIndex = settings.appAccentIndex,
             ) {
+              androidx.compose.runtime.CompositionLocalProvider(
+                com.nandu.harmonix.ui.components.LocalReducedMotion provides
+                    com.nandu.harmonix.ui.components.rememberReducedMotion(),
+              ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = HarmonixColors.Background,
@@ -84,6 +88,7 @@ class MainActivity : ComponentActivity() {
                         AnimatedSplash(onFinished = { showIntro = false })
                     }
                 }
+              }
             }
         }
     }

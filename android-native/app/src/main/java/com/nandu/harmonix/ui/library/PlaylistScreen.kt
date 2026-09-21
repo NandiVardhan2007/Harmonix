@@ -206,6 +206,7 @@ fun PlaylistScreen(
                         queue = tracks,
                         index = i,
                         showIndex = true,
+                        modifier = Modifier.animateItem(),
                         onRemove = {
                             library.removeTrackFromPlaylist(playlist.id, track.id)
                             snackbar("Removed \"${track.title}\"")

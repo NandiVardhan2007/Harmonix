@@ -1,8 +1,17 @@
 package com.nandu.harmonix.ui.player
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -118,9 +127,12 @@ fun NowPlayingScreen(
 
     val accent = HarmonixColors.Accent
     val isLiked = liked.any { it.id == track.id }
+    val reducedMotion = com.nandu.harmonix.ui.components.LocalReducedMotion.current
+    // Artwork springs between full size (playing) and 0.82 (paused) with a soft bounce.
+    // Reduced motion holds it at full size (no pulse).
     val artScale by animateFloatAsState(
-        targetValue = if (state.isPlaying) 1f else 0.82f,
-        animationSpec = tween(AppMotion.slow),
+        targetValue = if (state.isPlaying || reducedMotion) 1f else 0.82f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessLow),
         label = "artScale",
     )
 
@@ -252,6 +264,8 @@ fun NowPlayingScreen(
                         letterSpacing = (-0.6).sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        // Long titles scroll gently instead of truncating (off under reduced motion).
+                        modifier = if (reducedMotion) Modifier else Modifier.basicMarquee(iterations = Int.MAX_VALUE),
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -314,12 +328,22 @@ fun NowPlayingScreen(
                             .background(Color.White),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            imageVector = if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = if (state.isPlaying) "Pause" else "Play",
-                            tint = Color.Black,
-                            modifier = Modifier.size(44.dp),
-                        )
+                        // Play↔pause morphs with a scale+fade instead of snapping.
+                        AnimatedContent(
+                            targetState = state.isPlaying,
+                            transitionSpec = {
+                                (scaleIn(spring(stiffness = Spring.StiffnessMedium)) + fadeIn()) togetherWith
+                                    (scaleOut(tween(120)) + fadeOut(tween(120)))
+                            },
+                            label = "playPause",
+                        ) { playing ->
+                            Icon(
+                                imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = if (playing) "Pause" else "Play",
+                                tint = Color.Black,
+                                modifier = Modifier.size(44.dp),
+                            )
+                        }
                     }
                 }
                 CircleControl(Icons.Rounded.SkipNext, accent = accent, size = 38.dp) { player.next() }
@@ -377,7 +401,14 @@ fun NowPlayingScreen(
 private fun ProgressBar(positionMs: Long, durationMs: Long, onSeek: (Long) -> Unit) {
     var dragValue by remember { mutableStateOf<Float?>(null) }
     val max = durationMs.coerceAtLeast(0L).toFloat()
-    val current = (dragValue ?: positionMs.toFloat()).coerceIn(0f, if (max > 0f) max else 1f)
+    // The position flow ticks ~2×/s; glide the thumb between ticks so it flows smoothly
+    // instead of stepping. While dragging we track the finger exactly (no smoothing).
+    val smoothed by animateFloatAsState(
+        targetValue = positionMs.toFloat().coerceIn(0f, if (max > 0f) max else 1f),
+        animationSpec = tween(durationMillis = 500, easing = androidx.compose.animation.core.LinearEasing),
+        label = "seekSmooth",
+    )
+    val current = (dragValue ?: smoothed).coerceIn(0f, if (max > 0f) max else 1f)
 
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp)) {
         Slider(

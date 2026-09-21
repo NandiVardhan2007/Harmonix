@@ -150,7 +150,7 @@ fun AlbumScreen(
                 }
             } else {
                 items(tracks.size, key = { "${tracks[it].source}:${tracks[it].id}:$it" }) { i ->
-                    TrackTile(track = tracks[i], queue = tracks, index = i, showIndex = true)
+                    TrackTile(track = tracks[i], queue = tracks, index = i, showIndex = true, modifier = Modifier.animateItem())
                 }
             }
         }

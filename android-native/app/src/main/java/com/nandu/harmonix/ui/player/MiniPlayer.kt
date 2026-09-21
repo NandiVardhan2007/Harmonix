@@ -1,6 +1,18 @@
 package com.nandu.harmonix.ui.player
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,11 +68,17 @@ fun MiniPlayer(
 
     val track = state.current ?: return
 
-    val progress = if (durationMs > 0) {
+    val rawProgress = if (durationMs > 0) {
         (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
     } else {
         0f
     }
+    // Glide the hairline between position ticks so it flows rather than stepping.
+    val progress by animateFloatAsState(
+        targetValue = rawProgress,
+        animationSpec = tween(durationMillis = 500, easing = LinearEasing),
+        label = "miniProgress",
+    )
 
     Column(
         modifier = modifier
@@ -112,7 +130,7 @@ fun MiniPlayer(
                     color = HarmonixColors.White,
                     style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
                 )
                 Text(
                     text = track.artist,
@@ -158,12 +176,22 @@ private fun PlayPauseButton(
                 strokeWidth = 2.dp,
             )
         } else {
-            Icon(
-                imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                contentDescription = if (isPlaying) "Pause" else "Play",
-                tint = HarmonixColors.White,
-                modifier = Modifier.size(30.dp),
-            )
+            // Play↔pause morphs with a scale+fade instead of snapping.
+            AnimatedContent(
+                targetState = isPlaying,
+                transitionSpec = {
+                    (scaleIn(spring(stiffness = Spring.StiffnessMedium)) + fadeIn()) togetherWith
+                        (scaleOut(tween(120)) + fadeOut(tween(120)))
+                },
+                label = "miniPlayPause",
+            ) { playing ->
+                Icon(
+                    imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    contentDescription = if (playing) "Pause" else "Play",
+                    tint = HarmonixColors.White,
+                    modifier = Modifier.size(30.dp),
+                )
+            }
         }
     }
 }

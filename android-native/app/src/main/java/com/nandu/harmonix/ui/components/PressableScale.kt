@@ -38,8 +38,10 @@ fun PressableScale(
     content: @Composable () -> Unit,
 ) {
     var pressed by remember { mutableStateOf(false) }
+    val reducedMotion = LocalReducedMotion.current
     val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled) pressedScale else 1f,
+        // Reduced motion: hold at full scale so there's no springy movement.
+        targetValue = if (pressed && enabled && !reducedMotion) pressedScale else 1f,
         // Physics spring: low damping gives a subtle bounce-back on release; medium-high
         // stiffness keeps press-down snappy so feedback still lands within ~100ms.
         animationSpec = spring(

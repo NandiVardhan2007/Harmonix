@@ -27,7 +27,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -123,10 +123,16 @@ private fun SearchFilterChips(selected: SearchFilter, onSelect: (SearchFilter) -
     ) {
         SearchFilter.entries.forEach { f ->
             val active = f == selected
+            val bg by androidx.compose.animation.animateColorAsState(
+                if (active) HarmonixColors.Accent else HarmonixColors.SurfaceHi,
+                label = "searchChipBg",
+            )
+            val scale by androidx.compose.animation.core.animateFloatAsState(if (active) 1.05f else 1f, label = "searchChipScale")
             Box(
                 modifier = Modifier
+                    .graphicsLayer { scaleX = scale; scaleY = scale }
                     .clip(RoundedCornerShape(AppRadius.full))
-                    .background(if (active) HarmonixColors.Accent else HarmonixColors.SurfaceHi)
+                    .background(bg)
                     .clickable { onSelect(f) }
                     .padding(horizontal = AppSpacing.md, vertical = 7.dp),
             ) {
@@ -375,9 +381,7 @@ private fun SearchResults(
         if (showSongs) {
             when (results) {
                 is Async.Loading -> item {
-                    Box(Modifier.fillMaxWidth().padding(AppSpacing.xxl), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = HarmonixColors.Accent)
-                    }
+                    com.nandu.harmonix.ui.components.TrackListSkeleton(count = 8)
                 }
                 is Async.Error -> item {
                     Box(Modifier.fillMaxWidth().padding(AppSpacing.xxl), contentAlignment = Alignment.Center) {
