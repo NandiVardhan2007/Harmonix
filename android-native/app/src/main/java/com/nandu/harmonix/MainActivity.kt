@@ -1,7 +1,9 @@
 package com.nandu.harmonix
 
 import android.content.ComponentName
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -90,6 +92,39 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
         controllerFuture = MediaController.Builder(this, token).buildAsync()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        requestHighestRefreshRate()
+    }
+
+    /**
+     * Opt the window into the display's highest-refresh-rate mode (90/120Hz where the
+     * panel supports it) so scrolling and animations run as smooth as the hardware allows.
+     * On API 30+ we set the preferred display mode to the one with the highest refresh
+     * rate at the current resolution; on older devices we fall back to the frame-rate hint.
+     * Harmless no-op on 60Hz-only panels.
+     */
+    private fun requestHighestRefreshRate() {
+        runCatching {
+            val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display else windowManager.defaultDisplay
+            val modes = display?.supportedModes ?: return
+            val current = display.mode ?: return
+            // Same physical resolution, highest refresh rate available.
+            val best = modes
+                .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+                .maxByOrNull { it.refreshRate } ?: return
+            if (best.refreshRate > current.refreshRate + 1f) {
+                window.attributes = window.attributes.apply {
+                    preferredDisplayModeId = best.modeId
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        preferredRefreshRate = best.refreshRate
+                    }
+                }
+                window.addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
+            }
+        }
     }
 
     override fun onStop() {

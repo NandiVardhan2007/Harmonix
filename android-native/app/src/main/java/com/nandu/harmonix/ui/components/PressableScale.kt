@@ -14,8 +14,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
-import com.nandu.harmonix.ui.theme.AppMotion
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 
 /**
  * Wraps [content] so it scales down while pressed and springs back on release, with an
@@ -23,9 +23,10 @@ import androidx.compose.animation.core.tween
  * tappable card/row/button in the app.
  *
  * [pressedScale] defaults to 0.96 (the Flutter default); callers pass tighter values
- * (0.9–0.82) for buttons. Press-down uses [AppMotion.press] (110ms); release eases back
- * over [AppMotion.standard]. Set [haptic] false to suppress the tap haptic (some callers
- * fire their own).
+ * (0.9–0.82) for buttons. Both press-down and release run on a physics [spring] so the
+ * element settles with a natural, lightly-overshooting bounce instead of a linear tween —
+ * the tactile feel premium apps use. Set [haptic] false to suppress the tap haptic (some
+ * callers fire their own).
  */
 @Composable
 fun PressableScale(
@@ -39,9 +40,11 @@ fun PressableScale(
     var pressed by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
         targetValue = if (pressed && enabled) pressedScale else 1f,
-        animationSpec = tween(
-            durationMillis = if (pressed) AppMotion.press else AppMotion.standard,
-            easing = AppMotion.curve,
+        // Physics spring: low damping gives a subtle bounce-back on release; medium-high
+        // stiffness keeps press-down snappy so feedback still lands within ~100ms.
+        animationSpec = spring(
+            dampingRatio = 0.55f,
+            stiffness = Spring.StiffnessMediumLow,
         ),
         label = "pressableScale",
     )

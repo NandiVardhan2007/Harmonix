@@ -102,6 +102,17 @@ class PlaybackManager @Inject constructor(
     /** True while an autoplay-radio continuation is being fetched (prevents duplicate fans-out). */
     private var radioFetchInFlight = false
 
+    /**
+     * The [resolveGeneration] whose media item is actually committed to the player and
+     * playing. Player events (error / STATE_ENDED) that arrive while a NEWER load is in
+     * flight belong to the outgoing track being torn down — comparing this against
+     * [resolveGeneration] lets the listener ignore those stale events instead of letting
+     * them drive navigation (the "tapped a new song → it skips through the whole queue"
+     * bug). Set the instant an item is committed in [playAtIndex] / the fallback swap.
+     */
+    @Volatile
+    private var playingGeneration = -1
+
     /** Defensive: stop looping if every track in an all-repeat queue is unplayable. */
     private var consecutiveFailures = 0
 
@@ -182,6 +193,9 @@ class PlaybackManager @Inject constructor(
         val shuffled = _state.value.shuffle
         val ordered = if (shuffled) buildShuffled(tracks, idx) else tracks
         val playIdx = if (shuffled) 0 else idx
+        // User-initiated play: clear any prior failed-skip run so a fresh tap always gets
+        // its full retry budget.
+        consecutiveFailures = 0
         _state.value = _state.value.copy(
             queue = ordered,
             originalQueue = tracks,
@@ -259,6 +273,7 @@ class PlaybackManager @Inject constructor(
     fun jumpToQueueIndex(index: Int) {
         val s = _state.value
         if (index !in s.queue.indices) return
+        consecutiveFailures = 0 // user-initiated: fresh retry budget.
         _state.value = s.copy(index = index)
         playAtIndex(index)
     }
@@ -464,6 +479,8 @@ class PlaybackManager @Inject constructor(
             player.setMediaItem(item)
             player.prepare()
             if (autoPlay) player.play()
+            // This item is now the committed one — its player events are live from here.
+            playingGeneration = gen
             _state.value = _state.value.copy(isLoading = false, errorMessage = null)
             preloadNext()
         }
@@ -519,14 +536,25 @@ class PlaybackManager @Inject constructor(
             isLoading = false,
             errorMessage = "Couldn't play \"${track.title}\"",
         )
-        val queueSize = s.queue.size
-        if (consecutiveFailures >= queueSize && queueSize > 0) {
-            // Every track failed — stop rather than loop forever.
+        if (shouldStopSkipping(s.queue.size)) {
+            // A run of tracks failed — stop rather than blast linearly through the queue.
             consecutiveFailures = 0
             player.pause()
+            _state.value = _state.value.copy(errorMessage = "Couldn't play the next tracks. Tap a song to try again.")
             return
         }
         if (s.index < s.queue.lastIndex || s.repeat == RepeatMode.ALL) next()
+    }
+
+    /**
+     * Bound the auto-skip cascade. When resolution/playback fails, we advance to the next
+     * track — but if several in a row fail we stop instead of walking the whole queue in
+     * milliseconds (the visible "skipped every song" symptom). Cap at [MAX_AUTO_SKIPS], or
+     * the queue length when it is shorter.
+     */
+    private fun shouldStopSkipping(queueSize: Int): Boolean {
+        if (queueSize <= 0) return true
+        return consecutiveFailures >= minOf(MAX_AUTO_SKIPS, queueSize)
     }
 
     /**
@@ -535,6 +563,10 @@ class PlaybackManager @Inject constructor(
      */
     private fun onPlaybackError() {
         val s = _state.value
+        // Stale-event guard: an error from the outgoing item while a newer load is in
+        // flight. The committed generation has moved on; ignore it so the tap-to-play of
+        // the new song is not aborted and the queue is not walked linearly.
+        if (resolveGeneration != playingGeneration) return
         // Ignore errors that arrive while a newly-tapped track is still resolving. The old
         // media item can throw as it is torn down, but `current` already points at the new
         // track — acting on that would skip the new song before it ever loads (and can
@@ -574,19 +606,23 @@ class PlaybackManager @Inject constructor(
         consecutiveFailures++
         val s = _state.value
         _state.value = s.copy(isLoading = false, errorMessage = "Couldn't play \"${track.title}\"")
-        val queueSize = s.queue.size
-        // Same defensive guard as onResolveFailed: never let a run of unplayable tracks
-        // skip linearly through the whole queue. Stop once we've failed queue-length times.
-        if (consecutiveFailures >= queueSize && queueSize > 0) {
+        // Same bounded guard as onResolveFailed: never let a run of unplayable tracks skip
+        // linearly through the whole queue.
+        if (shouldStopSkipping(s.queue.size)) {
             consecutiveFailures = 0
             player.pause()
+            _state.value = _state.value.copy(errorMessage = "Couldn't play the next tracks. Tap a song to try again.")
             return
         }
-        if (s.isAutoplayEnabled && (s.index < s.queue.lastIndex || s.repeat == RepeatMode.ALL)) next()
+        // Skip a failed track within the existing queue regardless of autoplay (autoplay
+        // only governs continuing PAST the end of the queue, handled in next()).
+        if (s.index < s.queue.lastIndex || s.repeat == RepeatMode.ALL) next()
     }
 
     /** Warm the next track's stream URL so playback is gapless-ish. Ports `_preloadNextTrack`. */
     private fun preloadNext() {
+        // Honour the "Gapless Preloading" setting — skip warming the next stream when off.
+        if (!settings.gaplessPlayback) return
         val s = _state.value
         val nextIndex = when {
             s.index < s.queue.lastIndex -> s.index + 1
@@ -603,6 +639,10 @@ class PlaybackManager @Inject constructor(
 
     /** repeat-one restarts; otherwise advance. Ports `_onComplete`. */
     private fun onTrackComplete() {
+        // Stale-event guard: a newer load has started (user tapped another song), so this
+        // STATE_ENDED belongs to the outgoing item being torn down. Acting on it would
+        // skip the incoming track — and cascade through the queue.
+        if (resolveGeneration != playingGeneration) return
         // A newly-tapped track is still resolving: the STATE_ENDED here belongs to the
         // outgoing item, not the incoming one. Advancing now would skip the new track.
         if (_state.value.isLoading) return
@@ -630,6 +670,11 @@ class PlaybackManager @Inject constructor(
     }
 
     // ---- Helpers --------------------------------------------------------------------
+
+    private companion object {
+        /** Max tracks to auto-skip in a row on failure before stopping (anti-cascade). */
+        const val MAX_AUTO_SKIPS = 3
+    }
 
     /** Put [keepFirstIndex] first, shuffle the rest. Used by shuffle-on and playQueue. */
     private fun buildShuffled(tracks: List<Track>, keepFirstIndex: Int): List<Track> {

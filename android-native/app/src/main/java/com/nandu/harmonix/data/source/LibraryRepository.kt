@@ -1,8 +1,12 @@
 package com.nandu.harmonix.data.source
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import com.nandu.harmonix.data.model.CustomPlaylist
 import com.nandu.harmonix.data.model.Track
+import com.nandu.harmonix.data.settings.SettingsRepository
+import com.nandu.harmonix.data.settings.SettingsState
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -14,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
+import javax.inject.Provider
 import javax.inject.Singleton
 
 /**
@@ -32,11 +37,21 @@ import javax.inject.Singleton
  */
 @Singleton
 class LibraryRepository @Inject constructor(
-    @ApplicationContext context: Context,
+    @ApplicationContext private val context: Context,
+    settingsRepository: SettingsRepository,
+    // Provider breaks any construction-order coupling with the download graph.
+    private val downloadsProvider: Provider<DownloadRepository>,
 ) {
     private val prefs = context.getSharedPreferences("harmonix_library", Context.MODE_PRIVATE)
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val json = Json { ignoreUnknownKeys = true }
+
+    @Volatile
+    private var settings: SettingsState = SettingsState()
+
+    init {
+        scope.launch { settingsRepository.settings.collect { settings = it } }
+    }
 
     private val _liked = MutableStateFlow<List<Track>>(emptyList())
     val liked: StateFlow<List<Track>> = _liked.asStateFlow()
@@ -97,7 +112,20 @@ class LibraryRepository @Inject constructor(
             listOf(t) + _liked.value
         }
         saveLiked()
-        // TODO(Stage 7): if !exists && settings.autoDownloadLikedOnWifi → downloadTrack(t).
+        // Auto-download a newly-liked song for offline listening when the user opted in
+        // and is on an unmetered (Wi-Fi) connection. downloadTrack is a no-op if the song
+        // is already saved or downloading.
+        if (!exists && settings.autoDownloadLikedOnWifi && isUnmetered()) {
+            runCatching { downloadsProvider.get().downloadTrack(t) }
+        }
+    }
+
+    /** True when the active network is usable and not metered (i.e. Wi-Fi / unmetered). */
+    private fun isUnmetered(): Boolean {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
     }
 
     // ---- Playlists -----------------------------------------------------------------

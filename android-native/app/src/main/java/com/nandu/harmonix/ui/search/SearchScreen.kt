@@ -403,7 +403,7 @@ private fun SearchResults(
                             )
                         }
                         items(tracks.size, key = { "${tracks[it].source}:${tracks[it].id}:$it" }) { i ->
-                            TrackTile(track = tracks[i], queue = tracks, index = i)
+                            TrackTile(track = tracks[i], queue = tracks, index = i, modifier = Modifier.animateItem())
                         }
                     }
                 }

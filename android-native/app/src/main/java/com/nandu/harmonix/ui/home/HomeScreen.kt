@@ -198,7 +198,7 @@ fun HomeScreen(
             is Async.Data -> {
                 val list = t.value
                 items(minOf(list.size, 20), key = { list[it].let { tr -> "${tr.source}:${tr.id}:$it" } }) { i ->
-                    TrackTile(track = list[i], queue = list, index = i, showIndex = true)
+                    TrackTile(track = list[i], queue = list, index = i, showIndex = true, modifier = Modifier.animateItem())
                 }
             }
         }

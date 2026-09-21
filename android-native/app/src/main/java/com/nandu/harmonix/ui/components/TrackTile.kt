@@ -4,10 +4,12 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -18,11 +20,23 @@ import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,10 +67,11 @@ import com.nandu.harmonix.ui.theme.HarmonixColors
  * - Current track gets an accent-tinted highlighted card (Flutter used the extracted
  *   dominant colour; Stage 5 uses the accent — real Palette extraction is a later pass).
  *
- * Deferred vs Flutter: the download-state prefix on the artist line (Stage 7) and the
- * swipe-to-"Play Next"/"Remove" Dismissible. Swipe is intentionally left out for now —
- * the same actions are all reachable from the options sheet — and will be added with a
- * SwipeToDismissBox pass once the core screens are verified.
+ * Gestures:
+ * - Swipe right (start→end) → **Play next** (insert after the current track). Row snaps back.
+ * - Swipe left (end→start) → **Remove** when [onRemove] is supplied (dismisses the row),
+ *   otherwise **Add to queue** (row snaps back).
+ * - Long-press / ⋮ → options sheet.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -85,9 +100,44 @@ fun TrackTile(
         "${totalSec / 60}:${(totalSec % 60).toString().padStart(2, '0')}"
     }.orEmpty()
 
+    val snackbar = LocalSnackbar.current
+    val dismissState = rememberSwipeToDismissBoxState(
+        confirmValueChange = { value ->
+            when (value) {
+                SwipeToDismissBoxValue.StartToEnd -> {
+                    // Swipe right → Play next. Snap back (return false).
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    player.playNext(track)
+                    snackbar("Playing next: ${track.title}")
+                    false
+                }
+                SwipeToDismissBoxValue.EndToStart -> {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    if (onRemove != null) {
+                        // Swipe left → Remove. Let the row dismiss; the list drops it.
+                        onRemove()
+                        true
+                    } else {
+                        // No remove handler → Add to queue. Snap back.
+                        player.addToQueue(track)
+                        snackbar("Added to queue")
+                        false
+                    }
+                }
+                SwipeToDismissBoxValue.Settled -> false
+            }
+        },
+    )
+
+    SwipeToDismissBox(
+        state = dismissState,
+        modifier = modifier,
+        backgroundContent = { SwipeBackground(dismissState.dismissDirection, canRemove = onRemove != null) },
+    ) {
     Row(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
+            .background(HarmonixColors.Background)
             .padding(horizontal = AppSpacing.md, vertical = 4.dp)
             .clip(RoundedCornerShape(AppRadius.md))
             .background(
@@ -161,6 +211,14 @@ fun TrackTile(
             )
         }
 
+        // Heart pops with a spring the moment a song is liked (no pop on unlike).
+        val likePop = remember { Animatable(1f) }
+        LaunchedEffect(isLiked) {
+            if (isLiked) {
+                likePop.snapTo(0.6f)
+                likePop.animateTo(1f, spring(dampingRatio = 0.38f, stiffness = Spring.StiffnessMedium))
+            }
+        }
         IconButton(onClick = {
             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             library.toggleLike(track)
@@ -169,6 +227,7 @@ fun TrackTile(
                 imageVector = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                 contentDescription = if (isLiked) "Unlike" else "Like",
                 tint = if (isLiked) HarmonixColors.Accent else HarmonixColors.Subtle,
+                modifier = Modifier.graphicsLayer { scaleX = likePop.value; scaleY = likePop.value },
             )
         }
 
@@ -176,4 +235,43 @@ fun TrackTile(
             Icon(Icons.Rounded.MoreVert, contentDescription = "More options", tint = HarmonixColors.Subtle)
         }
     }
+    }
 }
+
+/** Colored reveal shown behind a [TrackTile] as it is swiped. */
+@Composable
+private fun SwipeBackground(direction: SwipeToDismissBoxValue, canRemove: Boolean) {
+    val (color, icon, label, alignment) = when (direction) {
+        SwipeToDismissBoxValue.StartToEnd ->
+            SwipeReveal(HarmonixColors.Accent, Icons.AutoMirrored.Rounded.PlaylistPlay, "Play next", Alignment.CenterStart)
+        SwipeToDismissBoxValue.EndToStart ->
+            if (canRemove) SwipeReveal(HarmonixColors.Accent, Icons.Rounded.DeleteSweep, "Remove", Alignment.CenterEnd)
+            else SwipeReveal(HarmonixColors.SurfaceHi, Icons.Rounded.QueueMusic, "Add to queue", Alignment.CenterEnd)
+        SwipeToDismissBoxValue.Settled ->
+            SwipeReveal(HarmonixColors.Background, Icons.Rounded.QueueMusic, "", Alignment.CenterStart)
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = AppSpacing.md, vertical = 4.dp)
+            .clip(RoundedCornerShape(AppRadius.md))
+            .background(color.copy(alpha = 0.22f))
+            .padding(horizontal = AppSpacing.lg),
+        contentAlignment = alignment,
+    ) {
+        if (label.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(icon, null, tint = color, modifier = Modifier.size(20.dp))
+                Text(label, color = color, fontWeight = FontWeight.SemiBold, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
+/** Tuple for [SwipeBackground] reveal styling. */
+private data class SwipeReveal(
+    val color: androidx.compose.ui.graphics.Color,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val label: String,
+    val alignment: Alignment,
+)

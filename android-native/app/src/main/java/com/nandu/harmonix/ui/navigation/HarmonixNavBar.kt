@@ -13,14 +13,21 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -71,7 +78,19 @@ private fun NavBarTab(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val tint = if (selected) HarmonixColors.White else HarmonixColors.Faint
+    // Smooth grey↔white crossfade instead of an instant tint swap.
+    val tint by animateColorAsState(
+        targetValue = if (selected) HarmonixColors.White else HarmonixColors.Faint,
+        label = "navTint",
+    )
+    // Icon springs with a small pop the moment its tab becomes active.
+    val pop = remember { Animatable(1f) }
+    LaunchedEffect(selected) {
+        if (selected) {
+            pop.snapTo(0.82f)
+            pop.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessMedium))
+        }
+    }
     Column(
         modifier = Modifier
             .width(72.dp)
@@ -89,7 +108,9 @@ private fun NavBarTab(
             imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
             contentDescription = dest.label,
             tint = tint,
-            modifier = Modifier.size(24.dp),
+            modifier = Modifier
+                .size(24.dp)
+                .graphicsLayer { scaleX = pop.value; scaleY = pop.value },
         )
         Spacer(Modifier.height(4.dp))
         Text(
