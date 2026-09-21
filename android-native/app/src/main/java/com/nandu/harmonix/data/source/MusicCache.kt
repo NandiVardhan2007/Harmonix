@@ -75,4 +75,15 @@ class MusicCache @Inject constructor(
         val now = System.currentTimeMillis()
         memory.entries.removeAll { now >= it.value.expiry }
     }
+
+    /** Wipe all cached track lists (RAM + persisted). Used by Settings → Clear cache. */
+    @Synchronized
+    fun clearAll() {
+        memory.clear()
+        try {
+            val keys = prefs.all.keys.filter { it.startsWith(DISK_PREFIX) }
+            prefs.edit().apply { keys.forEach { remove(it) } }.apply()
+        } catch (_: Exception) {
+        }
+    }
 }

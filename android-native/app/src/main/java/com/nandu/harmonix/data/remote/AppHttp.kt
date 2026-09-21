@@ -234,6 +234,33 @@ class AppHttp @Inject constructor() {
     }
 
     /**
+     * DELETE with a bearer token, parsed to a [JsonObject]. Uncached. Used by delete-account
+     * to wipe the user's server-side documents + Firebase auth record via the backend.
+     */
+    suspend fun deleteJsonAuthed(
+        url: String,
+        bearer: String,
+        timeoutMs: Long = DEFAULT_TIMEOUT_MS,
+    ): JsonObject = withContext(Dispatchers.IO) {
+        val call = client.newBuilder()
+            .callTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+            .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+            .build()
+            .newCall(
+                Request.Builder().url(url)
+                    .header("User-Agent", UA)
+                    .header("Accept", "application/json")
+                    .header("Authorization", "Bearer $bearer")
+                    .delete().build(),
+            )
+        call.execute().use { res ->
+            if (!res.isSuccessful) throw IllegalStateException("HTTP ${res.code} for $url")
+            val respBody = res.body?.string() ?: throw IllegalStateException("Empty body for $url")
+            json.parseToJsonElement(respBody).jsonObject
+        }
+    }
+
+    /**
      * PUT a JSON body, parsed to a [JsonObject]. Uncached. Used by the cloud-sync client to
      * upsert the whole-library document.
      */

@@ -9,6 +9,7 @@ import com.nandu.harmonix.data.model.Track
 import com.nandu.harmonix.data.source.CollectionRepository
 import com.nandu.harmonix.data.source.MusicRepository
 import com.nandu.harmonix.data.source.SaavnSource
+import com.nandu.harmonix.data.source.SearchHistoryRepository
 import com.nandu.harmonix.ui.home.Async
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -26,6 +27,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
+/** Search result category filter shown as chips above the results. */
+enum class SearchFilter { ALL, SONGS, ALBUMS }
+
 /**
  * Search screen state. Ports `search_screen.dart` + `search_provider.dart`
  * (`queryProvider`, `searchProvider`, `albumSearchProvider`).
@@ -41,22 +45,50 @@ class SearchViewModel @Inject constructor(
     private val repository: MusicRepository,
     private val saavn: SaavnSource,
     val collectionRepository: CollectionRepository,
+    private val searchHistory: SearchHistoryRepository,
 ) : ViewModel() {
 
     /** Curated set for the pre-query browse grid. */
     val collections: List<Collection> = MusicCollections.all
 
+    /** Recent submitted queries (chips shown before typing). */
+    val recentSearches: StateFlow<List<String>> = searchHistory.recents
+
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
+
+    private val _filter = MutableStateFlow(SearchFilter.ALL)
+    val filter: StateFlow<SearchFilter> = _filter.asStateFlow()
+
+    fun setFilter(value: SearchFilter) { _filter.value = value }
 
     fun setQuery(value: String) {
         _query.value = value
     }
 
+    /** Persist a query to recents — call when the user commits (submits / taps a suggestion). */
+    fun commitSearch(value: String) {
+        val q = value.trim()
+        if (q.isEmpty()) return
+        _query.value = q
+        searchHistory.push(q)
+    }
+
+    fun removeRecent(query: String) = searchHistory.remove(query)
+    fun clearRecents() = searchHistory.clear()
+
     private val debouncedQuery = _query
         .map { it.trim() }
         .distinctUntilChanged()
         .debounce { if (it.isEmpty()) 0L else 220L }
+
+    /** Live query-completion suggestions from JioSaavn autocomplete (debounced, newest wins). */
+    val suggestions: StateFlow<List<String>> = debouncedQuery
+        .flatMapLatest { q ->
+            if (q.length < 2) flowOf(emptyList())
+            else flow { emit(runCatching { saavn.suggest(q) }.getOrDefault(emptyList())) }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Ranked, merged song results across all three sources (via [MusicRepository.search]). */
     val results: StateFlow<Async<List<Track>>> = debouncedQuery

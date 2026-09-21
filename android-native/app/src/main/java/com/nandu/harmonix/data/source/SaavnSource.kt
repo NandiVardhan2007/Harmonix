@@ -70,6 +70,42 @@ class SaavnSource @Inject constructor(
         }
     }
 
+    /**
+     * Query autocomplete suggestions (song + top-query titles) from JioSaavn's
+     * `autocomplete.get` endpoint — the same one [ArtworkEnricher] uses for art. Returns a
+     * short, de-duplicated list of suggestion strings for the search box; never throws
+     * (returns empty on any failure) since it's a non-critical enhancement.
+     */
+    suspend fun suggest(query: String, limit: Int = 8): List<String> {
+        val q = query.trim()
+        if (q.length < 2) return emptyList()
+        return try {
+            val url = "https://www.jiosaavn.com/api.php?__call=autocomplete.get&_format=json" +
+                "&_marker=0&cc=in&includeMetaTags=1&query=${enc(q)}"
+            val body = http.getText(
+                url,
+                timeoutMs = 4000,
+                headers = mapOf(
+                    "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
+                        "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+                ),
+            )
+            val decoded = http.json.parseToJsonElement(body)
+            val out = LinkedHashSet<String>()
+            // Songs, albums, and artists sections each carry a `data` array of {title}.
+            for (section in listOf("songs", "albums", "artists", "topquery")) {
+                for (item in decoded.obj(section)?.get("data").asArr()) {
+                    item.str("title")?.trim()?.takeIf { it.isNotEmpty() }?.let { out.add(it) }
+                    if (out.size >= limit) break
+                }
+                if (out.size >= limit) break
+            }
+            out.take(limit)
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
     override suspend fun trending(limit: Int, forceRefresh: Boolean): List<Track> {
         val cal = Calendar.getInstance()
         val hour = cal.get(Calendar.HOUR_OF_DAY)

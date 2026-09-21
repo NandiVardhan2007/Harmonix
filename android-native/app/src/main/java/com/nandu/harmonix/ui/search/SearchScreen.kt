@@ -1,6 +1,7 @@
 package com.nandu.harmonix.ui.search
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -66,6 +68,9 @@ fun SearchScreen(
     val query by viewModel.query.collectAsStateWithLifecycle()
     val results by viewModel.results.collectAsStateWithLifecycle()
     val albums by viewModel.albums.collectAsStateWithLifecycle()
+    val recents by viewModel.recentSearches.collectAsStateWithLifecycle()
+    val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
+    val filter by viewModel.filter.collectAsStateWithLifecycle()
 
     Column(
         modifier = modifier
@@ -76,22 +81,62 @@ fun SearchScreen(
             value = query,
             onValueChange = viewModel::setQuery,
             onClear = { viewModel.setQuery("") },
+            onSubmit = { viewModel.commitSearch(query) },
         )
 
-        if (query.trim().isEmpty()) {
-            BrowseGrid(
+        val q = query.trim()
+        when {
+            // Before typing: recent searches (if any) + browse grid.
+            q.isEmpty() -> BrowseGrid(
                 collections = viewModel.collections,
                 collectionRepository = viewModel.collectionRepository,
                 onOpenCollection = onOpenCollection,
+                recents = recents,
+                onRecentTap = { viewModel.commitSearch(it) },
+                onRecentRemove = { viewModel.removeRecent(it) },
+                onClearRecents = { viewModel.clearRecents() },
             )
-        } else {
-            SearchResults(
-                query = query.trim(),
-                results = results,
-                albums = albums,
-                onOpenAlbum = onOpenAlbum,
-            )
+            // Typing but suggestions available and no committed result yet: show suggestions.
+            else -> {
+                SearchFilterChips(selected = filter, onSelect = viewModel::setFilter)
+                SearchResults(
+                    query = q,
+                    results = results,
+                    albums = albums,
+                    filter = filter,
+                    suggestions = suggestions,
+                    onOpenAlbum = onOpenAlbum,
+                    onSuggestionTap = { viewModel.commitSearch(it) },
+                )
+            }
+        }
+    }
+}
 
+@Composable
+private fun SearchFilterChips(selected: SearchFilter, onSelect: (SearchFilter) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = AppSpacing.md, vertical = AppSpacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+    ) {
+        SearchFilter.entries.forEach { f ->
+            val active = f == selected
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(AppRadius.full))
+                    .background(if (active) HarmonixColors.Accent else HarmonixColors.SurfaceHi)
+                    .clickable { onSelect(f) }
+                    .padding(horizontal = AppSpacing.md, vertical = 7.dp),
+            ) {
+                Text(
+                    f.name.lowercase().replaceFirstChar { it.uppercase() },
+                    color = if (active) androidx.compose.ui.graphics.Color.White else HarmonixColors.White,
+                    fontWeight = FontWeight.SemiBold,
+                    style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                )
+            }
         }
     }
 }
@@ -101,6 +146,7 @@ private fun SearchField(
     value: String,
     onValueChange: (String) -> Unit,
     onClear: () -> Unit,
+    onSubmit: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -126,6 +172,10 @@ private fun SearchField(
                 onValueChange = onValueChange,
                 singleLine = true,
                 cursorBrush = SolidColor(HarmonixColors.Accent),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    imeAction = androidx.compose.ui.text.input.ImeAction.Search,
+                ),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onSubmit() }),
                 textStyle = androidx.compose.material3.MaterialTheme.typography.bodyLarge.copy(
                     color = HarmonixColors.White,
                 ),
@@ -140,11 +190,16 @@ private fun SearchField(
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun BrowseGrid(
     collections: List<Collection>,
     collectionRepository: CollectionRepository,
     onOpenCollection: (String) -> Unit,
+    recents: List<String>,
+    onRecentTap: (String) -> Unit,
+    onRecentRemove: (String) -> Unit,
+    onClearRecents: () -> Unit,
 ) {
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
@@ -152,6 +207,53 @@ private fun BrowseGrid(
         horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
         verticalArrangement = Arrangement.spacedBy(AppSpacing.md),
     ) {
+        // Recent searches (chips), only if any exist.
+        if (recents.isNotEmpty()) {
+            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(2) }) {
+                Column {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            "Recent searches",
+                            color = HarmonixColors.White,
+                            fontWeight = FontWeight.Bold,
+                            style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
+                        )
+                        PressableScale(onTap = onClearRecents, pressedScale = 0.9f, haptic = false) {
+                            Text("Clear", color = HarmonixColors.Subtle, fontWeight = FontWeight.SemiBold, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                    Spacer(Modifier.height(AppSpacing.xs))
+                    androidx.compose.foundation.layout.FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+                    ) {
+                        recents.forEach { r ->
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(AppRadius.full))
+                                    .background(HarmonixColors.SurfaceHi)
+                                    .clickable { onRecentTap(r) }
+                                    .padding(start = AppSpacing.sm, end = 6.dp, top = 7.dp, bottom = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(Icons.Rounded.History, null, tint = HarmonixColors.Subtle, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(r, color = HarmonixColors.White, maxLines = 1, overflow = TextOverflow.Ellipsis, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+                                Spacer(Modifier.width(4.dp))
+                                PressableScale(onTap = { onRecentRemove(r) }, pressedScale = 0.85f, haptic = false) {
+                                    Icon(Icons.Rounded.Close, "Remove", tint = HarmonixColors.Faint, modifier = Modifier.size(15.dp))
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(AppSpacing.sm))
+                }
+            }
+        }
         item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(2) }) {
             Text(
                 "Browse categories",
@@ -213,15 +315,40 @@ private fun SearchResults(
     query: String,
     results: Async<List<com.nandu.harmonix.data.model.Track>>,
     albums: Async<List<MovieAlbum>>,
+    filter: SearchFilter,
+    suggestions: List<String>,
     onOpenAlbum: (MovieAlbum) -> Unit,
+    onSuggestionTap: (String) -> Unit,
 ) {
+    val showAlbums = filter == SearchFilter.ALL || filter == SearchFilter.ALBUMS
+    val showSongs = filter == SearchFilter.ALL || filter == SearchFilter.SONGS
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 24.dp),
     ) {
-        // Albums shelf (only when present).
+        // Query-completion suggestions (only while results are still loading/typing).
+        val filteredSuggestions = suggestions.filterNot { it.equals(query, ignoreCase = true) }
+        if (filteredSuggestions.isNotEmpty() && results is Async.Loading) {
+            items(filteredSuggestions.size, key = { "sug:${filteredSuggestions[it]}" }) { i ->
+                val s = filteredSuggestions[i]
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onSuggestionTap(s) }
+                        .padding(horizontal = AppSpacing.md, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Rounded.Search, null, tint = HarmonixColors.Subtle, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(AppSpacing.sm))
+                    Text(s, color = HarmonixColors.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+
+        // Albums shelf (only when present + filter allows).
         val albumList = (albums as? Async.Data)?.value.orEmpty()
-        if (albumList.isNotEmpty()) {
+        if (showAlbums && albumList.isNotEmpty()) {
             item {
                 Text(
                     "Albums",
@@ -245,37 +372,39 @@ private fun SearchResults(
         }
 
         // Songs.
-        when (results) {
-            is Async.Loading -> item {
-                Box(Modifier.fillMaxWidth().padding(AppSpacing.xxl), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = HarmonixColors.Accent)
+        if (showSongs) {
+            when (results) {
+                is Async.Loading -> item {
+                    Box(Modifier.fillMaxWidth().padding(AppSpacing.xxl), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = HarmonixColors.Accent)
+                    }
                 }
-            }
-            is Async.Error -> item {
-                Box(Modifier.fillMaxWidth().padding(AppSpacing.xxl), contentAlignment = Alignment.Center) {
-                    Text("Error: ${results.message}", color = HarmonixColors.Subtle)
+                is Async.Error -> item {
+                    Box(Modifier.fillMaxWidth().padding(AppSpacing.xxl), contentAlignment = Alignment.Center) {
+                        Text("Error: ${results.message}", color = HarmonixColors.Subtle)
+                    }
                 }
-            }
-            is Async.Data -> {
-                val tracks = results.value
-                if (tracks.isEmpty()) {
-                    item {
-                        Box(Modifier.fillMaxWidth().padding(AppSpacing.xxl), contentAlignment = Alignment.Center) {
-                            Text("No songs found for \"$query\"", color = HarmonixColors.Subtle)
+                is Async.Data -> {
+                    val tracks = results.value
+                    if (tracks.isEmpty()) {
+                        item {
+                            Box(Modifier.fillMaxWidth().padding(AppSpacing.xxl), contentAlignment = Alignment.Center) {
+                                Text("No songs found for \"$query\"", color = HarmonixColors.Subtle)
+                            }
                         }
-                    }
-                } else {
-                    item {
-                        Text(
-                            "Songs",
-                            color = HarmonixColors.White,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = AppSpacing.md, vertical = AppSpacing.xs),
-                            style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
-                        )
-                    }
-                    items(tracks.size, key = { "${tracks[it].source}:${tracks[it].id}:$it" }) { i ->
-                        TrackTile(track = tracks[i], queue = tracks, index = i)
+                    } else {
+                        item {
+                            Text(
+                                "Songs",
+                                color = HarmonixColors.White,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = AppSpacing.md, vertical = AppSpacing.xs),
+                                style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
+                            )
+                        }
+                        items(tracks.size, key = { "${tracks[it].source}:${tracks[it].id}:$it" }) { i ->
+                            TrackTile(track = tracks[i], queue = tracks, index = i)
+                        }
                     }
                 }
             }

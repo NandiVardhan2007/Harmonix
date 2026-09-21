@@ -24,6 +24,9 @@ import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Downloading
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.QueuePlayNext
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,6 +58,7 @@ import com.nandu.harmonix.ui.player.PlayerViewModel
 import com.nandu.harmonix.ui.theme.AppRadius
 import com.nandu.harmonix.ui.theme.AppSpacing
 import com.nandu.harmonix.ui.theme.HarmonixColors
+import com.nandu.harmonix.util.Share
 
 /**
  * Shows a transient message. Provided at the app root over a shared SnackbarHost so the
@@ -75,6 +80,8 @@ class TrackSheetController {
     var optionsTarget by mutableStateOf<TrackSheetTarget?>(null)
         internal set
     var addToPlaylistTarget by mutableStateOf<Track?>(null)
+        internal set
+    var infoTarget by mutableStateOf<Track?>(null)
         internal set
 
     /** Open the options sheet for [track]; [onRemove] adds "Remove from this list". */
@@ -101,11 +108,13 @@ fun rememberTrackSheetController(): TrackSheetController = remember { TrackSheet
 @Composable
 fun TrackSheets(
     controller: TrackSheetController,
+    onGoToArtist: (String) -> Unit = {},
     library: LibraryViewModel = hiltViewModel(),
     player: PlayerViewModel = hiltViewModel(),
     downloadVm: DownloadViewModel = hiltViewModel(),
 ) {
     val snackbar = LocalSnackbar.current
+    val context = LocalContext.current
     val liked by library.liked.collectAsStateWithLifecycle()
     val playlists by library.playlists.collectAsStateWithLifecycle()
     val downloads by downloadVm.downloads.collectAsStateWithLifecycle()
@@ -210,6 +219,38 @@ fun TrackSheets(
                     }
                 }
 
+                if (track.artist.isNotBlank()) {
+                    SheetItem(
+                        icon = Icons.Rounded.Person,
+                        iconTint = HarmonixColors.White,
+                        title = "Go to Artist",
+                        subtitle = track.artist,
+                    ) {
+                        controller.optionsTarget = null
+                        onGoToArtist(track.artist)
+                    }
+                }
+
+                SheetItem(
+                    icon = Icons.Rounded.Share,
+                    iconTint = HarmonixColors.White,
+                    title = "Share",
+                    subtitle = "Send this song to friends",
+                ) {
+                    controller.optionsTarget = null
+                    Share.track(context, track)
+                }
+
+                SheetItem(
+                    icon = Icons.Outlined.Info,
+                    iconTint = HarmonixColors.White,
+                    title = "Song Info",
+                    subtitle = "Title, artist, album, duration & source",
+                ) {
+                    controller.optionsTarget = null
+                    controller.infoTarget = track
+                }
+
                 val onRemove = optionsTarget.onRemove
                 if (onRemove != null) {
                     SheetItem(
@@ -296,6 +337,64 @@ fun TrackSheets(
             }
         }
     }
+
+    val infoTarget = controller.infoTarget
+    if (infoTarget != null) {
+        val isDownloaded = downloads.containsKey(infoTarget.id)
+        ModalBottomSheet(
+            onDismissRequest = { controller.infoTarget = null },
+            sheetState = rememberModalBottomSheetState(),
+            containerColor = HarmonixColors.SurfaceAlt,
+        ) {
+            Column(Modifier.padding(horizontal = AppSpacing.lg, vertical = AppSpacing.xs).padding(bottom = AppSpacing.lg)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = AppSpacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CoverImage(url = infoTarget.imageUrl, modifier = Modifier.size(64.dp), radius = AppRadius.sm)
+                    Spacer(Modifier.width(AppSpacing.md))
+                    Column(Modifier.weight(1f)) {
+                        Text(infoTarget.title, color = HarmonixColors.White, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(infoTarget.artist, color = HarmonixColors.Subtle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                Spacer(Modifier.size(AppSpacing.sm))
+                InfoRow("Artist", infoTarget.artist)
+                infoTarget.album?.takeIf { it.isNotBlank() }?.let { InfoRow("Album", it) }
+                infoTarget.durationMs?.let { InfoRow("Duration", formatDuration(it)) }
+                infoTarget.year?.takeIf { it.isNotBlank() }?.let { InfoRow("Year", it) }
+                InfoRow("Source", sourceLabel(infoTarget.source))
+                InfoRow("Offline", if (isDownloaded) "Downloaded" else "Streaming")
+            }
+        }
+    }
+}
+
+@Composable
+private fun InfoRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Text(label, color = HarmonixColors.Faint, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(96.dp), style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+        Text(value, color = HarmonixColors.White, modifier = Modifier.weight(1f), style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+    }
+}
+
+private fun formatDuration(ms: Long): String {
+    if (ms <= 0L) return "—"
+    val totalSec = ms / 1000
+    val m = totalSec / 60
+    val s = (totalSec % 60).toString().padStart(2, '0')
+    return "$m:$s"
+}
+
+private fun sourceLabel(source: String): String = when (source.lowercase()) {
+    "saavn" -> "JioSaavn"
+    "youtube" -> "YouTube Music"
+    "audius" -> "Audius"
+    "local" -> "On this device"
+    else -> source.replaceFirstChar { it.uppercase() }
 }
 
 @Composable

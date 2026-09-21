@@ -1,14 +1,20 @@
 package com.nandu.harmonix.ui.settings
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import coil.imageLoader
 import com.nandu.harmonix.data.settings.SettingsRepository
 import com.nandu.harmonix.data.settings.SettingsState
+import com.nandu.harmonix.data.source.MusicCache
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
@@ -19,6 +25,8 @@ import javax.inject.Inject
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val repo: SettingsRepository,
+    private val musicCache: MusicCache,
+    @ApplicationContext private val context: Context,
 ) : ViewModel() {
 
     val state: StateFlow<SettingsState> = repo.settings.stateIn(
@@ -42,4 +50,37 @@ class SettingsViewModel @Inject constructor(
     fun setCustomDownloadPath(v: String) = viewModelScope.launch { repo.setCustomDownloadPath(v) }
     fun setAutoDownloadLikedOnWifi(v: Boolean) = viewModelScope.launch { repo.setAutoDownloadLikedOnWifi(v) }
     fun setCanvas(v: Boolean) = viewModelScope.launch { repo.setCanvas(v) }
+    fun setNimModel(v: String) = viewModelScope.launch { repo.setNimModel(v) }
+    fun setDynamicArtworkTheme(v: Boolean) = viewModelScope.launch { repo.setDynamicArtworkTheme(v) }
+    fun setProgressBarGlow(v: Boolean) = viewModelScope.launch { repo.setProgressBarGlow(v) }
+    fun setCrossfadeDuration(v: Int) = viewModelScope.launch { repo.setCrossfadeDuration(v) }
+    fun setLyricsAlignment(v: String) = viewModelScope.launch { repo.setLyricsAlignment(v) }
+    fun setLiquidGlass(v: Boolean) = viewModelScope.launch { repo.setLiquidGlass(v) }
+    fun setSkeuomorphic(v: Boolean) = viewModelScope.launch { repo.setSkeuomorphic(v) }
+    fun setUiDensity(v: Int) = viewModelScope.launch { repo.setUiDensity(v) }
+    fun setAlbumArtStyle(v: Int) = viewModelScope.launch { repo.setAlbumArtStyle(v) }
+    fun setPauseOnMute(v: Boolean) = viewModelScope.launch { repo.setPauseOnMute(v) }
+    fun setResumeOnBluetooth(v: Boolean) = viewModelScope.launch { repo.setResumeOnBluetooth(v) }
+    fun setHideVideoSongs(v: Boolean) = viewModelScope.launch { repo.setHideVideoSongs(v) }
+    fun setHighRefreshRate(v: Boolean) = viewModelScope.launch { repo.setHighRefreshRate(v) }
+    fun setSyncBaseUrl(v: String) = viewModelScope.launch { repo.setSyncBaseUrl(v) }
+
+    /**
+     * Clear the app's transient caches: the track-list cache ([MusicCache]) and Coil's
+     * image memory + disk cache. Downloaded songs and the user's library are NOT touched —
+     * this only frees space used by streamed artwork and cached search/browse results.
+     * [onDone] fires on the main thread once cleared.
+     */
+    @OptIn(coil.annotation.ExperimentalCoilApi::class)
+    fun clearCache(onDone: () -> Unit) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                runCatching { musicCache.clearAll() }
+                val loader = context.imageLoader
+                runCatching { loader.memoryCache?.clear() }
+                runCatching { loader.diskCache?.clear() }
+            }
+            onDone()
+        }
+    }
 }

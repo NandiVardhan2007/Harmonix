@@ -7,6 +7,9 @@ import androidx.lifecycle.viewModelScope
 import com.nandu.harmonix.data.auth.AuthRepository
 import com.nandu.harmonix.data.auth.AuthUser
 import com.nandu.harmonix.data.settings.SettingsRepository
+import com.nandu.harmonix.data.source.DownloadRepository
+import com.nandu.harmonix.data.source.HistoryRepository
+import com.nandu.harmonix.data.source.LibraryRepository
 import com.nandu.harmonix.data.sync.SyncRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,6 +45,9 @@ class AuthViewModel @Inject constructor(
     private val auth: AuthRepository,
     private val settings: SettingsRepository,
     private val sync: SyncRepository,
+    private val library: LibraryRepository,
+    private val history: HistoryRepository,
+    private val downloads: DownloadRepository,
 ) : ViewModel() {
 
     /** null = signed out (show auth), non-null = signed in (show app). */
@@ -104,6 +110,42 @@ class AuthViewModel @Inject constructor(
     /** Sign out; [session] flips to null and the app root swaps back to [AuthScreen]. */
     fun signOut() {
         auth.signOut()
+    }
+
+    /**
+     * Permanently delete the account: wipe server data (backend `DELETE /me`), delete the
+     * Firebase auth user, then clear all on-device library/history/downloads. On success the
+     * session flips to null and the app returns to the auth screen. If Firebase requires a
+     * recent login, [onResult] gets a message asking the user to sign in again and retry —
+     * nothing local is wiped in that case, so the account stays intact.
+     */
+    fun deleteAccount(onResult: (success: Boolean, message: String) -> Unit) {
+        launchBusy {
+            // 1. Best-effort server wipe (also deletes the Firebase user via Admin SDK).
+            runCatching { sync.deleteRemote() }
+            // 2. Delete the client-side Firebase auth record.
+            val result = auth.deleteAccount()
+            if (result.isFailure) {
+                val msg = result.exceptionOrNull()?.message?.lowercase().orEmpty()
+                val needsReauth = "recent" in msg || "requires-recent-login" in msg || "sensitive" in msg
+                _ui.value = _ui.value.copy(busy = false)
+                onResult(
+                    false,
+                    if (needsReauth) "For your security, please sign out, sign in again, then delete your account."
+                    else "Couldn't delete your account. Check your connection and try again.",
+                )
+                return@launchBusy
+            }
+            // 3. Wipe local data so nothing lingers on the device.
+            library.restoreCollections(emptyList(), emptyList())
+            history.clear()
+            runCatching { downloads.clearAllDownloads() }
+            runCatching { settings.setUserName("") }
+            // 4. Ensure the session ends (delete() already signs out, this is belt-and-braces).
+            auth.signOut()
+            _ui.value = _ui.value.copy(busy = false)
+            onResult(true, "Your account and data have been deleted.")
+        }
     }
 
     fun sendPasswordReset(email: String) {

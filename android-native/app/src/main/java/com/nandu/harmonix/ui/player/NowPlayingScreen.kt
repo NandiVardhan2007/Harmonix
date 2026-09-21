@@ -3,6 +3,7 @@ package com.nandu.harmonix.ui.player
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,8 +19,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -33,6 +37,7 @@ import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -85,6 +90,8 @@ fun NowPlayingScreen(
     onBack: () -> Unit,
     onOpenLyrics: () -> Unit,
     onOpenEqualizer: () -> Unit,
+    onOpenQueue: () -> Unit,
+    onOpenArtist: (String) -> Unit,
     modifier: Modifier = Modifier,
     player: PlayerViewModel = hiltViewModel(),
     library: LibraryViewModel = hiltViewModel(),
@@ -96,6 +103,7 @@ fun NowPlayingScreen(
     val sheets = LocalTrackSheets.current
     var showSleepSheet by remember { mutableStateOf(false) }
     var showDeviceSheet by remember { mutableStateOf(false) }
+    var showSpeedSheet by remember { mutableStateOf(false) }
 
     val track = state.current
     if (track == null) {
@@ -166,6 +174,11 @@ fun NowPlayingScreen(
                         letterSpacing = 2.sp,
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        PressableScale(onTap = onOpenQueue, haptic = false) {
+                            Box(Modifier.padding(8.dp)) {
+                                Icon(Icons.AutoMirrored.Rounded.QueueMusic, "Queue", tint = Color.White, modifier = Modifier.size(22.dp))
+                            }
+                        }
                         PressableScale(onTap = { showDeviceSheet = true }, haptic = false) {
                             Box(Modifier.padding(8.dp)) {
                                 Icon(Icons.Rounded.Cast, "Audio output & devices", tint = Color.White, modifier = Modifier.size(22.dp))
@@ -174,6 +187,11 @@ fun NowPlayingScreen(
                         PressableScale(onTap = onOpenEqualizer, haptic = false) {
                             Box(Modifier.padding(8.dp)) {
                                 Icon(Icons.Rounded.GraphicEq, "Equalizer", tint = Color.White, modifier = Modifier.size(22.dp))
+                            }
+                        }
+                        PressableScale(onTap = { showSpeedSheet = true }, haptic = false) {
+                            Box(Modifier.padding(8.dp)) {
+                                Icon(Icons.Rounded.Speed, "Playback speed", tint = if (state.speed != 1f) accent else Color.White, modifier = Modifier.size(22.dp))
                             }
                         }
                         PressableScale(onTap = { showSleepSheet = true }, haptic = false) {
@@ -243,7 +261,18 @@ fun NowPlayingScreen(
                         fontSize = 17.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clickable(enabled = track.artist.isNotBlank()) { onOpenArtist(track.artist) },
                     )
+                }
+                PressableScale(onTap = { sheets.addToPlaylistTarget = track }, pressedScale = 0.8f, haptic = false) {
+                    Box(Modifier.padding(8.dp)) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                            contentDescription = "Add to playlist",
+                            tint = Color.White.copy(alpha = 0.85f),
+                            modifier = Modifier.size(26.dp),
+                        )
+                    }
                 }
                 PressableScale(onTap = { library.toggleLike(track) }, pressedScale = 0.8f) {
                     Box(Modifier.padding(8.dp)) {
@@ -334,6 +363,13 @@ fun NowPlayingScreen(
         if (showDeviceSheet) {
             DevicePickerSheet(onDismiss = { showDeviceSheet = false })
         }
+        if (showSpeedSheet) {
+            PlaybackSpeedSheet(
+                current = state.speed,
+                onSelect = { player.setSpeed(it) },
+                onDismiss = { showSpeedSheet = false },
+            )
+        }
     }
 }
 
@@ -386,4 +422,45 @@ private fun formatMs(ms: Long): String {
     if (ms <= 0L) return "0:00"
     val totalSec = ms / 1000
     return "${totalSec / 60}:${(totalSec % 60).toString().padStart(2, '0')}"
+}
+
+/** Playback-speed picker. Presets match common music-player steps; drives [PlayerViewModel.setSpeed]. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun PlaybackSpeedSheet(current: Float, onSelect: (Float) -> Unit, onDismiss: () -> Unit) {
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(),
+        containerColor = HarmonixColors.SurfaceAlt,
+    ) {
+        Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp).fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Speed, null, tint = HarmonixColors.Accent, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(16.dp))
+                Text("Playback Speed", color = HarmonixColors.White, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+            }
+            Spacer(Modifier.height(16.dp))
+            listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f).forEach { s ->
+                val selected = kotlin.math.abs(s - current) < 0.01f
+                PressableScale(onTap = { onSelect(s); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            if (s == 1.0f) "Normal (1.0×)" else "${s}×",
+                            color = if (selected) HarmonixColors.Accent else HarmonixColors.White,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            fontSize = 16.sp,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (selected) {
+                            Icon(Icons.Rounded.Check, null, tint = HarmonixColors.Accent, modifier = Modifier.size(20.dp))
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
 }

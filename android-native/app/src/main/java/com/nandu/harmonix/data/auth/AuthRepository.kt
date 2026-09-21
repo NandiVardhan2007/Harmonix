@@ -76,6 +76,27 @@ class AuthRepository @Inject constructor(
     fun signOut() = auth.signOut()
 
     /**
+     * Permanently delete the current Firebase auth user. Call the backend `DELETE /me` first
+     * (server data + Firebase user via Admin SDK); this then removes the client-side auth
+     * record so the local session ends. If the backend already deleted the user, `delete()`
+     * fails with user-not-found — treated as success.
+     *
+     * Firebase requires a recent sign-in for account deletion; if the credential is stale it
+     * throws [com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException], surfaced as
+     * a distinct [Result] failure so the UI can ask the user to sign in again.
+     */
+    suspend fun deleteAccount(): Result<Unit> = runCatching {
+        val user = auth.currentUser ?: return@runCatching
+        try {
+            user.delete().await()
+        } catch (e: Exception) {
+            val msg = e.message?.lowercase().orEmpty()
+            if ("user-not-found" in msg || "no user record" in msg) return@runCatching
+            throw e
+        }
+    }
+
+    /**
      * The current user's Firebase ID token (a short-lived JWT), or null if signed out.
      * Sent as `Authorization: Bearer <token>` to the sync backend, which verifies it with
      * the Firebase Admin SDK. Firebase refreshes/caches the token; `forceRefresh` is only

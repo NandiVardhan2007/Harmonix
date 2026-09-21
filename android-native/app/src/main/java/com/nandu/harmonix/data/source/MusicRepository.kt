@@ -47,15 +47,49 @@ class MusicRepository @Inject constructor(
         }
     }
 
-    suspend fun trending(): List<Track> {
+    suspend fun trending(forceRefresh: Boolean = false): List<Track> {
         val results = coroutineScope {
-            sources.map { s -> async { runCatching { s.trending() }.getOrDefault(emptyList()) } }
+            sources.map { s -> async { runCatching { s.trending(forceRefresh = forceRefresh) }.getOrDefault(emptyList()) } }
                 .map { it.await() }
         }
         val merged = rankAndMerge(results.flatten(), "")
         if (merged.isNotEmpty()) return merged
         return runCatching { saavn.search("top hits telugu tamil global") }.getOrDefault(emptyList())
     }
+
+    /**
+     * Build a "radio" continuation for [seed] — the tracks to append when the queue runs
+     * dry and autoplay is on. Best-effort aggregation over existing sources (there is no
+     * real recommendations API):
+     *   1. YouTube's own related/up-next items for the seed (real autoplay data).
+     *   2. Songs by the same artist ([search] on artist name).
+     * Deduped by cleaned song key, with everything in [exclude] filtered out (the seed
+     * and anything already queued). Returns up to [limit] tracks; may be empty.
+     */
+    suspend fun station(seed: Track, exclude: Set<String> = emptySet(), limit: Int = 20): List<Track> {
+        val (related, byArtist) = coroutineScope {
+            val r = async { runCatching { youtube.relatedTo(seed, 15) }.getOrDefault(emptyList()) }
+            val a = async {
+                val artist = seed.artist.trim()
+                if (artist.isEmpty()) emptyList()
+                else runCatching { search(artist) }.getOrDefault(emptyList())
+            }
+            r.await() to a.await()
+        }
+        val seen = HashSet<String>()
+        val out = ArrayList<Track>()
+        for (t in related + byArtist) {
+            val key = cleanSongKey(t)
+            if (key in exclude) continue
+            if (!seen.add(key)) continue
+            out.add(t)
+            if (out.size >= limit) break
+        }
+        return out
+    }
+
+    /** Public form of the internal dedup key, so callers can build an [exclude] set. */
+    fun songKey(track: Track): String = cleanSongKey(track)
 
     /** Resolve a track to a playable stream via its owning source. */
     suspend fun resolve(track: Track, dataSaver: Boolean = false): Track = when (track.source) {

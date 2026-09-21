@@ -7,6 +7,7 @@ import com.nandu.harmonix.data.model.MusicCollections
 import com.nandu.harmonix.data.model.Track
 import com.nandu.harmonix.data.settings.SettingsRepository
 import com.nandu.harmonix.data.source.CollectionRepository
+import com.nandu.harmonix.data.source.HistoryRepository
 import com.nandu.harmonix.data.source.MusicRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +38,7 @@ class HomeViewModel @Inject constructor(
     private val repository: MusicRepository,
     val collectionRepository: CollectionRepository,
     settingsRepository: SettingsRepository,
+    historyRepository: HistoryRepository,
 ) : ViewModel() {
 
     val collections: List<Collection> = MusicCollections.all
@@ -46,8 +48,15 @@ class HomeViewModel @Inject constructor(
         .map { it.userName }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
 
+    /** Recently-played shelf, live from [HistoryRepository]. */
+    val recentlyPlayed: StateFlow<List<Track>> = historyRepository.history
+
     private val _trending = MutableStateFlow<Async<List<Track>>>(Async.Loading)
     val trending: StateFlow<Async<List<Track>>> = _trending.asStateFlow()
+
+    /** True while a pull-to-refresh is in flight (drives the refresh indicator). */
+    private val _refreshing = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
 
     init {
         loadTrending()
@@ -61,6 +70,18 @@ class HomeViewModel @Inject constructor(
                 onSuccess = { Async.Data(it) },
                 onFailure = { Async.Error(it.message ?: "Could not load") },
             )
+        }
+    }
+
+    /** Pull-to-refresh: re-fetch trending (force) without clearing the current shelf to a spinner. */
+    fun refresh() {
+        if (_refreshing.value) return
+        _refreshing.value = true
+        viewModelScope.launch {
+            val result = runCatching { repository.trending(forceRefresh = true) }
+            result.onSuccess { _trending.value = Async.Data(it) }
+                .onFailure { if (_trending.value !is Async.Data) _trending.value = Async.Error(it.message ?: "Could not load") }
+            _refreshing.value = false
         }
     }
 }

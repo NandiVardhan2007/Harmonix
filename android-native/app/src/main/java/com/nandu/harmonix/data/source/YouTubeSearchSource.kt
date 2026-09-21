@@ -17,4 +17,7 @@ class YouTubeSearchSource @Inject constructor(
     override suspend fun search(query: String, limit: Int): List<Track> = engine.search(query, limit)
     override suspend fun trending(limit: Int, forceRefresh: Boolean): List<Track> = engine.trending(limit)
     override suspend fun resolve(track: Track, dataSaver: Boolean): Track = engine.resolve(track)
+
+    /** YouTube's own related/up-next items for a seed track (powers autoplay radio). */
+    suspend fun relatedTo(track: Track, limit: Int = 15): List<Track> = engine.relatedTo(track, limit)
 }

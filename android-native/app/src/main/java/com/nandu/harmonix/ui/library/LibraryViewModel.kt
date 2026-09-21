@@ -29,6 +29,8 @@ class LibraryViewModel @Inject constructor(
     fun isLiked(t: Track): Boolean = library.isLiked(t)
     fun toggleLike(t: Track) = library.toggleLike(t)
 
+    fun clearHistory() = history.clear()
+
     fun createPlaylist(name: String) = library.createPlaylist(name)
     fun createPlaylistWithTracks(name: String, tracks: List<Track>) =
         library.createPlaylistWithTracks(name, tracks)

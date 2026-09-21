@@ -99,6 +99,9 @@ class PlaybackManager @Inject constructor(
     /** Guards the one-shot YouTube fallback per loaded track (Dart's per-load flag). */
     private var youtubeFallbackAttempted = false
 
+    /** True while an autoplay-radio continuation is being fetched (prevents duplicate fans-out). */
+    private var radioFetchInFlight = false
+
     /** Defensive: stop looping if every track in an all-repeat queue is unplayable. */
     private var consecutiveFailures = 0
 
@@ -286,13 +289,53 @@ class PlaybackManager @Inject constructor(
                 _state.value = s.copy(index = 0)
                 playAtIndex(0)
             }
+            s.isAutoplayEnabled -> {
+                // Autoplay radio: queue exhausted + smart-autoplay on. Fetch a station
+                // continuation for the last track, append it, and roll straight in.
+                extendWithRadio()
+            }
             else -> {
                 // End of queue, no repeat. Stop at the last track.
                 player.pause()
                 player.seekTo(0)
-                // TODO(Stage 7): autoplay radio — fetch related tracks when the queue
-                // is exhausted and isAutoplayEnabled. Needs the recommendations API.
             }
+        }
+    }
+
+    /**
+     * Autoplay radio: the queue is exhausted and smart-autoplay is on. Fetch a station
+     * continuation for the current (last) track off the main thread, append it to the
+     * queue, and advance into the first new track. Buffers under the "Loading" state so
+     * the UI shows activity rather than a dead stop. No-op if a fetch is already running
+     * or nothing usable comes back (leaves playback paused at the last track).
+     */
+    private fun extendWithRadio() {
+        if (radioFetchInFlight) return
+        val s = _state.value
+        val seed = s.current ?: run { player.pause(); return }
+        radioFetchInFlight = true
+        val gen = resolveGeneration
+        _state.value = s.copy(isLoading = true)
+        scope.launch {
+            val exclude = s.queue.map { repository.songKey(it) }.toHashSet()
+            val extra = withContext(Dispatchers.IO) {
+                runCatching { repository.station(seed, exclude) }.getOrDefault(emptyList())
+            }
+            radioFetchInFlight = false
+            // User moved on (skipped / new queue) while we were fetching — abandon.
+            if (gen != resolveGeneration) { _state.value = _state.value.copy(isLoading = false); return@launch }
+            val cur = _state.value
+            if (extra.isEmpty()) {
+                _state.value = cur.copy(isLoading = false)
+                player.pause()
+                player.seekTo(0)
+                return@launch
+            }
+            val startIndex = cur.queue.size
+            val newQueue = cur.queue + extra
+            val newOriginal = if (cur.shuffle) cur.originalQueue + extra else newQueue
+            _state.value = cur.copy(queue = newQueue, originalQueue = newOriginal, index = startIndex, isLoading = false)
+            playAtIndex(startIndex)
         }
     }
 

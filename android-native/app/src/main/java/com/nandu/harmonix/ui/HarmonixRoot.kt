@@ -28,6 +28,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.nandu.harmonix.ui.album.AlbumScreen
 import com.nandu.harmonix.ui.album.encodeAlbumArg
+import com.nandu.harmonix.ui.artist.ArtistScreen
+import com.nandu.harmonix.ui.artist.encodeArtistArg
 import com.nandu.harmonix.ui.collection.CollectionScreen
 import com.nandu.harmonix.ui.equalizer.EqualizerScreen
 import com.nandu.harmonix.ui.components.LocalSnackbar
@@ -42,6 +44,11 @@ import com.nandu.harmonix.ui.navigation.HarmonixNavBar
 import com.nandu.harmonix.ui.navigation.TopLevelDestination
 import com.nandu.harmonix.ui.player.MiniPlayer
 import com.nandu.harmonix.ui.player.NowPlayingScreen
+import com.nandu.harmonix.ui.queue.QueueScreen
+import com.nandu.harmonix.ui.settings.InfoTextScreen
+import com.nandu.harmonix.ui.settings.LICENSES_SECTIONS
+import com.nandu.harmonix.ui.settings.PRIVACY_SECTIONS
+import com.nandu.harmonix.ui.settings.TERMS_SECTIONS
 import com.nandu.harmonix.ui.settings.SettingsScreen
 import com.nandu.harmonix.ui.sleep.SleepTimerCompletionDialog
 import com.nandu.harmonix.ui.search.SearchScreen
@@ -56,12 +63,18 @@ private object Routes {
     const val NOW_PLAYING = "nowplaying"
     const val LYRICS = "lyrics"
     const val EQUALIZER = "equalizer"
+    const val QUEUE = "queue"
     const val COLLECTION = "collection/{collectionId}"
     const val ALBUM = "album/{albumJson}"
     const val PLAYLIST = "playlist/{playlistId}"
+    const val ARTIST = "artist/{artistName}"
+    const val PRIVACY = "info/privacy"
+    const val TERMS = "info/terms"
+    const val LICENSES = "info/licenses"
     fun collection(id: String) = "collection/$id"
     fun album(albumJson: String) = "album/$albumJson"
     fun playlist(id: String) = "playlist/$id"
+    fun artist(name: String) = "artist/${encodeArtistArg(name)}"
 }
 
 /**
@@ -88,7 +101,9 @@ fun HarmonixRoot() {
 
     val isNowPlaying = currentRoute == Routes.NOW_PLAYING
     val isDetail = currentRoute == Routes.COLLECTION || currentRoute == Routes.ALBUM ||
-        currentRoute == Routes.PLAYLIST
+        currentRoute == Routes.PLAYLIST || currentRoute == Routes.QUEUE ||
+        currentRoute == Routes.ARTIST || currentRoute == Routes.PRIVACY ||
+        currentRoute == Routes.TERMS || currentRoute == Routes.LICENSES
     // Tab bar only on top-level tabs; mini-player everywhere except full-screen Now Playing.
     val showNavBar = !isNowPlaying && !isDetail
     val showMiniPlayer = !isNowPlaying
@@ -163,6 +178,9 @@ fun HarmonixRoot() {
                     SettingsScreen(
                         onBack = { navController.popBackStack() },
                         onOpenEqualizer = { navController.navigate(Routes.EQUALIZER) { launchSingleTop = true } },
+                        onOpenPrivacy = { navController.navigate(Routes.PRIVACY) { launchSingleTop = true } },
+                        onOpenTerms = { navController.navigate(Routes.TERMS) { launchSingleTop = true } },
+                        onOpenLicenses = { navController.navigate(Routes.LICENSES) { launchSingleTop = true } },
                     )
                 }
 
@@ -171,6 +189,17 @@ fun HarmonixRoot() {
                 }
                 composable(Routes.ALBUM) {
                     AlbumScreen(onBack = { navController.popBackStack() })
+                }
+                composable(
+                    route = Routes.ARTIST,
+                    enterTransition = { slideInVertically(tween(AppMotion.page)) { it } },
+                    exitTransition = { fadeOut(tween(AppMotion.fast)) },
+                    popExitTransition = { slideOutVertically(tween(AppMotion.page)) { it } },
+                ) {
+                    ArtistScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenAlbum = { navController.navigate(Routes.album(encodeAlbumArg(it))) },
+                    )
                 }
                 composable(Routes.PLAYLIST) { entry ->
                     PlaylistScreen(
@@ -188,7 +217,17 @@ fun HarmonixRoot() {
                         onBack = { navController.popBackStack() },
                         onOpenLyrics = { navController.navigate(Routes.LYRICS) { launchSingleTop = true } },
                         onOpenEqualizer = { navController.navigate(Routes.EQUALIZER) { launchSingleTop = true } },
+                        onOpenQueue = { navController.navigate(Routes.QUEUE) { launchSingleTop = true } },
+                        onOpenArtist = { navController.navigate(Routes.artist(it)) { launchSingleTop = true } },
                     )
+                }
+                composable(
+                    route = Routes.QUEUE,
+                    enterTransition = { slideInVertically(tween(AppMotion.page)) { it } },
+                    exitTransition = { fadeOut(tween(AppMotion.fast)) },
+                    popExitTransition = { slideOutVertically(tween(AppMotion.page)) { it } },
+                ) {
+                    QueueScreen(onBack = { navController.popBackStack() })
                 }
                 composable(
                     route = Routes.EQUALIZER,
@@ -206,12 +245,24 @@ fun HarmonixRoot() {
                 ) {
                     LyricsScreen(onBack = { navController.popBackStack() })
                 }
+                composable(Routes.PRIVACY) {
+                    InfoTextScreen("Privacy Policy", PRIVACY_SECTIONS, onBack = { navController.popBackStack() })
+                }
+                composable(Routes.TERMS) {
+                    InfoTextScreen("Terms of Use", TERMS_SECTIONS, onBack = { navController.popBackStack() })
+                }
+                composable(Routes.LICENSES) {
+                    InfoTextScreen("Open-Source Licenses", LICENSES_SECTIONS, onBack = { navController.popBackStack() })
+                }
             }
         }
     }
 
     // Shared options / add-to-playlist sheets, driven by LocalTrackSheets.
-    TrackSheets(controller = sheetController)
+    TrackSheets(
+        controller = sheetController,
+        onGoToArtist = { navController.navigate(Routes.artist(it)) { launchSingleTop = true } },
+    )
 
     // App-wide sleep-timer completion prompt (ports the global listener in main.dart).
     SleepTimerCompletionDialog()

@@ -23,9 +23,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -57,6 +59,7 @@ import kotlin.math.min
  * the YTM mood-chip row, a paging "Quick picks" grid, "Trending now" + "Made for you"
  * artwork shelves, and "The countdown" full list. Artwork carries all the colour.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     onOpenCollection: (String) -> Unit,
@@ -67,10 +70,17 @@ fun HomeScreen(
 ) {
     val userName by viewModel.userName.collectAsStateWithLifecycle()
     val trending by viewModel.trending.collectAsStateWithLifecycle()
+    val recentlyPlayed by viewModel.recentlyPlayed.collectAsStateWithLifecycle()
+    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val shelfCollections = viewModel.madeForYou.ifEmpty { viewModel.collections }
 
+    PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = { viewModel.refresh() },
+        modifier = modifier.fillMaxWidth().background(HarmonixColors.Background),
+    ) {
     LazyColumn(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .background(HarmonixColors.Background),
         contentPadding = PaddingValues(top = AppSpacing.xs, bottom = 24.dp),
@@ -111,6 +121,19 @@ fun HomeScreen(
 
         item { Spacer(Modifier.height(AppSpacing.lg)) }
 
+        // Recently played (only if there's history).
+        if (recentlyPlayed.isNotEmpty()) {
+            item { ShelfHeader("Recently played") }
+            item { Spacer(Modifier.height(AppSpacing.md)) }
+            item {
+                TrackArtShelf(
+                    tracks = recentlyPlayed.take(12),
+                    onPlay = { list, i -> player.playQueue(list, i) },
+                )
+            }
+            item { Spacer(Modifier.height(AppSpacing.xl)) }
+        }
+
         // Quick picks.
         item { ShelfHeader("Quick picks") }
         item { Spacer(Modifier.height(AppSpacing.sm)) }
@@ -121,7 +144,7 @@ fun HomeScreen(
                     onPlay = { list, i -> player.playQueue(list, i) },
                 )
                 is Async.Loading -> QuickPicksSkeleton()
-                is Async.Error -> Unit
+                is Async.Error -> ShelfError(message = t.message, onRetry = { viewModel.loadTrending() })
             }
         }
 
@@ -137,7 +160,7 @@ fun HomeScreen(
                     onPlay = { list, i -> player.playQueue(list, i) },
                 )
                 is Async.Loading -> ShelfSkeleton()
-                is Async.Error -> Unit
+                is Async.Error -> ShelfError(message = t.message, onRetry = { viewModel.loadTrending() })
             }
         }
 
@@ -177,6 +200,41 @@ fun HomeScreen(
                 items(minOf(list.size, 20), key = { list[it].let { tr -> "${tr.source}:${tr.id}:$it" } }) { i ->
                     TrackTile(track = list[i], queue = list, index = i, showIndex = true)
                 }
+            }
+        }
+    }
+    }
+}
+
+/** Inline error state for a shelf: message + a Retry pill. */
+@Composable
+private fun ShelfError(message: String, onRetry: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = AppSpacing.md, vertical = AppSpacing.lg),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            "Couldn't load. $message",
+            color = HarmonixColors.Subtle,
+            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+        )
+        Spacer(Modifier.height(AppSpacing.sm))
+        PressableScale(onTap = onRetry, pressedScale = 0.94f) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(AppRadius.full))
+                    .background(HarmonixColors.SurfaceHi)
+                    .padding(horizontal = AppSpacing.lg, vertical = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "Retry",
+                    color = HarmonixColors.White,
+                    fontWeight = FontWeight.SemiBold,
+                    style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                )
             }
         }
     }

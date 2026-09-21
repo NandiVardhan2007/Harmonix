@@ -1,6 +1,7 @@
 package com.nandu.harmonix.ui.library
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,44 +15,66 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
-import androidx.compose.material.icons.outlined.LibraryMusic
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.SortByAlpha
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nandu.harmonix.data.model.CustomPlaylist
+import com.nandu.harmonix.data.model.Track
 import com.nandu.harmonix.ui.components.CoverImage
+import com.nandu.harmonix.ui.components.LocalSnackbar
 import com.nandu.harmonix.ui.components.PressableScale
 import com.nandu.harmonix.ui.components.TrackTile
+import com.nandu.harmonix.ui.downloads.DownloadViewModel
 import com.nandu.harmonix.ui.player.PlayerViewModel
 import com.nandu.harmonix.ui.theme.AppRadius
 import com.nandu.harmonix.ui.theme.AppSpacing
 import com.nandu.harmonix.ui.theme.HarmonixColors
 
+private enum class LibraryTab(val label: String) {
+    Playlists("Playlists"), Songs("Songs"), Downloads("Downloads"), History("History")
+}
+
+private enum class SortMode { Recent, Alpha }
+
 /**
- * Library. Ports `library_screen.dart`, extended so **custom + imported playlists are
- * visible and openable** — previously the screen showed only Liked Songs, so playlists
- * created by the importer (`createPlaylistWithTracks`) appeared nowhere. Now: a Playlists
- * section (each row opens [PlaylistScreen] via [onOpenPlaylist]) sits above the Liked list.
- *
- * Empty state only shows when there is genuinely nothing (no liked songs AND no playlists).
+ * Library. Reworked into four filter tabs — Playlists, Songs (liked), Downloads, History —
+ * each backed by data that already exists ([LibraryViewModel.playlists]/`liked`/`recentlyPlayed`,
+ * [DownloadViewModel.downloads]/`progress`). Adds a sort toggle (Recent / A–Z) on Playlists +
+ * Songs and a Create-playlist action. Empty states are per-tab.
  */
 @Composable
 fun LibraryScreen(
@@ -59,126 +82,312 @@ fun LibraryScreen(
     modifier: Modifier = Modifier,
     library: LibraryViewModel = hiltViewModel(),
     player: PlayerViewModel = hiltViewModel(),
+    downloadVm: DownloadViewModel = hiltViewModel(),
 ) {
     val liked by library.liked.collectAsStateWithLifecycle()
     val playlists by library.playlists.collectAsStateWithLifecycle()
+    val history by library.recentlyPlayed.collectAsStateWithLifecycle()
+    val downloads by downloadVm.downloads.collectAsStateWithLifecycle()
 
-    if (liked.isEmpty() && playlists.isEmpty()) {
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .background(HarmonixColors.Background),
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(
-                    modifier = Modifier
-                        .size(112.dp)
-                        .clip(RoundedCornerShape(AppRadius.full))
-                        .background(HarmonixColors.SurfaceHi),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Outlined.LibraryMusic,
-                        null,
-                        tint = HarmonixColors.Subtle,
-                        modifier = Modifier.size(56.dp),
-                    )
-                }
-                Spacer(Modifier.height(20.dp))
-                Text(
-                    "Your library is empty",
-                    color = HarmonixColors.White,
-                    fontWeight = FontWeight.ExtraBold,
-                    style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
-                )
-                Spacer(Modifier.height(AppSpacing.xs))
-                Text("Like songs or import a playlist to see them here.", color = HarmonixColors.Subtle)
-            }
-        }
-        return
-    }
+    var tab by rememberSaveable { mutableStateOf(LibraryTab.Playlists) }
+    var sort by rememberSaveable { mutableStateOf(SortMode.Recent) }
+    var showCreate by remember { mutableStateOf(false) }
+    val snackbar = LocalSnackbar.current
 
-    LazyColumn(
+    Column(
         modifier = modifier
             .fillMaxSize()
             .background(HarmonixColors.Background),
-        contentPadding = PaddingValues(bottom = 120.dp),
     ) {
-        item {
+        // Header + Create.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = AppSpacing.md, end = AppSpacing.xs, top = AppSpacing.md, bottom = AppSpacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
                 "Your Library",
+                modifier = Modifier.weight(1f),
                 color = HarmonixColors.White,
                 fontWeight = FontWeight.Black,
-                modifier = Modifier.padding(start = AppSpacing.md, top = AppSpacing.md, bottom = AppSpacing.xs),
                 style = androidx.compose.material3.MaterialTheme.typography.headlineMedium,
             )
-        }
-
-        // ---- Playlists (custom + imported) -------------------------------------------
-        if (playlists.isNotEmpty()) {
-            item {
-                SectionHeader("Playlists", "${playlists.size}")
-            }
-            items(playlists.size, key = { "pl:${playlists[it].id}" }) { i ->
-                PlaylistRow(playlist = playlists[i], onOpen = { onOpenPlaylist(playlists[i].id) })
-            }
-        }
-
-        // ---- Liked Songs -------------------------------------------------------------
-        if (liked.isNotEmpty()) {
-            item {
+            PressableScale(onTap = { showCreate = true }, pressedScale = 0.9f) {
                 Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = AppSpacing.md, end = AppSpacing.md, top = AppSpacing.md, bottom = AppSpacing.sm),
+                        .clip(RoundedCornerShape(AppRadius.full))
+                        .background(HarmonixColors.SurfaceHi)
+                        .padding(horizontal = AppSpacing.sm, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        "Liked Songs · ${liked.size}",
-                        color = HarmonixColors.White,
-                        fontWeight = FontWeight.Bold,
-                        style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
-                    )
-                    Spacer(Modifier.weight(1f))
-                    PillButton(Icons.Rounded.Shuffle, "Shuffle") {
-                        player.playQueue(liked, 0)
-                        player.toggleShuffle()
-                    }
-                    Spacer(Modifier.width(AppSpacing.xs))
-                    PillButton(Icons.Rounded.PlayArrow, "Play", filled = true) {
-                        player.playQueue(liked, 0)
+                    Icon(Icons.Rounded.Add, null, tint = HarmonixColors.White, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("New", color = HarmonixColors.White, fontWeight = FontWeight.Bold, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+
+        // Tabs.
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = AppSpacing.md, vertical = AppSpacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+        ) {
+            items(LibraryTab.entries.size) { i ->
+                val t = LibraryTab.entries[i]
+                FilterChip(label = t.label, selected = tab == t) { tab = t }
+            }
+        }
+
+        // Sort control (Playlists + Songs only).
+        if (tab == LibraryTab.Playlists || tab == LibraryTab.Songs) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = AppSpacing.md, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Spacer(Modifier.weight(1f))
+                PressableScale(onTap = { sort = if (sort == SortMode.Recent) SortMode.Alpha else SortMode.Recent }, pressedScale = 0.94f, haptic = false) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            if (sort == SortMode.Alpha) Icons.Rounded.SortByAlpha else Icons.Rounded.Schedule,
+                            null, tint = HarmonixColors.Subtle, modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            if (sort == SortMode.Alpha) "A–Z" else "Recent",
+                            color = HarmonixColors.Subtle,
+                            fontWeight = FontWeight.SemiBold,
+                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                        )
                     }
                 }
             }
-            items(liked.size, key = { "${liked[it].source}:${liked[it].id}" }) { i ->
-                TrackTile(track = liked[i], queue = liked, index = i)
+        }
+
+        when (tab) {
+            LibraryTab.Playlists -> PlaylistsTab(playlists, sort, onOpenPlaylist)
+            LibraryTab.Songs -> SongsTab(liked, sort, player)
+            LibraryTab.Downloads -> DownloadsTab(downloads.values.map { it.track }, downloadVm)
+            LibraryTab.History -> HistoryTab(history, player) { library.clearHistory() }
+        }
+    }
+
+    if (showCreate) {
+        CreatePlaylistDialog(
+            onDismiss = { showCreate = false },
+            onConfirm = { name ->
+                library.createPlaylist(name)
+                showCreate = false
+                snackbar("Created \"$name\"")
+            },
+        )
+    }
+}
+
+@Composable
+private fun PlaylistsTab(playlists: List<CustomPlaylist>, sort: SortMode, onOpen: (String) -> Unit) {
+    if (playlists.isEmpty()) {
+        EmptyTab(Icons.AutoMirrored.Rounded.PlaylistPlay, "No playlists yet", "Tap New to create one, or import from the Settings tab.")
+        return
+    }
+    val sorted = when (sort) {
+        SortMode.Alpha -> playlists.sortedBy { it.name.lowercase() }
+        SortMode.Recent -> playlists.sortedByDescending { it.createdAt }
+    }
+    LazyColumn(contentPadding = PaddingValues(bottom = 120.dp)) {
+        items(sorted.size, key = { "pl:${sorted[it].id}" }) { i ->
+            PlaylistRow(playlist = sorted[i], onOpen = { onOpen(sorted[i].id) })
+        }
+    }
+}
+
+@Composable
+private fun SongsTab(liked: List<Track>, sort: SortMode, player: PlayerViewModel) {
+    if (liked.isEmpty()) {
+        EmptyTab(Icons.Rounded.PlayArrow, "No liked songs", "Tap the heart on any song to save it here.")
+        return
+    }
+    val sorted = when (sort) {
+        SortMode.Alpha -> liked.sortedBy { it.title.lowercase() }
+        SortMode.Recent -> liked // liked list is already most-recent-first
+    }
+    LazyColumn(contentPadding = PaddingValues(bottom = 120.dp)) {
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = AppSpacing.md, end = AppSpacing.md, top = AppSpacing.xs, bottom = AppSpacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "${liked.size} songs",
+                    color = HarmonixColors.Subtle,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                    style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                )
+                PillButton(Icons.Rounded.Shuffle, "Shuffle") {
+                    player.playQueue(sorted, 0); player.toggleShuffle()
+                }
+                Spacer(Modifier.width(AppSpacing.xs))
+                PillButton(Icons.Rounded.PlayArrow, "Play", filled = true) { player.playQueue(sorted, 0) }
+            }
+        }
+        items(sorted.size, key = { "${sorted[it].source}:${sorted[it].id}" }) { i ->
+            TrackTile(track = sorted[i], queue = sorted, index = i)
+        }
+    }
+}
+
+@Composable
+private fun DownloadsTab(downloaded: List<Track>, downloadVm: DownloadViewModel) {
+    val progress by downloadVm.progress.collectAsStateWithLifecycle()
+    val activeIds by downloadVm.activeIds.collectAsStateWithLifecycle()
+
+    if (downloaded.isEmpty() && activeIds.isEmpty()) {
+        EmptyTab(Icons.Rounded.DownloadDone, "No downloads", "Download any song from its ⋯ menu to keep it offline.")
+        return
+    }
+    LazyColumn(contentPadding = PaddingValues(bottom = 120.dp)) {
+        // In-flight downloads first, with progress.
+        val active = activeIds.toList()
+        if (active.isNotEmpty()) {
+            item { TabSectionLabel("Downloading · ${active.size}") }
+            items(active.size, key = { "dl:${active[it]}" }) { i ->
+                val id = active[i]
+                DownloadingRow(progress[id] ?: 0f)
+            }
+        }
+        if (downloaded.isNotEmpty()) {
+            item { TabSectionLabel("Downloaded · ${downloaded.size}") }
+            items(downloaded.size, key = { "${downloaded[it].source}:${downloaded[it].id}" }) { i ->
+                TrackTile(track = downloaded[i], queue = downloaded, index = i)
             }
         }
     }
 }
 
 @Composable
-private fun SectionHeader(title: String, count: String) {
+private fun HistoryTab(history: List<Track>, player: PlayerViewModel, onClear: () -> Unit) {
+    if (history.isEmpty()) {
+        EmptyTab(Icons.Rounded.History, "No history yet", "Songs you play show up here.")
+        return
+    }
+    LazyColumn(contentPadding = PaddingValues(bottom = 120.dp)) {
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = AppSpacing.md, end = AppSpacing.md, top = AppSpacing.xs, bottom = AppSpacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "Recently played",
+                    color = HarmonixColors.Subtle,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                    style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                )
+                PressableScale(onTap = onClear, pressedScale = 0.94f, haptic = false) {
+                    Text("Clear", color = HarmonixColors.AccentBright, fontWeight = FontWeight.SemiBold, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+        items(history.size, key = { "h:${history[it].source}:${history[it].id}:$it" }) { i ->
+            TrackTile(track = history[i], queue = history, index = i)
+        }
+    }
+}
+
+@Composable
+private fun FilterChip(label: String, selected: Boolean, onTap: () -> Unit) {
+    PressableScale(onTap = onTap, pressedScale = 0.94f, haptic = false) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(AppRadius.full))
+                .background(if (selected) HarmonixColors.White else HarmonixColors.SurfaceHi)
+                .padding(horizontal = AppSpacing.md, vertical = 8.dp),
+        ) {
+            Text(
+                label,
+                color = if (selected) Color.Black else HarmonixColors.White,
+                fontWeight = FontWeight.SemiBold,
+                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TabSectionLabel(text: String) {
+    Text(
+        text,
+        modifier = Modifier.padding(start = AppSpacing.md, end = AppSpacing.md, top = AppSpacing.sm, bottom = AppSpacing.xs),
+        color = HarmonixColors.Subtle,
+        fontWeight = FontWeight.Bold,
+        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+    )
+}
+
+@Composable
+private fun DownloadingRow(progress: Float) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = AppSpacing.md, end = AppSpacing.md, top = AppSpacing.xs, bottom = AppSpacing.xs),
+            .height(64.dp)
+            .padding(horizontal = AppSpacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            title,
-            color = HarmonixColors.White,
-            fontWeight = FontWeight.Bold,
-            style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
-        )
-        Spacer(Modifier.width(AppSpacing.xs))
-        Text(
-            count,
-            color = HarmonixColors.Faint,
-            fontWeight = FontWeight.SemiBold,
-            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-        )
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .clip(RoundedCornerShape(AppRadius.sm))
+                .background(HarmonixColors.SurfaceHi),
+            contentAlignment = Alignment.Center,
+        ) {
+            CircularProgressIndicator(
+                progress = { progress.coerceIn(0f, 1f) },
+                color = HarmonixColors.Accent,
+                trackColor = HarmonixColors.Border,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        Spacer(Modifier.width(AppSpacing.sm))
+        Column(Modifier.weight(1f)) {
+            Text("Downloading…", color = HarmonixColors.White, fontWeight = FontWeight.SemiBold, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.size(4.dp))
+            LinearProgressIndicator(
+                progress = { progress.coerceIn(0f, 1f) },
+                color = HarmonixColors.Accent,
+                trackColor = HarmonixColors.Border,
+                modifier = Modifier.fillMaxWidth().height(3.dp),
+            )
+        }
+        Spacer(Modifier.width(AppSpacing.sm))
+        Text("${(progress * 100).toInt()}%", color = HarmonixColors.Subtle, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun EmptyTab(icon: ImageVector, title: String, subtitle: String) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(AppSpacing.xl)) {
+            Box(
+                modifier = Modifier
+                    .size(96.dp)
+                    .clip(RoundedCornerShape(AppRadius.full))
+                    .background(HarmonixColors.SurfaceHi),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, null, tint = HarmonixColors.Subtle, modifier = Modifier.size(46.dp))
+            }
+            Spacer(Modifier.height(AppSpacing.md))
+            Text(title, color = HarmonixColors.White, fontWeight = FontWeight.ExtraBold, style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(AppSpacing.xxs))
+            Text(subtitle, color = HarmonixColors.Subtle, textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 
@@ -245,4 +454,36 @@ private fun PillButton(icon: ImageVector, label: String, filled: Boolean = false
             Text(label, color = fg, fontWeight = FontWeight.Bold, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
         }
     }
+}
+
+@Composable
+private fun CreatePlaylistDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    var text by remember { mutableStateOf(TextFieldValue("")) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = HarmonixColors.SurfaceAlt,
+        titleContentColor = HarmonixColors.White,
+        title = { Text("New playlist", fontWeight = FontWeight.Bold) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                singleLine = true,
+                placeholder = { Text("Playlist name", color = HarmonixColors.Faint) },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = HarmonixColors.White,
+                    unfocusedTextColor = HarmonixColors.White,
+                    cursorColor = HarmonixColors.Accent,
+                    focusedBorderColor = HarmonixColors.Accent,
+                    unfocusedBorderColor = HarmonixColors.Border,
+                ),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { val n = text.text.trim(); if (n.isNotEmpty()) onConfirm(n) }) {
+                Text("Create", color = HarmonixColors.Accent, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = HarmonixColors.White) } },
+    )
 }

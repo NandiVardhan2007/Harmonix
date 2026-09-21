@@ -96,6 +96,24 @@ class YouTubeEngine @Inject constructor(
             }
         }
 
+    /**
+     * Related/up-next items for a YouTube track — the data that powers YouTube's own
+     * autoplay radio. Resolves the seed's [StreamInfo] and maps its related stream items
+     * to unresolved [Track]s. Empty list for non-YouTube seeds or any failure.
+     */
+    suspend fun relatedTo(track: Track, limit: Int = 15): List<Track> = withContext(Dispatchers.IO) {
+        val id = videoId(track) ?: return@withContext emptyList()
+        try {
+            val info = StreamInfo.getInfo(ServiceList.YouTube, watchUrl(id))
+            info.relatedItems
+                .filterIsInstance<StreamInfoItem>()
+                .take(limit)
+                .map { toTrack(it) }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
     // ---- resolution --------------------------------------------------------
 
     /** Resolve a real, full-length audio stream URL for a YouTube track. */

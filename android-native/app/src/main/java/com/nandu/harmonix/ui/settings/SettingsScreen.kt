@@ -27,8 +27,13 @@ import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.AutoMode
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.CompareArrows
+import androidx.compose.material.icons.rounded.DataSaverOn
+import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FileDownload
@@ -36,6 +41,7 @@ import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.MailOutline
 import androidx.compose.material.icons.rounded.MovieFilter
 import androidx.compose.material.icons.rounded.PhonelinkRing
 import androidx.compose.material.icons.rounded.Shield
@@ -72,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nandu.harmonix.BuildConfig
 import com.nandu.harmonix.data.model.Track
 import com.nandu.harmonix.ui.components.LocalSnackbar
 import com.nandu.harmonix.ui.downloads.DownloadViewModel
@@ -95,6 +102,9 @@ import com.nandu.harmonix.ui.update.UpdateViewModel
 fun SettingsScreen(
     onBack: () -> Unit,
     onOpenEqualizer: () -> Unit,
+    onOpenPrivacy: () -> Unit = {},
+    onOpenTerms: () -> Unit = {},
+    onOpenLicenses: () -> Unit = {},
     settingsVm: SettingsViewModel = hiltViewModel(),
     playerVm: PlayerViewModel = hiltViewModel(),
     libraryVm: LibraryViewModel = hiltViewModel(),
@@ -118,6 +128,9 @@ fun SettingsScreen(
     var showImport by remember { mutableStateOf(false) }
     var showBackup by remember { mutableStateOf(false) }
     var showSignOut by remember { mutableStateOf(false) }
+    var showDeleteAccount by remember { mutableStateOf(false) }
+    var deletingAccount by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     val totalSongs = downloads.size
     val totalBytes = downloadVm.totalSizeBytes
@@ -213,6 +226,8 @@ fun SettingsScreen(
                 RowDivider()
                 SwitchRow(Icons.Rounded.Sync, "Gapless Preloading", "Pre-buffers the next track for instantaneous transitions", settings.gaplessPlayback) { settingsVm.setGaplessPlayback(it) }
                 RowDivider()
+                SwitchRow(Icons.Rounded.DataSaverOn, "Data Saver", "Streams a lower bitrate to use less mobile data", settings.dataSaverMode) { settingsVm.setDataSaverMode(it) }
+                RowDivider()
                 SwitchRow(Icons.Rounded.AutoMode, "Smart Infinite Autoplay", "Auto-queues recommendations when your queue ends", player.isAutoplayEnabled) { playerVm.setAutoplayEnabled(it) }
                 RowDivider()
                 MenuRow(
@@ -256,6 +271,15 @@ fun SettingsScreen(
                     localVm.scan()
                     snackbar("Scanning device for music…")
                 }
+                RowDivider()
+                ActionRow(
+                    Icons.Rounded.CleaningServices, "Clear Cache",
+                    "Frees streamed artwork & browse data — downloads & library are kept",
+                    actionLabel = "Clear",
+                    actionColor = HarmonixColors.AccentBright,
+                ) {
+                    settingsVm.clearCache { snackbar("Cache cleared") }
+                }
             }
             Spacer(Modifier.size(20.dp))
         }
@@ -290,12 +314,24 @@ fun SettingsScreen(
                     }
                 }
                 RowDivider()
-                ActionRow(Icons.Rounded.Info, "Harmonix Music", "320kbps HD Audio & Real-Time Synced Lyrics Engine", actionLabel = "v1.0.0", actionColor = HarmonixColors.Faint) {}
+                ActionRow(Icons.Rounded.Info, "Harmonix Music", "320kbps HD Audio & Real-Time Synced Lyrics Engine", actionLabel = "v${BuildConfig.VERSION_NAME}", actionColor = HarmonixColors.Faint) {}
                 RowDivider()
                 SwitchRow(Icons.Rounded.MovieFilter, "Canvas Video Covers", "Play looping video artwork on the Now Playing screen", settings.canvasOn) { settingsVm.setCanvas(it) }
                 RowDivider()
-                NavRow(Icons.Rounded.Shield, "Privacy Policy & Transparency", "Zero telemetry, local storage only, open-source terms") {
-                    snackbar("Zero telemetry • 100% local storage • Direct API streaming • GPLv3 open source")
+                NavRow(Icons.Rounded.Shield, "Privacy Policy", "Zero telemetry, local storage only", onClick = onOpenPrivacy)
+                RowDivider()
+                NavRow(Icons.Rounded.Description, "Terms of Use", "Personal use, content ownership & GPLv3 license", onClick = onOpenTerms)
+                RowDivider()
+                NavRow(Icons.Rounded.Code, "Open-Source Licenses", "The libraries that power Harmonix", onClick = onOpenLicenses)
+                RowDivider()
+                NavRow(Icons.Rounded.MailOutline, "Contact & Feedback", "Report a bug or share an idea over email") {
+                    val intent = android.content.Intent(android.content.Intent.ACTION_SENDTO).apply {
+                        data = Uri.parse("mailto:")
+                        putExtra(android.content.Intent.EXTRA_EMAIL, arrayOf("harmonix.app.feedback@gmail.com"))
+                        putExtra(android.content.Intent.EXTRA_SUBJECT, "Harmonix v${BuildConfig.VERSION_NAME} feedback")
+                    }
+                    runCatching { context.startActivity(intent) }
+                        .onFailure { snackbar("No email app found") }
                 }
             }
             Spacer(Modifier.size(20.dp))
@@ -311,6 +347,14 @@ fun SettingsScreen(
                     actionLabel = "Sign Out",
                     actionColor = HarmonixColors.AccentBright,
                 ) { showSignOut = true }
+                RowDivider()
+                ActionRow(
+                    Icons.Rounded.DeleteForever, "Delete Account",
+                    "Permanently erase your account and all cloud data",
+                    actionLabel = if (deletingAccount) null else "Delete",
+                    actionColor = HarmonixColors.AccentBright,
+                    trailingBusy = deletingAccount,
+                ) { showDeleteAccount = true }
             }
             Spacer(Modifier.size(100.dp))
         }
@@ -347,6 +391,46 @@ fun SettingsScreen(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .clickable { showSignOut = false }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+            },
+        )
+    }
+
+    if (showDeleteAccount) {
+        AlertDialog(
+            onDismissRequest = { showDeleteAccount = false },
+            containerColor = HarmonixColors.SurfaceAlt,
+            titleContentColor = HarmonixColors.White,
+            textContentColor = HarmonixColors.Subtle,
+            title = { Text("Delete account?", fontWeight = FontWeight.Bold) },
+            text = { Text("This permanently erases your account and all cloud-synced data (liked songs, playlists, history). Downloads on this device are also removed. This cannot be undone.") },
+            confirmButton = {
+                Text(
+                    "Delete Forever",
+                    color = HarmonixColors.AccentBright,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable {
+                            showDeleteAccount = false
+                            deletingAccount = true
+                            authVm.deleteAccount { success, message ->
+                                deletingAccount = false
+                                snackbar(message)
+                            }
+                        }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+            },
+            dismissButton = {
+                Text(
+                    "Cancel",
+                    color = HarmonixColors.Subtle,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { showDeleteAccount = false }
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                 )
             },
