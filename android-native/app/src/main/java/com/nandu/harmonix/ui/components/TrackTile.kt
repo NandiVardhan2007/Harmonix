@@ -88,7 +88,9 @@ fun TrackTile(
     val liked by library.liked.collectAsStateWithLifecycle()
     val playerState by player.state.collectAsStateWithLifecycle()
 
-    val isLiked = liked.any { it.id == track.id } // id-only, matches Flutter watch
+    // Memoize the O(n) liked scan so it only reruns when the liked set or this track
+    // changes — not on every unrelated player-state recomposition.
+    val isLiked = remember(liked, track.id) { liked.any { it.id == track.id } } // id-only, matches Flutter watch
     val isCurrent = playerState.current?.id == track.id
     val isPlaying = isCurrent && playerState.isPlaying
     val highlight = HarmonixColors.Accent

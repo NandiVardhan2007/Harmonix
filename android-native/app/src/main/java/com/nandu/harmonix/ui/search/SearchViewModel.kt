@@ -90,7 +90,11 @@ class SearchViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** Ranked, merged song results across all three sources (via [MusicRepository.search]). */
+    /**
+     * Ranked, merged song results across all three sources. Two-phase for speed: results
+     * appear the instant the network returns (no artwork wait), then a second emission
+     * fills in corrected album covers for YouTube tracks in the background.
+     */
     val results: StateFlow<Async<List<Track>>> = debouncedQuery
         .flatMapLatest { q ->
             if (q.isEmpty()) {
@@ -98,11 +102,16 @@ class SearchViewModel @Inject constructor(
             } else {
                 flow {
                     emit(Async.Loading)
-                    val r = runCatching { repository.search(q) }
-                    emit(r.fold(
-                        onSuccess = { Async.Data(it) },
-                        onFailure = { Async.Error(it.message ?: "Search failed") },
-                    ))
+                    val base = runCatching { repository.search(q, enrich = false) }
+                    base.fold(
+                        onSuccess = { list ->
+                            emit(Async.Data(list))
+                            // Phase 2: corrected covers, emitted only if anything changed.
+                            val enriched = runCatching { repository.enrichArtwork(list) }.getOrDefault(list)
+                            if (enriched !== list && enriched != list) emit(Async.Data(enriched))
+                        },
+                        onFailure = { emit(Async.Error(it.message ?: "Search failed")) },
+                    )
                 }
             }
         }

@@ -57,31 +57,41 @@ class MusicRepository @Inject constructor(
     val rawSources: List<MusicSource> get() = sources
 
     /** [filter] is one of "all" | "saavn" | "youtube" | "audius". */
-    suspend fun search(query: String, filter: String = "all"): List<Track> {
+    /**
+     * [enrich] controls the YouTube-artwork pass. Callers that want results on screen
+     * instantly should pass `enrich = false` for the first emission, then call
+     * [enrichArtwork] on the result and re-emit — so covers fill in without making the
+     * user wait for them (the two-phase pattern used by Search/Home).
+     */
+    suspend fun search(query: String, filter: String = "all", enrich: Boolean = true): List<Track> {
         val q = query.trim()
         if (q.isEmpty()) return emptyList()
 
-        return when (filter) {
+        val ranked = when (filter) {
             "saavn" -> rankAndMerge(runCatching { saavn.search(q, 30) }.getOrDefault(emptyList()), q)
-            "youtube" -> enrichYouTubeArt(rankAndMerge(runCatching { youtube.search(q, 30) }.getOrDefault(emptyList()), q))
+            "youtube" -> rankAndMerge(runCatching { youtube.search(q, 30) }.getOrDefault(emptyList()), q)
             "audius" -> rankAndMerge(runCatching { audius.search(q, 30) }.getOrDefault(emptyList()), q)
             else -> {
                 val batch = coroutineScope {
                     sources.map { s -> async { runCatching { s.search(q, 20) }.getOrDefault(emptyList()) } }
                         .map { it.await() }
                 }
-                enrichYouTubeArt(rankAndMerge(batch.flatten(), q))
+                rankAndMerge(batch.flatten(), q)
             }
         }
+        return if (enrich) enrichYouTubeArt(ranked) else ranked
     }
 
-    suspend fun trending(forceRefresh: Boolean = false): List<Track> {
+    /** Public two-phase hook: swap wrong YouTube thumbnails for real album art. */
+    suspend fun enrichArtwork(tracks: List<Track>): List<Track> = enrichYouTubeArt(tracks)
+
+    suspend fun trending(forceRefresh: Boolean = false, enrich: Boolean = true): List<Track> {
         val results = coroutineScope {
             sources.map { s -> async { runCatching { s.trending(forceRefresh = forceRefresh) }.getOrDefault(emptyList()) } }
                 .map { it.await() }
         }
         val merged = rankAndMerge(results.flatten(), "")
-        if (merged.isNotEmpty()) return enrichYouTubeArt(merged)
+        if (merged.isNotEmpty()) return if (enrich) enrichYouTubeArt(merged) else merged
         return runCatching { saavn.search("top hits telugu tamil global") }.getOrDefault(emptyList())
     }
 

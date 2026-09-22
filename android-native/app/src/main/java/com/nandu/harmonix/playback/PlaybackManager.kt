@@ -86,8 +86,27 @@ class PlaybackManager @Inject constructor(
     private val _trackCompletions = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val trackCompletions: SharedFlow<Unit> = _trackCompletions.asSharedFlow()
 
-    /** Resolved playable URLs keyed by "source:id". Ports the Dart `_streamCache`. */
-    private val streamCache = HashMap<String, String>()
+    /**
+     * Resolved playable URLs keyed by "source:id", with an expiry. Source stream URLs are
+     * signed and time-limited, so entries carry a TTL and are treated as absent once stale
+     * — forcing a fresh resolve *before* the URL fails, which stops the "song skips because
+     * its cached URL expired" problem at the source. Ports the Dart `_streamCache`.
+     */
+    private data class CachedUrl(val url: String, val expiresAt: Long)
+    private val streamCache = HashMap<String, CachedUrl>()
+
+    private fun cachedUrl(key: String): String? {
+        val e = streamCache[key] ?: return null
+        if (System.currentTimeMillis() > e.expiresAt) {
+            streamCache.remove(key)
+            return null
+        }
+        return e.url
+    }
+
+    private fun cacheUrl(key: String, url: String) {
+        streamCache[key] = CachedUrl(url, System.currentTimeMillis() + STREAM_URL_TTL_MS)
+    }
 
     /**
      * Bumped on every [loadAndPlay]. Async resolution captures the value at launch and
@@ -98,6 +117,14 @@ class PlaybackManager @Inject constructor(
 
     /** Guards the one-shot YouTube fallback per loaded track (Dart's per-load flag). */
     private var youtubeFallbackAttempted = false
+
+    /**
+     * Guards the one-shot "re-resolve with a fresh URL" retry per loaded track. Stream URLs
+     * from JioSaavn/YouTube are signed and time-limited, so a cached or pre-warmed URL can
+     * expire before playback — the classic "song skips instead of playing" cause. On the
+     * first playback error we drop the cached URL and re-resolve once before giving up.
+     */
+    private var freshRetryAttempted = false
 
     /** True while an autoplay-radio continuation is being fetched (prevents duplicate fans-out). */
     private var radioFetchInFlight = false
@@ -459,6 +486,7 @@ class PlaybackManager @Inject constructor(
         val track = s.queue.getOrNull(index) ?: return
         val gen = ++resolveGeneration
         youtubeFallbackAttempted = false
+        freshRetryAttempted = false
 
         _state.value = s.copy(current = track, index = index, isLoading = true, errorMessage = null)
         // Recently-played: pushed as the track becomes current, matching the Dart play
@@ -506,11 +534,11 @@ class PlaybackManager @Inject constructor(
             return track.streamUrl?.takeIf { it.isNotEmpty() }
         }
 
-        streamCache[key]?.let { return it }
+        cachedUrl(key)?.let { return it }
 
         val existing = track.streamUrl
         if (!existing.isNullOrEmpty() && existing.startsWith("http")) {
-            streamCache[key] = existing
+            cacheUrl(key, existing)
             return existing
         }
 
@@ -520,7 +548,7 @@ class PlaybackManager @Inject constructor(
             }.getOrNull()
             val url = resolved?.streamUrl
             if (!url.isNullOrEmpty()) {
-                streamCache[key] = url
+                cacheUrl(key, url)
                 url
             } else {
                 null
@@ -573,6 +601,38 @@ class PlaybackManager @Inject constructor(
         // cascade through the queue). The in-flight resolve will set the correct item.
         if (s.isLoading) return
         val track = s.current ?: return
+
+        // First recovery: the cached/pre-warmed stream URL has almost certainly expired.
+        // Drop it, re-resolve the SAME song fresh, and reload it before advancing. This is
+        // what makes a song actually play instead of skipping on a stale-URL error.
+        if (!freshRetryAttempted) {
+            freshRetryAttempted = true
+            val gen = resolveGeneration
+            val key = "${track.source}:${track.id}"
+            streamCache.remove(key)
+            _state.value = s.copy(isLoading = true, errorMessage = null)
+            scope.launch {
+                val fresh = withContext(Dispatchers.IO) {
+                    runCatching { repository.resolve(track, dataSaver = settings.dataSaverMode) }.getOrNull()
+                }
+                if (gen != resolveGeneration) return@launch
+                val url = fresh?.streamUrl
+                if (!url.isNullOrEmpty() && url.startsWith("http")) {
+                    cacheUrl(key, url)
+                    player.setMediaItem(MediaItemMapper.toMediaItem(track, url))
+                    player.prepare()
+                    player.play()
+                    playingGeneration = gen
+                    _state.value = _state.value.copy(isLoading = false, errorMessage = null)
+                } else {
+                    // Fresh resolve failed too — fall through to fallback/advance.
+                    _state.value = _state.value.copy(isLoading = false)
+                    onPlaybackError()
+                }
+            }
+            return
+        }
+
         if (track.source != Track.SOURCE_YOUTUBE && !youtubeFallbackAttempted) {
             youtubeFallbackAttempted = true
             val gen = resolveGeneration
@@ -584,7 +644,7 @@ class PlaybackManager @Inject constructor(
                 if (gen != resolveGeneration) return@launch
                 val url = alt?.streamUrl
                 if (alt != null && !url.isNullOrEmpty()) {
-                    streamCache["${alt.source}:${alt.id}"] = url
+                    cacheUrl("${alt.source}:${alt.id}", url)
                     // Reflect the swapped-in YouTube track as the current item.
                     val cur = _state.value
                     val newQueue = cur.queue.toMutableList()
@@ -631,7 +691,7 @@ class PlaybackManager @Inject constructor(
         }
         val next = s.queue.getOrNull(nextIndex) ?: return
         val key = "${next.source}:${next.id}"
-        if (streamCache.containsKey(key)) return
+        if (cachedUrl(key) != null) return
         scope.launch { runCatching { resolveStreamUrl(next) } }
     }
 
@@ -674,6 +734,9 @@ class PlaybackManager @Inject constructor(
     private companion object {
         /** Max tracks to auto-skip in a row on failure before stopping (anti-cascade). */
         const val MAX_AUTO_SKIPS = 3
+
+        /** How long a resolved stream URL is trusted before we re-resolve (signed URLs expire). */
+        const val STREAM_URL_TTL_MS = 25L * 60 * 1000
     }
 
     /** Put [keepFirstIndex] first, shuffle the rest. Used by shuffle-on and playQueue. */

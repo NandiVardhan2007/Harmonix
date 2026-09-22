@@ -7,7 +7,10 @@ import com.nandu.harmonix.data.remote.asArr
 import com.nandu.harmonix.data.remote.asStr
 import com.nandu.harmonix.data.remote.obj
 import com.nandu.harmonix.data.remote.str
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import java.net.URLEncoder
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -23,14 +26,21 @@ import javax.inject.Singleton
 class ArtworkEnricher @Inject constructor(
     private val http: AppHttp,
 ) {
-    private val cache = HashMap<String, String?>()
+    private val cache = ConcurrentHashMap<String, String>()
+    private val misses = ConcurrentHashMap.newKeySet<String>()
 
-    /** HD cover URL for a song, or null. Ports `fetchArtwork`. */
+    /**
+     * HD cover URL for a song, or null. The four catalogues are queried CONCURRENTLY and
+     * the first non-null result is picked in preference order (JioSaavn → iTunes → Deezer
+     * → JioSaavn autocomplete), so total latency is one slow request, not the sum of four.
+     * JioSaavn stays first because it has the best Telugu/Tamil/Bollywood coverage.
+     */
     suspend fun fetchArtwork(title: String, artist: String): String? {
         val cleanTitle = cleanSongTitle(title)
         val cleanArtist = cleanArtistName(artist)
         val cacheKey = "$cleanArtist::$cleanTitle".lowercase()
-        if (cache.containsKey(cacheKey)) return cache[cacheKey]
+        cache[cacheKey]?.let { return it }
+        if (misses.contains(cacheKey)) return null
 
         val query = if (cleanArtist.isNotEmpty() && !cleanArtist.equals("unknown", true)) {
             "$cleanTitle $cleanArtist"
@@ -39,89 +49,87 @@ class ArtworkEnricher @Inject constructor(
         }
         val q = enc(query)
 
-        // 1. JioSaavn search — best for Indian/Telugu/Bollywood with 500x500 covers.
-        runCatching {
-            val url = "https://www.jiosaavn.com/api.php?__call=search.getResults&q=$q" +
-                "&_format=json&_marker=0&api_version=4&ctx=web6dot0&n=6&p=1"
-            val res = http.getJson(url, timeoutMs = 4000)
-            for (r in res.arr("results").orEmpty()) {
-                val cTitle = r.str("title") ?: r.str("name") ?: ""
-                val cArtist = r.str("subtitle") ?: r.obj("more_info").str("music") ?: ""
-                if (isMatch(cTitle, cArtist, cleanTitle, cleanArtist)) {
-                    val img = r.str("image")
-                    if (!img.isNullOrEmpty() && !img.contains("default_song")) {
-                        val hd = img.replace("150x150", "500x500").replace("50x50", "500x500")
-                        cache[cacheKey] = hd
-                        return hd
-                    }
+        val result = coroutineScope {
+            val jio = async { runCatching { fromJioSaavn(q, cleanTitle, cleanArtist) }.getOrNull() }
+            val itunes = async { runCatching { fromItunes(q, cleanTitle, cleanArtist) }.getOrNull() }
+            val deezer = async { runCatching { fromDeezer(q, cleanTitle, cleanArtist) }.getOrNull() }
+            val auto = async { runCatching { fromJioAutocomplete(q, cleanTitle, cleanArtist) }.getOrNull() }
+            // Preference order — await all (they run concurrently), pick the best available.
+            jio.await() ?: itunes.await() ?: deezer.await() ?: auto.await()
+        }
+
+        if (result != null) cache[cacheKey] = result else misses.add(cacheKey)
+        return result
+    }
+
+    private suspend fun fromJioSaavn(q: String, cleanTitle: String, cleanArtist: String): String? {
+        val url = "https://www.jiosaavn.com/api.php?__call=search.getResults&q=$q" +
+            "&_format=json&_marker=0&api_version=4&ctx=web6dot0&n=6&p=1"
+        val res = http.getJson(url, timeoutMs = 4000)
+        for (r in res.arr("results").orEmpty()) {
+            val cTitle = r.str("title") ?: r.str("name") ?: ""
+            val cArtist = r.str("subtitle") ?: r.obj("more_info").str("music") ?: ""
+            if (isMatch(cTitle, cArtist, cleanTitle, cleanArtist)) {
+                val img = r.str("image")
+                if (!img.isNullOrEmpty() && !img.contains("default_song")) {
+                    return img.replace("150x150", "500x500").replace("50x50", "500x500")
                 }
             }
         }
+        return null
+    }
 
-        // 2. iTunes.
-        runCatching {
-            val url = "https://itunes.apple.com/search?term=$q&entity=song&limit=5"
-            val json = http.getJson(url, timeoutMs = 4000)
-            for (item in json.arr("results").orEmpty()) {
-                val cTitle = item.str("trackName") ?: ""
-                val cArtist = item.str("artistName") ?: ""
-                if (isMatch(cTitle, cArtist, cleanTitle, cleanArtist)) {
-                    val rawArt = item.str("artworkUrl100")
-                    if (!rawArt.isNullOrEmpty()) {
-                        val hd = rawArt.replace("100x100bb", "600x600bb")
-                        cache[cacheKey] = hd
-                        return hd
-                    }
+    private suspend fun fromItunes(q: String, cleanTitle: String, cleanArtist: String): String? {
+        val url = "https://itunes.apple.com/search?term=$q&entity=song&limit=5"
+        val json = http.getJson(url, timeoutMs = 4000)
+        for (item in json.arr("results").orEmpty()) {
+            val cTitle = item.str("trackName") ?: ""
+            val cArtist = item.str("artistName") ?: ""
+            if (isMatch(cTitle, cArtist, cleanTitle, cleanArtist)) {
+                val rawArt = item.str("artworkUrl100")
+                if (!rawArt.isNullOrEmpty()) return rawArt.replace("100x100bb", "600x600bb")
+            }
+        }
+        return null
+    }
+
+    private suspend fun fromDeezer(q: String, cleanTitle: String, cleanArtist: String): String? {
+        val url = "https://api.deezer.com/search?q=$q&limit=5"
+        val json = http.getJson(url, timeoutMs = 4000)
+        for (item in json.arr("data").orEmpty()) {
+            val cTitle = item.str("title") ?: ""
+            val cArtist = item.obj("artist").str("name") ?: ""
+            if (isMatch(cTitle, cArtist, cleanTitle, cleanArtist)) {
+                val album = item.obj("album")
+                val cover = album.str("cover_xl") ?: album.str("cover_big") ?: album.str("cover_medium")
+                if (!cover.isNullOrEmpty()) return cover
+            }
+        }
+        return null
+    }
+
+    private suspend fun fromJioAutocomplete(q: String, cleanTitle: String, cleanArtist: String): String? {
+        val url = "https://www.jiosaavn.com/api.php?__call=autocomplete.get&_format=json" +
+            "&_marker=0&cc=in&includeMetaTags=1&query=$q"
+        val body = http.getText(
+            url,
+            timeoutMs = 4000,
+            headers = mapOf(
+                "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
+                    "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+            ),
+        )
+        val decoded = http.json.parseToJsonElement(body)
+        for (song in decoded.obj("songs")?.get("data").asArr()) {
+            val cTitle = song.str("title") ?: ""
+            val cArtist = song.str("description") ?: ""
+            if (isMatch(cTitle, cArtist, cleanTitle, cleanArtist)) {
+                val image = song.str("image")
+                if (!image.isNullOrEmpty() && !image.contains("default_song")) {
+                    return image.replace("50x50", "500x500").replace("150x150", "500x500")
                 }
             }
         }
-
-        // 3. Deezer.
-        runCatching {
-            val url = "https://api.deezer.com/search?q=$q&limit=5"
-            val json = http.getJson(url, timeoutMs = 4000)
-            for (item in json.arr("data").orEmpty()) {
-                val cTitle = item.str("title") ?: ""
-                val cArtist = item.obj("artist").str("name") ?: ""
-                if (isMatch(cTitle, cArtist, cleanTitle, cleanArtist)) {
-                    val album = item.obj("album")
-                    val cover = album.str("cover_xl") ?: album.str("cover_big") ?: album.str("cover_medium")
-                    if (!cover.isNullOrEmpty()) {
-                        cache[cacheKey] = cover
-                        return cover
-                    }
-                }
-            }
-        }
-
-        // 4. JioSaavn autocomplete (browser UA).
-        runCatching {
-            val url = "https://www.jiosaavn.com/api.php?__call=autocomplete.get&_format=json" +
-                "&_marker=0&cc=in&includeMetaTags=1&query=$q"
-            val body = http.getText(
-                url,
-                timeoutMs = 4000,
-                headers = mapOf(
-                    "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
-                        "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-                ),
-            )
-            val decoded = http.json.parseToJsonElement(body)
-            for (song in decoded.obj("songs")?.get("data").asArr()) {
-                val cTitle = song.str("title") ?: ""
-                val cArtist = song.str("description") ?: ""
-                if (isMatch(cTitle, cArtist, cleanTitle, cleanArtist)) {
-                    val image = song.str("image")
-                    if (!image.isNullOrEmpty() && !image.contains("default_song")) {
-                        val hd = image.replace("50x50", "500x500").replace("150x150", "500x500")
-                        cache[cacheKey] = hd
-                        return hd
-                    }
-                }
-            }
-        }
-
-        cache[cacheKey] = null
         return null
     }
 

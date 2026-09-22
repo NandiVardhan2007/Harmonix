@@ -65,10 +65,14 @@ class HomeViewModel @Inject constructor(
     fun loadTrending() {
         _trending.value = Async.Loading
         viewModelScope.launch {
-            val result = runCatching { repository.trending() }
-            _trending.value = result.fold(
-                onSuccess = { Async.Data(it) },
-                onFailure = { Async.Error(it.message ?: "Could not load") },
+            // Two-phase: show trending instantly, then fill in corrected covers.
+            runCatching { repository.trending(enrich = false) }.fold(
+                onSuccess = { base ->
+                    _trending.value = Async.Data(base)
+                    val enriched = runCatching { repository.enrichArtwork(base) }.getOrDefault(base)
+                    if (enriched !== base && enriched != base) _trending.value = Async.Data(enriched)
+                },
+                onFailure = { _trending.value = Async.Error(it.message ?: "Could not load") },
             )
         }
     }
