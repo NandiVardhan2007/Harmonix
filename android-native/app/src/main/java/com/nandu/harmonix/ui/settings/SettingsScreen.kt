@@ -28,6 +28,8 @@ import androidx.compose.material.icons.rounded.AutoMode
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.CompareArrows
@@ -131,6 +133,24 @@ fun SettingsScreen(
     var showDeleteAccount by remember { mutableStateOf(false) }
     var deletingAccount by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
+
+    // System folder picker for the download location. On pick we persist read/write access
+    // across reboots and store the tree URI as the custom download path.
+    val folderPicker = rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            }
+            settingsVm.setCustomDownloadPath(uri.toString())
+            snackbar("Downloads will save to ${downloadLocationLabel(uri.toString())}")
+        }
+    }
 
     val totalSongs = downloads.size
     val totalBytes = downloadVm.totalSizeBytes
@@ -248,6 +268,27 @@ fun SettingsScreen(
                     "${settings.downloadQuality} kbps (${qualityLabel(settings.downloadQuality)})",
                     options = QUALITY_OPTIONS, selected = settings.downloadQuality,
                 ) { settingsVm.setDownloadQuality(it) }
+                RowDivider()
+                ActionRow(
+                    Icons.Rounded.FolderOpen, "Download Location",
+                    downloadLocationLabel(settings.customDownloadPath),
+                    actionLabel = "Change",
+                    actionColor = HarmonixColors.Accent,
+                ) {
+                    folderPicker.launch(null)
+                }
+                if (settings.customDownloadPath.isNotBlank()) {
+                    RowDivider()
+                    ActionRow(
+                        Icons.Rounded.RestartAlt, "Reset Download Location",
+                        "Save downloads to the default Music/Harmonix folder",
+                        actionLabel = "Reset",
+                        actionColor = HarmonixColors.AccentBright,
+                    ) {
+                        settingsVm.setCustomDownloadPath("")
+                        snackbar("Download location reset to default")
+                    }
+                }
                 RowDivider()
                 SwitchRow(Icons.Rounded.Wifi, "Auto-Download Liked Songs on Wi-Fi", "Automatically saves your liked songs for offline listening", settings.autoDownloadLikedOnWifi) { settingsVm.setAutoDownloadLikedOnWifi(it) }
                 RowDivider()
@@ -619,6 +660,17 @@ private fun qualityLabel(kbps: Int): String = when (kbps) {
     320 -> "Lossless Studio HD"
     160 -> "Standard"
     else -> "Data Saver"
+}
+
+/** Friendly label for the download location. Empty = default; a content:// tree URI is
+ *  decoded to its folder name (e.g. "primary:Music/Trips" → "Music/Trips"). */
+private fun downloadLocationLabel(path: String): String {
+    if (path.isBlank()) return "Default · Music/Harmonix"
+    if (!path.startsWith("content://")) return path
+    val decoded = runCatching { android.net.Uri.decode(path) }.getOrDefault(path)
+    val afterColon = decoded.substringAfterLast(':').ifBlank { decoded }
+    val name = afterColon.substringAfterLast('/').ifBlank { afterColon }
+    return "$name/Harmonix"
 }
 
 private fun formatBytes(bytes: Long): String = when {

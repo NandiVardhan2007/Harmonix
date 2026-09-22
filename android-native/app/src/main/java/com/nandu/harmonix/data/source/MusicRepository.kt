@@ -3,6 +3,7 @@ package com.nandu.harmonix.data.source
 import com.nandu.harmonix.data.model.Track
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -18,8 +19,35 @@ class MusicRepository @Inject constructor(
     val saavn: SaavnSource,
     val youtube: YouTubeSearchSource,
     val audius: AudiusSource,
+    private val artworkEnricher: ArtworkEnricher,
 ) {
     private val sources: List<MusicSource> get() = listOf(saavn, youtube, audius)
+
+    /**
+     * Swap the (often wrong) YouTube video thumbnail for a real album cover on YT-source
+     * tracks. Runs [ArtworkEnricher] in parallel over the first [limit] YouTube results
+     * only; the enricher matches strictly (a mismatch keeps the original) and memo-caches,
+     * so repeat queries are instant. Bounded by an overall timeout so a slow catalogue
+     * never holds up the result list — on timeout the un-enriched list is returned as-is.
+     */
+    private suspend fun enrichYouTubeArt(tracks: List<Track>, limit: Int = 14): List<Track> {
+        if (tracks.none { it.source == Track.SOURCE_YOUTUBE }) return tracks
+        return withTimeoutOrNull(5000) {
+            coroutineScope {
+                var budget = limit
+                tracks.map { t ->
+                    if (t.source == Track.SOURCE_YOUTUBE && budget-- > 0) {
+                        async {
+                            val art = runCatching { artworkEnricher.fetchArtwork(t.title, t.artist) }.getOrNull()
+                            if (!art.isNullOrEmpty()) t.copy(imageUrl = art) else t
+                        }
+                    } else {
+                        async { t }
+                    }
+                }.map { it.await() }
+            }
+        } ?: tracks
+    }
 
     /**
      * The raw ordered source list [saavn, youtube, audius] for callers that need the
@@ -35,14 +63,14 @@ class MusicRepository @Inject constructor(
 
         return when (filter) {
             "saavn" -> rankAndMerge(runCatching { saavn.search(q, 30) }.getOrDefault(emptyList()), q)
-            "youtube" -> rankAndMerge(runCatching { youtube.search(q, 30) }.getOrDefault(emptyList()), q)
+            "youtube" -> enrichYouTubeArt(rankAndMerge(runCatching { youtube.search(q, 30) }.getOrDefault(emptyList()), q))
             "audius" -> rankAndMerge(runCatching { audius.search(q, 30) }.getOrDefault(emptyList()), q)
             else -> {
                 val batch = coroutineScope {
                     sources.map { s -> async { runCatching { s.search(q, 20) }.getOrDefault(emptyList()) } }
                         .map { it.await() }
                 }
-                rankAndMerge(batch.flatten(), q)
+                enrichYouTubeArt(rankAndMerge(batch.flatten(), q))
             }
         }
     }
@@ -53,7 +81,7 @@ class MusicRepository @Inject constructor(
                 .map { it.await() }
         }
         val merged = rankAndMerge(results.flatten(), "")
-        if (merged.isNotEmpty()) return merged
+        if (merged.isNotEmpty()) return enrichYouTubeArt(merged)
         return runCatching { saavn.search("top hits telugu tamil global") }.getOrDefault(emptyList())
     }
 

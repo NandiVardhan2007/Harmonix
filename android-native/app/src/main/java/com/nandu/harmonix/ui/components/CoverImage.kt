@@ -67,8 +67,8 @@ fun CoverImage(
         placeholder()
 
         if (!url.isNullOrEmpty()) {
-            // Local downloaded file vs network URL — Coil takes a File for on-disk art.
-            val model = if (url.startsWith("http")) url else File(url)
+            // Network URL, SAF content:// document (Coil parses the string), or on-disk File.
+            val model = if (url.startsWith("http") || url.startsWith("content://")) url else File(url)
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)
                     .data(model)

@@ -1,7 +1,9 @@
 package com.nandu.harmonix.data.source
 
 import android.content.Context
+import android.net.Uri
 import android.os.Environment
+import androidx.documentfile.provider.DocumentFile
 import com.nandu.harmonix.data.model.DownloadedTrack
 import com.nandu.harmonix.data.model.Track
 import com.nandu.harmonix.data.settings.SettingsRepository
@@ -76,7 +78,16 @@ class DownloadRepository @Inject constructor(
 
     /** Local audio path for a downloaded track, or null. Used by [com.nandu.harmonix.playback.PlaybackManager]. */
     fun localAudioPath(trackId: String): String? =
-        _downloads.value[trackId]?.localAudioPath?.takeIf { File(it).exists() }
+        _downloads.value[trackId]?.localAudioPath?.takeIf { storedExists(it) }
+
+    /** Existence check for a stored path — content:// document (SAF) or plain file. */
+    private fun storedExists(path: String): Boolean = runCatching {
+        if (path.startsWith("content://")) {
+            DocumentFile.fromSingleUri(context, Uri.parse(path))?.exists() == true
+        } else {
+            File(path).exists()
+        }
+    }.getOrDefault(false)
 
     val totalSizeBytes: Long get() = _downloads.value.values.sumOf { it.fileSizeBytes }
     val downloadedTracks: List<Track> get() = _downloads.value.values.map { it.track }
@@ -172,14 +183,12 @@ class DownloadRepository @Inject constructor(
         onProgress: (Float) -> Unit,
     ): DownloadedTrack = withContext(Dispatchers.IO) {
         val customPath = settingsRepository.settings.first().customDownloadPath
-        val dir = downloadDirectory(customPath)
-
-        val metaDir = File(dir, ".harmonix_meta")
-        if (!metaDir.exists()) {
-            runCatching {
-                metaDir.mkdirs()
-                File(metaDir, ".nomedia").takeIf { !it.exists() }?.writeText("")
-            }
+        // A content:// tree URI means the user picked a folder via the system picker (SAF);
+        // otherwise we write to a plain File directory. [store] hides that difference.
+        val store: DownloadStore = if (customPath.startsWith("content://")) {
+            safStore(customPath) ?: FileStore(downloadDirectory(""))
+        } else {
+            FileStore(downloadDirectory(customPath))
         }
 
         val sanitizedId = sanitizeFilename("${track.id}_${track.title}")
@@ -194,9 +203,11 @@ class DownloadRepository @Inject constructor(
             throw IllegalStateException("Could not resolve stream URL for download")
         }
 
-        // 2. Stream audio to disk with a clean "Title - Artist.ext" filename.
+        // 2. Stream audio with a clean "Title - Artist.ext" filename.
         val ext = if (streamUrl.contains(".mp3")) "mp3" else "m4a"
-        val audioFile = File(dir, cleanAudioFilename(resolved, ext))
+        val mime = if (ext == "mp3") "audio/mpeg" else "audio/mp4"
+        val audio = store.create(cleanAudioFilename(resolved, ext), mime, meta = false)
+            ?: throw IllegalStateException("Could not create download file")
         val req = Request.Builder()
             .url(streamUrl)
             .header(
@@ -209,10 +220,13 @@ class DownloadRepository @Inject constructor(
 
         var received = 0L
         client.newCall(req).execute().use { res ->
-            if (!res.isSuccessful) throw IllegalStateException("Audio download failed with HTTP ${res.code}")
+            if (!res.isSuccessful) {
+                store.delete(audio.path)
+                throw IllegalStateException("Audio download failed with HTTP ${res.code}")
+            }
             val bodyStream = res.body?.byteStream() ?: throw IllegalStateException("Empty audio body")
             val total = res.body?.contentLength() ?: -1L
-            audioFile.outputStream().use { sink ->
+            (store.openOutput(audio.path) ?: throw IllegalStateException("Could not open output")).use { sink ->
                 val buffer = ByteArray(64 * 1024)
                 while (true) {
                     val n = bodyStream.read(buffer)
@@ -225,33 +239,38 @@ class DownloadRepository @Inject constructor(
             }
         }
 
-        // Integrity check: a real audio file is well over 10 KB.
-        if (audioFile.length() < 10_240) {
-            runCatching { audioFile.delete() }
-            throw IllegalStateException("Audio integrity check failed: ${audioFile.length()} bytes")
+        // Integrity check: a real audio file is well over 10 KB (by bytes received —
+        // works for both File and SAF targets).
+        if (received < 10_240) {
+            store.delete(audio.path)
+            throw IllegalStateException("Audio integrity check failed: $received bytes")
         }
 
-        // 3. Cover art into the hidden meta folder.
+        // 3. Cover art (meta).
         var localImagePath: String? = null
         val imageUrl = resolved.imageUrl
         if (!imageUrl.isNullOrEmpty() && imageUrl.startsWith("http")) {
             runCatching {
-                val imgFile = File(metaDir, "$sanitizedId.jpg")
                 client.newCall(Request.Builder().url(imageUrl).get().build()).execute().use { res ->
                     if (res.isSuccessful) {
-                        res.body?.bytes()?.let { imgFile.writeBytes(it); localImagePath = imgFile.path }
+                        res.body?.bytes()?.let { bytes ->
+                            val img = store.create("$sanitizedId.jpg", "image/jpeg", meta = true)
+                            if (img != null) {
+                                store.openOutput(img.path)?.use { it.write(bytes) }
+                                localImagePath = img.path
+                            }
+                        }
                     }
                 }
             }
         }
         onProgress(0.9f)
 
-        // 4. Synced lyrics into the hidden meta folder as .lrc.
+        // 4. Synced lyrics (meta) as .lrc.
         var localLyricsPath: String? = null
         runCatching {
             val lyrics = lyricsService.fetch(resolved.artist, resolved.title)
             if (lyrics != null && lyrics.lines.isNotEmpty()) {
-                val lrcFile = File(metaDir, "$sanitizedId.lrc")
                 val sb = StringBuilder()
                 for (line in lyrics.lines) {
                     val ms = line.timeMs
@@ -260,15 +279,18 @@ class DownloadRepository @Inject constructor(
                     val hundredths = ((ms % 1000) / 10).toString().padStart(2, '0')
                     sb.append("[$min:$sec.$hundredths] ${line.text}\n")
                 }
-                lrcFile.writeText(sb.toString())
-                localLyricsPath = lrcFile.path
+                val lrc = store.create("$sanitizedId.lrc", "text/plain", meta = true)
+                if (lrc != null) {
+                    store.openOutput(lrc.path)?.use { it.write(sb.toString().toByteArray()) }
+                    localLyricsPath = lrc.path
+                }
             }
         }
         onProgress(1.0f)
 
         DownloadedTrack(
-            track = resolved.copy(streamUrl = audioFile.path, imageUrl = localImagePath ?: resolved.imageUrl),
-            localAudioPath = audioFile.path,
+            track = resolved.copy(streamUrl = audio.path, imageUrl = localImagePath ?: resolved.imageUrl),
+            localAudioPath = audio.path,
             localImagePath = localImagePath,
             localLyricsPath = localLyricsPath,
             fileSizeBytes = received,
@@ -277,9 +299,77 @@ class DownloadRepository @Inject constructor(
     }
 
     private fun deleteFiles(dt: DownloadedTrack) {
-        runCatching { File(dt.localAudioPath).takeIf { it.exists() }?.delete() }
-        dt.localImagePath?.let { runCatching { File(it).takeIf { f -> f.exists() }?.delete() } }
-        dt.localLyricsPath?.let { runCatching { File(it).takeIf { f -> f.exists() }?.delete() } }
+        deleteStored(dt.localAudioPath)
+        dt.localImagePath?.let { deleteStored(it) }
+        dt.localLyricsPath?.let { deleteStored(it) }
+    }
+
+    /** Delete a stored path whether it is a content:// document URI (SAF) or a file path. */
+    private fun deleteStored(path: String) {
+        runCatching {
+            if (path.startsWith("content://")) {
+                DocumentFile.fromSingleUri(context, Uri.parse(path))?.delete()
+            } else {
+                File(path).takeIf { it.exists() }?.delete()
+            }
+        }
+    }
+
+    // --- Storage abstraction: File dir (default) vs SAF tree (user-picked folder) ------
+
+    /** A created download entry: [path] is a file path or a content:// document URI. */
+    private data class StoreEntry(val path: String)
+
+    private interface DownloadStore {
+        /** Create (replacing any existing) a file; [meta] routes covers/lyrics to a hidden subfolder. */
+        fun create(name: String, mime: String, meta: Boolean): StoreEntry?
+        fun openOutput(path: String): java.io.OutputStream?
+        fun delete(path: String)
+    }
+
+    private inner class FileStore(private val dir: File) : DownloadStore {
+        private val metaDir = File(dir, ".harmonix_meta").also {
+            runCatching {
+                if (!it.exists()) it.mkdirs()
+                File(it, ".nomedia").takeIf { f -> !f.exists() }?.writeText("")
+            }
+        }
+
+        override fun create(name: String, mime: String, meta: Boolean): StoreEntry {
+            val f = File(if (meta) metaDir else dir, name)
+            return StoreEntry(f.path)
+        }
+
+        override fun openOutput(path: String) = File(path).outputStream()
+        override fun delete(path: String) { runCatching { File(path).delete() } }
+    }
+
+    private inner class SafStore(private val root: DocumentFile) : DownloadStore {
+        private val metaDir: DocumentFile? by lazy {
+            root.findFile(".harmonix_meta") ?: root.createDirectory(".harmonix_meta")
+        }
+
+        override fun create(name: String, mime: String, meta: Boolean): StoreEntry? {
+            val parent = if (meta) (metaDir ?: root) else root
+            parent.findFile(name)?.delete()
+            val doc = parent.createFile(mime, name) ?: return null
+            return StoreEntry(doc.uri.toString())
+        }
+
+        override fun openOutput(path: String) =
+            context.contentResolver.openOutputStream(Uri.parse(path))
+
+        override fun delete(path: String) {
+            runCatching { DocumentFile.fromSingleUri(context, Uri.parse(path))?.delete() }
+        }
+    }
+
+    /** Build a SAF store rooted at a "Harmonix" folder inside the user-picked tree, or null. */
+    private fun safStore(treeUriString: String): DownloadStore? {
+        val tree = runCatching { DocumentFile.fromTreeUri(context, Uri.parse(treeUriString)) }.getOrNull()
+        if (tree == null || !tree.canWrite()) return null
+        val harmonix = tree.findFile("Harmonix") ?: tree.createDirectory("Harmonix") ?: tree
+        return SafStore(harmonix)
     }
 
     /**
