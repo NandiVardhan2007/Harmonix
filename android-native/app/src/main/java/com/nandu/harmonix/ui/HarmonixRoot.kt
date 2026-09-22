@@ -173,6 +173,8 @@ fun HarmonixRoot() {
                 composable(TopLevelDestination.Library.route) {
                     LibraryScreen(
                         onOpenPlaylist = { navController.navigate(Routes.playlist(it)) },
+                        onOpenArtist = { navController.navigate(Routes.artist(it)) { launchSingleTop = true } },
+                        onOpenAlbum = { navController.navigate(Routes.album(encodeAlbumArg(it))) },
                     )
                 }
                 composable(TopLevelDestination.Settings.route) {

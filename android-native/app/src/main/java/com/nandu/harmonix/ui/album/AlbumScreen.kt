@@ -26,6 +26,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBackIos
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Shuffle
@@ -84,12 +86,15 @@ fun AlbumScreen(
     viewModel: AlbumViewModel = hiltViewModel(),
     player: PlayerViewModel = hiltViewModel(),
     library: LibraryViewModel = hiltViewModel(),
+    follow: com.nandu.harmonix.ui.library.FollowViewModel = hiltViewModel(),
 ) {
     val album by viewModel.album.collectAsStateWithLifecycle()
     val loading by viewModel.loading.collectAsStateWithLifecycle()
     val stub = viewModel.stub
     val tracks = album.tracks
     var showAddSheet by remember { mutableStateOf(false) }
+    val savedAlbums by follow.albums.collectAsStateWithLifecycle()
+    val isSaved = savedAlbums.any { it.id == stub.id }
 
     Box(modifier = modifier.fillMaxSize().background(HarmonixColors.Background)) {
         LazyColumn(
@@ -131,6 +136,14 @@ fun AlbumScreen(
                     Spacer(Modifier.width(AppSpacing.xs))
                     GlassCircleButton(Icons.AutoMirrored.Rounded.PlaylistAdd, enabled = tracks.isNotEmpty()) {
                         showAddSheet = true
+                    }
+                    Spacer(Modifier.width(AppSpacing.xs))
+                    GlassCircleButton(
+                        if (isSaved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                        enabled = true,
+                    ) {
+                        // Save the fully-loaded album when tracks are in; else the stub.
+                        follow.toggleSaveAlbum(if (tracks.isNotEmpty()) album else stub)
                     }
                 }
             }

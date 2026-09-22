@@ -19,6 +19,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBackIos
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Icon
@@ -60,11 +62,14 @@ fun ArtistScreen(
     modifier: Modifier = Modifier,
     viewModel: ArtistViewModel = hiltViewModel(),
     player: PlayerViewModel = hiltViewModel(),
+    follow: com.nandu.harmonix.ui.library.FollowViewModel = hiltViewModel(),
 ) {
     val catalog by viewModel.catalog.collectAsStateWithLifecycle()
     val loading by viewModel.loading.collectAsStateWithLifecycle()
+    val followed by follow.artists.collectAsStateWithLifecycle()
     val tracks = catalog.tracks
     val heroArt = tracks.firstOrNull()?.imageUrl
+    val isFollowing = followed.any { it.name.equals(catalog.name.trim(), ignoreCase = true) }
 
     Box(modifier = modifier.fillMaxSize().background(HarmonixColors.Background)) {
         LazyColumn(
@@ -127,6 +132,12 @@ fun ArtistScreen(
                         ActionPill(Icons.Rounded.PlayArrow, "Play", filled = true) { player.playQueue(tracks, 0) }
                         Spacer(Modifier.width(AppSpacing.xs))
                         ActionPill(Icons.Rounded.Shuffle, "Shuffle") { player.playQueue(tracks, 0); player.toggleShuffle() }
+                        Spacer(Modifier.width(AppSpacing.xs))
+                        ActionPill(
+                            if (isFollowing) Icons.Rounded.Check else Icons.Rounded.Add,
+                            if (isFollowing) "Following" else "Follow",
+                            filled = isFollowing,
+                        ) { follow.toggleFollow(catalog.name, heroArt) }
                     }
                 }
             }

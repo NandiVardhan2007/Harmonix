@@ -182,6 +182,38 @@ class LibraryRepository @Inject constructor(
         savePlaylists()
     }
 
+    /** Edit a playlist's name and/or description. Blank name is ignored (kept as-is). */
+    fun updatePlaylistMeta(playlistId: String, name: String, description: String) {
+        val trimmedName = name.trim()
+        _playlists.value = _playlists.value.map { p ->
+            if (p.id == playlistId) {
+                p.copy(name = if (trimmedName.isEmpty()) p.name else trimmedName, description = description.trim())
+            } else {
+                p
+            }
+        }
+        savePlaylists()
+    }
+
+    /** Set (or clear, with null) a playlist's chosen cover artwork. */
+    fun setPlaylistCover(playlistId: String, coverUrl: String?) {
+        _playlists.value = _playlists.value.map { p ->
+            if (p.id == playlistId) p.copy(coverUrl = coverUrl) else p
+        }
+        savePlaylists()
+    }
+
+    /** Move a track within a playlist from [from] to [to] (drag-to-reorder). */
+    fun reorderPlaylistTracks(playlistId: String, from: Int, to: Int) {
+        _playlists.value = _playlists.value.map { p ->
+            if (p.id != playlistId) return@map p
+            if (from !in p.tracks.indices || to !in p.tracks.indices || from == to) return@map p
+            val newTracks = p.tracks.toMutableList().apply { add(to, removeAt(from)) }
+            p.copy(tracks = newTracks)
+        }
+        savePlaylists()
+    }
+
     /**
      * Replace liked + playlists wholesale from a restored backup and persist. Used by
      * [BackupRepository.restoreFromJson]; either argument may be null to leave that

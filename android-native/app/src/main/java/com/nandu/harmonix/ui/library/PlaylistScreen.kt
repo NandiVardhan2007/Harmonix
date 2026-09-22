@@ -15,17 +15,30 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.automirrored.rounded.ArrowBackIos
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -69,6 +82,7 @@ fun PlaylistScreen(
     val playlists by library.playlists.collectAsStateWithLifecycle()
     val playerState by player.state.collectAsStateWithLifecycle()
     val snackbar = LocalSnackbar.current
+    var showEdit by remember { mutableStateOf(false) }
 
     val playlist = playlists.firstOrNull { it.id == playlistId }
 
@@ -88,7 +102,7 @@ fun PlaylistScreen(
     }
 
     val tracks = playlist.tracks
-    val headerArt = tracks.firstOrNull()?.imageUrl
+    val headerArt = playlist.coverUrl ?: tracks.firstOrNull()?.imageUrl
     val isCurrentQueue = tracks.isNotEmpty() &&
         playerState.queue.firstOrNull()?.id == tracks.first().id
 
@@ -133,6 +147,16 @@ fun PlaylistScreen(
                             overflow = TextOverflow.Ellipsis,
                             style = androidx.compose.material3.MaterialTheme.typography.headlineMedium,
                         )
+                        if (playlist.description.isNotBlank()) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                playlist.description,
+                                color = HarmonixColors.Subtle,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                            )
+                        }
                         Spacer(Modifier.height(AppSpacing.xs))
                         Text(
                             "${tracks.size} ${if (tracks.size == 1) "song" else "songs"}",
@@ -165,6 +189,9 @@ fun PlaylistScreen(
                                 snackbar("Downloading ${tracks.size} songs from \"${playlist.name}\"")
                             }) {
                                 Icon(Icons.Rounded.Download, "Download all", tint = HarmonixColors.Subtle, modifier = Modifier.size(26.dp))
+                            }
+                            IconButton(onClick = { showEdit = true }) {
+                                Icon(Icons.Rounded.Edit, "Edit playlist", tint = HarmonixColors.Subtle, modifier = Modifier.size(24.dp))
                             }
                             IconButton(onClick = {
                                 library.deletePlaylist(playlist.id)
@@ -229,4 +256,99 @@ fun PlaylistScreen(
             Icon(Icons.AutoMirrored.Rounded.ArrowBackIos, "Back", tint = HarmonixColors.White, modifier = Modifier.size(20.dp))
         }
     }
+
+    if (showEdit) {
+        EditPlaylistDialog(
+            initialName = playlist.name,
+            initialDescription = playlist.description,
+            selectedCover = playlist.coverUrl,
+            coverChoices = tracks.mapNotNull { it.imageUrl }.distinct().take(12),
+            onDismiss = { showEdit = false },
+            onSave = { name, desc, cover ->
+                library.updatePlaylistMeta(playlist.id, name, desc)
+                library.setPlaylistCover(playlist.id, cover)
+                showEdit = false
+                snackbar("Playlist updated")
+            },
+        )
+    }
 }
+
+/** Edit a playlist's name, description, and cover (chosen from its track artworks). */
+@Composable
+private fun EditPlaylistDialog(
+    initialName: String,
+    initialDescription: String,
+    selectedCover: String?,
+    coverChoices: List<String>,
+    onDismiss: () -> Unit,
+    onSave: (name: String, description: String, cover: String?) -> Unit,
+) {
+    var name by remember { mutableStateOf(initialName) }
+    var description by remember { mutableStateOf(initialDescription) }
+    var cover by remember { mutableStateOf(selectedCover) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = HarmonixColors.SurfaceAlt,
+        titleContentColor = HarmonixColors.White,
+        title = { Text("Edit playlist", fontWeight = FontWeight.Bold) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    singleLine = true,
+                    label = { Text("Name", color = HarmonixColors.Subtle) },
+                    colors = editFieldColors(),
+                )
+                Spacer(Modifier.height(AppSpacing.sm))
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it },
+                    label = { Text("Description", color = HarmonixColors.Subtle) },
+                    colors = editFieldColors(),
+                )
+                if (coverChoices.isNotEmpty()) {
+                    Spacer(Modifier.height(AppSpacing.sm))
+                    Text("Cover", color = HarmonixColors.Subtle, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(6.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
+                        items(coverChoices, key = { it }) { art ->
+                            val selected = art == cover
+                            Box(
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                                    .then(if (selected) Modifier.border(2.dp, HarmonixColors.Accent, androidx.compose.foundation.shape.RoundedCornerShape(8.dp)) else Modifier)
+                                    .clickable { cover = if (selected) null else art },
+                            ) {
+                                CoverImage(url = art, modifier = Modifier.fillMaxSize(), radius = 8.dp)
+                                if (selected) {
+                                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(name, description, cover) }) {
+                Text("Save", color = HarmonixColors.Accent, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = HarmonixColors.White) } },
+    )
+}
+
+@Composable
+private fun editFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = HarmonixColors.White,
+    unfocusedTextColor = HarmonixColors.White,
+    cursorColor = HarmonixColors.Accent,
+    focusedBorderColor = HarmonixColors.Accent,
+    unfocusedBorderColor = HarmonixColors.Border,
+)

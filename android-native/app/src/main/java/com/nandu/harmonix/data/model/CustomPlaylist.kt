@@ -18,4 +18,8 @@ data class CustomPlaylist(
     val name: String,
     val tracks: List<Track> = emptyList(),
     val createdAt: Long = 0L,
+    /** Optional user-written description shown on the playlist header. */
+    val description: String = "",
+    /** Optional chosen cover art URL; when null the first track's artwork is used. */
+    val coverUrl: String? = null,
 )

@@ -39,4 +39,11 @@ class LibraryViewModel @Inject constructor(
         library.addTrackToPlaylist(playlistId, track)
     fun removeTrackFromPlaylist(playlistId: String, trackId: String) =
         library.removeTrackFromPlaylist(playlistId, trackId)
+
+    fun updatePlaylistMeta(playlistId: String, name: String, description: String) =
+        library.updatePlaylistMeta(playlistId, name, description)
+    fun setPlaylistCover(playlistId: String, coverUrl: String?) =
+        library.setPlaylistCover(playlistId, coverUrl)
+    fun reorderPlaylistTracks(playlistId: String, from: Int, to: Int) =
+        library.reorderPlaylistTracks(playlistId, from, to)
 }

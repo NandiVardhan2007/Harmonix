@@ -27,9 +27,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SortByAlpha
@@ -74,7 +76,7 @@ import com.nandu.harmonix.ui.theme.AppSpacing
 import com.nandu.harmonix.ui.theme.HarmonixColors
 
 private enum class LibraryTab(val label: String) {
-    Playlists("Playlists"), Songs("Songs"), Downloads("Downloads"), History("History")
+    Playlists("Playlists"), Songs("Songs"), Artists("Artists"), Albums("Albums"), Downloads("Downloads"), History("History")
 }
 
 private enum class SortMode { Recent, Alpha }
@@ -88,15 +90,20 @@ private enum class SortMode { Recent, Alpha }
 @Composable
 fun LibraryScreen(
     onOpenPlaylist: (String) -> Unit,
+    onOpenArtist: (String) -> Unit = {},
+    onOpenAlbum: (com.nandu.harmonix.data.model.MovieAlbum) -> Unit = {},
     modifier: Modifier = Modifier,
     library: LibraryViewModel = hiltViewModel(),
     player: PlayerViewModel = hiltViewModel(),
     downloadVm: DownloadViewModel = hiltViewModel(),
+    follow: FollowViewModel = hiltViewModel(),
 ) {
     val liked by library.liked.collectAsStateWithLifecycle()
     val playlists by library.playlists.collectAsStateWithLifecycle()
     val history by library.recentlyPlayed.collectAsStateWithLifecycle()
     val downloads by downloadVm.downloads.collectAsStateWithLifecycle()
+    val followedArtists by follow.artists.collectAsStateWithLifecycle()
+    val savedAlbums by follow.albums.collectAsStateWithLifecycle()
 
     var tab by rememberSaveable { mutableStateOf(LibraryTab.Playlists) }
     var sort by rememberSaveable { mutableStateOf(SortMode.Recent) }
@@ -190,6 +197,8 @@ fun LibraryScreen(
                 when (t) {
                     LibraryTab.Playlists -> PlaylistsTab(playlists, sort, onOpenPlaylist)
                     LibraryTab.Songs -> SongsTab(liked, sort, player)
+                    LibraryTab.Artists -> ArtistsTab(followedArtists, onOpenArtist)
+                    LibraryTab.Albums -> AlbumsTab(savedAlbums, onOpenAlbum)
                     LibraryTab.Downloads -> DownloadsTab(downloads.values.map { it.track }, downloadVm)
                     LibraryTab.History -> HistoryTab(history, player) { library.clearHistory() }
                 }
@@ -260,6 +269,70 @@ private fun SongsTab(liked: List<Track>, sort: SortMode, player: PlayerViewModel
         }
         items(sorted.size, key = { "${sorted[it].source}:${sorted[it].id}" }) { i ->
             TrackTile(track = sorted[i], queue = sorted, index = i, modifier = Modifier.animateItem())
+        }
+    }
+}
+
+@Composable
+private fun ArtistsTab(artists: List<com.nandu.harmonix.data.source.FollowedArtist>, onOpen: (String) -> Unit) {
+    if (artists.isEmpty()) {
+        EmptyTab(Icons.Rounded.Person, "No followed artists", "Open an artist and tap Follow to see them here.")
+        return
+    }
+    LazyColumn(contentPadding = PaddingValues(bottom = 120.dp)) {
+        items(artists.size, key = { "ar:${artists[it].name}" }) { i ->
+            val a = artists[i]
+            PressableScale(onTap = { onOpen(a.name) }, pressedScale = 0.98f, modifier = Modifier.animateItem()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = AppSpacing.md, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(56.dp).clip(androidx.compose.foundation.shape.CircleShape)) {
+                        CoverImage(url = a.imageUrl, modifier = Modifier.fillMaxSize(), radius = 999.dp)
+                    }
+                    Spacer(Modifier.width(AppSpacing.md))
+                    Text(
+                        a.name,
+                        color = HarmonixColors.White,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                        style = androidx.compose.material3.MaterialTheme.typography.titleSmall,
+                    )
+                    Icon(Icons.Rounded.ChevronRight, null, tint = HarmonixColors.Faint, modifier = Modifier.size(22.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AlbumsTab(albums: List<com.nandu.harmonix.data.model.MovieAlbum>, onOpen: (com.nandu.harmonix.data.model.MovieAlbum) -> Unit) {
+    if (albums.isEmpty()) {
+        EmptyTab(Icons.Rounded.Album, "No saved albums", "Open an album and tap the bookmark to save it here.")
+        return
+    }
+    LazyColumn(contentPadding = PaddingValues(bottom = 120.dp)) {
+        items(albums.size, key = { "al:${albums[it].id}" }) { i ->
+            val al = albums[i]
+            PressableScale(onTap = { onOpen(al) }, pressedScale = 0.98f, modifier = Modifier.animateItem()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = AppSpacing.md, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CoverImage(url = al.imageUrl, modifier = Modifier.size(56.dp), radius = AppRadius.sm)
+                    Spacer(Modifier.width(AppSpacing.md))
+                    Column(Modifier.weight(1f)) {
+                        Text(al.title, color = HarmonixColors.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, style = androidx.compose.material3.MaterialTheme.typography.titleSmall)
+                        if (al.subtitle.isNotBlank()) {
+                            Spacer(Modifier.size(2.dp))
+                            Text(al.subtitle, color = HarmonixColors.Subtle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    Icon(Icons.Rounded.ChevronRight, null, tint = HarmonixColors.Faint, modifier = Modifier.size(22.dp))
+                }
+            }
         }
     }
 }
@@ -449,7 +522,7 @@ private fun PlaylistRow(playlist: CustomPlaylist, onOpen: () -> Unit, modifier: 
                 .padding(horizontal = AppSpacing.md, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val cover = playlist.tracks.firstOrNull()?.imageUrl
+            val cover = playlist.coverUrl ?: playlist.tracks.firstOrNull()?.imageUrl
             if (cover != null) {
                 CoverImage(url = cover, modifier = Modifier.size(56.dp), radius = AppRadius.sm)
             } else {

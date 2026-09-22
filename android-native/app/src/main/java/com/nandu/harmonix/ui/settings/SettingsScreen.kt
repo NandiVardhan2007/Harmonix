@@ -32,7 +32,6 @@ import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.Code
-import androidx.compose.material.icons.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.DataSaverOn
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Description
@@ -249,12 +248,6 @@ fun SettingsScreen(
                 SwitchRow(Icons.Rounded.DataSaverOn, "Data Saver", "Streams a lower bitrate to use less mobile data", settings.dataSaverMode) { settingsVm.setDataSaverMode(it) }
                 RowDivider()
                 SwitchRow(Icons.Rounded.AutoMode, "Smart Infinite Autoplay", "Auto-queues recommendations when your queue ends", player.isAutoplayEnabled) { playerVm.setAutoplayEnabled(it) }
-                RowDivider()
-                MenuRow(
-                    Icons.Rounded.CompareArrows, "Studio Crossfade",
-                    if (player.crossfadeSeconds == 0) "Off (Gapless)" else "${player.crossfadeSeconds} seconds transition",
-                    options = CROSSFADE_OPTIONS, selected = player.crossfadeSeconds,
-                ) { playerVm.setCrossfadeSeconds(it) }
             }
             Spacer(Modifier.size(20.dp))
         }
@@ -654,7 +647,6 @@ private fun AccountStat(label: String, value: String, icon: ImageVector, color: 
 /* ── Helpers ────────────────────────────────────────────────────────── */
 
 private val QUALITY_OPTIONS = listOf(320 to "320 kbps (Lossless Studio HD)", 160 to "160 kbps (Standard)", 96 to "96 kbps (Data Saver)")
-private val CROSSFADE_OPTIONS = listOf(0 to "Off (0s)", 2 to "2 seconds", 3 to "3 seconds", 5 to "5 seconds (Smooth)")
 
 private fun qualityLabel(kbps: Int): String = when (kbps) {
     320 -> "Lossless Studio HD"
