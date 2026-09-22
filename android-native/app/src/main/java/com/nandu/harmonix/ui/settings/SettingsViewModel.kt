@@ -7,6 +7,7 @@ import coil.imageLoader
 import com.nandu.harmonix.data.settings.SettingsRepository
 import com.nandu.harmonix.data.settings.SettingsState
 import com.nandu.harmonix.data.source.MusicCache
+import com.nandu.harmonix.data.sync.SyncRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +27,7 @@ import javax.inject.Inject
 class SettingsViewModel @Inject constructor(
     private val repo: SettingsRepository,
     private val musicCache: MusicCache,
+    private val sync: SyncRepository,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
 
@@ -41,7 +43,14 @@ class SettingsViewModel @Inject constructor(
     fun setDownloadQuality(v: Int) = viewModelScope.launch { repo.setDownloadQuality(v) }
     fun setDataSaverMode(v: Boolean) = viewModelScope.launch { repo.setDataSaverMode(v) }
     fun setHapticsEnabled(v: Boolean) = viewModelScope.launch { repo.setHapticsEnabled(v) }
-    fun setUserName(v: String) = viewModelScope.launch { repo.setUserName(v) }
+    fun setUserName(v: String) = viewModelScope.launch {
+        repo.setUserName(v)
+        // Persist the profile change to the backend `users` document.
+        runCatching { sync.pushProfile() }
+    }
+
+    /** Also push the profile when other synced prefs change (theme, accent, quality). */
+    fun pushProfile() = viewModelScope.launch { runCatching { sync.pushProfile() } }
     fun setNimKey(v: String) = viewModelScope.launch { repo.setNimKey(v) }
     fun setSpotifyCredentials(id: String, secret: String) =
         viewModelScope.launch { repo.setSpotifyCredentials(id, secret) }
