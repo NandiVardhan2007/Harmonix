@@ -78,6 +78,7 @@ fun HomeScreen(
     val userName by viewModel.userName.collectAsStateWithLifecycle()
     val trending by viewModel.trending.collectAsStateWithLifecycle()
     val recentlyPlayed by viewModel.recentlyPlayed.collectAsStateWithLifecycle()
+    val onRepeat by viewModel.onRepeat.collectAsStateWithLifecycle()
     val dailyMixes by viewModel.dailyMixes.collectAsStateWithLifecycle()
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val shelfCollections = viewModel.madeForYou.ifEmpty { viewModel.collections }
@@ -133,6 +134,19 @@ fun HomeScreen(
             item {
                 TrackArtShelf(
                     tracks = recentlyPlayed.take(12),
+                    onPlay = { list, i -> player.playQueue(list, i) },
+                )
+            }
+            item { Spacer(Modifier.height(AppSpacing.xl)) }
+        }
+
+        // On Repeat — songs the user keeps replaying (on-device, from play stats).
+        if (onRepeat.isNotEmpty()) {
+            item { ShelfHeader("On Repeat") }
+            item { Spacer(Modifier.height(AppSpacing.md)) }
+            item {
+                TrackArtShelf(
+                    tracks = onRepeat,
                     onPlay = { list, i -> player.playQueue(list, i) },
                 )
             }

@@ -11,6 +11,7 @@ import com.nandu.harmonix.data.source.DailyMix
 import com.nandu.harmonix.data.source.HistoryRepository
 import com.nandu.harmonix.data.source.MusicRepository
 import com.nandu.harmonix.data.source.RecommendationRepository
+import com.nandu.harmonix.data.source.StatsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -42,6 +43,7 @@ class HomeViewModel @Inject constructor(
     private val recommendations: RecommendationRepository,
     settingsRepository: SettingsRepository,
     historyRepository: HistoryRepository,
+    statsRepository: StatsRepository,
 ) : ViewModel() {
 
     val collections: List<Collection> = MusicCollections.all
@@ -53,6 +55,24 @@ class HomeViewModel @Inject constructor(
 
     /** Recently-played shelf, live from [HistoryRepository]. */
     val recentlyPlayed: StateFlow<List<Track>> = historyRepository.history
+
+    /**
+     * "On Repeat" — the songs the user has been replaying recently, à la Spotify. Purely
+     * on-device: derived from [StatsRepository] play counts, kept to tracks played within
+     * [ON_REPEAT_WINDOW_MS] with at least [ON_REPEAT_MIN_PLAYS] plays, most-played first.
+     * Empty (shelf hidden) until there's enough repeat listening — no backend, no telemetry.
+     */
+    val onRepeat: StateFlow<List<Track>> = statsRepository.stats
+        .map { stats ->
+            val cutoff = System.currentTimeMillis() - ON_REPEAT_WINDOW_MS
+            stats.asSequence()
+                .filter { it.count >= ON_REPEAT_MIN_PLAYS && it.lastPlayedMs >= cutoff }
+                .sortedWith(compareByDescending<StatsRepository.PlayStat> { it.count }.thenByDescending { it.lastPlayedMs })
+                .map { it.track }
+                .take(ON_REPEAT_MAX)
+                .toList()
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _trending = MutableStateFlow<Async<List<Track>>>(Async.Loading)
     val trending: StateFlow<Async<List<Track>>> = _trending.asStateFlow()
@@ -68,6 +88,12 @@ class HomeViewModel @Inject constructor(
     init {
         loadTrending()
         loadDailyMixes()
+    }
+
+    private companion object {
+        const val ON_REPEAT_WINDOW_MS = 30L * 24 * 60 * 60 * 1000 // last 30 days
+        const val ON_REPEAT_MIN_PLAYS = 3
+        const val ON_REPEAT_MAX = 30
     }
 
     /** Best-effort personalised mixes; silent no-op when there's not enough history. */
