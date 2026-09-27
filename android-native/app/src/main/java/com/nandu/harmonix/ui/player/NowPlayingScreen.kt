@@ -151,6 +151,19 @@ fun NowPlayingScreen(
             modifier = Modifier.fillMaxSize().blur(60.dp),
             radius = 0.dp,
         )
+        // Per-artwork colour wash (monochrome UI preserved — this only tints the backdrop).
+        val artTint = com.nandu.harmonix.ui.components.rememberArtworkTint(track.imageUrl)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to artTint.copy(alpha = 0.45f),
+                        0.55f to artTint.copy(alpha = 0.14f),
+                        1f to Color.Transparent,
+                    ),
+                ),
+        )
         // Gradient scrim.
         Box(
             modifier = Modifier
