@@ -3,4 +3,11 @@
     <string name="app_name">Harmonix</string>
     <string name="notification_channel_playback">Harmonix Music Playback</string>
     <string name="notification_channel_playback_desc">Harmonix audio playback and lock screen controls</string>
+    <string name="widget_name">Harmonix Now Playing</string>
+    <string name="widget_album_art">Album art</string>
+    <string name="widget_nothing_playing">Nothing playing</string>
+    <string name="widget_tap_to_open">Tap to open Harmonix</string>
+    <string name="widget_previous">Previous</string>
+    <string name="widget_play_pause">Play or pause</string>
+    <string name="widget_next">Next</string>
 </resources>

@@ -1,5 +1,6 @@
 # Harmonix ProGuard rules.
-# minifyEnabled is currently false; these are kept ready for when release shrinking is enabled.
+# Release shrinking (R8) is enabled: isMinifyEnabled + isShrinkResources. These rules
+# keep the reflection-driven paths (extraction, JSON, serialization) that R8 can't see.
 
 # NewPipeExtractor relies on reflection over its service list.
 -keep class org.schabi.newpipe.extractor.** { *; }
@@ -26,3 +27,16 @@
 -dontwarn okhttp3.**
 -dontwarn retrofit2.**
 -keepattributes Signature, Exceptions
+
+# App @Serializable models: keep the classes and their fields so kotlinx.serialization's
+# generated serializers resolve every property after shrinking. Covers DataStore/JSON
+# round-trips (downloads, playlists, followed artists, sync blobs).
+-keep,includedescriptorclasses class com.nandu.harmonix.data.model.** { *; }
+-keepclassmembers class com.nandu.harmonix.data.** {
+    <fields>;
+}
+# Keep enum values()/valueOf() used by serialization and reflection.
+-keepclassmembers enum * {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}

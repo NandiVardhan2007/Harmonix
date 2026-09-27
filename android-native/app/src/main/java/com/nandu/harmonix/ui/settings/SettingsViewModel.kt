@@ -58,6 +58,7 @@ class SettingsViewModel @Inject constructor(
     fun setGaplessPlayback(v: Boolean) = viewModelScope.launch { repo.setGaplessPlayback(v) }
     fun setCustomDownloadPath(v: String) = viewModelScope.launch { repo.setCustomDownloadPath(v) }
     fun setAutoDownloadLikedOnWifi(v: Boolean) = viewModelScope.launch { repo.setAutoDownloadLikedOnWifi(v) }
+    fun setOfflineMode(v: Boolean) = viewModelScope.launch { repo.setOfflineMode(v) }
     fun setCanvas(v: Boolean) = viewModelScope.launch { repo.setCanvas(v) }
     fun setNimModel(v: String) = viewModelScope.launch { repo.setNimModel(v) }
     fun setDynamicArtworkTheme(v: Boolean) = viewModelScope.launch { repo.setDynamicArtworkTheme(v) }

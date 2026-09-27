@@ -11,7 +11,15 @@ import androidx.media3.session.MediaSessionService
 import com.nandu.harmonix.HarmonixApp
 import com.nandu.harmonix.MainActivity
 import com.nandu.harmonix.R
+import com.nandu.harmonix.widget.HarmonixWidget
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
@@ -30,6 +38,7 @@ class PlaybackService : MediaSessionService() {
     @Inject lateinit var playbackManager: PlaybackManager
 
     private var mediaSession: MediaSession? = null
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     @OptIn(UnstableApi::class)
     override fun onCreate() {
@@ -47,6 +56,15 @@ class PlaybackService : MediaSessionService() {
         mediaSession = MediaSession.Builder(this, forwarding)
             .setSessionActivity(contentPendingIntent())
             .build()
+
+        // Keep the home-screen widget in lock-step with playback. Only track/play-state
+        // changes matter for the widget, so distinct on that projection to avoid churn.
+        serviceScope.launch {
+            playbackManager.state
+                .map { it.current?.id to it.isPlaying }
+                .distinctUntilChanged()
+                .collect { HarmonixWidget.requestUpdate(applicationContext) }
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
@@ -64,6 +82,7 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         // Release ONLY the session wrapper — the underlying ExoPlayer is owned by the
         // singleton PlaybackManager and lives for the whole app process.
+        serviceScope.cancel()
         mediaSession?.release()
         mediaSession = null
         super.onDestroy()

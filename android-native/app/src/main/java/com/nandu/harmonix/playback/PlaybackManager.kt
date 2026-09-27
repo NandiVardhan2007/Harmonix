@@ -13,6 +13,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.nandu.harmonix.data.model.Track
 import com.nandu.harmonix.data.settings.SettingsRepository
 import com.nandu.harmonix.data.settings.SettingsState
+import com.nandu.harmonix.data.source.ConnectivityObserver
 import com.nandu.harmonix.data.source.DownloadRepository
 import com.nandu.harmonix.data.source.HistoryRepository
 import com.nandu.harmonix.data.source.MusicRepository
@@ -57,6 +58,7 @@ class PlaybackManager @Inject constructor(
     private val youtubeFallback: YouTubeFallback,
     private val history: HistoryRepository,
     private val downloads: DownloadRepository,
+    private val connectivity: ConnectivityObserver,
     settingsRepository: SettingsRepository,
 ) {
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
@@ -145,6 +147,9 @@ class PlaybackManager @Inject constructor(
 
     @Volatile
     private var settings: SettingsState = SettingsState()
+
+    /** Effective offline: the user forced offline mode, or there's no validated internet. */
+    private val isOffline: Boolean get() = settings.offlineMode || !connectivity.online
 
     // Declared BEFORE `player`: buildPlayer() reads it via addListener(), and Kotlin
     // initializes properties in textual order — if this sat below `init`, the backing
@@ -542,6 +547,10 @@ class PlaybackManager @Inject constructor(
             return existing
         }
 
+        // Offline and not downloaded/cached: don't hang on a network resolve that can't
+        // succeed. Return null fast so the caller surfaces a clear offline message.
+        if (isOffline) return null
+
         return withContext(Dispatchers.IO) {
             val resolved = runCatching {
                 repository.resolve(track, dataSaver = settings.dataSaverMode)
@@ -560,6 +569,26 @@ class PlaybackManager @Inject constructor(
     private fun onResolveFailed(track: Track) {
         consecutiveFailures++
         val s = _state.value
+
+        // Offline: a network track can't be resolved. Say so plainly and, rather than
+        // walking the queue, jump to the next *downloaded* track if one exists.
+        if (isOffline) {
+            val nextLocal = (s.index + 1..s.queue.lastIndex)
+                .firstOrNull { downloads.isDownloaded(s.queue[it].id) }
+            if (nextLocal != null) {
+                consecutiveFailures = 0
+                playAtIndex(nextLocal)
+            } else {
+                consecutiveFailures = 0
+                player.pause()
+                _state.value = s.copy(
+                    isLoading = false,
+                    errorMessage = "You're offline. Only downloaded songs can play.",
+                )
+            }
+            return
+        }
+
         _state.value = s.copy(
             isLoading = false,
             errorMessage = "Couldn't play \"${track.title}\"",

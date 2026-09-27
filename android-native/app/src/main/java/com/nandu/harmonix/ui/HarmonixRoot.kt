@@ -34,6 +34,7 @@ import com.nandu.harmonix.ui.artist.encodeArtistArg
 import com.nandu.harmonix.ui.collection.CollectionScreen
 import com.nandu.harmonix.ui.equalizer.EqualizerScreen
 import com.nandu.harmonix.ui.components.LocalSnackbar
+import com.nandu.harmonix.ui.components.OfflineBanner
 import com.nandu.harmonix.ui.components.LocalTrackSheets
 import com.nandu.harmonix.ui.components.TrackSheets
 import com.nandu.harmonix.ui.components.rememberTrackSheetController
@@ -151,17 +152,22 @@ fun HarmonixRoot() {
                 }
             },
         ) { innerPadding ->
-            NavHost(
-                navController = navController,
-                startDestination = TopLevelDestination.Home.route,
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
             ) {
+                OfflineBanner()
+                NavHost(
+                    navController = navController,
+                    startDestination = TopLevelDestination.Home.route,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .weight(1f),
+                ) {
                 composable(TopLevelDestination.Home.route) {
                     HomeScreen(
                         onOpenCollection = { navController.navigate(Routes.collection(it)) },
-                        onOpenSettings = { navController.navigate(TopLevelDestination.Settings.route) },
                     )
                 }
                 composable(TopLevelDestination.Search.route) {
@@ -258,6 +264,7 @@ fun HarmonixRoot() {
                 composable(Routes.LICENSES) {
                     InfoTextScreen("Open-Source Licenses", LICENSES_SECTIONS, onBack = { navController.popBackStack() })
                 }
+            }
             }
         }
     }

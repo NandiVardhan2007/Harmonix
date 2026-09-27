@@ -38,6 +38,10 @@ data class SettingsState(
     val hideVideoSongs: Boolean = false,
     val highRefreshRate: Boolean = true,
     val autoDownloadLikedOnWifi: Boolean = false,
+    // User-forced offline mode: skip all network content, play only downloads. Distinct
+    // from the auto-detected connectivity state (ConnectivityObserver) — this is a manual
+    // switch a user flips to save data or when they know they'll be offline.
+    val offlineMode: Boolean = false,
     // Cloud-sync backend origin. Defaults to the deployed Harmonix sync API on Render
     // (a public endpoint, not a secret — the app only reaches it with a Firebase token).
     // Empty would disable sync (app still works fully offline).

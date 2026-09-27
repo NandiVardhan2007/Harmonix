@@ -20,12 +20,10 @@ import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -64,7 +62,6 @@ import kotlin.math.min
 @Composable
 fun HomeScreen(
     onOpenCollection: (String) -> Unit,
-    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
     player: PlayerViewModel = hiltViewModel(),
@@ -86,12 +83,12 @@ fun HomeScreen(
             .background(HarmonixColors.Background),
         contentPadding = PaddingValues(top = AppSpacing.xs, bottom = 24.dp),
     ) {
-        // Greeting header + settings.
+        // Greeting header.
         item {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = AppSpacing.md, end = AppSpacing.xs, top = AppSpacing.xs),
+                    .padding(start = AppSpacing.md, end = AppSpacing.md, top = AppSpacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -101,9 +98,6 @@ fun HomeScreen(
                     fontWeight = FontWeight.Bold,
                     style = androidx.compose.material3.MaterialTheme.typography.headlineSmall,
                 )
-                IconButton(onClick = onOpenSettings) {
-                    Icon(Icons.Outlined.Settings, "Settings", tint = HarmonixColors.White)
-                }
             }
         }
 

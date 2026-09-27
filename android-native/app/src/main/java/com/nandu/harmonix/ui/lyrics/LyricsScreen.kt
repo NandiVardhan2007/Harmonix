@@ -331,7 +331,7 @@ private fun TopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
             .padding(top = 28.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
@@ -368,7 +368,7 @@ private fun SingAlongControl(
         ) {
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(percent = 50))
                     .background(
                         if (aiOn) HarmonixColors.Accent.copy(alpha = 0.85f)
                         else Color.White.copy(alpha = 0.14f),

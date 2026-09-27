@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.DataSaverOn
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
@@ -53,6 +54,7 @@ import androidx.compose.material.icons.rounded.SystemUpdateAlt
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -60,9 +62,12 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -130,6 +135,7 @@ fun SettingsScreen(
     var showBackup by remember { mutableStateOf(false) }
     var showSignOut by remember { mutableStateOf(false) }
     var showDeleteAccount by remember { mutableStateOf(false) }
+    var showEditName by remember { mutableStateOf(false) }
     var deletingAccount by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
 
@@ -205,6 +211,14 @@ fun SettingsScreen(
                             Text(displayName, color = HarmonixColors.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                             Spacer(Modifier.width(6.dp))
                             Icon(Icons.Rounded.Verified, null, tint = HarmonixColors.Accent, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Box(
+                                Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .clickable { showEditName = true },
+                                contentAlignment = Alignment.Center,
+                            ) { Icon(Icons.Rounded.Edit, "Edit name", tint = HarmonixColors.Subtle, modifier = Modifier.size(16.dp)) }
                         }
                         Spacer(Modifier.size(6.dp))
                         Box(
@@ -284,6 +298,8 @@ fun SettingsScreen(
                 }
                 RowDivider()
                 SwitchRow(Icons.Rounded.Wifi, "Auto-Download Liked Songs on Wi-Fi", "Automatically saves your liked songs for offline listening", settings.autoDownloadLikedOnWifi) { settingsVm.setAutoDownloadLikedOnWifi(it) }
+                RowDivider()
+                SwitchRow(Icons.Rounded.CloudOff, "Offline Mode", "Skip the network and play only downloaded songs", settings.offlineMode) { settingsVm.setOfflineMode(it) }
                 RowDivider()
                 ActionRow(
                     Icons.Rounded.Storage, "Offline Storage Used",
@@ -397,6 +413,50 @@ fun SettingsScreen(
     if (showImport) UnifiedImportSheet(onDismiss = { showImport = false })
     if (showBackup) BackupSheet(onDismiss = { showBackup = false }, liked = liked, backupVm = backupVm, snackbar = snackbar)
     pendingUpdate?.let { UpdateDialog(info = it, vm = updateVm) }
+
+    if (showEditName) {
+        var name by remember { mutableStateOf(settings.userName) }
+        AlertDialog(
+            onDismissRequest = { showEditName = false },
+            containerColor = HarmonixColors.SurfaceAlt,
+            titleContentColor = HarmonixColors.White,
+            textContentColor = HarmonixColors.Subtle,
+            title = { Text("Edit profile name", fontWeight = FontWeight.Bold) },
+            text = {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it.take(40) },
+                    singleLine = true,
+                    placeholder = { Text("Your name") },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = HarmonixColors.White,
+                        unfocusedTextColor = HarmonixColors.White,
+                        cursorColor = HarmonixColors.Accent,
+                        focusedBorderColor = HarmonixColors.Accent,
+                        unfocusedBorderColor = HarmonixColors.White40.copy(alpha = 0.2f),
+                    ),
+                )
+            },
+            confirmButton = {
+                val trimmed = name.trim()
+                TextButton(
+                    onClick = {
+                        showEditName = false
+                        settingsVm.setUserName(trimmed)
+                        snackbar("Profile name updated")
+                    },
+                    enabled = trimmed.isNotEmpty() && trimmed != settings.userName,
+                ) {
+                    Text("Save", color = HarmonixColors.AccentBright, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditName = false }) {
+                    Text("Cancel", color = HarmonixColors.Subtle, fontWeight = FontWeight.SemiBold)
+                }
+            },
+        )
+    }
 
     if (showSignOut) {
         AlertDialog(

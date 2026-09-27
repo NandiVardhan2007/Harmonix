@@ -52,6 +52,7 @@ class SettingsRepository @Inject constructor(
         val HIDE_VIDEO_SONGS = booleanPreferencesKey("hide_video_songs")
         val HIGH_REFRESH = booleanPreferencesKey("high_refresh_rate")
         val AUTO_DOWNLOAD_LIKED = booleanPreferencesKey("auto_download_liked_wifi")
+        val OFFLINE_MODE = booleanPreferencesKey("offline_mode")
         val SPOTIFY_ID = stringPreferencesKey("spotify_client_id")
         val SPOTIFY_SECRET = stringPreferencesKey("spotify_client_secret")
         val SYNC_BASE_URL = stringPreferencesKey("sync_base_url")
@@ -88,6 +89,7 @@ class SettingsRepository @Inject constructor(
             hideVideoSongs = p[Keys.HIDE_VIDEO_SONGS] ?: d.hideVideoSongs,
             highRefreshRate = p[Keys.HIGH_REFRESH] ?: d.highRefreshRate,
             autoDownloadLikedOnWifi = p[Keys.AUTO_DOWNLOAD_LIKED] ?: d.autoDownloadLikedOnWifi,
+            offlineMode = p[Keys.OFFLINE_MODE] ?: d.offlineMode,
             syncBaseUrl = p[Keys.SYNC_BASE_URL] ?: d.syncBaseUrl,
         )
     }
@@ -138,5 +140,6 @@ class SettingsRepository @Inject constructor(
     suspend fun setHideVideoSongs(v: Boolean) = setBool(Keys.HIDE_VIDEO_SONGS, v)
     suspend fun setHighRefreshRate(v: Boolean) = setBool(Keys.HIGH_REFRESH, v)
     suspend fun setAutoDownloadLikedOnWifi(v: Boolean) = setBool(Keys.AUTO_DOWNLOAD_LIKED, v)
+    suspend fun setOfflineMode(v: Boolean) = setBool(Keys.OFFLINE_MODE, v)
     suspend fun setSyncBaseUrl(v: String) = setString(Keys.SYNC_BASE_URL, v)
 }

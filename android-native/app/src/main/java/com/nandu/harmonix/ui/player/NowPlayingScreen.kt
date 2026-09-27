@@ -156,14 +156,14 @@ fun NowPlayingScreen(
                 ),
         )
 
-        Column(modifier = Modifier.fillMaxSize().padding(top = 24.dp, bottom = 28.dp)) {
+        Column(modifier = Modifier.fillMaxSize().padding(top = 24.dp, bottom = 32.dp)) {
             // Top bar.
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                 Box(
                     modifier = Modifier
-                        .padding(top = 8.dp, bottom = 4.dp)
-                        .size(width = 38.dp, height = 5.dp)
-                        .clip(RoundedCornerShape(3.dp))
+                        .padding(top = 8.dp, bottom = 8.dp)
+                        .size(width = 40.dp, height = 4.dp)
+                        .clip(RoundedCornerShape(percent = 50))
                         .background(Color.White.copy(alpha = 0.3f)),
                 )
                 Row(
@@ -223,7 +223,7 @@ fun NowPlayingScreen(
             Spacer(Modifier.weight(1f))
 
             // Artwork.
-            Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp)) {
+            Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
                 PressableScale(
                     onTap = { player.togglePlay() },
                     haptic = false,
@@ -252,7 +252,7 @@ fun NowPlayingScreen(
 
             // Title + artist + like.
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
@@ -300,7 +300,7 @@ fun NowPlayingScreen(
                 }
             }
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(24.dp))
 
             // Progress.
             ProgressBar(
@@ -313,7 +313,7 @@ fun NowPlayingScreen(
 
             // Transport.
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -323,7 +323,7 @@ fun NowPlayingScreen(
                 PressableScale(onTap = { player.togglePlay() }, pressedScale = 0.9f) {
                     Box(
                         modifier = Modifier
-                            .size(78.dp)
+                            .size(72.dp)
                             .clip(CircleShape)
                             .background(Color.White),
                         contentAlignment = Alignment.Center,
@@ -355,16 +355,16 @@ fun NowPlayingScreen(
                 ) { player.cycleRepeat() }
             }
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(24.dp))
 
             // Lyrics pill → full-screen live lyrics.
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 PressableScale(onTap = onOpenLyrics, haptic = false) {
                     Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(percent = 50))
                             .background(Color.White.copy(alpha = 0.14f))
-                            .padding(horizontal = 22.dp, vertical = 10.dp),
+                            .padding(horizontal = 24.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(Icons.Rounded.Lyrics, null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
@@ -410,7 +410,7 @@ private fun ProgressBar(positionMs: Long, durationMs: Long, onSeek: (Long) -> Un
     )
     val current = (dragValue ?: smoothed).coerceIn(0f, if (max > 0f) max else 1f)
 
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
         Slider(
             value = current,
             onValueChange = { dragValue = it },

@@ -58,6 +58,20 @@
             </intent-filter>
         </service>
 
+        <!-- Home-screen Now Playing widget. Not exported to other apps; the launcher's
+             AppWidgetHost still binds it. Control taps broadcast back to this receiver. -->
+        <receiver
+            android:name=".widget.HarmonixWidget"
+            android:exported="false"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_now_playing_info"/>
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
