@@ -1,5 +1,10 @@
 package com.nandu.harmonix.ui.search
 
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +31,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -72,6 +78,27 @@ fun SearchScreen(
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     val filter by viewModel.filter.collectAsStateWithLifecycle()
 
+    // Voice search: fire the system speech recognizer and feed the top result straight into a
+    // committed search. Gracefully no-ops if no recognizer is installed (rare, but possible).
+    val voiceLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                ?.trim()
+            if (!spoken.isNullOrEmpty()) viewModel.commitSearch(spoken)
+        }
+    }
+    val onVoice: () -> Unit = {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Say a song, artist, or album")
+        }
+        runCatching { voiceLauncher.launch(intent) }
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -82,6 +109,7 @@ fun SearchScreen(
             onValueChange = viewModel::setQuery,
             onClear = { viewModel.setQuery("") },
             onSubmit = { viewModel.commitSearch(query) },
+            onVoice = onVoice,
         )
 
         val q = query.trim()
@@ -153,6 +181,7 @@ private fun SearchField(
     onValueChange: (String) -> Unit,
     onClear: () -> Unit,
     onSubmit: () -> Unit,
+    onVoice: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -191,6 +220,10 @@ private fun SearchField(
         if (value.isNotEmpty()) {
             PressableScale(onTap = onClear, pressedScale = 0.9f, haptic = false) {
                 Icon(Icons.Rounded.Close, "Clear", tint = HarmonixColors.Subtle, modifier = Modifier.size(20.dp))
+            }
+        } else {
+            PressableScale(onTap = onVoice, pressedScale = 0.9f) {
+                Icon(Icons.Rounded.Mic, "Voice search", tint = HarmonixColors.Subtle, modifier = Modifier.size(22.dp))
             }
         }
     }

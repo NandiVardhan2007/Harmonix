@@ -24,6 +24,7 @@ class PlayerViewModel @Inject constructor(
     val durationMs: StateFlow<Long> = manager.durationMs
 
     fun playTrack(track: Track) = manager.playTrack(track)
+    fun startRadio(seed: Track) = manager.startRadio(seed)
     fun playQueue(tracks: List<Track>, startIndex: Int = 0) = manager.playQueue(tracks, startIndex)
     fun addToQueue(track: Track) = manager.addToQueue(track)
     fun playNext(track: Track) = manager.playNext(track)

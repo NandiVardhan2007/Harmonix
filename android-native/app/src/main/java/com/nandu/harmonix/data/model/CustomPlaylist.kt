@@ -22,4 +22,18 @@ data class CustomPlaylist(
     val description: String = "",
     /** Optional chosen cover art URL; when null the first track's artwork is used. */
     val coverUrl: String? = null,
+    /** Optional parent [PlaylistFolder] id; null means the playlist sits at the library root. */
+    val folderId: String? = null,
+)
+
+/**
+ * A named grouping of playlists (Spotify "folders"). Purely organisational: a folder holds
+ * no tracks itself — playlists reference it by [id] via [CustomPlaylist.folderId]. Stored
+ * locally alongside playlists. [id] is the creation timestamp in millis, as a string.
+ */
+@Serializable
+data class PlaylistFolder(
+    val id: String,
+    val name: String,
+    val createdAt: Long = 0L,
 )

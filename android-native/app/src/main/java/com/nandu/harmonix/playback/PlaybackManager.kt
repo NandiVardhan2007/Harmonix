@@ -10,6 +10,8 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import coil.imageLoader
+import coil.request.ImageRequest
 import com.nandu.harmonix.data.model.Track
 import com.nandu.harmonix.data.settings.SettingsRepository
 import com.nandu.harmonix.data.settings.SettingsState
@@ -17,6 +19,7 @@ import com.nandu.harmonix.data.source.ConnectivityObserver
 import com.nandu.harmonix.data.source.DownloadRepository
 import com.nandu.harmonix.data.source.HistoryRepository
 import com.nandu.harmonix.data.source.MusicRepository
+import com.nandu.harmonix.data.source.StatsRepository
 import com.nandu.harmonix.data.source.YouTubeFallback
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -57,6 +60,7 @@ class PlaybackManager @Inject constructor(
     private val repository: MusicRepository,
     private val youtubeFallback: YouTubeFallback,
     private val history: HistoryRepository,
+    private val stats: StatsRepository,
     private val downloads: DownloadRepository,
     private val connectivity: ConnectivityObserver,
     settingsRepository: SettingsRepository,
@@ -238,6 +242,36 @@ class PlaybackManager @Inject constructor(
 
     /** Play a single track as a one-item queue. Ports `playTrack`. */
     fun playTrack(track: Track) = playQueue(listOf(track), 0)
+
+    /**
+     * Song Radio: play [seed] immediately, then extend the queue into an endless station
+     * built from it (Spotify's "Song Radio"/"Start radio"). The seed starts instantly for
+     * responsive feedback; a station continuation is fetched off the main thread and
+     * appended, and smart-autoplay is turned on so the radio keeps growing once this batch
+     * runs out (via [extendWithRadio]). No backend — [MusicRepository.station] aggregates
+     * related tracks locally.
+     */
+    fun startRadio(seed: Track) {
+        consecutiveFailures = 0
+        // Turn on autoplay so the station self-extends when the fetched batch is exhausted.
+        _state.value = _state.value.copy(isAutoplayEnabled = true)
+        playQueue(listOf(seed), 0)
+        val seedKey = repository.songKey(seed)
+        scope.launch {
+            val extra = withContext(Dispatchers.IO) {
+                runCatching { repository.station(seed, exclude = hashSetOf(seedKey)) }
+                    .getOrDefault(emptyList())
+            }
+            if (extra.isEmpty()) return@launch
+            val s = _state.value
+            // Only append if the user is still on this radio (didn't start something else).
+            if (s.current?.let { repository.songKey(it) } != seedKey) return@launch
+            val newQueue = s.queue + extra
+            val newOriginal = if (s.shuffle) s.originalQueue + extra else newQueue
+            _state.value = s.copy(queue = newQueue, originalQueue = newOriginal)
+            preloadNext()
+        }
+    }
 
     /** Append to the end of the queue; auto-start if nothing is playing. Ports `addToQueue`. */
     fun addToQueue(track: Track) {
@@ -497,6 +531,7 @@ class PlaybackManager @Inject constructor(
         // Recently-played: pushed as the track becomes current, matching the Dart play
         // routine (dedup on id+source, newest-first, cap 20).
         history.push(track)
+        stats.record(track)
 
         scope.launch {
             val url = resolveStreamUrl(track)
@@ -516,6 +551,7 @@ class PlaybackManager @Inject constructor(
             playingGeneration = gen
             _state.value = _state.value.copy(isLoading = false, errorMessage = null)
             preloadNext()
+            prefetchUpcomingArtwork()
         }
     }
 
@@ -708,6 +744,22 @@ class PlaybackManager @Inject constructor(
         if (s.index < s.queue.lastIndex || s.repeat == RepeatMode.ALL) next()
     }
 
+    /**
+     * Warm the covers of the next few queued tracks into Coil's caches so artwork on Now
+     * Playing / the queue appears instantly on skip rather than fetching on display — a
+     * perceived-speed win with no extra hot-path network (Coil dedups against its memory/
+     * disk cache). Fire-and-forget; failures are irrelevant.
+     */
+    private fun prefetchUpcomingArtwork() {
+        val s = _state.value
+        if (s.queue.isEmpty()) return
+        val end = minOf(s.index + ARTWORK_PREFETCH_AHEAD, s.queue.lastIndex)
+        for (i in (s.index + 1)..end) {
+            val url = s.queue[i].imageUrl?.takeIf { it.isNotBlank() } ?: continue
+            context.imageLoader.enqueue(ImageRequest.Builder(context).data(url).build())
+        }
+    }
+
     /** Warm the next track's stream URL so playback is gapless-ish. Ports `_preloadNextTrack`. */
     private fun preloadNext() {
         // Honour the "Gapless Preloading" setting — skip warming the next stream when off.
@@ -749,13 +801,43 @@ class PlaybackManager @Inject constructor(
         scope.launch {
             while (isActive) {
                 if (player.isPlaying) {
-                    _positionMs.value = player.currentPosition.coerceAtLeast(0)
+                    val pos = player.currentPosition.coerceAtLeast(0)
+                    _positionMs.value = pos
                     val d = player.duration
                     if (d != C.TIME_UNSET && d > 0) _durationMs.value = d
+                    applyCrossfadeEnvelope(pos, d)
                 }
-                kotlinx.coroutines.delay(500)
+                kotlinx.coroutines.delay(CROSSFADE_TICK_MS)
             }
         }
+    }
+
+    /**
+     * Volume envelope that makes the "Crossfade" setting audible: ramp the incoming
+     * track up over its first [PlayerUiState.crossfadeSeconds] seconds and the outgoing
+     * track down over its last [PlayerUiState.crossfadeSeconds] (only when another track
+     * follows). This is a single-player fade transition, not a true overlapping crossfade
+     * (that needs a swappable session player) — but it removes the abrupt cut and honours
+     * the setting. Stateless: the target is recomputed from position each tick, so a
+     * pause/seek/volume change self-corrects on the next tick. Fades toward the user's
+     * chosen [state.volume], never a hardcoded full scale.
+     */
+    private fun applyCrossfadeEnvelope(pos: Long, duration: Long) {
+        val s = _state.value
+        val userVol = s.volume
+        val xfadeMs = s.crossfadeSeconds * 1000L
+        val target: Float = if (xfadeMs <= 0L) {
+            userVol
+        } else {
+            val fadeIn = if (pos < xfadeMs) (pos.toFloat() / xfadeMs) else 1f
+            val willContinue = s.hasNext || s.repeat == RepeatMode.ONE
+            val fadeOut = if (willContinue && duration > 0L) {
+                val remaining = duration - pos
+                if (remaining in 0L..xfadeMs) (remaining.toFloat() / xfadeMs) else 1f
+            } else 1f
+            userVol * minOf(fadeIn, fadeOut)
+        }
+        if (kotlin.math.abs(player.volume - target) > 0.001f) player.volume = target
     }
 
     // ---- Helpers --------------------------------------------------------------------
@@ -766,6 +848,12 @@ class PlaybackManager @Inject constructor(
 
         /** How long a resolved stream URL is trusted before we re-resolve (signed URLs expire). */
         const val STREAM_URL_TTL_MS = 25L * 60 * 1000
+
+        /** How many upcoming covers to warm into Coil on each track commit. */
+        const val ARTWORK_PREFETCH_AHEAD = 3
+
+        /** Position-loop tick; also drives the crossfade volume envelope, so kept smooth. */
+        const val CROSSFADE_TICK_MS = 250L
     }
 
     /** Put [keepFirstIndex] first, shuffle the rest. Used by shuffle-on and playQueue. */

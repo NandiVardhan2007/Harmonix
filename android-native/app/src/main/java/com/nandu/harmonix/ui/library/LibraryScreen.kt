@@ -29,7 +29,12 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.CreateNewFolder
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.DriveFileMove
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -64,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nandu.harmonix.data.model.CustomPlaylist
+import com.nandu.harmonix.data.model.PlaylistFolder
 import com.nandu.harmonix.data.model.Track
 import com.nandu.harmonix.ui.components.CoverImage
 import com.nandu.harmonix.ui.components.LocalSnackbar
@@ -100,6 +106,7 @@ fun LibraryScreen(
 ) {
     val liked by library.liked.collectAsStateWithLifecycle()
     val playlists by library.playlists.collectAsStateWithLifecycle()
+    val folders by library.folders.collectAsStateWithLifecycle()
     val history by library.recentlyPlayed.collectAsStateWithLifecycle()
     val downloads by downloadVm.downloads.collectAsStateWithLifecycle()
     val followedArtists by follow.artists.collectAsStateWithLifecycle()
@@ -108,6 +115,10 @@ fun LibraryScreen(
     var tab by rememberSaveable { mutableStateOf(LibraryTab.Playlists) }
     var sort by rememberSaveable { mutableStateOf(SortMode.Recent) }
     var showCreate by remember { mutableStateOf(false) }
+    var showCreateFolder by remember { mutableStateOf(false) }
+    var moveTarget by remember { mutableStateOf<CustomPlaylist?>(null) }
+    var renameTarget by remember { mutableStateOf<PlaylistFolder?>(null) }
+    var deleteTarget by remember { mutableStateOf<PlaylistFolder?>(null) }
     val snackbar = LocalSnackbar.current
 
     Column(
@@ -195,7 +206,16 @@ fun LibraryScreen(
         ) { t ->
             Box(Modifier.fillMaxSize()) {
                 when (t) {
-                    LibraryTab.Playlists -> PlaylistsTab(playlists, sort, onOpenPlaylist)
+                    LibraryTab.Playlists -> PlaylistsTab(
+                        playlists = playlists,
+                        folders = folders,
+                        sort = sort,
+                        onOpen = onOpenPlaylist,
+                        onNewFolder = { showCreateFolder = true },
+                        onMoveToFolder = { moveTarget = it },
+                        onRenameFolder = { renameTarget = it },
+                        onDeleteFolder = { deleteTarget = it },
+                    )
                     LibraryTab.Songs -> SongsTab(liked, sort, player)
                     LibraryTab.Artists -> ArtistsTab(followedArtists, onOpenArtist)
                     LibraryTab.Albums -> AlbumsTab(savedAlbums, onOpenAlbum)
@@ -216,22 +236,202 @@ fun LibraryScreen(
             },
         )
     }
+
+    if (showCreateFolder) {
+        TextInputDialog(
+            title = "New folder",
+            placeholder = "Folder name",
+            confirmLabel = "Create",
+            onDismiss = { showCreateFolder = false },
+            onConfirm = { name ->
+                library.createFolder(name)
+                showCreateFolder = false
+                snackbar("Folder \"$name\" created")
+            },
+        )
+    }
+
+    renameTarget?.let { folder ->
+        TextInputDialog(
+            title = "Rename folder",
+            placeholder = "Folder name",
+            confirmLabel = "Save",
+            initial = folder.name,
+            onDismiss = { renameTarget = null },
+            onConfirm = { name ->
+                library.renameFolder(folder.id, name)
+                renameTarget = null
+            },
+        )
+    }
+
+    deleteTarget?.let { folder ->
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            containerColor = HarmonixColors.SurfaceAlt,
+            titleContentColor = HarmonixColors.White,
+            textContentColor = HarmonixColors.Subtle,
+            title = { Text("Delete folder?", fontWeight = FontWeight.Bold) },
+            text = { Text("\"${folder.name}\" will be removed. Its playlists move back to your library — they aren't deleted.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    library.deleteFolder(folder.id)
+                    deleteTarget = null
+                    snackbar("Folder deleted")
+                }) { Text("Delete", color = HarmonixColors.Accent, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancel", color = HarmonixColors.White) } },
+        )
+    }
+
+    moveTarget?.let { playlist ->
+        MoveToFolderDialog(
+            playlist = playlist,
+            folders = folders,
+            onDismiss = { moveTarget = null },
+            onSelect = { folderId ->
+                library.movePlaylistToFolder(playlist.id, folderId)
+                moveTarget = null
+                snackbar(if (folderId == null) "Removed from folder" else "Moved to folder")
+            },
+        )
+    }
 }
 
 @Composable
-private fun PlaylistsTab(playlists: List<CustomPlaylist>, sort: SortMode, onOpen: (String) -> Unit) {
-    if (playlists.isEmpty()) {
+private fun PlaylistsTab(
+    playlists: List<CustomPlaylist>,
+    folders: List<PlaylistFolder>,
+    sort: SortMode,
+    onOpen: (String) -> Unit,
+    onNewFolder: () -> Unit,
+    onMoveToFolder: (CustomPlaylist) -> Unit,
+    onRenameFolder: (PlaylistFolder) -> Unit,
+    onDeleteFolder: (PlaylistFolder) -> Unit,
+) {
+    if (playlists.isEmpty() && folders.isEmpty()) {
         EmptyTab(Icons.AutoMirrored.Rounded.PlaylistPlay, "No playlists yet", "Tap New to create one, or import from the Settings tab.")
         return
     }
-    val sorted = when (sort) {
-        SortMode.Alpha -> playlists.sortedBy { it.name.lowercase() }
-        SortMode.Recent -> playlists.sortedByDescending { it.createdAt }
+
+    fun sortPlaylists(list: List<CustomPlaylist>) = when (sort) {
+        SortMode.Alpha -> list.sortedBy { it.name.lowercase() }
+        SortMode.Recent -> list.sortedByDescending { it.createdAt }
     }
+
+    val folderIds = folders.map { it.id }.toSet()
+    // A playlist sits at the root when it has no folder, or references a folder that
+    // no longer exists (defensive — deleteFolder already reparents, but be safe).
+    val root = sortPlaylists(playlists.filter { it.folderId == null || it.folderId !in folderIds })
+    val sortedFolders = when (sort) {
+        SortMode.Alpha -> folders.sortedBy { it.name.lowercase() }
+        SortMode.Recent -> folders.sortedByDescending { it.createdAt }
+    }
+
     LazyColumn(contentPadding = PaddingValues(bottom = 120.dp)) {
-        items(sorted.size, key = { "pl:${sorted[it].id}" }) { i ->
-            PlaylistRow(playlist = sorted[i], onOpen = { onOpen(sorted[i].id) }, modifier = Modifier.animateItem())
+        item(key = "new-folder") {
+            NewFolderRow(onTap = onNewFolder, modifier = Modifier.animateItem())
         }
+        sortedFolders.forEach { folder ->
+            val inFolder = sortPlaylists(playlists.filter { it.folderId == folder.id })
+            item(key = "folder:${folder.id}") {
+                FolderHeader(
+                    folder = folder,
+                    count = inFolder.size,
+                    onRename = { onRenameFolder(folder) },
+                    onDelete = { onDeleteFolder(folder) },
+                    modifier = Modifier.animateItem(),
+                )
+            }
+            items(inFolder.size, key = { "fpl:${folder.id}:${inFolder[it].id}" }) { i ->
+                PlaylistRow(
+                    playlist = inFolder[i],
+                    onOpen = { onOpen(inFolder[i].id) },
+                    onMove = { onMoveToFolder(inFolder[i]) },
+                    indented = true,
+                    modifier = Modifier.animateItem(),
+                )
+            }
+        }
+        items(root.size, key = { "pl:${root[it].id}" }) { i ->
+            PlaylistRow(
+                playlist = root[i],
+                onOpen = { onOpen(root[i].id) },
+                onMove = { onMoveToFolder(root[i]) },
+                modifier = Modifier.animateItem(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun NewFolderRow(onTap: () -> Unit, modifier: Modifier = Modifier) {
+    PressableScale(onTap = onTap, pressedScale = 0.98f, modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = AppSpacing.md, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Rounded.CreateNewFolder, null, tint = HarmonixColors.Accent, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(AppSpacing.md))
+            Text(
+                "New folder",
+                color = HarmonixColors.White,
+                fontWeight = FontWeight.SemiBold,
+                style = androidx.compose.material3.MaterialTheme.typography.titleSmall,
+            )
+        }
+    }
+}
+
+@Composable
+private fun FolderHeader(
+    folder: PlaylistFolder,
+    count: Int,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = AppSpacing.md, end = AppSpacing.xs, top = 10.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.Folder, null, tint = HarmonixColors.Subtle, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(AppSpacing.sm))
+        Column(Modifier.weight(1f)) {
+            Text(
+                folder.name,
+                color = HarmonixColors.White,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = androidx.compose.material3.MaterialTheme.typography.titleSmall,
+            )
+            Text(
+                "$count ${if (count == 1) "playlist" else "playlists"}",
+                color = HarmonixColors.Subtle,
+                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+            )
+        }
+        Icon(
+            Icons.Rounded.Edit, "Rename folder", tint = HarmonixColors.Faint,
+            modifier = Modifier
+                .clip(RoundedCornerShape(AppRadius.full))
+                .clickable(onClick = onRename)
+                .padding(8.dp)
+                .size(20.dp),
+        )
+        Icon(
+            Icons.Rounded.DeleteOutline, "Delete folder", tint = HarmonixColors.Faint,
+            modifier = Modifier
+                .clip(RoundedCornerShape(AppRadius.full))
+                .clickable(onClick = onDelete)
+                .padding(8.dp)
+                .size(20.dp),
+        )
     }
 }
 
@@ -514,12 +714,18 @@ private fun EmptyTab(icon: ImageVector, title: String, subtitle: String) {
 }
 
 @Composable
-private fun PlaylistRow(playlist: CustomPlaylist, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+private fun PlaylistRow(
+    playlist: CustomPlaylist,
+    onOpen: () -> Unit,
+    onMove: (() -> Unit)? = null,
+    indented: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
     PressableScale(onTap = onOpen, pressedScale = 0.98f, modifier = modifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = AppSpacing.md, vertical = 6.dp),
+                .padding(start = if (indented) AppSpacing.md + AppSpacing.lg else AppSpacing.md, end = AppSpacing.xs, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val cover = playlist.coverUrl ?: playlist.tracks.firstOrNull()?.imageUrl
@@ -551,6 +757,16 @@ private fun PlaylistRow(playlist: CustomPlaylist, onOpen: () -> Unit, modifier: 
                     "${playlist.tracks.size} ${if (playlist.tracks.size == 1) "song" else "songs"}",
                     color = HarmonixColors.Subtle,
                     style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                )
+            }
+            if (onMove != null) {
+                Icon(
+                    Icons.Rounded.DriveFileMove, "Move to folder", tint = HarmonixColors.Faint,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(AppRadius.full))
+                        .clickable(onClick = onMove)
+                        .padding(8.dp)
+                        .size(20.dp),
                 )
             }
             Icon(Icons.Rounded.ChevronRight, null, tint = HarmonixColors.Faint, modifier = Modifier.size(22.dp))
@@ -608,4 +824,114 @@ private fun CreatePlaylistDialog(onDismiss: () -> Unit, onConfirm: (String) -> U
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = HarmonixColors.White) } },
     )
+}
+
+/** Reusable single-field text dialog for creating/renaming folders. */
+@Composable
+private fun TextInputDialog(
+    title: String,
+    placeholder: String,
+    confirmLabel: String,
+    initial: String = "",
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var text by remember { mutableStateOf(TextFieldValue(initial, selection = androidx.compose.ui.text.TextRange(initial.length))) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = HarmonixColors.SurfaceAlt,
+        titleContentColor = HarmonixColors.White,
+        title = { Text(title, fontWeight = FontWeight.Bold) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                singleLine = true,
+                placeholder = { Text(placeholder, color = HarmonixColors.Faint) },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = HarmonixColors.White,
+                    unfocusedTextColor = HarmonixColors.White,
+                    cursorColor = HarmonixColors.Accent,
+                    focusedBorderColor = HarmonixColors.Accent,
+                    unfocusedBorderColor = HarmonixColors.Border,
+                ),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { val n = text.text.trim(); if (n.isNotEmpty()) onConfirm(n) }) {
+                Text(confirmLabel, color = HarmonixColors.Accent, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = HarmonixColors.White) } },
+    )
+}
+
+/** Picks a destination folder for a playlist, or removes it from its current folder. */
+@Composable
+private fun MoveToFolderDialog(
+    playlist: CustomPlaylist,
+    folders: List<PlaylistFolder>,
+    onDismiss: () -> Unit,
+    onSelect: (String?) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = HarmonixColors.SurfaceAlt,
+        titleContentColor = HarmonixColors.White,
+        title = { Text("Move to folder", fontWeight = FontWeight.Bold) },
+        text = {
+            Column {
+                if (playlist.folderId != null) {
+                    FolderPickRow(
+                        icon = Icons.Rounded.DeleteOutline,
+                        label = "Remove from folder",
+                        selected = false,
+                        onTap = { onSelect(null) },
+                    )
+                }
+                if (folders.isEmpty() && playlist.folderId == null) {
+                    Text(
+                        "No folders yet. Create one from your library first.",
+                        color = HarmonixColors.Subtle,
+                        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                folders.sortedBy { it.name.lowercase() }.forEach { folder ->
+                    FolderPickRow(
+                        icon = Icons.Rounded.Folder,
+                        label = folder.name,
+                        selected = playlist.folderId == folder.id,
+                        onTap = { onSelect(folder.id) },
+                    )
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Close", color = HarmonixColors.White) } },
+    )
+}
+
+@Composable
+private fun FolderPickRow(icon: ImageVector, label: String, selected: Boolean, onTap: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(AppRadius.sm))
+            .clickable(onClick = onTap)
+            .padding(horizontal = AppSpacing.sm, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = if (selected) HarmonixColors.Accent else HarmonixColors.Subtle, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(AppSpacing.md))
+        Text(
+            label,
+            color = if (selected) HarmonixColors.Accent else HarmonixColors.White,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+            style = androidx.compose.material3.MaterialTheme.typography.bodyLarge,
+        )
+        if (selected) Icon(Icons.Rounded.ChevronRight, null, tint = HarmonixColors.Accent, modifier = Modifier.size(20.dp))
+    }
 }

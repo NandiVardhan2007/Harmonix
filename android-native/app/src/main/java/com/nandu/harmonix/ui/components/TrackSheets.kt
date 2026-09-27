@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.QueuePlayNext
@@ -119,6 +120,7 @@ fun TrackSheets(
     val playlists by library.playlists.collectAsStateWithLifecycle()
     val downloads by downloadVm.downloads.collectAsStateWithLifecycle()
     val activeIds by downloadVm.activeIds.collectAsStateWithLifecycle()
+    val downloadProgress by downloadVm.progress.collectAsStateWithLifecycle()
 
     val optionsTarget = controller.optionsTarget
     if (optionsTarget != null) {
@@ -163,6 +165,17 @@ fun TrackSheets(
                 }
 
                 SheetItem(
+                    icon = Icons.Rounded.Radio,
+                    iconTint = HarmonixColors.White,
+                    title = "Start Radio",
+                    subtitle = "Endless mix of songs like this one",
+                ) {
+                    controller.optionsTarget = null
+                    player.startRadio(track)
+                    snackbar("Starting radio: \"${track.title}\"")
+                }
+
+                SheetItem(
                     icon = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                     iconTint = if (isLiked) HarmonixColors.Accent else HarmonixColors.White,
                     title = if (isLiked) "Remove from Liked Songs" else "Save to Liked Songs",
@@ -186,6 +199,7 @@ fun TrackSheets(
                 // Download for offline — mirrors the Flutter options sheet's download item.
                 val isDownloaded = downloads.containsKey(track.id)
                 val isDownloading = activeIds.contains(track.id)
+                val pct = ((downloadProgress[track.id] ?: 0f) * 100).toInt()
                 SheetItem(
                     icon = when {
                         isDownloaded -> Icons.Rounded.DownloadDone
@@ -195,12 +209,12 @@ fun TrackSheets(
                     iconTint = if (isDownloaded) HarmonixColors.Accent else HarmonixColors.White,
                     title = when {
                         isDownloaded -> "Remove Download"
-                        isDownloading -> "Downloading…"
+                        isDownloading -> "Cancel download"
                         else -> "Download Song"
                     },
                     subtitle = when {
                         isDownloaded -> "Saved for offline playback"
-                        isDownloading -> "Fetching audio, cover & lyrics"
+                        isDownloading -> "Downloading $pct% — tap to cancel"
                         else -> "Save audio, cover & synced lyrics offline"
                     },
                     subtitleTint = if (isDownloaded) HarmonixColors.Accent else HarmonixColors.Subtle,
@@ -211,7 +225,10 @@ fun TrackSheets(
                             downloadVm.delete(track.id)
                             snackbar("Removed download: \"${track.title}\"")
                         }
-                        isDownloading -> snackbar("Already downloading \"${track.title}\"")
+                        isDownloading -> {
+                            downloadVm.cancel(track.id)
+                            snackbar("Cancelled download: \"${track.title}\"")
+                        }
                         else -> {
                             downloadVm.download(track)
                             snackbar("Downloading \"${track.title}\"")

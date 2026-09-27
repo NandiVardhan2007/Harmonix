@@ -50,9 +50,17 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.DpSize
+import com.nandu.harmonix.ui.components.LocalReducedMotion
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -397,6 +405,7 @@ fun NowPlayingScreen(
     }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun ProgressBar(positionMs: Long, durationMs: Long, onSeek: (Long) -> Unit) {
     var dragValue by remember { mutableStateOf<Float?>(null) }
@@ -410,6 +419,20 @@ private fun ProgressBar(positionMs: Long, durationMs: Long, onSeek: (Long) -> Un
     )
     val current = (dragValue ?: smoothed).coerceIn(0f, if (max > 0f) max else 1f)
 
+    // Thumb grows while scrubbing and fires a haptic tick on grab — a tactile cue that
+    // the drag is live (Spotify/Apple Music parity). Reduced-motion pins the thumb size.
+    val interaction = remember { MutableInteractionSource() }
+    val dragging by interaction.collectIsDraggedAsState()
+    val reducedMotion = LocalReducedMotion.current
+    val haptics = LocalHapticFeedback.current
+    val thumbSize by animateDpAsState(
+        targetValue = if (dragging && !reducedMotion) 20.dp else 12.dp,
+        label = "seekThumb",
+    )
+    LaunchedEffect(dragging) {
+        if (dragging) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+    }
+
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
         Slider(
             value = current,
@@ -419,6 +442,14 @@ private fun ProgressBar(positionMs: Long, durationMs: Long, onSeek: (Long) -> Un
                 dragValue = null
             },
             valueRange = 0f..(if (max > 0f) max else 1f),
+            interactionSource = interaction,
+            thumb = {
+                SliderDefaults.Thumb(
+                    interactionSource = interaction,
+                    colors = SliderDefaults.colors(thumbColor = Color.White),
+                    thumbSize = DpSize(thumbSize, thumbSize),
+                )
+            },
             colors = SliderDefaults.colors(
                 thumbColor = Color.White,
                 activeTrackColor = Color.White,

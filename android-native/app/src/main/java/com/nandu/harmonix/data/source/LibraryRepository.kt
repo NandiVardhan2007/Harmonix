@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import com.nandu.harmonix.data.model.CustomPlaylist
+import com.nandu.harmonix.data.model.PlaylistFolder
 import com.nandu.harmonix.data.model.Track
 import com.nandu.harmonix.data.settings.SettingsRepository
 import com.nandu.harmonix.data.settings.SettingsState
@@ -59,6 +60,9 @@ class LibraryRepository @Inject constructor(
     private val _playlists = MutableStateFlow<List<CustomPlaylist>>(emptyList())
     val playlists: StateFlow<List<CustomPlaylist>> = _playlists.asStateFlow()
 
+    private val _folders = MutableStateFlow<List<PlaylistFolder>>(emptyList())
+    val folders: StateFlow<List<PlaylistFolder>> = _folders.asStateFlow()
+
     init {
         scope.launch { load() }
     }
@@ -72,6 +76,11 @@ class LibraryRepository @Inject constructor(
         runCatching {
             prefs.getString(KEY_PLAYLISTS, null)?.let { raw ->
                 _playlists.value = json.decodeFromString(ListSerializer(CustomPlaylist.serializer()), raw)
+            }
+        }
+        runCatching {
+            prefs.getString(KEY_FOLDERS, null)?.let { raw ->
+                _folders.value = json.decodeFromString(ListSerializer(PlaylistFolder.serializer()), raw)
             }
         }
     }
@@ -93,6 +102,17 @@ class LibraryRepository @Inject constructor(
             runCatching {
                 prefs.edit()
                     .putString(KEY_PLAYLISTS, json.encodeToString(ListSerializer(CustomPlaylist.serializer()), snapshot))
+                    .apply()
+            }
+        }
+    }
+
+    private fun saveFolders() {
+        val snapshot = _folders.value
+        scope.launch {
+            runCatching {
+                prefs.edit()
+                    .putString(KEY_FOLDERS, json.encodeToString(ListSerializer(PlaylistFolder.serializer()), snapshot))
                     .apply()
             }
         }
@@ -214,6 +234,46 @@ class LibraryRepository @Inject constructor(
         savePlaylists()
     }
 
+    // ---- Folders -------------------------------------------------------------------
+
+    /** Create a folder; trims and no-ops on a blank name. */
+    fun createFolder(name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        _folders.value = _folders.value + PlaylistFolder(
+            id = System.currentTimeMillis().toString(),
+            name = trimmed,
+            createdAt = System.currentTimeMillis(),
+        )
+        saveFolders()
+    }
+
+    fun renameFolder(folderId: String, name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        _folders.value = _folders.value.map { if (it.id == folderId) it.copy(name = trimmed) else it }
+        saveFolders()
+    }
+
+    /** Delete a folder and move any playlists it held back to the library root. */
+    fun deleteFolder(folderId: String) {
+        _folders.value = _folders.value.filterNot { it.id == folderId }
+        saveFolders()
+        val touched = _playlists.value.any { it.folderId == folderId }
+        if (touched) {
+            _playlists.value = _playlists.value.map { if (it.folderId == folderId) it.copy(folderId = null) else it }
+            savePlaylists()
+        }
+    }
+
+    /** Assign a playlist to [folderId], or pass null to move it back to the root. */
+    fun movePlaylistToFolder(playlistId: String, folderId: String?) {
+        _playlists.value = _playlists.value.map { p ->
+            if (p.id == playlistId) p.copy(folderId = folderId) else p
+        }
+        savePlaylists()
+    }
+
     /**
      * Replace liked + playlists wholesale from a restored backup and persist. Used by
      * [BackupRepository.restoreFromJson]; either argument may be null to leave that
@@ -247,5 +307,6 @@ class LibraryRepository @Inject constructor(
     private companion object {
         const val KEY_LIKED = "liked_tracks_v2"
         const val KEY_PLAYLISTS = "custom_playlists_v2"
+        const val KEY_FOLDERS = "playlist_folders_v1"
     }
 }

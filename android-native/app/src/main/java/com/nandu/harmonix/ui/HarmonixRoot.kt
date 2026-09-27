@@ -33,6 +33,7 @@ import com.nandu.harmonix.ui.artist.ArtistScreen
 import com.nandu.harmonix.ui.artist.encodeArtistArg
 import com.nandu.harmonix.ui.collection.CollectionScreen
 import com.nandu.harmonix.ui.equalizer.EqualizerScreen
+import com.nandu.harmonix.ui.stats.StatsScreen
 import com.nandu.harmonix.ui.components.LocalSnackbar
 import com.nandu.harmonix.ui.components.OfflineBanner
 import com.nandu.harmonix.ui.components.LocalTrackSheets
@@ -65,6 +66,7 @@ private object Routes {
     const val NOW_PLAYING = "nowplaying"
     const val LYRICS = "lyrics"
     const val EQUALIZER = "equalizer"
+    const val STATS = "stats"
     const val QUEUE = "queue"
     const val COLLECTION = "collection/{collectionId}"
     const val ALBUM = "album/{albumJson}"
@@ -105,7 +107,8 @@ fun HarmonixRoot() {
     val isDetail = currentRoute == Routes.COLLECTION || currentRoute == Routes.ALBUM ||
         currentRoute == Routes.PLAYLIST || currentRoute == Routes.QUEUE ||
         currentRoute == Routes.ARTIST || currentRoute == Routes.PRIVACY ||
-        currentRoute == Routes.TERMS || currentRoute == Routes.LICENSES
+        currentRoute == Routes.TERMS || currentRoute == Routes.LICENSES ||
+        currentRoute == Routes.STATS
     // Tab bar only on top-level tabs; mini-player everywhere except full-screen Now Playing.
     val showNavBar = !isNowPlaying && !isDetail
     val showMiniPlayer = !isNowPlaying
@@ -187,6 +190,7 @@ fun HarmonixRoot() {
                     SettingsScreen(
                         onBack = { navController.popBackStack() },
                         onOpenEqualizer = { navController.navigate(Routes.EQUALIZER) { launchSingleTop = true } },
+                        onOpenStats = { navController.navigate(Routes.STATS) { launchSingleTop = true } },
                         onOpenPrivacy = { navController.navigate(Routes.PRIVACY) { launchSingleTop = true } },
                         onOpenTerms = { navController.navigate(Routes.TERMS) { launchSingleTop = true } },
                         onOpenLicenses = { navController.navigate(Routes.LICENSES) { launchSingleTop = true } },
@@ -246,6 +250,17 @@ fun HarmonixRoot() {
                     popExitTransition = { slideOutVertically(tween(AppMotion.page)) { it } },
                 ) {
                     EqualizerScreen(onBack = { navController.popBackStack() })
+                }
+                composable(
+                    route = Routes.STATS,
+                    enterTransition = { slideInVertically(tween(AppMotion.page)) { it } },
+                    exitTransition = { fadeOut(tween(AppMotion.fast)) },
+                    popExitTransition = { slideOutVertically(tween(AppMotion.page)) { it } },
+                ) {
+                    StatsScreen(
+                        onOpenArtist = { navController.navigate(Routes.artist(it)) { launchSingleTop = true } },
+                        onBack = { navController.popBackStack() },
+                    )
                 }
                 composable(
                     route = Routes.LYRICS,

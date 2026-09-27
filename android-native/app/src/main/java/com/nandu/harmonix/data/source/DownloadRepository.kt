@@ -22,6 +22,7 @@ import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -65,6 +66,9 @@ class DownloadRepository @Inject constructor(
 
     private val _activeIds = MutableStateFlow<Set<String>>(emptySet())
     val activeIds: StateFlow<Set<String>> = _activeIds.asStateFlow()
+
+    /** In-flight OkHttp audio calls, keyed by track id, so a download can be cancelled mid-stream. */
+    private val activeCalls = ConcurrentHashMap<String, okhttp3.Call>()
 
     init {
         scope.launch { load() }
@@ -129,6 +133,7 @@ class DownloadRepository @Inject constructor(
             } catch (_: Exception) {
                 // Swallow (Flutter did the same); the UI simply drops back to un-downloaded.
             } finally {
+                activeCalls.remove(track.id)
                 _activeIds.value = _activeIds.value - track.id
                 _progress.value = _progress.value - track.id
             }
@@ -148,6 +153,7 @@ class DownloadRepository @Inject constructor(
                     save()
                 } catch (_: Exception) {
                 } finally {
+                    activeCalls.remove(t.id)
                     _activeIds.value = _activeIds.value - t.id
                     _progress.value = _progress.value - t.id
                 }
@@ -174,6 +180,17 @@ class DownloadRepository @Inject constructor(
             _activeIds.value = emptySet()
             save()
         }
+    }
+
+    /**
+     * Cancel an in-flight download. Aborts the OkHttp audio stream (the running coroutine's
+     * catch swallows the resulting IOException and its `finally` clears state); the partial
+     * file is discarded on the next attempt. No-op if the id isn't downloading.
+     */
+    fun cancelDownload(trackId: String) {
+        activeCalls.remove(trackId)?.cancel()
+        _activeIds.value = _activeIds.value - trackId
+        _progress.value = _progress.value - trackId
     }
 
     // --- File IO (ports DownloadService) -------------------------------------
@@ -219,7 +236,9 @@ class DownloadRepository @Inject constructor(
             .build()
 
         var received = 0L
-        client.newCall(req).execute().use { res ->
+        val call = client.newCall(req)
+        activeCalls[track.id] = call
+        call.execute().use { res ->
             if (!res.isSuccessful) {
                 store.delete(audio.path)
                 throw IllegalStateException("Audio download failed with HTTP ${res.code}")

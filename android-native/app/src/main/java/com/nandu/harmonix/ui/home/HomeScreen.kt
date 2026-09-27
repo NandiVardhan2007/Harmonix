@@ -1,6 +1,8 @@
 package com.nandu.harmonix.ui.home
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,12 +29,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,7 +48,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nandu.harmonix.data.model.Collection
 import com.nandu.harmonix.data.model.Track
 import com.nandu.harmonix.data.source.CollectionRepository
+import com.nandu.harmonix.data.source.DailyMix
 import com.nandu.harmonix.ui.components.CoverImage
+import com.nandu.harmonix.ui.components.LocalReducedMotion
 import com.nandu.harmonix.ui.components.PressableScale
 import com.nandu.harmonix.ui.components.TrackTile
 import com.nandu.harmonix.ui.components.shimmer
@@ -52,6 +60,7 @@ import com.nandu.harmonix.ui.theme.AppSpacing
 import com.nandu.harmonix.ui.theme.HarmonixColors
 import kotlin.math.ceil
 import kotlin.math.min
+import kotlinx.coroutines.delay
 
 /**
  * Home ("Listen"). Direct port of `home_screen.dart`: a quiet monochrome greeting header,
@@ -69,6 +78,7 @@ fun HomeScreen(
     val userName by viewModel.userName.collectAsStateWithLifecycle()
     val trending by viewModel.trending.collectAsStateWithLifecycle()
     val recentlyPlayed by viewModel.recentlyPlayed.collectAsStateWithLifecycle()
+    val dailyMixes by viewModel.dailyMixes.collectAsStateWithLifecycle()
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val shelfCollections = viewModel.madeForYou.ifEmpty { viewModel.collections }
 
@@ -129,6 +139,19 @@ fun HomeScreen(
             item { Spacer(Modifier.height(AppSpacing.xl)) }
         }
 
+        // Daily mixes — personalised, generated on-device from listening history.
+        if (dailyMixes.isNotEmpty()) {
+            item { ShelfHeader("Made for you") }
+            item { Spacer(Modifier.height(AppSpacing.md)) }
+            item {
+                DailyMixShelf(
+                    mixes = dailyMixes,
+                    onPlay = { mix -> player.playQueue(mix.tracks, 0) },
+                )
+            }
+            item { Spacer(Modifier.height(AppSpacing.xl)) }
+        }
+
         // Quick picks.
         item { ShelfHeader("Quick picks") }
         item { Spacer(Modifier.height(AppSpacing.sm)) }
@@ -161,8 +184,8 @@ fun HomeScreen(
 
         item { Spacer(Modifier.height(AppSpacing.xl)) }
 
-        // Made for you shelf.
-        item { ShelfHeader("Made for you") }
+        // Curated collections shelf.
+        item { ShelfHeader("Discover") }
         item { Spacer(Modifier.height(AppSpacing.md)) }
         item {
             CollectionArtShelf(
@@ -243,6 +266,35 @@ private fun greeting(userName: String): String {
         else -> "Good evening"
     }
     return if (userName.isNotEmpty()) "$timeStr, $userName" else timeStr
+}
+
+/**
+ * Fades + lifts its content in on first composition, delayed by `index * 35ms` so a shelf's
+ * tiles cascade in rather than snapping as a block. Reduced-motion shows content instantly.
+ */
+@Composable
+private fun StaggeredEntrance(index: Int, content: @Composable () -> Unit) {
+    val reducedMotion = LocalReducedMotion.current
+    var visible by remember { mutableStateOf(reducedMotion) }
+    LaunchedEffect(Unit) {
+        if (!reducedMotion) {
+            delay(index * 35L)
+            visible = true
+        }
+    }
+    val progress by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = tween(durationMillis = 320),
+        label = "shelfStagger",
+    )
+    Box(
+        Modifier.graphicsLayer {
+            alpha = progress
+            translationY = (1f - progress) * 24.dp.toPx()
+        },
+    ) {
+        content()
+    }
 }
 
 @Composable
@@ -333,6 +385,32 @@ private fun QuickPickRow(track: Track, onTap: () -> Unit) {
     }
 }
 
+/** Shelf of personalised daily-mix tiles; tapping plays the whole mix from the top. */
+@Composable
+private fun DailyMixShelf(mixes: List<DailyMix>, onPlay: (DailyMix) -> Unit) {
+    if (mixes.isEmpty()) return
+    LazyRow(
+        modifier = Modifier.height(210.dp),
+        contentPadding = PaddingValues(horizontal = AppSpacing.md),
+        horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
+    ) {
+        items(mixes.size, key = { mixes[it].id }) { i ->
+            val mix = mixes[i]
+            StaggeredEntrance(index = i) {
+                PressableScale(onTap = { onPlay(mix) }, pressedScale = 0.95f) {
+                    Column(Modifier.width(140.dp)) {
+                        CoverImage(url = mix.coverUrl, modifier = Modifier.size(140.dp), radius = AppRadius.sm)
+                        Spacer(Modifier.height(AppSpacing.xs))
+                        Text(mix.title, color = HarmonixColors.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+                        Spacer(Modifier.size(2.dp))
+                        Text(mix.subtitle, color = HarmonixColors.Subtle, maxLines = 2, overflow = TextOverflow.Ellipsis, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** Horizontal shelf of 140dp artwork tiles. */
 @Composable
 private fun TrackArtShelf(tracks: List<Track>, onPlay: (List<Track>, Int) -> Unit) {
@@ -344,6 +422,7 @@ private fun TrackArtShelf(tracks: List<Track>, onPlay: (List<Track>, Int) -> Uni
     ) {
         items(tracks.size, key = { "${tracks[it].source}:${tracks[it].id}:$it" }) { i ->
             val t = tracks[i]
+            StaggeredEntrance(index = i) {
             PressableScale(onTap = { onPlay(tracks, i) }, pressedScale = 0.95f) {
                 Column(Modifier.width(140.dp)) {
                     CoverImage(url = t.imageUrl, modifier = Modifier.size(140.dp), radius = AppRadius.sm)
@@ -352,6 +431,7 @@ private fun TrackArtShelf(tracks: List<Track>, onPlay: (List<Track>, Int) -> Uni
                     Spacer(Modifier.size(2.dp))
                     Text(t.artist, color = HarmonixColors.Subtle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
                 }
+            }
             }
         }
     }
@@ -373,6 +453,8 @@ private fun CollectionArtShelf(
             val art by produceState<String?>(initialValue = null, c.id) {
                 value = runCatching { collectionRepository.artFor(c.id) }.getOrNull()
             }
+            val idx = collections.indexOfFirst { it.id == c.id }.coerceAtLeast(0)
+            StaggeredEntrance(index = idx) {
             PressableScale(onTap = { onOpen(c.id) }, pressedScale = 0.95f) {
                 Column(Modifier.width(140.dp)) {
                     CoverImage(url = art, modifier = Modifier.size(140.dp), radius = AppRadius.sm)
@@ -381,6 +463,7 @@ private fun CollectionArtShelf(
                     Spacer(Modifier.size(2.dp))
                     Text(c.description, color = HarmonixColors.Subtle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
                 }
+            }
             }
         }
     }

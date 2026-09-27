@@ -2,6 +2,7 @@ package com.nandu.harmonix.ui.library
 
 import androidx.lifecycle.ViewModel
 import com.nandu.harmonix.data.model.CustomPlaylist
+import com.nandu.harmonix.data.model.PlaylistFolder
 import com.nandu.harmonix.data.model.Track
 import com.nandu.harmonix.data.source.HistoryRepository
 import com.nandu.harmonix.data.source.LibraryRepository
@@ -24,6 +25,7 @@ class LibraryViewModel @Inject constructor(
 
     val liked: StateFlow<List<Track>> = library.liked
     val playlists: StateFlow<List<CustomPlaylist>> = library.playlists
+    val folders: StateFlow<List<PlaylistFolder>> = library.folders
     val recentlyPlayed: StateFlow<List<Track>> = history.history
 
     fun isLiked(t: Track): Boolean = library.isLiked(t)
@@ -46,4 +48,10 @@ class LibraryViewModel @Inject constructor(
         library.setPlaylistCover(playlistId, coverUrl)
     fun reorderPlaylistTracks(playlistId: String, from: Int, to: Int) =
         library.reorderPlaylistTracks(playlistId, from, to)
+
+    fun createFolder(name: String) = library.createFolder(name)
+    fun renameFolder(folderId: String, name: String) = library.renameFolder(folderId, name)
+    fun deleteFolder(folderId: String) = library.deleteFolder(folderId)
+    fun movePlaylistToFolder(playlistId: String, folderId: String?) =
+        library.movePlaylistToFolder(playlistId, folderId)
 }

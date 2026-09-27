@@ -1,6 +1,7 @@
 package com.nandu.harmonix.ui.library
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,8 +13,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
@@ -23,10 +28,14 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBackIos
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,11 +54,15 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nandu.harmonix.data.model.Track
 import com.nandu.harmonix.ui.components.CoverImage
 import com.nandu.harmonix.ui.components.LocalSnackbar
 import com.nandu.harmonix.ui.components.PressableScale
@@ -83,6 +96,7 @@ fun PlaylistScreen(
     val playerState by player.state.collectAsStateWithLifecycle()
     val snackbar = LocalSnackbar.current
     var showEdit by remember { mutableStateOf(false) }
+    var reordering by remember { mutableStateOf(false) }
 
     val playlist = playlists.firstOrNull { it.id == playlistId }
 
@@ -107,6 +121,14 @@ fun PlaylistScreen(
         playerState.queue.firstOrNull()?.id == tracks.first().id
 
     Box(modifier = modifier.fillMaxSize().background(HarmonixColors.Background)) {
+        if (reordering) {
+            ReorderablePlaylist(
+                name = playlist.name,
+                tracks = tracks,
+                onMove = { from, to -> library.reorderPlaylistTracks(playlist.id, from, to) },
+                onDone = { reordering = false },
+            )
+        } else {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 100.dp),
@@ -193,6 +215,11 @@ fun PlaylistScreen(
                             IconButton(onClick = { showEdit = true }) {
                                 Icon(Icons.Rounded.Edit, "Edit playlist", tint = HarmonixColors.Subtle, modifier = Modifier.size(24.dp))
                             }
+                            if (tracks.size > 1) {
+                                IconButton(onClick = { reordering = true }) {
+                                    Icon(Icons.Rounded.SwapVert, "Reorder songs", tint = HarmonixColors.Subtle, modifier = Modifier.size(26.dp))
+                                }
+                            }
                             IconButton(onClick = {
                                 library.deletePlaylist(playlist.id)
                                 snackbar("Deleted playlist \"${playlist.name}\"")
@@ -255,6 +282,7 @@ fun PlaylistScreen(
         ) {
             Icon(Icons.AutoMirrored.Rounded.ArrowBackIos, "Back", tint = HarmonixColors.White, modifier = Modifier.size(20.dp))
         }
+        }
     }
 
     if (showEdit) {
@@ -271,6 +299,133 @@ fun PlaylistScreen(
                 snackbar("Playlist updated")
             },
         )
+    }
+}
+
+/**
+ * Playlist "reorder mode": a compact, distraction-free list with long-press drag-to-reorder
+ * (same self-contained gesture technique as [com.nandu.harmonix.ui.queue.QueueScreen], no extra
+ * dependency) PLUS explicit Move-up / Move-down buttons per row so reordering never depends on
+ * dragging alone (WCAG 2.2 AA single-pointer/keyboard alternative). Each move commits one step
+ * via [onMove]; the settled order re-renders from observed state. "Done" exits back to browse.
+ */
+@Composable
+private fun ReorderablePlaylist(
+    name: String,
+    tracks: List<Track>,
+    onMove: (Int, Int) -> Unit,
+    onDone: () -> Unit,
+) {
+    val listState = rememberLazyListState()
+    var draggingIndex by remember { mutableStateOf<Int?>(null) }
+    var dragOffsetY by remember { mutableStateOf(0f) }
+    val rowHeightPx = with(LocalDensity.current) { 64.dp.toPx() }
+
+    Column(Modifier.fillMaxSize()) {
+        // Header: title + Done.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = AppSpacing.md, vertical = AppSpacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(name, color = HarmonixColors.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
+                Text("Drag the handle, or use the arrows", color = HarmonixColors.Faint, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+            }
+            PressableScale(onTap = onDone, haptic = false) {
+                Box(Modifier.padding(horizontal = AppSpacing.sm, vertical = 6.dp)) {
+                    Text("Done", color = HarmonixColors.Accent, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(tracks.size) {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { offset ->
+                            val info = listState.layoutInfo.visibleItemsInfo
+                                .firstOrNull { offset.y.toInt() in it.offset..(it.offset + it.size) }
+                            val idx = info?.index ?: return@detectDragGesturesAfterLongPress
+                            draggingIndex = idx
+                            dragOffsetY = 0f
+                        },
+                        onDrag = { change, drag ->
+                            change.consume()
+                            val from = draggingIndex ?: return@detectDragGesturesAfterLongPress
+                            dragOffsetY += drag.y
+                            if (dragOffsetY > rowHeightPx && from < tracks.lastIndex) {
+                                onMove(from, from + 1)
+                                draggingIndex = from + 1
+                                dragOffsetY -= rowHeightPx
+                            } else if (dragOffsetY < -rowHeightPx && from > 0) {
+                                onMove(from, from - 1)
+                                draggingIndex = from - 1
+                                dragOffsetY += rowHeightPx
+                            }
+                        },
+                        onDragEnd = { draggingIndex = null; dragOffsetY = 0f },
+                        onDragCancel = { draggingIndex = null; dragOffsetY = 0f },
+                    )
+                },
+            contentPadding = PaddingValues(bottom = 120.dp),
+        ) {
+            items(tracks.size, key = { "${tracks[it].source}:${tracks[it].id}:$it" }) { i ->
+                val track = tracks[i]
+                val isDragging = draggingIndex == i
+                ReorderRow(
+                    track = track,
+                    dragging = isDragging,
+                    canMoveUp = i > 0,
+                    canMoveDown = i < tracks.lastIndex,
+                    onMoveUp = { onMove(i, i - 1) },
+                    onMoveDown = { onMove(i, i + 1) },
+                    modifier = if (isDragging) Modifier.graphicsLayer { translationY = dragOffsetY } else Modifier,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReorderRow(
+    track: Track,
+    dragging: Boolean,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .background(if (dragging) HarmonixColors.SurfaceHi else Color.Transparent)
+            .padding(horizontal = AppSpacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CoverImage(url = track.imageUrl, modifier = Modifier.size(46.dp), radius = 8.dp)
+        Spacer(Modifier.width(AppSpacing.sm))
+        Column(Modifier.weight(1f)) {
+            Text(track.title, color = HarmonixColors.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.size(2.dp))
+            Text(track.artist, color = HarmonixColors.Subtle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+        }
+        // Explicit up/down (single-pointer alternative to dragging).
+        IconButton(onClick = onMoveUp, enabled = canMoveUp, modifier = Modifier.size(36.dp)) {
+            Icon(Icons.Rounded.KeyboardArrowUp, "Move up", tint = if (canMoveUp) HarmonixColors.Subtle else HarmonixColors.Faint.copy(alpha = 0.4f), modifier = Modifier.size(22.dp))
+        }
+        IconButton(onClick = onMoveDown, enabled = canMoveDown, modifier = Modifier.size(36.dp)) {
+            Icon(Icons.Rounded.KeyboardArrowDown, "Move down", tint = if (canMoveDown) HarmonixColors.Subtle else HarmonixColors.Faint.copy(alpha = 0.4f), modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.width(4.dp))
+        Icon(Icons.Rounded.DragHandle, "Drag to reorder", tint = HarmonixColors.Faint, modifier = Modifier.size(22.dp))
     }
 }
 

@@ -14,6 +14,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,15 +35,22 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.nandu.harmonix.ui.components.LocalReducedMotion
 import com.nandu.harmonix.ui.theme.AppRadius
 import com.nandu.harmonix.ui.theme.AppSpacing
 import com.nandu.harmonix.ui.theme.HarmonixColors
@@ -80,6 +88,12 @@ fun MiniPlayer(
         label = "miniProgress",
     )
 
+    // Swipe the body left → next, right → previous (Spotify/YT Music parity). The row follows
+    // the finger with damped resistance; a commit past the threshold triggers the skip.
+    val reducedMotion = LocalReducedMotion.current
+    var dragX by remember { mutableStateOf(0f) }
+    val thresholdPx = with(LocalDensity.current) { 72.dp.toPx() }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -105,6 +119,27 @@ fun MiniPlayer(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(AppSpacing.miniPlayerHeight)
+                .graphicsLayer { translationX = if (reducedMotion) 0f else dragX }
+                .pointerInput(state.hasNext, state.hasPrev) {
+                    detectHorizontalDragGestures(
+                        onDragEnd = {
+                            when {
+                                dragX <= -thresholdPx && state.hasNext -> viewModel.next()
+                                dragX >= thresholdPx && state.hasPrev -> viewModel.previous()
+                            }
+                            dragX = 0f
+                        },
+                        onDragCancel = { dragX = 0f },
+                    ) { change, delta ->
+                        change.consume()
+                        // Damp the follow and clamp so a disabled direction gives no travel.
+                        val next = (dragX + delta * 0.5f)
+                        dragX = next.coerceIn(
+                            if (state.hasNext) -thresholdPx else 0f,
+                            if (state.hasPrev) thresholdPx else 0f,
+                        )
+                    }
+                }
                 .padding(horizontal = AppSpacing.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {

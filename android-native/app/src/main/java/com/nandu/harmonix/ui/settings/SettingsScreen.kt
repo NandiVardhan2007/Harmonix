@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MailOutline
@@ -108,6 +109,7 @@ import com.nandu.harmonix.ui.update.UpdateViewModel
 fun SettingsScreen(
     onBack: () -> Unit,
     onOpenEqualizer: () -> Unit,
+    onOpenStats: () -> Unit = {},
     onOpenPrivacy: () -> Unit = {},
     onOpenTerms: () -> Unit = {},
     onOpenLicenses: () -> Unit = {},
@@ -256,6 +258,8 @@ fun SettingsScreen(
                 ) { settingsVm.setStreamingQuality(it) }
                 RowDivider()
                 NavRow(Icons.Rounded.Tune, "Studio Parametric Equalizer", "Multi-band frequency curves, bass boost & rotary dials", onClick = onOpenEqualizer)
+                RowDivider()
+                NavRow(Icons.Rounded.BarChart, "Your Listening Stats", "Most-played songs & artists — counted on-device, never uploaded", onClick = onOpenStats)
                 RowDivider()
                 SwitchRow(Icons.Rounded.Sync, "Gapless Preloading", "Pre-buffers the next track for instantaneous transitions", settings.gaplessPlayback) { settingsVm.setGaplessPlayback(it) }
                 RowDivider()

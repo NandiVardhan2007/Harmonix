@@ -30,6 +30,7 @@ class DownloadViewModel @Inject constructor(
 
     fun download(track: Track) = repository.downloadTrack(track)
     fun downloadPlaylist(tracks: List<Track>) = repository.downloadPlaylist(tracks)
+    fun cancel(trackId: String) = repository.cancelDownload(trackId)
     fun delete(trackId: String) = repository.deleteDownload(trackId)
     fun clearAll() = repository.clearAllDownloads()
 }
