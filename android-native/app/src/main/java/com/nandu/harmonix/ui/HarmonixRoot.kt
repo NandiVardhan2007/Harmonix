@@ -108,7 +108,8 @@ fun HarmonixRoot() {
         currentRoute == Routes.PLAYLIST || currentRoute == Routes.QUEUE ||
         currentRoute == Routes.ARTIST || currentRoute == Routes.PRIVACY ||
         currentRoute == Routes.TERMS || currentRoute == Routes.LICENSES ||
-        currentRoute == Routes.STATS
+        currentRoute == Routes.STATS || currentRoute == Routes.LYRICS ||
+        currentRoute == Routes.EQUALIZER
     // Tab bar only on top-level tabs; mini-player everywhere except full-screen Now Playing.
     val showNavBar = !isNowPlaying && !isDetail
     val showMiniPlayer = !isNowPlaying

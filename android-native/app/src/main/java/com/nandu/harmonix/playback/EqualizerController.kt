@@ -139,4 +139,22 @@ class EqualizerController @Inject constructor(
     private companion object {
         const val TAG = "EqualizerController"
     }
+
+    /**
+     * Release all platform audio effects and reset state. The controller is a process-
+     * lifetime singleton so this normally isn't needed, but it provides a clean teardown
+     * path (e.g. if the audio session is torn down / recreated) so native effect handles
+     * aren't leaked.
+     */
+    fun release() {
+        runCatching { equalizer?.release() }
+        runCatching { bassBoost?.release() }
+        runCatching { virtualizer?.release() }
+        runCatching { loudness?.release() }
+        equalizer = null
+        bassBoost = null
+        virtualizer = null
+        loudness = null
+        initialized = false
+    }
 }

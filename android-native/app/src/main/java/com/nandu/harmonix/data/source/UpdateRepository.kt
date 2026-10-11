@@ -2,7 +2,11 @@ package com.nandu.harmonix.data.source
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
+import android.content.pm.Signature
 import android.net.Uri
+import android.os.Build
 import androidx.core.content.FileProvider
 import com.nandu.harmonix.BuildConfig
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -11,6 +15,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -30,6 +35,8 @@ data class AppUpdateInfo(
     val htmlUrl: String,
     val publishedAt: String? = null,
     val fileSizeBytes: Long? = null,
+    /** Lower-case hex SHA-256 of the APK asset, from the GitHub asset `digest` field when present. */
+    val sha256: String? = null,
 ) {
     /** e.g. "24.5 MB". Ports `formattedSize`. */
     val formattedSize: String
@@ -114,6 +121,7 @@ class UpdateRepository @Inject constructor(
             var downloadUrl = ""
             var fileName = ""
             var fileSize: Long? = null
+            var sha256: String? = null
             val assets = data["assets"] as? kotlinx.serialization.json.JsonArray
             if (assets != null) {
                 for (a in assets) {
@@ -123,6 +131,7 @@ class UpdateRepository @Inject constructor(
                         downloadUrl = o["browser_download_url"]?.strOrNull() ?: ""
                         fileName = name
                         fileSize = o["size"]?.strOrNull()?.toLongOrNull()
+                        sha256 = parseSha256(o["digest"]?.strOrNull())
                         break
                     }
                 }
@@ -131,6 +140,7 @@ class UpdateRepository @Inject constructor(
                     downloadUrl = first?.get("browser_download_url")?.strOrNull() ?: ""
                     fileName = first?.get("name")?.strOrNull() ?: "Harmonix-Update.apk"
                     fileSize = first?.get("size")?.strOrNull()?.toLongOrNull()
+                    sha256 = parseSha256(first?.get("digest")?.strOrNull())
                 }
             }
 
@@ -145,6 +155,7 @@ class UpdateRepository @Inject constructor(
                 htmlUrl = htmlUrl,
                 publishedAt = publishedAt,
                 fileSizeBytes = fileSize,
+                sha256 = sha256,
             )
         }.getOrNull()
     }
@@ -168,7 +179,15 @@ class UpdateRepository @Inject constructor(
                 if (!res.isSuccessful) return@withContext false
                 val bodyStream = res.body ?: return@withContext false
                 val total = bodyStream.contentLength()
-                val outFile = File(context.cacheDir, updateInfo.fileName.ifEmpty { "harmonix_update.apk" })
+                // Scoped to cacheDir/update/ — the only dir the FileProvider exposes.
+                // Sanitize the server-supplied asset name to a bare filename so a crafted
+                // "../" name can't escape the update directory.
+                val safeName = updateInfo.fileName
+                    .substringAfterLast('/')
+                    .substringAfterLast('\\')
+                    .ifEmpty { "harmonix_update.apk" }
+                val updateDir = File(context.cacheDir, "update").apply { mkdirs() }
+                val outFile = File(updateDir, safeName)
                 if (outFile.exists()) outFile.delete()
 
                 bodyStream.byteStream().use { input ->
@@ -193,7 +212,38 @@ class UpdateRepository @Inject constructor(
                     }
                 }
 
-                onProgress(0.95f, "Download complete. Launching installer...")
+                onProgress(0.95f, "Verifying download...")
+
+                // Integrity gate — never hand an unverified APK to the installer.
+                // 1. Size must match the published asset size (when known).
+                val expectedSize = updateInfo.fileSizeBytes
+                if (expectedSize != null && expectedSize > 0 && outFile.length() != expectedSize) {
+                    outFile.delete()
+                    onProgress(0f, "Update rejected: size mismatch.")
+                    return@withContext false
+                }
+                // 2. SHA-256 must match the published digest (when the release provides one).
+                val expectedSha = updateInfo.sha256
+                if (!expectedSha.isNullOrEmpty()) {
+                    val actualSha = sha256Of(outFile)
+                    if (!actualSha.equals(expectedSha, ignoreCase = true)) {
+                        outFile.delete()
+                        onProgress(0f, "Update rejected: checksum mismatch.")
+                        return@withContext false
+                    }
+                }
+                // 3. The APK must be signed with the SAME certificate as the installed app.
+                // This is the decisive anti-forgery control: a tampered or attacker-supplied
+                // APK won't carry the developer's signing key, so we refuse it up front
+                // (Android would reject the update anyway, but we fail loudly and don't even
+                // open the installer on a forged file).
+                if (!signatureMatchesInstalled(outFile)) {
+                    outFile.delete()
+                    onProgress(0f, "Update rejected: signature does not match the installed app.")
+                    return@withContext false
+                }
+
+                onProgress(0.98f, "Verified. Launching installer...")
                 launchInstaller(outFile)
                 onProgress(1f, "Launching installer...")
                 true
@@ -216,6 +266,68 @@ class UpdateRepository @Inject constructor(
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(intent)
+    }
+
+    /** Normalize a GitHub asset `digest` ("sha256:abc…") to a bare lower-case hex string. */
+    private fun parseSha256(digest: String?): String? {
+        val d = digest?.trim()?.lowercase() ?: return null
+        val hex = if (d.startsWith("sha256:")) d.substring(7) else return null
+        return hex.takeIf { it.length == 64 && it.all { c -> c in '0'..'9' || c in 'a'..'f' } }
+    }
+
+    /** Lower-case hex SHA-256 of a file, streamed so a large APK is never fully buffered. */
+    private fun sha256Of(file: File): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                md.update(buf, 0, n)
+            }
+        }
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /**
+     * True only when the downloaded APK is signed by (at least one of) the same certificate(s)
+     * as the currently-installed app. Returns false on any parsing failure — fail closed.
+     */
+    private fun signatureMatchesInstalled(apk: File): Boolean = runCatching {
+        val installed = signingCertHashes(installedPackageInfo())
+        val incoming = signingCertHashes(archivePackageInfo(apk))
+        installed.isNotEmpty() && incoming.isNotEmpty() && installed.intersect(incoming).isNotEmpty()
+    }.getOrDefault(false)
+
+    @Suppress("DEPRECATION")
+    private fun installedPackageInfo(): PackageInfo? {
+        val pm = context.packageManager
+        val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+        return pm.getPackageInfo(context.packageName, flags)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun archivePackageInfo(apk: File): PackageInfo? {
+        val pm = context.packageManager
+        val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+        return pm.getPackageArchiveInfo(apk.absolutePath, flags)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun signingCertHashes(info: PackageInfo?): Set<String> {
+        if (info == null) return emptySet()
+        val sigs: Array<Signature>? = if (Build.VERSION.SDK_INT >= 28) {
+            val si = info.signingInfo ?: return emptySet()
+            if (si.hasMultipleSigners()) si.apkContentsSigners else si.signingCertificateHistory
+        } else {
+            info.signatures
+        }
+        return sigs.orEmpty().mapNotNull { sig ->
+            runCatching {
+                MessageDigest.getInstance("SHA-256").digest(sig.toByteArray())
+                    .joinToString("") { "%02x".format(it) }
+            }.getOrNull()
+        }.toSet()
     }
 
     /** Semantic-ish version compare on dotted integers. Ports `_isNewerVersion`. */

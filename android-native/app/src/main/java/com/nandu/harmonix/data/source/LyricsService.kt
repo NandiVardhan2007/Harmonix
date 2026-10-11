@@ -15,6 +15,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import java.net.URLEncoder
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -35,8 +36,10 @@ import javax.inject.Singleton
 class LyricsService @Inject constructor(
     private val http: AppHttp,
 ) {
-    private val cache = HashMap<String, Lyrics?>()
-    private val userOffsets = HashMap<String, Int>()
+    // Written from several provider races running concurrently — concurrency-safe maps.
+    // Only non-null Lyrics are ever stored (negative results aren't cached).
+    private val cache = ConcurrentHashMap<String, Lyrics>()
+    private val userOffsets = ConcurrentHashMap<String, Int>()
 
     /** Stored user sync offset in ms (learning model). Flutter always returned 0 here. */
     fun getOffsetFor(artist: String, title: String): Int = 0

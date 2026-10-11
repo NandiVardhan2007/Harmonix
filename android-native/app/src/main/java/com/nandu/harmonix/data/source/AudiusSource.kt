@@ -8,6 +8,7 @@ import com.nandu.harmonix.data.remote.obj
 import com.nandu.harmonix.data.remote.str
 import kotlinx.serialization.json.JsonObject
 import java.net.URLEncoder
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -24,7 +25,7 @@ class AudiusSource @Inject constructor(
 
     override val name = "Audius"
 
-    private val resolvedUrlCache = HashMap<String, String>()
+    private val resolvedUrlCache = ConcurrentHashMap<String, String>()
 
     // Sticky index — shared across calls (was a static field in Dart).
     @Volatile

@@ -11,6 +11,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -49,11 +50,15 @@ class LocalMusicRepository @Inject constructor(
 
     /** Query MediaStore for on-device audio, sorted by title. Safe to call repeatedly. */
     fun scan() {
-        if (_isScanning.value) return
+        // Atomically claim the scan slot BEFORE launching, so two quick calls can't both
+        // pass a plain `if (_isScanning.value) return` and start concurrent scans.
+        if (!_isScanning.compareAndSet(expect = false, update = true)) return
         scope.launch {
-            _isScanning.value = true
-            runCatching { _tracks.value = queryMediaStore() }
-            _isScanning.value = false
+            try {
+                runCatching { _tracks.value = queryMediaStore() }
+            } finally {
+                _isScanning.value = false
+            }
             enrichMissingArtwork()
         }
     }
@@ -71,7 +76,7 @@ class LocalMusicRepository @Inject constructor(
                 if (!uri.isNullOrEmpty() && albumArtResolves(uri)) continue
                 val art = runCatching { artworkEnricher.fetchArtwork(t.title, t.artist) }.getOrNull()
                 if (!art.isNullOrEmpty()) {
-                    _tracks.value = _tracks.value.map { if (it.id == t.id) it.copy(imageUrl = art) else it }
+                    _tracks.update { list -> list.map { if (it.id == t.id) it.copy(imageUrl = art) else it } }
                 }
             }
         }

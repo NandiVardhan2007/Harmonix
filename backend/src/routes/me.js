@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { collections } from '../db.js';
-import { auth } from '../firebase.js';
+import { getAuth } from '../firebase.js';
 
 /**
  * Profile + preferences, one document per user keyed by `_id = uid`.
@@ -15,18 +15,24 @@ meRouter.get('/', async (req, res, next) => {
   try {
     const { uid, email, name } = req.user;
     const users = collections.users();
-    let doc = await users.findOne({ _id: uid });
-    if (!doc) {
-      doc = {
-        _id: uid,
-        email,
-        displayName: name || (email ? email.split('@')[0] : ''),
-        country: '',
-        prefs: {},
-        updatedAt: Date.now(),
-      };
-      await users.insertOne(doc);
-    }
+    // Atomic upsert: two concurrent first-call GETs for a new user would both
+    // findOne→null and both insertOne, and the second insert throws a duplicate-key
+    // 500. $setOnInsert creates the stub only when absent, with no race.
+    await users.updateOne(
+      { _id: uid },
+      {
+        $setOnInsert: {
+          _id: uid,
+          email,
+          displayName: name || (email ? email.split('@')[0] : ''),
+          country: '',
+          prefs: {},
+          updatedAt: Date.now(),
+        },
+      },
+      { upsert: true },
+    );
+    const doc = await users.findOne({ _id: uid });
     res.json(doc);
   } catch (err) {
     next(err);
@@ -40,7 +46,7 @@ meRouter.put('/', async (req, res, next) => {
     const set = { email, updatedAt: Date.now() };
     if (typeof displayName === 'string') set.displayName = displayName;
     if (typeof country === 'string') set.country = country;
-    if (prefs && typeof prefs === 'object') set.prefs = prefs;
+    if (prefs && typeof prefs === 'object' && !Array.isArray(prefs)) set.prefs = prefs;
 
     const users = collections.users();
     await users.updateOne({ _id: uid }, { $set: set }, { upsert: true });
@@ -61,7 +67,7 @@ meRouter.delete('/', async (req, res, next) => {
     // 2. Delete the Firebase auth user. Ignore "user not found" — the goal
     //    (no such account) is already satisfied if they were removed elsewhere.
     try {
-      await auth.deleteUser(uid);
+      await getAuth().deleteUser(uid);
     } catch (err) {
       if (err?.code !== 'auth/user-not-found') throw err;
     }

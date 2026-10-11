@@ -84,8 +84,12 @@ fun AuthScreen(
 
     var name by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
-    var confirm by rememberSaveable { mutableStateOf("") }
+    // Passwords are kept in plain `remember`, never `rememberSaveable`: saveable state is
+    // written to the instance-state Bundle (persisted to disk, captured in bug reports /
+    // auto-backup), so credentials must not live there. A rotation clearing the password
+    // field is an acceptable trade for not persisting it.
+    var password by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
     var showPassword by rememberSaveable { mutableStateOf(false) }
 
     val isSignUp = ui.mode == AuthMode.SIGN_UP

@@ -35,7 +35,9 @@ import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +52,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nandu.harmonix.data.model.Track
 import com.nandu.harmonix.ui.library.LibraryViewModel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import com.nandu.harmonix.ui.player.PlayerViewModel
 import com.nandu.harmonix.ui.theme.AppRadius
 import com.nandu.harmonix.ui.theme.AppSpacing
@@ -86,13 +90,20 @@ fun TrackTile(
     player: PlayerViewModel = hiltViewModel(),
 ) {
     val liked by library.liked.collectAsStateWithLifecycle()
-    val playerState by player.state.collectAsStateWithLifecycle()
+    // Subscribe only to THIS row's (isCurrent, isPlaying) rather than the whole player
+    // state, so a play/pause or track change recomposes just the affected row(s), not
+    // every visible tile. distinctUntilChanged collapses all unrelated state emissions.
+    val currentPlaying by remember(player, track.id) {
+        player.state
+            .map { st -> (st.current?.id == track.id) to (st.current?.id == track.id && st.isPlaying) }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = false to false)
 
     // Memoize the O(n) liked scan so it only reruns when the liked set or this track
     // changes — not on every unrelated player-state recomposition.
     val isLiked = remember(liked, track.id) { liked.any { it.id == track.id } } // id-only, matches Flutter watch
-    val isCurrent = playerState.current?.id == track.id
-    val isPlaying = isCurrent && playerState.isPlaying
+    val isCurrent = currentPlaying.first
+    val isPlaying = currentPlaying.second
     val highlight = HarmonixColors.Accent
     val sheets = LocalTrackSheets.current
     val haptic = LocalHapticFeedback.current
@@ -213,13 +224,16 @@ fun TrackTile(
             )
         }
 
-        // Heart pops with a spring the moment a song is liked (no pop on unlike).
+        // Heart pops with a spring the moment a song is liked (no pop on unlike, and no
+        // pop when an already-liked row merely scrolls back into view).
         val likePop = remember { Animatable(1f) }
+        var wasLiked by remember { mutableStateOf(isLiked) }
         LaunchedEffect(isLiked) {
-            if (isLiked) {
+            if (isLiked && !wasLiked) {
                 likePop.snapTo(0.6f)
                 likePop.animateTo(1f, spring(dampingRatio = 0.38f, stiffness = Spring.StiffnessMedium))
             }
+            wasLiked = isLiked
         }
         IconButton(onClick = {
             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)

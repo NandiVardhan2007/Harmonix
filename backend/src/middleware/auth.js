@@ -1,4 +1,4 @@
-import { auth } from '../firebase.js';
+import { getAuth } from '../firebase.js';
 
 /**
  * Verifies the Firebase ID token in `Authorization: Bearer <jwt>` and attaches
@@ -13,7 +13,9 @@ export async function requireAuth(req, res, next) {
     return res.status(401).json({ error: 'missing_token' });
   }
   try {
-    const decoded = await auth.verifyIdToken(match[1]);
+    // checkRevoked=true so a signed-out/disabled session is rejected immediately
+    // rather than remaining valid until the token's natural expiry.
+    const decoded = await getAuth().verifyIdToken(match[1], true);
     req.user = {
       uid: decoded.uid,
       email: decoded.email || null,

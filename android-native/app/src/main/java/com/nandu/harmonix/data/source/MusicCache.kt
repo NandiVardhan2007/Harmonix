@@ -41,8 +41,11 @@ class MusicCache @Inject constructor(
 
     @Synchronized
     fun putTracks(key: String, tracks: List<Track>, ttlMs: Long = TTL_12H) {
-        if (memory.size > MAX_MEMORY_ENTRIES) {
-            memory.remove(memory.keys.firstOrNull())
+        // Evict down to the cap BEFORE inserting so the map never exceeds MAX_MEMORY_ENTRIES
+        // (the old `> MAX` check let it settle one entry over the limit).
+        while (memory.size >= MAX_MEMORY_ENTRIES) {
+            val oldest = memory.keys.firstOrNull() ?: break
+            memory.remove(oldest)
         }
         val expiry = System.currentTimeMillis() + ttlMs
         memory[key] = MemEntry(tracks, expiry)

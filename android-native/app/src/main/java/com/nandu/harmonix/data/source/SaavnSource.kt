@@ -15,6 +15,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import java.net.URLEncoder
 import java.util.Calendar
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -37,10 +38,12 @@ class SaavnSource @Inject constructor(
     override val name = "Saavn"
 
     /** track.id -> resolved CDN url (mirrors static `_resolvedUrlCache`). */
-    private val resolvedUrlCache = HashMap<String, String>()
+    // Written from toTrack/searchAlbums/getAlbumDetails during parallel async searches —
+    // concurrency-safe map required.
+    private val resolvedUrlCache = ConcurrentHashMap<String, String>()
 
     /** albumId -> consolidated album (mirrors static `_synthesizedAlbums`). */
-    private val synthesizedAlbums = HashMap<String, MovieAlbum>()
+    private val synthesizedAlbums = ConcurrentHashMap<String, MovieAlbum>()
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 

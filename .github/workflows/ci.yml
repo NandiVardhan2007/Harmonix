@@ -7,15 +7,16 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
-# The native Android (Kotlin/Compose) project lives in android-native/.
-defaults:
-  run:
-    working-directory: android-native
+permissions:
+  contents: read
 
 jobs:
   build:
-    name: Build & Lint
+    name: Lint, Test & Assemble (Android)
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-native
 
     steps:
       - name: Checkout Code
@@ -26,24 +27,21 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+          cache: gradle
 
       - name: Grant execute permission for gradlew
-        run: chmod +x ./gradlew
+        run: chmod +x gradlew
 
-      - name: Assemble Debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace
+      - name: Lint
+        run: ./gradlew :app:lintDebug --no-daemon --stacktrace
 
-      - name: Android Lint
-        run: ./gradlew :app:lintDebug --stacktrace
+      - name: Unit tests
+        run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
 
-      - name: Unit Tests
-        # Runs JVM unit tests when present; no-op-safe if the module has none yet.
-        run: ./gradlew :app:testDebugUnitTest --stacktrace
+      - name: Assemble debug APK
+        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
 
-      - name: Upload Lint Report
+      - name: Upload lint report
         if: always()
         uses: actions/upload-artifact@v4
         with:

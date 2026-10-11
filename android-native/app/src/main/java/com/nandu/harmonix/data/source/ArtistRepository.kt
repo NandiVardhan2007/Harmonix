@@ -5,6 +5,7 @@ import com.nandu.harmonix.data.model.Track
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import javax.inject.Inject
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Singleton
 
 /**
@@ -29,7 +30,7 @@ class ArtistRepository @Inject constructor(
         val albums: List<MovieAlbum>,
     )
 
-    private val cache = HashMap<String, ArtistCatalog>()
+    private val cache = ConcurrentHashMap<String, ArtistCatalog>()
 
     suspend fun catalog(artistName: String): ArtistCatalog {
         val name = artistName.trim()

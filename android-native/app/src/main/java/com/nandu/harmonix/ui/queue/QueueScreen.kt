@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -193,19 +194,24 @@ private fun QueueList(
     var draggingIndex by remember { mutableStateOf<Int?>(null) }
     var dragOffsetY by remember { mutableStateOf(0f) }
     val rowHeightPx = with(androidx.compose.ui.platform.LocalDensity.current) { 64.dp.toPx() }
+    // The long-lived pointerInput block below captures these once; playback advancing
+    // changes currentIndex/upNextStart (and the queue) without a size change, so read them
+    // through rememberUpdatedState to avoid acting on stale bounds and reordering wrong rows.
+    val currentQueue by rememberUpdatedState(queue)
+    val currentUpNextStart by rememberUpdatedState(upNextStart)
 
     LazyColumn(
         state = listState,
         modifier = Modifier
             .fillMaxSize()
-            .pointerInput(queue.size) {
+            .pointerInput(Unit) {
                 detectDragGesturesAfterLongPress(
                     onDragStart = { offset ->
                         val info = listState.layoutInfo.visibleItemsInfo
                             .firstOrNull { offset.y.toInt() in it.offset..(it.offset + it.size) }
                         // itemIndex 0 is the "Now playing" header; queue rows start at index 1.
                         val itemIndex = info?.index ?: return@detectDragGesturesAfterLongPress
-                        val q = headerAwareQueueIndex(itemIndex, upNextStart) ?: return@detectDragGesturesAfterLongPress
+                        val q = headerAwareQueueIndex(itemIndex, currentUpNextStart) ?: return@detectDragGesturesAfterLongPress
                         draggingIndex = q
                         dragOffsetY = 0f
                     },
@@ -214,11 +220,11 @@ private fun QueueList(
                         val from = draggingIndex ?: return@detectDragGesturesAfterLongPress
                         dragOffsetY += drag.y
                         // Commit a one-step move each time the accumulated offset crosses a row.
-                        if (dragOffsetY > rowHeightPx && from < queue.lastIndex) {
+                        if (dragOffsetY > rowHeightPx && from < currentQueue.lastIndex) {
                             onMove(from, from + 1)
                             draggingIndex = from + 1
                             dragOffsetY -= rowHeightPx
-                        } else if (dragOffsetY < -rowHeightPx && from > upNextStart) {
+                        } else if (dragOffsetY < -rowHeightPx && from > currentUpNextStart) {
                             onMove(from, from - 1)
                             draggingIndex = from - 1
                             dragOffsetY += rowHeightPx

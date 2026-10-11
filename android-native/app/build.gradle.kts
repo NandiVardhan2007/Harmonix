@@ -25,10 +25,34 @@ android {
 
     // Release signing is driven entirely by environment variables so no keystore or
     // secret ever lives in the repo. CI (release.yml) decodes a base64 keystore secret
-    // to $KEYSTORE_PATH and passes the passwords; a local release build without these
-    // env vars falls back to the debug signing config so `assembleRelease` still runs.
+    // to $KEYSTORE_PATH and passes the passwords.
     val keystorePath = System.getenv("KEYSTORE_PATH")
     val hasReleaseKeystore = !keystorePath.isNullOrBlank() && file(keystorePath).exists()
+
+    // A "release" APK signed with the public Android debug key is forgeable and must never
+    // be distributed, so a build that PRODUCES a release artifact without a real keystore
+    // FAILS by default. For local testing only, set ALLOW_DEBUG_SIGNED_RELEASE=true to opt
+    // into a debug-signed release build.
+    //
+    // The guard trips on tasks that actually emit a signed release artifact — assembleRelease
+    // and bundleRelease — plus the aggregate tasks (build / assemble / bundle) that pull the
+    // release variant in transitively (so `./gradlew build` can't silently sneak out a
+    // debug-signed release). It deliberately does NOT trip on lintRelease / testReleaseUnitTest
+    // / connectedReleaseAndroidTest, which don't produce a distributable, nor on assembleDebug.
+    val producesReleaseArtifact = gradle.startParameter.taskNames.any { task ->
+        when (task.substringAfterLast(':').lowercase()) {
+            "assemblerelease", "bundlerelease", "build", "assemble", "bundle" -> true
+            else -> false
+        }
+    }
+    val allowDebugSignedRelease = System.getenv("ALLOW_DEBUG_SIGNED_RELEASE") == "true"
+    if (producesReleaseArtifact && !hasReleaseKeystore && !allowDebugSignedRelease) {
+        throw GradleException(
+            "Release build requires a signing keystore. Set KEYSTORE_PATH, KEYSTORE_PASSWORD, " +
+                "KEY_ALIAS and KEY_PASSWORD (CI decodes these from secrets). To build a " +
+                "debug-signed release for LOCAL testing only, set ALLOW_DEBUG_SIGNED_RELEASE=true.",
+        )
+    }
 
     signingConfigs {
         if (hasReleaseKeystore) {

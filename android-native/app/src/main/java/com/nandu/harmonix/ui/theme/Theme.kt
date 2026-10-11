@@ -8,15 +8,24 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
+/**
+ * Readable foreground for a given accent. A light accent (e.g. the Pearl option,
+ * `accentFor(5)` = #F1F1F1) needs near-black text/icons; a fixed white `onPrimary`
+ * made those controls invisible (white-on-near-white). Chosen by accent luminance.
+ */
+private fun onAccentFor(accent: Color): Color =
+    if (accent.luminance() > 0.5f) Color(0xFF0A0A0A) else HarmonixColors.White
+
 private fun darkScheme(accent: Color) = darkColorScheme(
     primary = accent,
-    onPrimary = HarmonixColors.White,
+    onPrimary = onAccentFor(accent),
     secondary = accent,
-    onSecondary = HarmonixColors.White,
+    onSecondary = onAccentFor(accent),
     tertiary = HarmonixColors.Cyan,
     background = HarmonixColors.Background,
     onBackground = HarmonixColors.White,
@@ -33,17 +42,20 @@ private fun darkScheme(accent: Color) = darkColorScheme(
 
 private fun lightScheme(accent: Color) = lightColorScheme(
     primary = accent,
-    onPrimary = HarmonixColors.White,
+    onPrimary = onAccentFor(accent),
     secondary = accent,
-    onSecondary = HarmonixColors.White,
+    onSecondary = onAccentFor(accent),
+    tertiary = HarmonixColors.Cyan,
     background = HarmonixColors.LightBackground,
     onBackground = HarmonixColors.LightTextPrimary,
     surface = HarmonixColors.LightSurface,
     onSurface = HarmonixColors.LightTextPrimary,
     surfaceVariant = HarmonixColors.LightSurfaceAlt,
     onSurfaceVariant = HarmonixColors.LightTextSecondary,
+    surfaceContainerHighest = HarmonixColors.LightSurfaceAlt,
     outline = HarmonixColors.LightTextFaint,
-    error = HarmonixColors.AccentBright,
+    outlineVariant = HarmonixColors.LightTextFaint.copy(alpha = 0.3f),
+    error = HarmonixColors.AccentDeep,
     onError = HarmonixColors.White,
 )
 

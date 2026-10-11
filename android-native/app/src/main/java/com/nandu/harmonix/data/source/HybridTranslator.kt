@@ -12,6 +12,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.net.URLEncoder
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * NVIDIA NIM key + model config. Ported from Dart `NerConfig`. The key defaults EMPTY —
@@ -203,7 +204,7 @@ class HybridTranslator(
     }
 
     companion object {
-        private val cache = HashMap<String, String>()
+        private val cache = ConcurrentHashMap<String, String>()
         private val lenient = Json { ignoreUnknownKeys = true; isLenient = true }
 
         private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")

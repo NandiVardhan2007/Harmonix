@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nandu.harmonix.R
+import com.nandu.harmonix.ui.components.LocalReducedMotion
 import kotlinx.coroutines.launch
 
 /**
@@ -56,6 +57,7 @@ fun AnimatedSplash(
 ) {
     val density = LocalDensity.current
     val finish by rememberUpdatedState(onFinished)
+    val reducedMotion = LocalReducedMotion.current
 
     // Animated drivers.
     val logoScale = remember { Animatable(0.7f) }
@@ -72,6 +74,15 @@ fun AnimatedSplash(
     val easeInOut = remember { CubicBezierEasing(0.65f, 0.05f, 0.36f, 1f) }
 
     LaunchedEffect(Unit) {
+        if (reducedMotion) {
+            // Honour "remove animations": show the fully-revealed mark briefly, no motion.
+            logoAlpha.snapTo(1f)
+            logoScale.snapTo(1f)
+            reveal.snapTo(1f)
+            kotlinx.coroutines.delay(650)
+            finish()
+            return@LaunchedEffect
+        }
         // 1. Logo in — fade and spring-settle the scale together so it feels alive, not stiff.
         launch { logoAlpha.animateTo(1f, tween(340, easing = easeOut)) }
         logoScale.animateTo(

@@ -75,9 +75,10 @@ class SleepTimerController @Inject constructor(
                     break
                 }
                 _state.value = _state.value.copy(secondsRemaining = remaining)
-                // Gentle fade-out over the final 20 seconds.
+                // Gentle fade-out over the final 20 seconds — transient, scaled against the
+                // user's own volume so it isn't clobbered.
                 if (remaining <= 20) {
-                    playbackManager.setVolume((remaining / 20f).coerceIn(0f, 1f))
+                    playbackManager.fadeVolume((remaining / 20f).coerceIn(0f, 1f))
                 }
             }
         }
@@ -111,7 +112,7 @@ class SleepTimerController @Inject constructor(
         completionJob?.cancel()
         completionJob = null
         _state.value = SleepTimerState()
-        playbackManager.setVolume(1f)
+        playbackManager.restoreVolume()
     }
 
     /**
@@ -123,7 +124,7 @@ class SleepTimerController @Inject constructor(
         tickerJob?.cancel()
         tickerJob = null
         if (playbackManager.state.value.isPlaying) playbackManager.pause()
-        playbackManager.setVolume(1f)
+        playbackManager.restoreVolume()
         _state.value = _state.value.copy(isActive = false, isCompleted = true, completionCountdown = 60)
 
         completionJob = scope.launch {

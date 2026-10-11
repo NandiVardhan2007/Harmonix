@@ -22,6 +22,7 @@ import com.nandu.harmonix.data.source.MusicRepository
 import com.nandu.harmonix.data.source.StatsRepository
 import com.nandu.harmonix.data.source.YouTubeFallback
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -99,7 +100,9 @@ class PlaybackManager @Inject constructor(
      * its cached URL expired" problem at the source. Ports the Dart `_streamCache`.
      */
     private data class CachedUrl(val url: String, val expiresAt: Long)
-    private val streamCache = HashMap<String, CachedUrl>()
+    // Read on Main (cachedUrl/remove) and written on IO (cacheUrl), with preloadNext adding
+    // a second concurrent resolver — must be concurrency-safe, not a plain HashMap.
+    private val streamCache = ConcurrentHashMap<String, CachedUrl>()
 
     private fun cachedUrl(key: String): String? {
         val e = streamCache[key] ?: return null
@@ -455,6 +458,20 @@ class PlaybackManager @Inject constructor(
         _state.value = _state.value.copy(volume = v)
     }
 
+    /**
+     * Transient volume fade (e.g. the sleep-timer fade-out). Scales [fraction] against the
+     * user's chosen [PlayerUiState.volume] and writes only the player — NOT state — so the
+     * user's volume setting is preserved and can be restored with [restoreVolume].
+     */
+    fun fadeVolume(fraction: Float) {
+        player.volume = (_state.value.volume * fraction).coerceIn(0f, 1f)
+    }
+
+    /** Undo a [fadeVolume], returning the player to the user's chosen volume. */
+    fun restoreVolume() {
+        player.volume = _state.value.volume.coerceIn(0f, 1f)
+    }
+
     /** Ports `toggleShuffle`: on → shuffle the rest keeping current first; off → restore order. */
     fun toggleShuffle() {
         val s = _state.value
@@ -564,40 +581,40 @@ class PlaybackManager @Inject constructor(
      *   5. [MusicRepository.resolve]    (network; respects dataSaverMode)
      * Returns null when nothing yields a playable URL.
      */
-    private suspend fun resolveStreamUrl(track: Track): String? {
+    private suspend fun resolveStreamUrl(track: Track): String? = withContext(Dispatchers.IO) {
         val key = "${track.source}:${track.id}"
 
-        // 1. Downloaded local file wins — fully offline playback.
-        downloads.localAudioPath(track.id)?.let { return it }
+        // 1. Downloaded local file wins — fully offline playback. The existence check hits
+        // disk / the ContentResolver (SAF content:// URIs), so it must run off the main
+        // thread; the whole resolve is therefore confined to Dispatchers.IO.
+        downloads.localAudioPath(track.id)?.let { return@withContext it }
 
         // On-device local music carries its content:// / file path directly in streamUrl.
         if (track.source == Track.SOURCE_LOCAL) {
-            return track.streamUrl?.takeIf { it.isNotEmpty() }
+            return@withContext track.streamUrl?.takeIf { it.isNotEmpty() }
         }
 
-        cachedUrl(key)?.let { return it }
+        cachedUrl(key)?.let { return@withContext it }
 
         val existing = track.streamUrl
         if (!existing.isNullOrEmpty() && existing.startsWith("http")) {
             cacheUrl(key, existing)
-            return existing
+            return@withContext existing
         }
 
         // Offline and not downloaded/cached: don't hang on a network resolve that can't
         // succeed. Return null fast so the caller surfaces a clear offline message.
-        if (isOffline) return null
+        if (isOffline) return@withContext null
 
-        return withContext(Dispatchers.IO) {
-            val resolved = runCatching {
-                repository.resolve(track, dataSaver = settings.dataSaverMode)
-            }.getOrNull()
-            val url = resolved?.streamUrl
-            if (!url.isNullOrEmpty()) {
-                cacheUrl(key, url)
-                url
-            } else {
-                null
-            }
+        val resolved = runCatching {
+            repository.resolve(track, dataSaver = settings.dataSaverMode)
+        }.getOrNull()
+        val url = resolved?.streamUrl
+        if (!url.isNullOrEmpty()) {
+            cacheUrl(key, url)
+            url
+        } else {
+            null
         }
     }
 

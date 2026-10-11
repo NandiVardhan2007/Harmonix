@@ -28,7 +28,10 @@ class ArtistViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
-    val artistName: String = savedStateHandle.get<String>(ARTIST_ARG)?.let { Uri.decode(it) }.orEmpty()
+    // Navigation-Compose already URL-decodes path arguments when populating SavedStateHandle,
+    // so read the value as-is. A second Uri.decode here double-decoded names containing
+    // '%' or '+' (and broke the follow/isFollowing match on the screen).
+    val artistName: String = savedStateHandle.get<String>(ARTIST_ARG).orEmpty()
 
     private val _loading = MutableStateFlow(true)
     val loading: StateFlow<Boolean> = _loading.asStateFlow()

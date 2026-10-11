@@ -5,50 +5,63 @@
 *.swp
 .DS_Store
 .atom/
+.build/
+.buildlog/
 .history
 .svn/
+.swiftpm/
+migrate_working_dir/
 
-# IntelliJ / Android Studio
+# IntelliJ related
 *.iml
 *.ipr
 *.iws
 .idea/
-captures/
-.navigation/
 
 # The .vscode folder contains launch configuration and tasks you configure in
 # VS Code which you may wish to be included in version control, so this line
 # is commented out by default.
 #.vscode/
 
-# Gradle / Android build
-.gradle/
-build/
-android-native/.gradle/
-android-native/build/
-android-native/app/build/
-android-native/local.properties
-android-native/.cxx/
-android-native/.kotlin/
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+/coverage/
 
-# NEVER commit signing keys or their passwords. Keep these ignored.
+# Android build & secrets
+.gradle/
+/build/
+**/build/
 *.keystore
 *.jks
 key.properties
+*.ap_
 local.properties
+
+# Desktop Ephemeral Builds
+windows/flutter/ephemeral/
+linux/flutter/ephemeral/
+macos/Flutter/ephemeral/
 
 # Binaries & Archives
 *.apk
 *.aab
 *.zip
 *.tar.gz
+*.deb
 
-# AI coding-assistant tooling (installed skills / agent bundles — not app code)
-.agents/
-.claude/skills/
-skills-lock.json
+# Widget Preview related
+.widget_preview/
 
 # Local Scratch and Environment Secrets
 scratch/
 .env*
 *.local
+
+

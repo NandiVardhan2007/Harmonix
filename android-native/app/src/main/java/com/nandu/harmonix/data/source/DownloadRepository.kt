@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
@@ -120,22 +121,22 @@ class DownloadRepository @Inject constructor(
     /** Download one song (audio + cover + synced lyrics). Ports `downloadTrack`. No-op if already present/active. */
     fun downloadTrack(track: Track) {
         if (isDownloaded(track.id) || isDownloading(track.id)) return
-        _activeIds.value = _activeIds.value + track.id
-        _progress.value = _progress.value + (track.id to 0f)
+        _activeIds.update { it + track.id }
+        _progress.update { it + (track.id to 0f) }
 
         scope.launch {
             try {
                 val dt = performDownload(track) { p ->
-                    _progress.value = _progress.value + (track.id to p)
+                    _progress.update { it + (track.id to p) }
                 }
-                _downloads.value = _downloads.value + (dt.track.id to dt)
+                _downloads.update { it + (dt.track.id to dt) }
                 save()
             } catch (_: Exception) {
                 // Swallow (Flutter did the same); the UI simply drops back to un-downloaded.
             } finally {
                 activeCalls.remove(track.id)
-                _activeIds.value = _activeIds.value - track.id
-                _progress.value = _progress.value - track.id
+                _activeIds.update { it - track.id }
+                _progress.update { it - track.id }
             }
         }
     }
@@ -145,17 +146,17 @@ class DownloadRepository @Inject constructor(
         scope.launch {
             for (t in tracks) {
                 if (isDownloaded(t.id) || isDownloading(t.id)) continue
-                _activeIds.value = _activeIds.value + t.id
-                _progress.value = _progress.value + (t.id to 0f)
+                _activeIds.update { it + t.id }
+                _progress.update { it + (t.id to 0f) }
                 try {
-                    val dt = performDownload(t) { p -> _progress.value = _progress.value + (t.id to p) }
-                    _downloads.value = _downloads.value + (dt.track.id to dt)
+                    val dt = performDownload(t) { p -> _progress.update { cur -> cur + (t.id to p) } }
+                    _downloads.update { it + (dt.track.id to dt) }
                     save()
                 } catch (_: Exception) {
                 } finally {
                     activeCalls.remove(t.id)
-                    _activeIds.value = _activeIds.value - t.id
-                    _progress.value = _progress.value - t.id
+                    _activeIds.update { it - t.id }
+                    _progress.update { it - t.id }
                 }
             }
         }
@@ -166,7 +167,7 @@ class DownloadRepository @Inject constructor(
         val dt = _downloads.value[trackId] ?: return
         scope.launch {
             deleteFiles(dt)
-            _downloads.value = _downloads.value - trackId
+            _downloads.update { it - trackId }
             save()
         }
     }
@@ -189,8 +190,8 @@ class DownloadRepository @Inject constructor(
      */
     fun cancelDownload(trackId: String) {
         activeCalls.remove(trackId)?.cancel()
-        _activeIds.value = _activeIds.value - trackId
-        _progress.value = _progress.value - trackId
+        _activeIds.update { it - trackId }
+        _progress.update { it - trackId }
     }
 
     // --- File IO (ports DownloadService) -------------------------------------

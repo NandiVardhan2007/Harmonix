@@ -12,6 +12,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -40,13 +41,26 @@ class AppHttp @Inject constructor() {
 
     private data class Entry(val data: JsonElement, val timestamp: Long)
 
-    private val cache = HashMap<String, Entry>()
+    // Shared singleton HTTP cache: concurrently read/written from many IO threads
+    // (search fans out to multiple sources, lyrics/artwork race several providers).
+    // Must be a ConcurrentHashMap — a plain HashMap can throw or corrupt its table
+    // under parallel put/get.
+    private val cache = ConcurrentHashMap<String, Entry>()
 
     companion object {
         private const val UA =
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
         const val DEFAULT_TTL_MS = 5 * 60 * 1000L
         const val DEFAULT_TIMEOUT_MS = 5000L
+        /** Hard cap on cached responses so the shared singleton map can't grow forever. */
+        private const val MAX_CACHE_ENTRIES = 256
+    }
+
+    /** Keep the response cache bounded: when at capacity, drop the oldest entries. */
+    private fun evictIfNeeded() {
+        if (cache.size < MAX_CACHE_ENTRIES) return
+        val overflow = cache.size - MAX_CACHE_ENTRIES + (MAX_CACHE_ENTRIES / 10)
+        cache.entries.sortedBy { it.value.timestamp }.take(overflow).forEach { cache.remove(it.key) }
     }
 
     private fun defaultHeaders(builder: Request.Builder): Request.Builder = builder
@@ -98,7 +112,13 @@ class AppHttp @Inject constructor() {
             if (!res.isSuccessful) throw IllegalStateException("HTTP ${res.code} for $url")
             val body = res.body?.string() ?: throw IllegalStateException("Empty body for $url")
             val parsed = json.parseToJsonElement(body)
-            if (cacheableType(parsed)) cache[url] = Entry(parsed, now)
+            // Only cache when the caller actually wants caching (ttlMs > 0). ttlMs = 0
+            // callers (Spotify/YouTube scrape, sync, auth-token) must never populate the
+            // map, or it leaks their one-shot responses forever.
+            if (ttlMs > 0 && cacheableType(parsed)) {
+                evictIfNeeded()
+                cache[url] = Entry(parsed, now)
+            }
             parsed
         }
     }

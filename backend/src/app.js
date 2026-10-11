@@ -2,7 +2,9 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import { config } from './config.js';
+import { getDb } from './db.js';
 import { requireAuth } from './middleware/auth.js';
+import { rateLimit } from './middleware/rateLimit.js';
 import { meRouter } from './routes/me.js';
 import { libraryRouter } from './routes/library.js';
 
@@ -13,20 +15,40 @@ import { libraryRouter } from './routes/library.js';
 export function createApp() {
   const app = express();
 
+  // Behind Render's proxy — trust the first hop so req.ip / rate limiting see the
+  // real client address rather than the proxy's.
+  app.set('trust proxy', 1);
+
   app.use(helmet());
   app.use(
     cors({
       origin: config.corsOrigins.length ? config.corsOrigins : false,
     }),
   );
+
+  // Global throttle on every request, plus a tighter limit on the authenticated
+  // (token-verifying, DB-writing) routes to blunt credential/token brute force and
+  // write-amplification abuse.
+  const globalLimiter = rateLimit({ windowMs: 60_000, max: 120, name: 'global' });
+  const authLimiter = rateLimit({ windowMs: 60_000, max: 30, name: 'auth' });
+  app.use(globalLimiter);
+
   app.use(express.json({ limit: '2mb' }));
 
-  // Public health check — no auth, no DB touch beyond process liveness.
-  app.get('/health', (_req, res) => res.json({ ok: true }));
+  // Public health check — verifies DB connectivity, not just process liveness, so a
+  // broken Mongo connection makes Render's health check fail instead of routing to it.
+  app.get('/health', async (_req, res) => {
+    try {
+      await getDb().command({ ping: 1 });
+      res.json({ ok: true });
+    } catch {
+      res.status(503).json({ ok: false, error: 'db_unavailable' });
+    }
+  });
 
   // Everything below requires a valid Firebase ID token.
-  app.use('/me', requireAuth, meRouter);
-  app.use('/library', requireAuth, libraryRouter);
+  app.use('/me', authLimiter, requireAuth, meRouter);
+  app.use('/library', authLimiter, requireAuth, libraryRouter);
 
   app.use((_req, res) => res.status(404).json({ error: 'not_found' }));
 

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <external-path name="external_files" path="."/>
-    <external-cache-path name="external_cache" path="."/>
-    <cache-path name="cache" path="."/>
-    <files-path name="files" path="."/>
+    <!-- Scoped deliberately: the only file ever shared through this FileProvider is the
+         in-app updater's downloaded APK, which lives in cacheDir/update/. Do NOT widen
+         these to broad storage roots (path=".") — that would expose arbitrary files in
+         those trees to any app granted a content URI. -->
+    <cache-path name="update" path="update/" />
 </paths>

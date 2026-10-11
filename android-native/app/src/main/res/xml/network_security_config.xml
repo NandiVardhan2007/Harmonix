@@ -1,12 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
     <!--
-      Cleartext is permitted app-wide to match the Flutter app's usesCleartextTraffic=true.
-      A few lyric providers (KuGou: mobilecdn/krcs/lyrics.kugou.com) are HTTP-only.
+      HTTPS-only by default. Cleartext is NOT permitted app-wide — only the handful of
+      KuGou lyric endpoints that are HTTP-only get an explicit exception below, so every
+      other request is protected from downgrade/MITM.
     -->
-    <base-config cleartextTrafficPermitted="true">
+    <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
             <certificates src="system"/>
         </trust-anchors>
     </base-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">kugou.com</domain>
+    </domain-config>
 </network-security-config>
