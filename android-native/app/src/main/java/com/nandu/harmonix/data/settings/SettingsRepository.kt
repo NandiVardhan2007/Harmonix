@@ -37,6 +37,7 @@ class SettingsRepository @Inject constructor(
         val USER_COUNTRY = stringPreferencesKey("user_country")
         val DYNAMIC_THEME = booleanPreferencesKey("dynamic_artwork_theme")
         val HAPTICS = booleanPreferencesKey("haptics_enabled")
+        val SHAKE_TO_SHUFFLE = booleanPreferencesKey("shake_to_shuffle")
         val PROGRESS_GLOW = booleanPreferencesKey("progress_bar_glow")
         val ACCENT_IDX = intPreferencesKey("app_accent_index")
         val DARK_MODE = booleanPreferencesKey("is_dark_mode")
@@ -75,6 +76,7 @@ class SettingsRepository @Inject constructor(
             userCountry = p[Keys.USER_COUNTRY] ?: d.userCountry,
             dynamicArtworkTheme = p[Keys.DYNAMIC_THEME] ?: d.dynamicArtworkTheme,
             hapticsEnabled = p[Keys.HAPTICS] ?: d.hapticsEnabled,
+            shakeToShuffle = p[Keys.SHAKE_TO_SHUFFLE] ?: d.shakeToShuffle,
             progressBarGlow = p[Keys.PROGRESS_GLOW] ?: d.progressBarGlow,
             appAccentIndex = p[Keys.ACCENT_IDX] ?: d.appAccentIndex,
             isDarkMode = p[Keys.DARK_MODE] ?: d.isDarkMode,
@@ -132,6 +134,7 @@ class SettingsRepository @Inject constructor(
     suspend fun setDarkMode(v: Boolean) = setBool(Keys.DARK_MODE, v)
     suspend fun setCrossfadeDuration(v: Int) = setInt(Keys.CROSSFADE, v)
     suspend fun setLyricsAlignment(v: String) = setString(Keys.LYRICS_ALIGN, v)
+    suspend fun setShakeToShuffle(v: Boolean) = setBool(Keys.SHAKE_TO_SHUFFLE, v)
     suspend fun setLyricsTranslateLang(v: String) = setString(Keys.LYRICS_TRANSLATE_LANG, v)
     suspend fun setLiquidGlass(v: Boolean) = setBool(Keys.LIQUID_GLASS, v)
     suspend fun setSkeuomorphic(v: Boolean) = setBool(Keys.SKEUOMORPHIC, v)

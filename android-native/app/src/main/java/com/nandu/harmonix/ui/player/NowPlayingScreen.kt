@@ -1,6 +1,7 @@
 package com.nandu.harmonix.ui.player
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -44,6 +45,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.MoreHoriz
@@ -128,6 +130,7 @@ fun NowPlayingScreen(
     onOpenLyrics: () -> Unit,
     onOpenEqualizer: () -> Unit,
     onOpenQueue: () -> Unit,
+    onOpenAmbient: () -> Unit,
     onOpenArtist: (String) -> Unit,
     modifier: Modifier = Modifier,
     player: PlayerViewModel = hiltViewModel(),
@@ -242,6 +245,11 @@ fun NowPlayingScreen(
                                 Icon(Icons.Rounded.GraphicEq, "Equalizer", tint = Color.White, modifier = Modifier.size(22.dp))
                             }
                         }
+                        PressableScale(onTap = onOpenAmbient, haptic = false) {
+                            Box(Modifier.padding(8.dp)) {
+                                Icon(Icons.Rounded.Fullscreen, "Ambient mode", tint = Color.White, modifier = Modifier.size(22.dp))
+                            }
+                        }
                         PressableScale(onTap = { showSpeedSheet = true }, haptic = false) {
                             Box(Modifier.padding(8.dp)) {
                                 Icon(Icons.Rounded.Speed, "Playback speed", tint = if (state.speed != 1f) accent else Color.White, modifier = Modifier.size(22.dp))
@@ -350,6 +358,24 @@ fun NowPlayingScreen(
                 isPlaying = state.isPlaying,
                 onSeek = { player.seekTo(it) },
             )
+
+            // Crossfade indicator — appears only in the final crossfadeSeconds while the next
+            // track fades in, so the feature reads visually, not just audibly.
+            val inCrossfade = state.crossfadeSeconds > 0 && state.hasNext && durationMs > 0 &&
+                (durationMs - positionMs) in 0..(state.crossfadeSeconds * 1000L)
+            AnimatedVisibility(visible = inCrossfade, enter = fadeIn(), exit = fadeOut()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        "⇄  Crossfading to next",
+                        color = accent,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
 
             Spacer(Modifier.height(8.dp))
 

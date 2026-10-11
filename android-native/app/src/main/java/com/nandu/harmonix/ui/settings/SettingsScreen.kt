@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.AutoMode
+import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CleaningServices
@@ -271,6 +272,7 @@ fun SettingsScreen(
                 SwitchRow(Icons.Rounded.DataSaverOn, "Data Saver", "Streams a lower bitrate to use less mobile data", settings.dataSaverMode) { settingsVm.setDataSaverMode(it) }
                 RowDivider()
                 SwitchRow(Icons.Rounded.AutoMode, "Smart Infinite Autoplay", "Auto-queues recommendations when your queue ends", player.isAutoplayEnabled) { playerVm.setAutoplayEnabled(it) }
+                SwitchRow(Icons.Rounded.Vibration, "Shake to Shuffle", "Give your phone a shake to toggle shuffle", settings.shakeToShuffle) { settingsVm.setShakeToShuffle(it) }
             }
             Spacer(Modifier.size(20.dp))
         }

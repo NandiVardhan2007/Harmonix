@@ -48,6 +48,10 @@ import com.nandu.harmonix.ui.lyrics.LyricsScreen
 import com.nandu.harmonix.ui.navigation.HarmonixNavBar
 import com.nandu.harmonix.ui.navigation.TopLevelDestination
 import com.nandu.harmonix.ui.player.MiniPlayer
+import com.nandu.harmonix.ui.player.AmbientScreen
+import com.nandu.harmonix.ui.player.PlayerViewModel
+import com.nandu.harmonix.ui.components.ShakeToShuffle
+import com.nandu.harmonix.ui.settings.SettingsViewModel
 import com.nandu.harmonix.ui.player.UpNextPeek
 import com.nandu.harmonix.ui.player.NowPlayingScreen
 import com.nandu.harmonix.ui.queue.QueueScreen
@@ -67,6 +71,7 @@ import kotlinx.coroutines.launch
 /** Detail (non-tab) routes layered over the four top-level tabs. */
 private object Routes {
     const val NOW_PLAYING = "nowplaying"
+    const val AMBIENT = "ambient"
     const val LYRICS = "lyrics"
     const val EQUALIZER = "equalizer"
     const val STATS = "stats"
@@ -107,15 +112,17 @@ fun HarmonixRoot(openNowPlayingSignal: StateFlow<Int> = MutableStateFlow(0)) {
         ?: TopLevelDestination.Home
 
     val isNowPlaying = currentRoute == Routes.NOW_PLAYING
+    val isAmbient = currentRoute == Routes.AMBIENT
     val isDetail = currentRoute == Routes.COLLECTION || currentRoute == Routes.ALBUM ||
         currentRoute == Routes.PLAYLIST || currentRoute == Routes.QUEUE ||
         currentRoute == Routes.ARTIST || currentRoute == Routes.PRIVACY ||
         currentRoute == Routes.TERMS || currentRoute == Routes.LICENSES ||
         currentRoute == Routes.STATS || currentRoute == Routes.LYRICS ||
         currentRoute == Routes.EQUALIZER
-    // Tab bar only on top-level tabs; mini-player everywhere except full-screen Now Playing.
-    val showNavBar = !isNowPlaying && !isDetail
-    val showMiniPlayer = !isNowPlaying
+    // Tab bar only on top-level tabs; mini-player everywhere except the full-screen
+    // Now Playing / Ambient surfaces.
+    val showNavBar = !isNowPlaying && !isAmbient && !isDetail
+    val showMiniPlayer = !isNowPlaying && !isAmbient
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -136,6 +143,16 @@ fun HarmonixRoot(openNowPlayingSignal: StateFlow<Int> = MutableStateFlow(0)) {
             snackbarHostState.currentSnackbarData?.dismiss()
             snackbarHostState.showSnackbar(message)
         }
+    }
+
+    // Opt-in shake-to-shuffle (toggle in Settings). Backed by the singleton PlaybackManager,
+    // so a local PlayerViewModel here just forwards the toggle.
+    val shakePlayer: PlayerViewModel = hiltViewModel()
+    val shakeSettingsVm: SettingsViewModel = hiltViewModel()
+    val shakeSettings by shakeSettingsVm.state.collectAsStateWithLifecycle()
+    ShakeToShuffle(enabled = shakeSettings.shakeToShuffle) {
+        shakePlayer.toggleShuffle()
+        showSnackbar(if (shakePlayer.state.value.shuffle) "Shuffle on" else "Shuffle off")
     }
 
     CompositionLocalProvider(
@@ -246,7 +263,15 @@ fun HarmonixRoot(openNowPlayingSignal: StateFlow<Int> = MutableStateFlow(0)) {
                         onOpenEqualizer = { navController.navigate(Routes.EQUALIZER) { launchSingleTop = true } },
                         onOpenQueue = { navController.navigate(Routes.QUEUE) { launchSingleTop = true } },
                         onOpenArtist = { navController.navigate(Routes.artist(it)) { launchSingleTop = true } },
+                        onOpenAmbient = { navController.navigate(Routes.AMBIENT) { launchSingleTop = true } },
                     )
+                }
+                composable(
+                    route = Routes.AMBIENT,
+                    enterTransition = { fadeIn(tween(AppMotion.page)) },
+                    exitTransition = { fadeOut(tween(AppMotion.fast)) },
+                ) {
+                    AmbientScreen(onClose = { navController.popBackStack() })
                 }
                 composable(
                     route = Routes.QUEUE,

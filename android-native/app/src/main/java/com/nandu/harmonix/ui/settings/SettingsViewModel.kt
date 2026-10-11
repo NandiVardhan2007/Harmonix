@@ -43,6 +43,7 @@ class SettingsViewModel @Inject constructor(
     fun setDownloadQuality(v: Int) = viewModelScope.launch { repo.setDownloadQuality(v) }
     fun setDataSaverMode(v: Boolean) = viewModelScope.launch { repo.setDataSaverMode(v) }
     fun setHapticsEnabled(v: Boolean) = viewModelScope.launch { repo.setHapticsEnabled(v) }
+    fun setShakeToShuffle(v: Boolean) = viewModelScope.launch { repo.setShakeToShuffle(v) }
     fun setUserName(v: String) = viewModelScope.launch {
         repo.setUserName(v)
         // Persist the profile change to the backend `users` document.

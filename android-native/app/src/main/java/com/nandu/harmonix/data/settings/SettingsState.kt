@@ -23,6 +23,7 @@ data class SettingsState(
     val userCountry: String = "India 🇮🇳",
     val dynamicArtworkTheme: Boolean = true,
     val hapticsEnabled: Boolean = true,
+    val shakeToShuffle: Boolean = false,
     val progressBarGlow: Boolean = true,
     val appAccentIndex: Int = 0,      // 0 YouTube red, 1 Cyan, 2 Emerald, 3 Amber, 4 Rose, 5 Pearl
     val isDarkMode: Boolean = true,
