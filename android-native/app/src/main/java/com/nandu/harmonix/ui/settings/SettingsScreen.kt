@@ -177,11 +177,16 @@ fun SettingsScreen(
                 Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    Icons.AutoMirrored.Rounded.ArrowBack, "Back",
-                    tint = HarmonixColors.White,
-                    modifier = Modifier.size(24.dp).clickable(onClick = onBack),
-                )
+                Box(
+                    modifier = Modifier.size(48.dp).clickable(onClick = onBack),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.ArrowBack, "Back",
+                        tint = HarmonixColors.White,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
                 Spacer(Modifier.width(12.dp))
                 Text("Account & Settings", color = HarmonixColors.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp)
             }
@@ -216,7 +221,7 @@ fun SettingsScreen(
                             Spacer(Modifier.width(6.dp))
                             Box(
                                 Modifier
-                                    .size(30.dp)
+                                    .size(48.dp)
                                     .clip(CircleShape)
                                     .clickable { showEditName = true },
                                 contentAlignment = Alignment.Center,

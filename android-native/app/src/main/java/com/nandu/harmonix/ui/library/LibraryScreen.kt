@@ -421,7 +421,7 @@ private fun FolderHeader(
             modifier = Modifier
                 .clip(RoundedCornerShape(AppRadius.full))
                 .clickable(onClick = onRename)
-                .padding(8.dp)
+                .padding(14.dp)
                 .size(20.dp),
         )
         Icon(
@@ -429,7 +429,7 @@ private fun FolderHeader(
             modifier = Modifier
                 .clip(RoundedCornerShape(AppRadius.full))
                 .clickable(onClick = onDelete)
-                .padding(8.dp)
+                .padding(14.dp)
                 .size(20.dp),
         )
     }
@@ -765,7 +765,7 @@ private fun PlaylistRow(
                     modifier = Modifier
                         .clip(RoundedCornerShape(AppRadius.full))
                         .clickable(onClick = onMove)
-                        .padding(8.dp)
+                        .padding(14.dp)
                         .size(20.dp),
                 )
             }

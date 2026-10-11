@@ -97,7 +97,7 @@ fun ArtistScreen(
                         modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(AppSpacing.xs),
                     ) {
                         PressableScale(onTap = onBack, haptic = false) {
-                            Box(Modifier.padding(8.dp)) {
+                            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                                 Icon(Icons.AutoMirrored.Rounded.ArrowBackIos, "Back", tint = Color.White, modifier = Modifier.size(22.dp))
                             }
                         }
