@@ -46,6 +46,11 @@ class LyricsViewModel @Inject constructor(
     private val _targetLang = MutableStateFlow("en")
     val targetLang: StateFlow<String> = _targetLang.asStateFlow()
 
+    // Phonetic (sing-along romanization) vs meaning translation. Default = phonetic: this is
+    // a sing-along feature, so it transliterates pronunciation, not the meaning.
+    private val _phonetic = MutableStateFlow(true)
+    val phonetic: StateFlow<Boolean> = _phonetic.asStateFlow()
+
     init {
         // Restore the user's last chosen translation language so it survives relaunch
         // instead of resetting to English every time.
@@ -53,6 +58,9 @@ class LyricsViewModel @Inject constructor(
             _targetLang.value = settingsRepository.settings.first().lyricsTranslateLang
         }
     }
+
+    /** Cache/flight key combining language + mode, since results differ per mode. */
+    private fun langKey(): String = "${_targetLang.value}${if (_phonetic.value) "_ph" else ""}"
 
     /** Transliterations for the active target language, keyed by line index. */
     private val _translations = MutableStateFlow<Map<Int, String>>(emptyMap())
@@ -96,7 +104,17 @@ class LyricsViewModel @Inject constructor(
         if (_targetLang.value == lang) return
         _targetLang.value = lang
         viewModelScope.launch { settingsRepository.setLyricsTranslateLang(lang) }
-        _translations.value = translationsByLang[lang]?.toMap() ?: emptyMap()
+        _translations.value = translationsByLang[langKey()]?.toMap() ?: emptyMap()
+        if (_aiOn.value) {
+            (_lyrics.value as? Async.Data)?.value?.let { prefetchTranslation(0, it.lines) }
+        }
+    }
+
+    /** Switch between phonetic sing-along (true) and meaning translation (false). */
+    fun setPhonetic(value: Boolean) {
+        if (_phonetic.value == value) return
+        _phonetic.value = value
+        _translations.value = translationsByLang[langKey()]?.toMap() ?: emptyMap()
         if (_aiOn.value) {
             (_lyrics.value as? Async.Data)?.value?.let { prefetchTranslation(0, it.lines) }
         }
@@ -112,19 +130,22 @@ class LyricsViewModel @Inject constructor(
 
     private fun translateLine(idx: Int, lines: List<LyricLine>) {
         if (idx < 0 || idx >= lines.size) return
+        val key = langKey()
         val lang = _targetLang.value
-        val perLang = translationsByLang.getOrPut(lang) { HashMap() }
+        // "<lang>_phonetic" = romanized sing-along; bare "<lang>" = meaning translation.
+        val token = if (_phonetic.value) "${lang}_phonetic" else lang
+        val perLang = translationsByLang.getOrPut(key) { HashMap() }
         if (perLang.containsKey(idx)) return
-        val flightKey = "$lang::$idx"
+        val flightKey = "$key::$idx"
         if (!inFlight.add(flightKey)) return
 
         val text = lines[idx].text.trim()
         if (text.isEmpty()) { inFlight.remove(flightKey); return }
 
         viewModelScope.launch {
-            val out = runCatching { translator().translate(text, lang) }.getOrNull()
+            val out = runCatching { translator().translate(text, token) }.getOrNull()
             inFlight.remove(flightKey)
-            if (!out.isNullOrEmpty() && lang == _targetLang.value) {
+            if (!out.isNullOrEmpty() && key == langKey()) {
                 perLang[idx] = out
                 _translations.value = perLang.toMap()
             }

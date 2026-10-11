@@ -7,6 +7,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -35,6 +37,7 @@ import androidx.compose.material.icons.rounded.RemoveCircle
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -105,6 +108,7 @@ fun LyricsScreen(
     val offsetMs by viewModel.offsetMs.collectAsStateWithLifecycle()
     val aiOn by viewModel.aiOn.collectAsStateWithLifecycle()
     val targetLang by viewModel.targetLang.collectAsStateWithLifecycle()
+    val phonetic by viewModel.phonetic.collectAsStateWithLifecycle()
     val translations by viewModel.translations.collectAsStateWithLifecycle()
 
     val track = state.current
@@ -193,9 +197,11 @@ fun LyricsScreen(
             TopBar(
                 aiOn = aiOn,
                 targetLang = targetLang,
+                phonetic = phonetic,
                 onBack = onBack,
                 onToggleAi = { viewModel.toggleAi(); interactionTick++ },
                 onPickLang = { viewModel.setLang(it); interactionTick++ },
+                onSetPhonetic = { viewModel.setPhonetic(it); interactionTick++ },
             )
         }
 
@@ -324,9 +330,11 @@ private fun LyricRow(
 private fun TopBar(
     aiOn: Boolean,
     targetLang: String,
+    phonetic: Boolean,
     onBack: () -> Unit,
     onToggleAi: () -> Unit,
     onPickLang: (String) -> Unit,
+    onSetPhonetic: (Boolean) -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -348,7 +356,14 @@ private fun TopBar(
             fontSize = 13.sp,
             letterSpacing = 2.sp,
         )
-        SingAlongControl(aiOn = aiOn, targetLang = targetLang, onToggleAi = onToggleAi, onPickLang = onPickLang)
+        SingAlongControl(
+            aiOn = aiOn,
+            targetLang = targetLang,
+            phonetic = phonetic,
+            onToggleAi = onToggleAi,
+            onPickLang = onPickLang,
+            onSetPhonetic = onSetPhonetic,
+        )
     }
 }
 
@@ -357,47 +372,66 @@ private fun TopBar(
 private fun SingAlongControl(
     aiOn: Boolean,
     targetLang: String,
+    phonetic: Boolean,
     onToggleAi: () -> Unit,
     onPickLang: (String) -> Unit,
+    onSetPhonetic: (Boolean) -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     Box {
-        PressableScale(
-            onTap = { if (aiOn) menuOpen = true else onToggleAi() },
-            haptic = false,
-        ) {
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(percent = 50))
-                    .background(
-                        if (aiOn) HarmonixColors.Accent.copy(alpha = 0.85f)
-                        else Color.White.copy(alpha = 0.14f),
-                    )
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Rounded.Translate, null, tint = Color.White, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    if (aiOn) (HybridTranslator.LANG_NAMES[targetLang] ?: targetLang) else "AI",
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 11.sp,
+        // Tap = toggle sing-along on/off. Long-press = open options (mode + language).
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(percent = 50))
+                .background(
+                    if (aiOn) HarmonixColors.Accent.copy(alpha = 0.85f)
+                    else Color.White.copy(alpha = 0.14f),
                 )
-            }
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onTap = { onToggleAi() },
+                        onLongPress = { menuOpen = true },
+                    )
+                }
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Rounded.Translate, null, tint = Color.White, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(
+                if (aiOn) (HybridTranslator.LANG_NAMES[targetLang] ?: targetLang) else "AI",
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.sp,
+            )
         }
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            // Mode: phonetic sing-along (default) vs meaning translation.
             DropdownMenuItem(
-                text = { Text("Turn off sing-along") },
-                onClick = { menuOpen = false; onToggleAi() },
+                text = { Text("Phonetic (sing-along)") },
+                trailingIcon = { if (phonetic) Icon(Icons.Rounded.Check, null, tint = HarmonixColors.Accent) },
+                onClick = { menuOpen = false; onSetPhonetic(true); if (!aiOn) onToggleAi() },
             )
+            DropdownMenuItem(
+                text = { Text("Translate meaning") },
+                trailingIcon = { if (!phonetic) Icon(Icons.Rounded.Check, null, tint = HarmonixColors.Accent) },
+                onClick = { menuOpen = false; onSetPhonetic(false); if (!aiOn) onToggleAi() },
+            )
+            HorizontalDivider()
             SING_ALONG_LANGS.forEach { (code, label) ->
                 DropdownMenuItem(
                     text = { Text(label) },
                     trailingIcon = {
                         if (code == targetLang) Icon(Icons.Rounded.Check, null, tint = HarmonixColors.Accent)
                     },
-                    onClick = { menuOpen = false; onPickLang(code) },
+                    onClick = { menuOpen = false; onPickLang(code); if (!aiOn) onToggleAi() },
+                )
+            }
+            if (aiOn) {
+                HorizontalDivider()
+                DropdownMenuItem(
+                    text = { Text("Turn off") },
+                    onClick = { menuOpen = false; onToggleAi() },
                 )
             }
         }
