@@ -52,6 +52,7 @@ import com.nandu.harmonix.ui.player.AmbientScreen
 import com.nandu.harmonix.ui.player.PlayerViewModel
 import com.nandu.harmonix.ui.components.ShakeToShuffle
 import com.nandu.harmonix.ui.settings.SettingsViewModel
+import com.nandu.harmonix.ui.stats.StatsShareScreen
 import com.nandu.harmonix.ui.player.UpNextPeek
 import com.nandu.harmonix.ui.player.NowPlayingScreen
 import com.nandu.harmonix.ui.queue.QueueScreen
@@ -75,6 +76,7 @@ private object Routes {
     const val LYRICS = "lyrics"
     const val EQUALIZER = "equalizer"
     const val STATS = "stats"
+    const val STATS_STORY = "stats/story"
     const val QUEUE = "queue"
     const val COLLECTION = "collection/{collectionId}"
     const val ALBUM = "album/{albumJson}"
@@ -117,7 +119,8 @@ fun HarmonixRoot(openNowPlayingSignal: StateFlow<Int> = MutableStateFlow(0)) {
         currentRoute == Routes.PLAYLIST || currentRoute == Routes.QUEUE ||
         currentRoute == Routes.ARTIST || currentRoute == Routes.PRIVACY ||
         currentRoute == Routes.TERMS || currentRoute == Routes.LICENSES ||
-        currentRoute == Routes.STATS || currentRoute == Routes.LYRICS ||
+        currentRoute == Routes.STATS || currentRoute == Routes.STATS_STORY ||
+        currentRoute == Routes.LYRICS ||
         currentRoute == Routes.EQUALIZER
     // Tab bar only on top-level tabs; mini-player everywhere except the full-screen
     // Now Playing / Ambient surfaces.
@@ -298,7 +301,15 @@ fun HarmonixRoot(openNowPlayingSignal: StateFlow<Int> = MutableStateFlow(0)) {
                     StatsScreen(
                         onOpenArtist = { navController.navigate(Routes.artist(it)) { launchSingleTop = true } },
                         onBack = { navController.popBackStack() },
+                        onShareStats = { navController.navigate(Routes.STATS_STORY) { launchSingleTop = true } },
                     )
+                }
+                composable(
+                    route = Routes.STATS_STORY,
+                    enterTransition = { fadeIn(tween(AppMotion.page)) },
+                    exitTransition = { fadeOut(tween(AppMotion.fast)) },
+                ) {
+                    StatsShareScreen(onBack = { navController.popBackStack() })
                 }
                 composable(
                     route = Routes.LYRICS,

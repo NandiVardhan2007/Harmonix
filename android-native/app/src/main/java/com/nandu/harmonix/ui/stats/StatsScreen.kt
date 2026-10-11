@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,6 +49,7 @@ import com.nandu.harmonix.ui.theme.HarmonixColors
 fun StatsScreen(
     onOpenArtist: (String) -> Unit,
     onBack: () -> Unit,
+    onShareStats: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: StatsViewModel = hiltViewModel(),
 ) {
@@ -73,6 +75,14 @@ fun StatsScreen(
                 }
             }
             Text("Your stats", color = HarmonixColors.White, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+            Spacer(Modifier.weight(1f))
+            if (totalPlays > 0) {
+                PressableScale(onTap = onShareStats, haptic = false) {
+                    Box(Modifier.padding(10.dp)) {
+                        Icon(Icons.Rounded.IosShare, "Share your stats", tint = HarmonixColors.White, modifier = Modifier.size(22.dp))
+                    }
+                }
+            }
         }
 
         if (totalPlays == 0) {

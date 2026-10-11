@@ -5,4 +5,6 @@
          these to broad storage roots (path=".") — that would expose arbitrary files in
          those trees to any app granted a content URI. -->
     <cache-path name="update" path="update/" />
+    <!-- Shared stat-card images (cacheDir/shared/), exposed only for the share sheet. -->
+    <cache-path name="shared" path="shared/" />
 </paths>
