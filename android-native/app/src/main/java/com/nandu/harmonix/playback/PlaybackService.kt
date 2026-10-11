@@ -91,6 +91,7 @@ class PlaybackService : MediaSessionService() {
     private fun contentPendingIntent(): PendingIntent {
         val intent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(MainActivity.EXTRA_OPEN_NOW_PLAYING, true)
         }
         return PendingIntent.getActivity(
             this, 0, intent,

@@ -21,6 +21,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -93,7 +95,7 @@ private object Routes {
  * app did via `ScaffoldMessenger` + `TrackTile.showTrackOptionsSheet`).
  */
 @Composable
-fun HarmonixRoot() {
+fun HarmonixRoot(openNowPlayingSignal: StateFlow<Int> = MutableStateFlow(0)) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -121,6 +123,12 @@ fun HarmonixRoot() {
 
     val openNowPlaying: () -> Unit = {
         navController.navigate(Routes.NOW_PLAYING) { launchSingleTop = true }
+    }
+
+    // Deep-link: notification / widget tap bumps the signal → open Now Playing.
+    val openNowPlayingTick by openNowPlayingSignal.collectAsStateWithLifecycle()
+    LaunchedEffect(openNowPlayingTick) {
+        if (openNowPlayingTick > 0) openNowPlaying()
     }
 
     val showSnackbar: (String) -> Unit = { message ->

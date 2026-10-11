@@ -1,6 +1,7 @@
 package com.nandu.harmonix
 
 import android.content.ComponentName
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -34,6 +35,8 @@ import com.nandu.harmonix.ui.settings.SettingsViewModel
 import com.nandu.harmonix.ui.theme.HarmonixColors
 import com.nandu.harmonix.ui.theme.HarmonixTheme
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Single-activity Compose host. Replaces the Flutter `MainActivity`
@@ -49,13 +52,36 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
+    companion object {
+        /** Intent extra: tapping the media notification / widget opens the Now Playing screen. */
+        const val EXTRA_OPEN_NOW_PLAYING = "com.nandu.harmonix.OPEN_NOW_PLAYING"
+    }
+
     private var controllerFuture: ListenableFuture<MediaController>? = null
+
+    // Bumped each time an intent asks to open Now Playing (notification / widget tap).
+    // HarmonixRoot observes it and navigates. Starts at 0 (no navigation on cold launch).
+    private val openNowPlaying = MutableStateFlow(0)
+
+    /** If the launching/new intent carries the deep-link flag, signal a Now Playing open. */
+    private fun handleOpenIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_OPEN_NOW_PLAYING, false) == true) {
+            openNowPlaying.value += 1
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleOpenIntent(intent)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Must run before super.onCreate to swap the splash theme for Theme.Harmonix.
         installSplashScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        handleOpenIntent(intent)
         setContent {
             val settingsVm: SettingsViewModel = hiltViewModel()
             val settings by settingsVm.state.collectAsStateWithLifecycle()
@@ -87,7 +113,7 @@ class MainActivity : ComponentActivity() {
                         transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(200)) },
                         label = "authGate",
                     ) { signedIn ->
-                        if (signedIn) HarmonixRoot() else AuthScreen(vm = authVm)
+                        if (signedIn) HarmonixRoot(openNowPlaying.asStateFlow()) else AuthScreen(vm = authVm)
                     }
                     // Animated intro overlays everything on first launch, then reveals it.
                     if (showIntro) {
