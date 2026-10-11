@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.AutoMode
 import androidx.compose.material.icons.rounded.Vibration
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CleaningServices
@@ -135,6 +136,7 @@ fun SettingsScreen(
     val snackbar = LocalSnackbar.current
 
     var showImport by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
     var showBackup by remember { mutableStateOf(false) }
     var showSignOut by remember { mutableStateOf(false) }
     var showDeleteAccount by remember { mutableStateOf(false) }
@@ -253,7 +255,33 @@ fun SettingsScreen(
             Spacer(Modifier.size(24.dp))
         }
 
+        // Settings search — filters the sections below by name/keyword.
+        item {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                singleLine = true,
+                placeholder = { Text("Search settings") },
+                leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = HarmonixColors.White,
+                    unfocusedTextColor = HarmonixColors.White,
+                    focusedBorderColor = HarmonixColors.Accent,
+                    unfocusedBorderColor = HarmonixColors.Border,
+                    cursorColor = HarmonixColors.Accent,
+                    focusedLeadingIconColor = HarmonixColors.Subtle,
+                    unfocusedLeadingIconColor = HarmonixColors.Subtle,
+                    focusedPlaceholderColor = HarmonixColors.Faint,
+                    unfocusedPlaceholderColor = HarmonixColors.Faint,
+                ),
+            )
+        }
+
         // Streaming & Audio Engine.
+        if (settingsSectionVisible(searchQuery, "Streaming & Audio Engine", "quality", "equalizer", "gapless", "data saver", "autoplay", "shuffle", "audio")) {
         item { SectionHeader("Streaming & Audio Engine") }
         item {
             SettingsCard {
@@ -277,7 +305,9 @@ fun SettingsScreen(
             Spacer(Modifier.size(20.dp))
         }
 
+        }
         // Downloads & Offline Storage.
+        if (settingsSectionVisible(searchQuery, "Downloads & Offline Storage", "download", "offline", "storage", "wifi", "cache", "scan", "location")) {
         item { SectionHeader("Downloads & Offline Storage") }
         item {
             SettingsCard {
@@ -345,7 +375,9 @@ fun SettingsScreen(
             Spacer(Modifier.size(20.dp))
         }
 
+        }
         // Universal Importer & Backup.
+        if (settingsSectionVisible(searchQuery, "Universal Importer & Backup", "import", "backup", "restore", "spotify", "youtube", "playlist", "export")) {
         item { SectionHeader("Universal Importer & Backup") }
         item {
             SettingsCard {
@@ -356,7 +388,9 @@ fun SettingsScreen(
             Spacer(Modifier.size(20.dp))
         }
 
+        }
         // About.
+        if (settingsSectionVisible(searchQuery, "About & Community", "about", "version", "update", "privacy", "terms", "licenses", "community", "github")) {
         item { SectionHeader("About & Community") }
         item {
             SettingsCard {
@@ -398,7 +432,9 @@ fun SettingsScreen(
             Spacer(Modifier.size(20.dp))
         }
 
+        }
         // Account.
+        if (settingsSectionVisible(searchQuery, "Account", "account", "sign out", "logout", "delete")) {
         item { SectionHeader("Account") }
         item {
             SettingsCard {
@@ -418,6 +454,7 @@ fun SettingsScreen(
                 ) { showDeleteAccount = true }
             }
             Spacer(Modifier.size(100.dp))
+        }
         }
     }
 
@@ -596,9 +633,15 @@ private fun SettingsCard(content: @Composable () -> Unit) {
     ) { content() }
 }
 
+/** Whether a settings section should show for the current search query (blank = always). */
+private fun settingsSectionVisible(query: String, title: String, vararg keywords: String): Boolean {
+    val q = query.trim()
+    if (q.isBlank()) return true
+    return title.contains(q, ignoreCase = true) || keywords.any { it.contains(q, ignoreCase = true) }
+}
+
 @Composable
-private fun SectionHeader(title: String) {
-    Text(
+private fun SectionHeader(title: String) {    Text(
         title.uppercase(),
         color = HarmonixColors.Subtle,
         fontSize = 11.sp,
