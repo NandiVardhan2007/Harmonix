@@ -72,6 +72,7 @@ import com.nandu.harmonix.data.model.CustomPlaylist
 import com.nandu.harmonix.data.model.PlaylistFolder
 import com.nandu.harmonix.data.model.Track
 import com.nandu.harmonix.ui.components.CoverImage
+import com.nandu.harmonix.ui.components.topFadingEdge
 import com.nandu.harmonix.ui.components.LocalSnackbar
 import com.nandu.harmonix.ui.components.PressableScale
 import com.nandu.harmonix.ui.components.TrackTile
@@ -328,7 +329,7 @@ private fun PlaylistsTab(
         SortMode.Recent -> folders.sortedByDescending { it.createdAt }
     }
 
-    LazyColumn(contentPadding = PaddingValues(bottom = 120.dp)) {
+    LazyColumn(modifier = Modifier.topFadingEdge(), contentPadding = PaddingValues(bottom = 120.dp)) {
         item(key = "new-folder") {
             NewFolderRow(onTap = onNewFolder, modifier = Modifier.animateItem())
         }
@@ -445,7 +446,7 @@ private fun SongsTab(liked: List<Track>, sort: SortMode, player: PlayerViewModel
         SortMode.Alpha -> liked.sortedBy { it.title.lowercase() }
         SortMode.Recent -> liked // liked list is already most-recent-first
     }
-    LazyColumn(contentPadding = PaddingValues(bottom = 120.dp)) {
+    LazyColumn(modifier = Modifier.topFadingEdge(), contentPadding = PaddingValues(bottom = 120.dp)) {
         item {
             Row(
                 modifier = Modifier
@@ -479,7 +480,7 @@ private fun ArtistsTab(artists: List<com.nandu.harmonix.data.source.FollowedArti
         EmptyTab(Icons.Rounded.Person, "No followed artists", "Open an artist and tap Follow to see them here.")
         return
     }
-    LazyColumn(contentPadding = PaddingValues(bottom = 120.dp)) {
+    LazyColumn(modifier = Modifier.topFadingEdge(), contentPadding = PaddingValues(bottom = 120.dp)) {
         items(artists.size, key = { "ar:${artists[it].name}" }) { i ->
             val a = artists[i]
             PressableScale(onTap = { onOpen(a.name) }, pressedScale = 0.98f, modifier = Modifier.animateItem()) {
@@ -513,7 +514,7 @@ private fun AlbumsTab(albums: List<com.nandu.harmonix.data.model.MovieAlbum>, on
         EmptyTab(Icons.Rounded.Album, "No saved albums", "Open an album and tap the bookmark to save it here.")
         return
     }
-    LazyColumn(contentPadding = PaddingValues(bottom = 120.dp)) {
+    LazyColumn(modifier = Modifier.topFadingEdge(), contentPadding = PaddingValues(bottom = 120.dp)) {
         items(albums.size, key = { "al:${albums[it].id}" }) { i ->
             val al = albums[i]
             PressableScale(onTap = { onOpen(al) }, pressedScale = 0.98f, modifier = Modifier.animateItem()) {
@@ -546,7 +547,7 @@ private fun DownloadsTab(downloaded: List<Track>, downloadVm: DownloadViewModel)
         EmptyTab(Icons.Rounded.DownloadDone, "No downloads", "Download any song from its ⋯ menu to keep it offline.")
         return
     }
-    LazyColumn(contentPadding = PaddingValues(bottom = 120.dp)) {
+    LazyColumn(modifier = Modifier.topFadingEdge(), contentPadding = PaddingValues(bottom = 120.dp)) {
         // In-flight downloads first, with progress.
         val active = activeIds.toList()
         if (active.isNotEmpty()) {
@@ -571,7 +572,7 @@ private fun HistoryTab(history: List<Track>, player: PlayerViewModel, onClear: (
         EmptyTab(Icons.Rounded.History, "No history yet", "Songs you play show up here.")
         return
     }
-    LazyColumn(contentPadding = PaddingValues(bottom = 120.dp)) {
+    LazyColumn(modifier = Modifier.topFadingEdge(), contentPadding = PaddingValues(bottom = 120.dp)) {
         item {
             Row(
                 modifier = Modifier

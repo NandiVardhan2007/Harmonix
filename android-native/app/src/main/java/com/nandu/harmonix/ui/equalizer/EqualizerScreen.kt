@@ -34,6 +34,11 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -323,6 +328,20 @@ private fun BandFader(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.width(48.dp),
     ) {
+        // Detent haptics: a light tick each time the fader crosses a 1 dB notch, with a
+        // stronger tick at the 0 dB centre, so the control feels physically calibrated.
+        val haptics = LocalHapticFeedback.current
+        var lastNotch by remember { mutableStateOf(gain.roundToInt()) }
+        val onChangeDetented: (Float) -> Unit = { v ->
+            val notch = v.roundToInt()
+            if (notch != lastNotch) {
+                haptics.performHapticFeedback(
+                    if (notch == 0) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove,
+                )
+                lastNotch = notch
+            }
+            onChange(v)
+        }
         Text(
             "${if (gain > 0) "+" else ""}${gain.roundToInt()}",
             color = if (gain != 0f) accent else HarmonixColors.Subtle,
@@ -338,7 +357,7 @@ private fun BandFader(
         ) {
             Slider(
                 value = gain,
-                onValueChange = onChange,
+                onValueChange = onChangeDetented,
                 valueRange = -10f..10f,
                 enabled = enabled,
                 colors = SliderDefaults.colors(

@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -68,6 +69,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -75,6 +77,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
@@ -90,6 +93,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import kotlin.math.PI
 import kotlin.math.sin
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -366,22 +370,12 @@ fun NowPlayingScreen(
                             .background(Color.White),
                         contentAlignment = Alignment.Center,
                     ) {
-                        // Play↔pause morphs with a scale+fade instead of snapping.
-                        AnimatedContent(
-                            targetState = state.isPlaying,
-                            transitionSpec = {
-                                (scaleIn(spring(stiffness = Spring.StiffnessMedium)) + fadeIn()) togetherWith
-                                    (scaleOut(tween(120)) + fadeOut(tween(120)))
-                            },
-                            label = "playPause",
-                        ) { playing ->
-                            Icon(
-                                imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                contentDescription = if (playing) "Pause" else "Play",
-                                tint = Color.Black,
-                                modifier = Modifier.size(44.dp),
-                            )
-                        }
+                        // Play↔pause as a true shape morph (triangle ↔ two bars), spring-driven.
+                        PlayPauseMorph(
+                            playing = state.isPlaying,
+                            tint = Color.Black,
+                            modifier = Modifier.size(40.dp),
+                        )
                     }
                 }
                 CircleControl(Icons.Rounded.SkipNext, accent = accent, size = 38.dp) { player.next() }
@@ -443,6 +437,7 @@ private fun ProgressBar(positionMs: Long, durationMs: Long, isPlaying: Boolean, 
     val reducedMotion = LocalReducedMotion.current
     val d = LocalDensity.current
     var dragFrac by remember { mutableStateOf<Float?>(null) }
+    var barWidthPx by remember { mutableIntStateOf(0) }
     val posFrac = if (max > 0f) (positionMs.toFloat() / max).coerceIn(0f, 1f) else 0f
     val smoothed by animateFloatAsState(posFrac, tween(500, easing = LinearEasing), label = "pos")
     val frac = (dragFrac ?: smoothed).coerceIn(0f, 1f)
@@ -456,26 +451,49 @@ private fun ProgressBar(positionMs: Long, durationMs: Long, isPlaying: Boolean, 
     val strokePx = with(d) { 3.dp.toPx() }
     val dotPx = with(d) { dotR.dp.toPx() }
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
-        Canvas(
-            modifier = Modifier.fillMaxWidth().height(28.dp)
-                .pointerInput(max) {
-                    if (max <= 0f) return@pointerInput
-                    detectTapGestures { off -> onSeek(((off.x / size.width).coerceIn(0f, 1f) * max).toLong()) }
-                }
-                .pointerInput(max) {
-                    if (max <= 0f) return@pointerInput
-                    detectHorizontalDragGestures(
-                        onDragStart = { off ->
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            dragFrac = (off.x / size.width).coerceIn(0f, 1f)
-                        },
-                        onHorizontalDrag = { c, _ -> dragFrac = (c.position.x / size.width).coerceIn(0f, 1f) },
-                        onDragEnd = { dragFrac?.let { onSeek((it * max).toLong()); dragFrac = null } },
-                        onDragCancel = { dragFrac = null },
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Canvas(
+                modifier = Modifier.fillMaxWidth().height(28.dp)
+                    .onSizeChanged { barWidthPx = it.width }
+                    .pointerInput(max) {
+                        if (max <= 0f) return@pointerInput
+                        detectTapGestures { off -> onSeek(((off.x / size.width).coerceIn(0f, 1f) * max).toLong()) }
+                    }
+                    .pointerInput(max) {
+                        if (max <= 0f) return@pointerInput
+                        detectHorizontalDragGestures(
+                            onDragStart = { off ->
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                dragFrac = (off.x / size.width).coerceIn(0f, 1f)
+                            },
+                            onHorizontalDrag = { c, _ -> dragFrac = (c.position.x / size.width).coerceIn(0f, 1f) },
+                            onDragEnd = { dragFrac?.let { onSeek((it * max).toLong()); dragFrac = null } },
+                            onDragCancel = { dragFrac = null },
+                        )
+                    },
+            ) {
+                drawWave(frac, phase, amp, ampPx, waveLen, strokePx, dotPx)
+            }
+            // Scrub preview bubble — floats above the bar and tracks the finger while dragging.
+            if (dragFrac != null && barWidthPx > 0) {
+                val half = 24.dp
+                val maxX = (with(d) { barWidthPx.toDp() } - half * 2).coerceAtLeast(0.dp)
+                val bubbleX = (with(d) { (frac * barWidthPx).toDp() } - half).coerceIn(0.dp, maxX)
+                Box(
+                    modifier = Modifier
+                        .offset(x = bubbleX, y = (-32).dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.White)
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        formatMs((frac * max).toLong()),
+                        color = Color.Black,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
                     )
-                },
-        ) {
-            drawWave(frac, phase, amp, ampPx, waveLen, strokePx, dotPx)
+                }
+            }
         }
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
@@ -484,6 +502,54 @@ private fun ProgressBar(positionMs: Long, durationMs: Long, isPlaying: Boolean, 
             Text(formatMs((frac * max).toLong()), color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
             Text("-${formatMs((max - frac * max).toLong())}", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
         }
+    }
+}
+
+/** Play/pause button content that morphs between a play triangle and two pause bars. */
+@Composable
+private fun PlayPauseMorph(playing: Boolean, tint: Color, modifier: Modifier = Modifier) {
+    val reducedMotion = LocalReducedMotion.current
+    val p by animateFloatAsState(
+        targetValue = if (playing) 1f else 0f,
+        animationSpec = if (reducedMotion) tween(0) else spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMedium),
+        label = "playPauseMorph",
+    )
+    Canvas(modifier) {
+        val s = size.minDimension
+        val pad = s * 0.14f
+        val left = pad
+        val right = s - pad
+        val top = pad
+        val bottom = s - pad
+        val w = right - left
+        val midY = (top + bottom) / 2f
+        val midX = left + w * 0.5f
+        val barW = w * 0.32f
+        // Triangle edge y-values at the vertical split (x = midX).
+        val triTopAtMid = (top + midY) / 2f
+        val triBotAtMid = (bottom + midY) / 2f
+
+        // Left shape: pause left bar (p=1) ↔ left half of the play triangle (p=0).
+        val lRightX = lerp(midX, left + barW, p)
+        val leftPath = Path().apply {
+            moveTo(left, top)
+            lineTo(lRightX, lerp(triTopAtMid, top, p))
+            lineTo(lRightX, lerp(triBotAtMid, bottom, p))
+            lineTo(left, bottom)
+            close()
+        }
+        drawPath(leftPath, tint)
+
+        // Right shape: pause right bar (p=1) ↔ right triangle tip (p=0).
+        val rLeftX = lerp(midX, right - barW, p)
+        val rightPath = Path().apply {
+            moveTo(rLeftX, lerp(triTopAtMid, top, p))
+            lineTo(right, lerp(midY, top, p))
+            lineTo(right, lerp(midY, bottom, p))
+            lineTo(rLeftX, lerp(triBotAtMid, bottom, p))
+            close()
+        }
+        drawPath(rightPath, tint)
     }
 }
 

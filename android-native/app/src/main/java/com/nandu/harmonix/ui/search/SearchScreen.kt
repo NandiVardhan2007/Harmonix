@@ -52,6 +52,7 @@ import com.nandu.harmonix.data.model.Collection
 import com.nandu.harmonix.data.model.MovieAlbum
 import com.nandu.harmonix.data.source.CollectionRepository
 import com.nandu.harmonix.ui.components.CoverImage
+import com.nandu.harmonix.ui.components.topFadingEdge
 import com.nandu.harmonix.ui.components.PressableScale
 import com.nandu.harmonix.ui.components.TrackTile
 import com.nandu.harmonix.ui.home.Async
@@ -241,6 +242,7 @@ private fun BrowseGrid(
     onClearRecents: () -> Unit,
 ) {
     LazyVerticalGrid(
+        modifier = Modifier.topFadingEdge(),
         columns = GridCells.Fixed(2),
         contentPadding = PaddingValues(start = AppSpacing.md, end = AppSpacing.md, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
@@ -363,7 +365,7 @@ private fun SearchResults(
     val showSongs = filter == SearchFilter.ALL || filter == SearchFilter.SONGS
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().topFadingEdge(),
         contentPadding = PaddingValues(bottom = 24.dp),
     ) {
         // Query-completion suggestions (only while results are still loading/typing).

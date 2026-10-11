@@ -52,6 +52,7 @@ import com.nandu.harmonix.data.source.DailyMix
 import com.nandu.harmonix.ui.components.CoverImage
 import com.nandu.harmonix.ui.components.LocalReducedMotion
 import com.nandu.harmonix.ui.components.PressableScale
+import com.nandu.harmonix.ui.components.topFadingEdge
 import com.nandu.harmonix.ui.components.TrackTile
 import com.nandu.harmonix.ui.components.shimmer
 import com.nandu.harmonix.ui.player.PlayerViewModel
@@ -91,7 +92,8 @@ fun HomeScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxWidth()
-            .background(HarmonixColors.Background),
+            .background(HarmonixColors.Background)
+            .topFadingEdge(),
         contentPadding = PaddingValues(top = AppSpacing.xs, bottom = 24.dp),
     ) {
         // Greeting header.
