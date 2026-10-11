@@ -2,7 +2,11 @@ package com.nandu.harmonix.ui.player
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -11,6 +15,9 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -69,6 +76,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -76,6 +90,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.PI
+import kotlin.math.sin
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nandu.harmonix.data.model.Track
@@ -327,6 +343,7 @@ fun NowPlayingScreen(
             ProgressBar(
                 positionMs = positionMs,
                 durationMs = durationMs,
+                isPlaying = state.isPlaying,
                 onSeek = { player.seekTo(it) },
             )
 
@@ -420,63 +437,80 @@ fun NowPlayingScreen(
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun ProgressBar(positionMs: Long, durationMs: Long, onSeek: (Long) -> Unit) {
-    var dragValue by remember { mutableStateOf<Float?>(null) }
+private fun ProgressBar(positionMs: Long, durationMs: Long, isPlaying: Boolean, onSeek: (Long) -> Unit) {
     val max = durationMs.coerceAtLeast(0L).toFloat()
-    // The position flow ticks ~2×/s; glide the thumb between ticks so it flows smoothly
-    // instead of stepping. While dragging we track the finger exactly (no smoothing).
-    val smoothed by animateFloatAsState(
-        targetValue = positionMs.toFloat().coerceIn(0f, if (max > 0f) max else 1f),
-        animationSpec = tween(durationMillis = 500, easing = androidx.compose.animation.core.LinearEasing),
-        label = "seekSmooth",
-    )
-    val current = (dragValue ?: smoothed).coerceIn(0f, if (max > 0f) max else 1f)
-
-    // Thumb grows while scrubbing and fires a haptic tick on grab — a tactile cue that
-    // the drag is live (Spotify/Apple Music parity). Reduced-motion pins the thumb size.
-    val interaction = remember { MutableInteractionSource() }
-    val dragging by interaction.collectIsDraggedAsState()
-    val reducedMotion = LocalReducedMotion.current
     val haptics = LocalHapticFeedback.current
-    val thumbSize by animateDpAsState(
-        targetValue = if (dragging && !reducedMotion) 20.dp else 12.dp,
-        label = "seekThumb",
-    )
-    LaunchedEffect(dragging) {
-        if (dragging) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-    }
-
+    val reducedMotion = LocalReducedMotion.current
+    val d = LocalDensity.current
+    var dragFrac by remember { mutableStateOf<Float?>(null) }
+    val posFrac = if (max > 0f) (positionMs.toFloat() / max).coerceIn(0f, 1f) else 0f
+    val smoothed by animateFloatAsState(posFrac, tween(500, easing = LinearEasing), label = "pos")
+    val frac = (dragFrac ?: smoothed).coerceIn(0f, 1f)
+    // Wave animates only while actually playing; flattens on pause / scrub / reduced-motion.
+    val waveOn = isPlaying && dragFrac == null && !reducedMotion && max > 0f
+    val amp by animateFloatAsState(if (waveOn) 1f else 0f, tween(450), label = "amp")
+    val phase by rememberInfiniteTransition(label = "w").animateFloat(0f, (2f * PI).toFloat(), infiniteRepeatable(tween(1100, easing = LinearEasing), androidx.compose.animation.core.RepeatMode.Restart), label = "ph")
+    val dotR by animateFloatAsState(if (dragFrac != null) 7f else 5f, label = "dot")
+    val ampPx = with(d) { 3.dp.toPx() }
+    val waveLen = with(d) { 18.dp.toPx() }
+    val strokePx = with(d) { 3.dp.toPx() }
+    val dotPx = with(d) { dotR.dp.toPx() }
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
-        Slider(
-            value = current,
-            onValueChange = { dragValue = it },
-            onValueChangeFinished = {
-                dragValue?.let { onSeek(it.toLong()) }
-                dragValue = null
-            },
-            valueRange = 0f..(if (max > 0f) max else 1f),
-            interactionSource = interaction,
-            thumb = {
-                SliderDefaults.Thumb(
-                    interactionSource = interaction,
-                    colors = SliderDefaults.colors(thumbColor = Color.White),
-                    thumbSize = DpSize(thumbSize, thumbSize),
-                )
-            },
-            colors = SliderDefaults.colors(
-                thumbColor = Color.White,
-                activeTrackColor = Color.White,
-                inactiveTrackColor = Color.White.copy(alpha = 0.24f),
-            ),
-        )
+        Canvas(
+            modifier = Modifier.fillMaxWidth().height(28.dp)
+                .pointerInput(max) {
+                    if (max <= 0f) return@pointerInput
+                    detectTapGestures { off -> onSeek(((off.x / size.width).coerceIn(0f, 1f) * max).toLong()) }
+                }
+                .pointerInput(max) {
+                    if (max <= 0f) return@pointerInput
+                    detectHorizontalDragGestures(
+                        onDragStart = { off ->
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            dragFrac = (off.x / size.width).coerceIn(0f, 1f)
+                        },
+                        onHorizontalDrag = { c, _ -> dragFrac = (c.position.x / size.width).coerceIn(0f, 1f) },
+                        onDragEnd = { dragFrac?.let { onSeek((it * max).toLong()); dragFrac = null } },
+                        onDragCancel = { dragFrac = null },
+                    )
+                },
+        ) {
+            drawWave(frac, phase, amp, ampPx, waveLen, strokePx, dotPx)
+        }
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(formatMs(current.toLong()), color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
-            Text("-${formatMs((max - current).toLong())}", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+            Text(formatMs((frac * max).toLong()), color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+            Text("-${formatMs((max - frac * max).toLong())}", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
         }
     }
+}
+
+/** Draws the wavy active segment + flat remainder + playhead for [ProgressBar]. */
+private fun DrawScope.drawWave(
+    frac: Float, phase: Float, amp: Float,
+    ampPx: Float, waveLen: Float, strokePx: Float, dotPx: Float,
+) {
+    val cy = size.height / 2f
+    val headX = (frac * size.width).coerceIn(0f, size.width)
+    if (headX > 1f) {
+        val path = Path().apply {
+            moveTo(0f, cy)
+            var x = 0f
+            while (x <= headX) {
+                lineTo(x, cy + sin((x / waveLen) * 2f * PI.toFloat() + phase) * ampPx * amp)
+                x += 2f
+            }
+        }
+        drawPath(path, Color.White, style = Stroke(width = strokePx, cap = StrokeCap.Round))
+    }
+    drawLine(
+        Color.White.copy(alpha = 0.24f),
+        Offset(headX, cy), Offset(size.width, cy),
+        strokeWidth = strokePx, cap = StrokeCap.Round,
+    )
+    drawCircle(Color.White, radius = dotPx, center = Offset(headX, cy))
 }
 
 @Composable

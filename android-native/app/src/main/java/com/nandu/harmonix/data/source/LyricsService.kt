@@ -86,22 +86,28 @@ class LyricsService @Inject constructor(
         val altQueries = alternateQueries(title, artist)
 
         // 1. Primary race: LRCLib (query + title + artist/track) + JioSaavn + alternates.
+        // Each provider is bounded by its OWN timeout; we no longer wrap the whole batch in a
+        // single timeout that threw away every already-finished result when the slowest
+        // provider ran long (the main cause of "no lyrics for many songs"). awaitAll now
+        // returns every completed result and we pick the first non-empty by priority.
         runCatching {
             coroutineScope {
                 val futures = buildList {
-                    add(async { searchLrcQuery("$cleanTitle $cleanArtist", lang, offset, cleanArtist, cleanTitle) })
-                    add(async { searchLrcQuery(cleanTitle, lang, offset, cleanArtist, cleanTitle) })
+                    add(async { withTimeoutOrNull(PROVIDER_TIMEOUT_MS) { searchLrcQuery("$cleanTitle $cleanArtist", lang, offset, cleanArtist, cleanTitle) } })
+                    add(async { withTimeoutOrNull(PROVIDER_TIMEOUT_MS) { searchLrcQuery(cleanTitle, lang, offset, cleanArtist, cleanTitle) } })
                     if (cleanArtist.isNotEmpty()) {
-                        add(async { searchLrc(cleanArtist, cleanTitle, lang, offset, cleanArtist, cleanTitle) })
+                        add(async { withTimeoutOrNull(PROVIDER_TIMEOUT_MS) { searchLrc(cleanArtist, cleanTitle, lang, offset, cleanArtist, cleanTitle) } })
                     }
-                    add(async { searchSaavnLyrics("$cleanTitle $cleanArtist", lang, offset) })
+                    add(async { withTimeoutOrNull(PROVIDER_TIMEOUT_MS) { searchSaavnLyrics("$cleanTitle $cleanArtist", lang, offset) } })
                     for (altQ in altQueries) {
                         add(async {
-                            searchLrcQuery(altQ, lang, offset, cleanArtist.ifEmpty { null }, null)
+                            withTimeoutOrNull(PROVIDER_TIMEOUT_MS) {
+                                searchLrcQuery(altQ, lang, offset, cleanArtist.ifEmpty { null }, null)
+                            }
                         })
                     }
                 }
-                withTimeoutOrNull(6000) { futures.awaitAll() } ?: emptyList()
+                futures.awaitAll()
             }.firstOrNull { it != null && it.lines.isNotEmpty() }?.let {
                 cache[cacheKey] = it
                 return it
@@ -112,11 +118,11 @@ class LyricsService @Inject constructor(
         runCatching {
             coroutineScope {
                 val futures = listOf(
-                    async { searchSaavnLyrics(cleanTitle, lang, offset) },
-                    async { searchPaxsenix(cleanArtist, cleanTitle, lang, offset) },
-                    async { searchKugou(cleanArtist, cleanTitle, lang, offset) },
+                    async { withTimeoutOrNull(PROVIDER_TIMEOUT_MS) { searchSaavnLyrics(cleanTitle, lang, offset) } },
+                    async { withTimeoutOrNull(PROVIDER_TIMEOUT_MS) { searchPaxsenix(cleanArtist, cleanTitle, lang, offset) } },
+                    async { withTimeoutOrNull(PROVIDER_TIMEOUT_MS) { searchKugou(cleanArtist, cleanTitle, lang, offset) } },
                 )
-                withTimeoutOrNull(5000) { futures.awaitAll() } ?: emptyList()
+                futures.awaitAll()
             }.firstOrNull { it != null && it.lines.isNotEmpty() }?.let {
                 cache[cacheKey] = it
                 return it
@@ -205,18 +211,20 @@ class LyricsService @Inject constructor(
         runCatching {
             coroutineScope {
                 val futures = buildList {
-                    add(async { lrcListSearch("$LRCLIB/search?q=${enc(query)}") })
+                    add(async { withTimeoutOrNull(PROVIDER_TIMEOUT_MS) { lrcListSearch("$LRCLIB/search?q=${enc(query)}") } ?: emptyList() })
                     if (cleanQ != query && cleanQ.isNotEmpty()) {
-                        add(async { lrcListSearch("$LRCLIB/search?q=${enc(cleanQ)}") })
+                        add(async { withTimeoutOrNull(PROVIDER_TIMEOUT_MS) { lrcListSearch("$LRCLIB/search?q=${enc(cleanQ)}") } ?: emptyList() })
                     }
                     add(async {
-                        listOfNotNull(searchSaavnLyrics(cleanQ.ifEmpty { query }, null, 0))
+                        withTimeoutOrNull(PROVIDER_TIMEOUT_MS) {
+                            listOfNotNull(searchSaavnLyrics(cleanQ.ifEmpty { query }, null, 0))
+                        } ?: emptyList()
                     })
                     for (altQ in alternateQueries(query, "")) {
-                        add(async { lrcListSearch("$LRCLIB/search?q=${enc(altQ)}") })
+                        add(async { withTimeoutOrNull(PROVIDER_TIMEOUT_MS) { lrcListSearch("$LRCLIB/search?q=${enc(altQ)}") } ?: emptyList() })
                     }
                 }
-                withTimeoutOrNull(6000) { futures.awaitAll() } ?: emptyList()
+                futures.awaitAll()
             }.forEach { batch -> batch.forEach { addResult(it) } }
         }
 
@@ -326,13 +334,21 @@ class LyricsService @Inject constructor(
     ): Lyrics? {
         if (candidates.isEmpty()) return null
 
-        val expArtistTokens = (expectedArtist ?: "").lowercase()
+        fun tokenize(s: String?): List<String> = (s ?: "").lowercase()
             .split(Regex("""[\s,;&/\\+]+"""))
             .map { it.replace(Regex("[^a-z0-9]"), "") }
             .filter { it.length >= 3 }
 
+        val expArtistTokens = tokenize(expectedArtist)
+        val expTitleTokens = tokenize(expectedTitle)
+
         var bestItem: JsonObject? = null
-        var bestScore = -9999
+        var bestScore = Int.MIN_VALUE
+        // Whether the chosen candidate matched on title or artist at all. Used to reject only
+        // genuine mismatches — not valid lyrics whose stored artist is a label/uploader/
+        // spelling variant (the old flat -450 + "score<0 → null" discarded those wholesale).
+        var bestTitleMatch = false
+        var bestArtistMatch = false
 
         for (item in candidates) {
             val trackName = (item.str("trackName") ?: item.str("name") ?: "").lowercase()
@@ -346,13 +362,23 @@ class LyricsService @Inject constructor(
             var score = 0
             if (synced.isNotEmpty()) score += 40
 
+            var artistMatch = false
             if (expArtistTokens.isNotEmpty()) {
-                val candArtistTokens = artistName
-                    .split(Regex("""[\s,;&/\\+]+"""))
-                    .map { it.replace(Regex("[^a-z0-9]"), "") }
-                    .filter { it.length >= 3 }
-                val hasArtistMatch = expArtistTokens.any { candArtistTokens.contains(it) || artistName.contains(it) }
-                score += if (hasArtistMatch) 250 else -450
+                val candArtistTokens = tokenize(artistName)
+                artistMatch = expArtistTokens.any { candArtistTokens.contains(it) || artistName.contains(it) }
+                // Soft signal, not a veto: a wrong/variant artist shouldn't nuke an otherwise
+                // strong title match.
+                score += if (artistMatch) 250 else -120
+            }
+
+            // Title similarity — previously never scored at all. A strong title match can now
+            // carry a result past a weak/absent artist match.
+            var titleMatch = false
+            if (expTitleTokens.isNotEmpty()) {
+                val candTitleTokens = tokenize(trackName)
+                val overlap = expTitleTokens.count { candTitleTokens.contains(it) || trackName.contains(it) }
+                score += overlap * 90
+                titleMatch = overlap > 0 && overlap >= (expTitleTokens.size + 1) / 2
             }
 
             when (targetLanguage) {
@@ -380,11 +406,20 @@ class LyricsService @Inject constructor(
             if (score > bestScore) {
                 bestScore = score
                 bestItem = item
+                bestTitleMatch = titleMatch
+                bestArtistMatch = artistMatch
             }
         }
 
-        // All candidates heavily penalized (wrong artist for a generic title) → reject.
-        if (bestScore < 0) return null
+        if (bestItem == null) return null
+        // Reject only a genuine mismatch: when we had both an expected title AND artist to
+        // check and the best candidate matched NEITHER. Otherwise keep the result — losing
+        // the synced LRCLib hit to an artist-name quirk was the #2 cause of missing lyrics.
+        if (expTitleTokens.isNotEmpty() && expArtistTokens.isNotEmpty() &&
+            !bestTitleMatch && !bestArtistMatch
+        ) {
+            return null
+        }
 
         val best = bestItem ?: candidates.firstOrNull { !it.str("syncedLyrics").isNullOrEmpty() } ?: candidates.first()
 
@@ -485,6 +520,9 @@ class LyricsService @Inject constructor(
     }
 
     companion object {
+        /** Per-provider cap for the lyric races, so one slow source can't stall the batch
+         *  and (previously) cause every finished result to be discarded. */
+        private const val PROVIDER_TIMEOUT_MS = 6000L
         private const val LRCLIB = "https://lrclib.net/api"
 
         private val TELUGU = Regex("[\\u0C00-\\u0C7F]")

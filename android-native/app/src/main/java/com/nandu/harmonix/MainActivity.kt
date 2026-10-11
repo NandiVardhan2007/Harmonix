@@ -63,7 +63,13 @@ class MainActivity : ComponentActivity() {
             val session by authVm.session.collectAsStateWithLifecycle()
             var showIntro by rememberSaveable { mutableStateOf(true) }
             HarmonixTheme(
-                darkTheme = settings.isDarkMode,
+                // Dark-only: the app's ~670 chrome references read the dark HarmonixColors
+                // palette directly, and the root Surface below is pure black, so a "light"
+                // theme renders black-on-black. Rather than carry a broken theme (OLED music
+                // apps are dark-first anyway), force the working dark scheme until a full
+                // colorScheme migration lands. isDarkMode is left in settings but no longer
+                // drives a broken light mode.
+                darkTheme = true,
                 accentIndex = settings.appAccentIndex,
             ) {
               androidx.compose.runtime.CompositionLocalProvider(

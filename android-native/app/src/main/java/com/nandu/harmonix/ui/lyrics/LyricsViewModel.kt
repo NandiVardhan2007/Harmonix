@@ -46,6 +46,14 @@ class LyricsViewModel @Inject constructor(
     private val _targetLang = MutableStateFlow("en")
     val targetLang: StateFlow<String> = _targetLang.asStateFlow()
 
+    init {
+        // Restore the user's last chosen translation language so it survives relaunch
+        // instead of resetting to English every time.
+        viewModelScope.launch {
+            _targetLang.value = settingsRepository.settings.first().lyricsTranslateLang
+        }
+    }
+
     /** Transliterations for the active target language, keyed by line index. */
     private val _translations = MutableStateFlow<Map<Int, String>>(emptyMap())
     val translations: StateFlow<Map<Int, String>> = _translations.asStateFlow()
@@ -87,6 +95,7 @@ class LyricsViewModel @Inject constructor(
     fun setLang(lang: String) {
         if (_targetLang.value == lang) return
         _targetLang.value = lang
+        viewModelScope.launch { settingsRepository.setLyricsTranslateLang(lang) }
         _translations.value = translationsByLang[lang]?.toMap() ?: emptyMap()
         if (_aiOn.value) {
             (_lyrics.value as? Async.Data)?.value?.let { prefetchTranslation(0, it.lines) }

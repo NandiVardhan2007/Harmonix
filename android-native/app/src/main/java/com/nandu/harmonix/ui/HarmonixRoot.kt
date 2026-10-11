@@ -46,6 +46,7 @@ import com.nandu.harmonix.ui.lyrics.LyricsScreen
 import com.nandu.harmonix.ui.navigation.HarmonixNavBar
 import com.nandu.harmonix.ui.navigation.TopLevelDestination
 import com.nandu.harmonix.ui.player.MiniPlayer
+import com.nandu.harmonix.ui.player.UpNextPeek
 import com.nandu.harmonix.ui.player.NowPlayingScreen
 import com.nandu.harmonix.ui.queue.QueueScreen
 import com.nandu.harmonix.ui.settings.InfoTextScreen
@@ -138,7 +139,10 @@ fun HarmonixRoot() {
             snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
                 Column {
-                    if (showMiniPlayer) MiniPlayer(onExpand = openNowPlaying)
+                    if (showMiniPlayer) {
+                        UpNextPeek()
+                        MiniPlayer(onExpand = openNowPlaying)
+                    }
                     if (showNavBar) {
                         HarmonixNavBar(
                             current = topLevel,

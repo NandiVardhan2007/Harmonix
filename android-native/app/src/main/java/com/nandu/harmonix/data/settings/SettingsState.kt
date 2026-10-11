@@ -28,6 +28,7 @@ data class SettingsState(
     val isDarkMode: Boolean = true,
     val crossfadeDuration: Int = 3,   // seconds 0..12
     val lyricsAlignment: String = "center", // 'center' | 'left'
+    val lyricsTranslateLang: String = "en", // target language for live lyric translation
     val isLiquidGlass: Boolean = false,
     val isSkeuomorphic: Boolean = false,
     val uiDensity: Int = 1,           // 0 Compact, 1 Standard, 2 Cozy

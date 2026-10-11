@@ -56,13 +56,18 @@ class HybridTranslator(
         if (trimmed.isEmpty()) return text
 
         val baseLang = to.replace("_phonetic", "").lowercase().trim()
-        val cacheKey = "$baseLang::$trimmed".lowercase()
+        // "xx_phonetic" = sing-along romanization (Latin pronunciation); bare "xx" = translate
+        // the MEANING into that language. The transliteration tiers (LLM + the Google
+        // romanization branch) only run in phonetic mode — otherwise a language choice was
+        // being ignored and every target collapsed to romanized/English-looking text.
+        val phonetic = to.contains("_phonetic")
+        val cacheKey = "$baseLang${if (phonetic) "_ph" else ""}::$trimmed".lowercase()
         cache[cacheKey]?.let { return it }
 
         val langTarget = LANG_NAMES[baseLang] ?: baseLang
 
-        // 1. LLM transliteration (only when a key is configured).
-        if (apiKey.isNotEmpty()) {
+        // 1. LLM transliteration (only when a key is configured AND sing-along mode is on).
+        if (apiKey.isNotEmpty() && phonetic) {
             runCatching {
                 val prompt = "You are an expert song lyric transliterator for Harmonix Music. " +
                     "Transliterate the following song lyrics phonetically into $langTarget pronunciation " +
@@ -116,8 +121,9 @@ class HybridTranslator(
                 val translatedStr = transBuf.toString().trim()
                 val romanizedStr = romanized?.trim()
 
-                // English target: prefer romanized sing-along pronunciation for non-Latin source.
-                if (baseLang == "en" && !romanizedStr.isNullOrEmpty()) {
+                // Sing-along mode: prefer the romanized pronunciation for a non-Latin source.
+                // Translate mode: fall through to the translated string below.
+                if (phonetic && !romanizedStr.isNullOrEmpty()) {
                     cache[cacheKey] = romanizedStr
                     return romanizedStr
                 }
@@ -128,8 +134,8 @@ class HybridTranslator(
             }
         }
 
-        // 3. Google Input Tools (English romanized → Indic script phonetic).
-        ITC_MAP[baseLang]?.let { itcCode ->
+        // 3. Google Input Tools (English romanized → Indic script phonetic). Sing-along only.
+        if (phonetic) ITC_MAP[baseLang]?.let { itcCode ->
             runCatching {
                 val url = "https://inputtools.google.com/request?text=${enc(trimmed)}&itc=$itcCode&num=1"
                 val raw = http.getText(url, timeoutMs = 4000, headers = BROWSER_HEADERS)

@@ -42,6 +42,7 @@ class SettingsRepository @Inject constructor(
         val DARK_MODE = booleanPreferencesKey("is_dark_mode")
         val CROSSFADE = intPreferencesKey("crossfade_duration")
         val LYRICS_ALIGN = stringPreferencesKey("lyrics_alignment")
+        val LYRICS_TRANSLATE_LANG = stringPreferencesKey("lyrics_translate_lang")
         val LIQUID_GLASS = booleanPreferencesKey("is_liquid_glass")
         val SKEUOMORPHIC = booleanPreferencesKey("is_skeuomorphic")
         val UI_DENSITY = intPreferencesKey("ui_density")
@@ -79,6 +80,7 @@ class SettingsRepository @Inject constructor(
             isDarkMode = p[Keys.DARK_MODE] ?: d.isDarkMode,
             crossfadeDuration = p[Keys.CROSSFADE] ?: d.crossfadeDuration,
             lyricsAlignment = p[Keys.LYRICS_ALIGN] ?: d.lyricsAlignment,
+            lyricsTranslateLang = p[Keys.LYRICS_TRANSLATE_LANG] ?: d.lyricsTranslateLang,
             isLiquidGlass = p[Keys.LIQUID_GLASS] ?: d.isLiquidGlass,
             isSkeuomorphic = p[Keys.SKEUOMORPHIC] ?: d.isSkeuomorphic,
             uiDensity = p[Keys.UI_DENSITY] ?: d.uiDensity,
@@ -130,6 +132,7 @@ class SettingsRepository @Inject constructor(
     suspend fun setDarkMode(v: Boolean) = setBool(Keys.DARK_MODE, v)
     suspend fun setCrossfadeDuration(v: Int) = setInt(Keys.CROSSFADE, v)
     suspend fun setLyricsAlignment(v: String) = setString(Keys.LYRICS_ALIGN, v)
+    suspend fun setLyricsTranslateLang(v: String) = setString(Keys.LYRICS_TRANSLATE_LANG, v)
     suspend fun setLiquidGlass(v: Boolean) = setBool(Keys.LIQUID_GLASS, v)
     suspend fun setSkeuomorphic(v: Boolean) = setBool(Keys.SKEUOMORPHIC, v)
     suspend fun setUiDensity(v: Int) = setInt(Keys.UI_DENSITY, v)
