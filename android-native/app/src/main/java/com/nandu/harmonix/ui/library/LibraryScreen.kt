@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.DriveFileMove
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Person
@@ -66,6 +67,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nandu.harmonix.data.model.CustomPlaylist
@@ -210,6 +212,7 @@ fun LibraryScreen(
                     LibraryTab.Playlists -> PlaylistsTab(
                         playlists = playlists,
                         folders = folders,
+                        likedCount = liked.size,
                         sort = sort,
                         onOpen = onOpenPlaylist,
                         onNewFolder = { showCreateFolder = true },
@@ -303,6 +306,7 @@ fun LibraryScreen(
 private fun PlaylistsTab(
     playlists: List<CustomPlaylist>,
     folders: List<PlaylistFolder>,
+    likedCount: Int,
     sort: SortMode,
     onOpen: (String) -> Unit,
     onNewFolder: () -> Unit,
@@ -310,7 +314,7 @@ private fun PlaylistsTab(
     onRenameFolder: (PlaylistFolder) -> Unit,
     onDeleteFolder: (PlaylistFolder) -> Unit,
 ) {
-    if (playlists.isEmpty() && folders.isEmpty()) {
+    if (playlists.isEmpty() && folders.isEmpty() && likedCount == 0) {
         EmptyTab(Icons.AutoMirrored.Rounded.PlaylistPlay, "No playlists yet", "Tap New to create one, or import from the Settings tab.")
         return
     }
@@ -332,6 +336,13 @@ private fun PlaylistsTab(
     LazyColumn(modifier = Modifier.topFadingEdge(), contentPadding = PaddingValues(bottom = 120.dp)) {
         item(key = "new-folder") {
             NewFolderRow(onTap = onNewFolder, modifier = Modifier.animateItem())
+        }
+        item(key = "liked-songs-pinned") {
+            LikedSongsPlaylistCard(
+                songCount = likedCount,
+                onOpen = { onOpen("liked_songs") },
+                modifier = Modifier.animateItem(),
+            )
         }
         sortedFolders.forEach { folder ->
             val inFolder = sortPlaylists(playlists.filter { it.folderId == folder.id })
@@ -382,6 +393,79 @@ private fun NewFolderRow(onTap: () -> Unit, modifier: Modifier = Modifier) {
                 fontWeight = FontWeight.SemiBold,
                 style = androidx.compose.material3.MaterialTheme.typography.titleSmall,
             )
+        }
+    }
+}
+
+@Composable
+private fun LikedSongsPlaylistCard(
+    songCount: Int,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    PressableScale(onTap = onOpen, pressedScale = 0.98f, modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = AppSpacing.md, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(RoundedCornerShape(AppRadius.sm))
+                    .background(
+                        androidx.compose.ui.graphics.Brush.linearGradient(
+                            listOf(
+                                Color(0xFF450AF5),
+                                Color(0xFF8E8EE5),
+                                Color(0xFFB0D5E5),
+                            )
+                        )
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.Favorite,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+            Spacer(Modifier.width(AppSpacing.md))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Liked Songs",
+                        color = HarmonixColors.White,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = androidx.compose.material3.MaterialTheme.typography.titleSmall,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(HarmonixColors.SpotifyGreen.copy(alpha = 0.18f))
+                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                    ) {
+                        Text(
+                            "PINNED",
+                            color = HarmonixColors.SpotifyGreen,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Black,
+                        )
+                    }
+                }
+                Spacer(Modifier.size(2.dp))
+                Text(
+                    "Playlist · $songCount ${if (songCount == 1) "song" else "songs"}",
+                    color = HarmonixColors.Subtle,
+                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                )
+            }
+            Icon(Icons.Rounded.ChevronRight, null, tint = HarmonixColors.Faint, modifier = Modifier.size(22.dp))
         }
     }
 }

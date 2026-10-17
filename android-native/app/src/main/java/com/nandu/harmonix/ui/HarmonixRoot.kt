@@ -53,7 +53,6 @@ import com.nandu.harmonix.ui.player.PlayerViewModel
 import com.nandu.harmonix.ui.components.ShakeToShuffle
 import com.nandu.harmonix.ui.settings.SettingsViewModel
 import com.nandu.harmonix.ui.stats.StatsShareScreen
-import com.nandu.harmonix.ui.player.UpNextPeek
 import com.nandu.harmonix.ui.player.NowPlayingScreen
 import com.nandu.harmonix.ui.queue.QueueScreen
 import com.nandu.harmonix.ui.settings.InfoTextScreen

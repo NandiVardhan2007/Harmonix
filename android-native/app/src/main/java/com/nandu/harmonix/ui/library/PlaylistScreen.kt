@@ -62,6 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nandu.harmonix.data.model.CustomPlaylist
 import com.nandu.harmonix.data.model.Track
 import com.nandu.harmonix.ui.components.CoverImage
 import com.nandu.harmonix.ui.components.LocalSnackbar
@@ -93,12 +94,24 @@ fun PlaylistScreen(
     downloadVm: DownloadViewModel = hiltViewModel(),
 ) {
     val playlists by library.playlists.collectAsStateWithLifecycle()
+    val liked by library.liked.collectAsStateWithLifecycle()
     val playerState by player.state.collectAsStateWithLifecycle()
     val snackbar = LocalSnackbar.current
     var showEdit by remember { mutableStateOf(false) }
     var reordering by remember { mutableStateOf(false) }
 
-    val playlist = playlists.firstOrNull { it.id == playlistId }
+    val isLikedPlaylist = playlistId == "liked_songs"
+    val playlist = if (isLikedPlaylist) {
+        CustomPlaylist(
+            id = "liked_songs",
+            name = "Liked Songs",
+            description = "Your favorite tracks, saved in one place",
+            tracks = liked,
+            coverUrl = liked.firstOrNull()?.imageUrl,
+        )
+    } else {
+        playlists.firstOrNull { it.id == playlistId }
+    }
 
     // Playlist was deleted out from under us (e.g. delete then back-stack redraw) — bounce.
     if (playlist == null) {
@@ -135,7 +148,21 @@ fun PlaylistScreen(
         ) {
             item {
                 Box(modifier = Modifier.fillMaxWidth().height(280.dp)) {
-                    if (headerArt != null) {
+                    if (isLikedPlaylist) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color(0xFF450AF5),
+                                            Color(0xFF220A6B),
+                                            HarmonixColors.Background,
+                                        )
+                                    )
+                                ),
+                        )
+                    } else if (headerArt != null) {
                         CoverImage(url = headerArt, modifier = Modifier.fillMaxSize().blur(40.dp), radius = 0.dp)
                     }
                     Box(
@@ -212,20 +239,22 @@ fun PlaylistScreen(
                             }) {
                                 Icon(Icons.Rounded.Download, "Download all", tint = HarmonixColors.Subtle, modifier = Modifier.size(26.dp))
                             }
-                            IconButton(onClick = { showEdit = true }) {
-                                Icon(Icons.Rounded.Edit, "Edit playlist", tint = HarmonixColors.Subtle, modifier = Modifier.size(24.dp))
-                            }
-                            if (tracks.size > 1) {
-                                IconButton(onClick = { reordering = true }) {
-                                    Icon(Icons.Rounded.SwapVert, "Reorder songs", tint = HarmonixColors.Subtle, modifier = Modifier.size(26.dp))
+                            if (!isLikedPlaylist) {
+                                IconButton(onClick = { showEdit = true }) {
+                                    Icon(Icons.Rounded.Edit, "Edit playlist", tint = HarmonixColors.Subtle, modifier = Modifier.size(24.dp))
                                 }
-                            }
-                            IconButton(onClick = {
-                                library.deletePlaylist(playlist.id)
-                                snackbar("Deleted playlist \"${playlist.name}\"")
-                                onBack()
-                            }) {
-                                Icon(Icons.Rounded.DeleteOutline, "Delete playlist", tint = HarmonixColors.Subtle, modifier = Modifier.size(26.dp))
+                                if (tracks.size > 1) {
+                                    IconButton(onClick = { reordering = true }) {
+                                        Icon(Icons.Rounded.SwapVert, "Reorder songs", tint = HarmonixColors.Subtle, modifier = Modifier.size(26.dp))
+                                    }
+                                }
+                                IconButton(onClick = {
+                                    library.deletePlaylist(playlist.id)
+                                    snackbar("Deleted playlist \"${playlist.name}\"")
+                                    onBack()
+                                }) {
+                                    Icon(Icons.Rounded.DeleteOutline, "Delete playlist", tint = HarmonixColors.Subtle, modifier = Modifier.size(26.dp))
+                                }
                             }
                         }
                         PressableScale(
@@ -262,15 +291,24 @@ fun PlaylistScreen(
                         showIndex = true,
                         modifier = Modifier.animateItem(),
                         onRemove = {
-                            library.removeTrackFromPlaylist(playlist.id, track.id)
-                            snackbar("Removed \"${track.title}\"")
+                            if (isLikedPlaylist) {
+                                library.toggleLike(track)
+                                snackbar("Removed from Liked Songs")
+                            } else {
+                                library.removeTrackFromPlaylist(playlist.id, track.id)
+                                snackbar("Removed \"${track.title}\"")
+                            }
                         },
                     )
                 }
             } else {
                 item {
                     Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
-                        Text("This playlist is empty", color = HarmonixColors.Faint)
+                        Text(
+                            if (isLikedPlaylist) "No liked songs yet. Tap the heart on any song to save it here."
+                            else "This playlist is empty",
+                            color = HarmonixColors.Faint,
+                        )
                     }
                 }
             }

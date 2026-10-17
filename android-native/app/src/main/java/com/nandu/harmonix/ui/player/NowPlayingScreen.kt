@@ -144,6 +144,8 @@ fun NowPlayingScreen(
     val positionMs by player.positionMs.collectAsStateWithLifecycle()
     val durationMs by player.durationMs.collectAsStateWithLifecycle()
     val canvasUrl by player.canvasUrl.collectAsStateWithLifecycle()
+    val settingsVm: com.nandu.harmonix.ui.settings.SettingsViewModel = hiltViewModel()
+    val settings by settingsVm.state.collectAsStateWithLifecycle()
     val liked by library.liked.collectAsStateWithLifecycle()
     val sheets = LocalTrackSheets.current
     var showSleepSheet by remember { mutableStateOf(false) }
@@ -176,7 +178,7 @@ fun NowPlayingScreen(
     )
 
     Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
-        if (!canvasUrl.isNullOrBlank()) {
+        if (settings.canvasOn && !canvasUrl.isNullOrBlank()) {
             CanvasVideoBackground(
                 url = canvasUrl!!,
                 modifier = Modifier.fillMaxSize(),
@@ -989,11 +991,19 @@ private fun PlaybackSpeedSheet(current: Float, onSelect: (Float) -> Unit, onDism
 @Composable
 private fun CanvasVideoBackground(url: String, modifier: Modifier = Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    var hasError by remember(url) { mutableStateOf(false) }
+    if (hasError) return
+
     val exoPlayer = remember(url) {
         androidx.media3.exoplayer.ExoPlayer.Builder(context).build().apply {
             setMediaItem(androidx.media3.common.MediaItem.fromUri(url))
             repeatMode = androidx.media3.common.Player.REPEAT_MODE_ALL
             volume = 0f
+            addListener(object : androidx.media3.common.Player.Listener {
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                    hasError = true
+                }
+            })
             prepare()
             playWhenReady = true
         }

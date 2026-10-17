@@ -11,6 +11,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -40,19 +42,20 @@ class PlayerViewModel @Inject constructor(
      * Resolves the Spotify Canvas looping MP4 URL for the currently playing track
      * when Canvas is enabled in Settings.
      */
-    val canvasUrl: StateFlow<String?> = manager.state
-        .map { it.current }
-        .distinctUntilChangedBy { it?.id }
-        .flatMapLatest { track ->
-            flow {
-                if (track != null) {
-                    emit(canvasRepo.getCanvasUrl(track))
-                } else {
-                    emit(null)
-                }
+    val canvasUrl: StateFlow<String?> = combine(
+        manager.state.map { it.current }.distinctUntilChangedBy { it?.id },
+        settingsRepo.settings.map { it.canvasOn }.distinctUntilChanged(),
+    ) { track, canvasOn ->
+        track to canvasOn
+    }.flatMapLatest { (track, canvasOn) ->
+        flow {
+            if (track != null && canvasOn) {
+                emit(canvasRepo.getCanvasUrl(track))
+            } else {
+                emit(null)
             }
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun playTrack(track: Track) = manager.playTrack(track)
     fun startRadio(seed: Track) = manager.startRadio(seed)

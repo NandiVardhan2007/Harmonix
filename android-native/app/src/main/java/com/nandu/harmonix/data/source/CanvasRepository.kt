@@ -4,6 +4,7 @@ import com.nandu.harmonix.data.model.Track
 import com.nandu.harmonix.data.remote.AppHttp
 import com.nandu.harmonix.data.remote.arr
 import com.nandu.harmonix.data.remote.asObj
+import com.nandu.harmonix.data.remote.obj
 import com.nandu.harmonix.data.remote.str
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -37,9 +38,8 @@ class CanvasRepository @Inject constructor(
         if (!inFlight.add(key)) return@withContext null
 
         try {
-            fetchSpotifyCanvas(track)?.let { cache[key] = it; return@withContext it }
+            fetchTidalCanvas(track)?.let { cache[key] = it; return@withContext it }
             fetchYouTubeVideoStream(track)?.let { cache[key] = it; return@withContext it }
-            fetchPipedVideoStream(track)?.let { cache[key] = it; return@withContext it }
             cache[key] = ""
             null
         } catch (_: Exception) {
@@ -49,12 +49,67 @@ class CanvasRepository @Inject constructor(
         }
     }
 
-    private suspend fun fetchSpotifyCanvas(track: Track): String? {
+    private suspend fun fetchTidalCanvas(track: Track): String? {
         return runCatching {
-            val q = enc("${track.title} ${track.artist}")
-            val data = http.getJson("https://spotify-canvas.vercel.app/api/canvas?q=$q", ttlMs = 0, timeoutMs = 3000)
-            data.str("canvas_url")?.takeIf { it.startsWith("http") }
+            val title = normalizeCanvasSongTitle(track.title)
+            val artist = normalizeCanvasArtistName(track.artist)
+            val q = enc("$title $artist")
+            val headers = mapOf("X-Tidal-Token" to TIDAL_TOKEN)
+
+            // 1. Search TRACKS on Tidal
+            val tracksUrl = "https://api.tidal.com/v1/search?query=$q&types=TRACKS&limit=5&countryCode=US"
+            val text = http.getText(tracksUrl, timeoutMs = 3500, headers = headers)
+            val json = http.json.parseToJsonElement(text).asObj()
+            val tracks = json.obj("tracks")?.arr("items")?.mapNotNull { it.asObj() } ?: emptyList()
+
+            for (t in tracks) {
+                val album = t.obj("album")
+                val videoCover = album.str("videoCover") ?: t.str("videoCover")
+                if (!videoCover.isNullOrBlank()) {
+                    val url = formatTidalVideoUrl(videoCover)
+                    if (url != null) return url
+                }
+            }
+
+            // 2. Search ALBUMS on Tidal as secondary fallback
+            val albumsUrl = "https://api.tidal.com/v1/search?query=$q&types=ALBUMS&limit=5&countryCode=US"
+            val albumText = http.getText(albumsUrl, timeoutMs = 3500, headers = headers)
+            val albumJson = http.json.parseToJsonElement(albumText).asObj()
+            val albums = albumJson.obj("albums")?.arr("items")?.mapNotNull { it.asObj() } ?: emptyList()
+
+            for (a in albums) {
+                val videoCover = a.str("videoCover")
+                if (!videoCover.isNullOrBlank()) {
+                    val url = formatTidalVideoUrl(videoCover)
+                    if (url != null) return url
+                }
+            }
+            null
         }.getOrNull()
+    }
+
+    private fun formatTidalVideoUrl(videoCover: String): String? {
+        val parts = videoCover.split("-")
+        if (parts.size != 5) return null
+        return "https://resources.tidal.com/videos/${parts[0]}/${parts[1]}/${parts[2]}/${parts[3]}/${parts[4]}/720x720.mp4"
+    }
+
+    private fun normalizeCanvasSongTitle(raw: String): String {
+        val stripped = raw
+            .replace(Regex("\\s*\\[[^]]*]"), "")
+            .replace(Regex("\\s*\\((?:feat\\.?|ft\\.?|featuring|with)\\b[^)]*\\)", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("\\s*\\((?:official\\s*)?(?:music\\s*)?(?:video|mv|lyrics?|audio|visualizer|live|remaster(?:ed)?|version|edit|mix|remix)[^)]*\\)", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("\\s*-\\s*(?:official\\s*)?(?:music\\s*)?(?:video|mv|lyrics?|audio|visualizer|live|remaster(?:ed)?|version|edit|mix|remix)\\b.*$", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        return stripped.trim('-').replace(Regex("\\s+"), " ").trim()
+    }
+
+    private fun normalizeCanvasArtistName(raw: String): String {
+        return raw.split(
+            Regex("(?:\\s*,\\s*|\\s*&\\s*|\\s+×\\s+|\\s+x\\s+|\\bfeat\\.?\\b|\\bft\\.?\\b|\\bfeaturing\\b|\\bwith\\b)", RegexOption.IGNORE_CASE),
+            limit = 2,
+        ).firstOrNull()?.trim().orEmpty()
     }
 
     private suspend fun fetchYouTubeVideoStream(track: Track): String? {
@@ -69,40 +124,6 @@ class CanvasRepository @Inject constructor(
                 return best.content?.takeIf { it.startsWith("http") }
             }
             info.videoStreams.firstOrNull { it.isUrl }?.content?.takeIf { it.startsWith("http") }
-        }.getOrNull()
-    }
-
-    private suspend fun fetchPipedVideoStream(track: Track): String? {
-        return runCatching {
-            var videoId = resolveVideoId(track)
-            if (videoId == null) {
-                val q = enc("${track.title} ${track.artist}")
-                val search = http.getJson(
-                    "https://pipedapi.kavin.rocks/search?q=$q&filter=videos", ttlMs = 0, timeoutMs = 3000,
-                )
-                val first = search.arr("items")?.firstOrNull()?.asObj()
-                val u = first?.str("url")
-                if (u != null) {
-                    videoId = Regex("[?&]v=([A-Za-z0-9_-]{11})").find(u)?.groupValues?.get(1)
-                        ?: u.replace("/watch?v=", "")
-                }
-            }
-            if (videoId.isNullOrEmpty()) return null
-
-            for (base in PIPED_INSTANCES) {
-                runCatching {
-                    val res = http.getJson("$base/streams/$videoId", ttlMs = 0, timeoutMs = 3000)
-                    val streams = res.arr("videoStreams")?.mapNotNull { it.asObj() } ?: emptyList()
-                    if (streams.isNotEmpty()) {
-                        val mp4 = streams.firstOrNull {
-                            it.str("format") == "MPEG_4" || it.str("mimeType")?.contains("video/mp4") == true
-                        } ?: streams.first()
-                        val url = mp4.str("url")
-                        if (url != null && url.startsWith("http")) return url
-                    }
-                }
-            }
-            null
         }.getOrNull()
     }
 
@@ -123,10 +144,6 @@ class CanvasRepository @Inject constructor(
     private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
 
     private companion object {
-        val PIPED_INSTANCES = listOf(
-            "https://pipedapi.kavin.rocks",
-            "https://api.piped.privacydev.net",
-            "https://pipedapi.tokhmi.xyz",
-        )
+        const val TIDAL_TOKEN = "vNVdglQOjFJJGG2U"
     }
 }

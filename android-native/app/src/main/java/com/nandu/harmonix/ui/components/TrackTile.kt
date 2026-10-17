@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.SwipeToDismissBox
@@ -90,8 +92,17 @@ fun TrackTile(
     onRemove: (() -> Unit)? = null,
     library: LibraryViewModel = hiltViewModel(),
     player: PlayerViewModel = hiltViewModel(),
+    downloadVm: com.nandu.harmonix.ui.downloads.DownloadViewModel = hiltViewModel(),
 ) {
     val liked by library.liked.collectAsStateWithLifecycle()
+    val isDownloaded by remember(downloadVm, track.id) {
+        downloadVm.downloads.map { it.containsKey(track.id) }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = downloadVm.isDownloaded(track.id))
+
+    val isDownloading by remember(downloadVm, track.id) {
+        downloadVm.activeIds.map { it.contains(track.id) }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = downloadVm.isDownloading(track.id))
+
     // Subscribe only to THIS row's (isCurrent, isPlaying) rather than the whole player
     // state, so a play/pause or track change recomposes just the affected row(s), not
     // every visible tile. distinctUntilChanged collapses all unrelated state emissions.
@@ -207,13 +218,31 @@ fun TrackTile(
                 style = SpotifyType.Subhead.copy(fontSize = 15.sp),
             )
             Spacer(Modifier.size(2.dp))
-            Text(
-                text = track.artist.ifBlank { "Unknown Artist" },
-                color = HarmonixColors.Gray70,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = SpotifyType.Body2,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isDownloading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(12.dp),
+                        strokeWidth = 1.5.dp,
+                        color = HarmonixColors.AccentBright,
+                    )
+                    Spacer(Modifier.width(4.dp))
+                } else if (isDownloaded) {
+                    Icon(
+                        Icons.Rounded.CheckCircle,
+                        contentDescription = "Downloaded",
+                        tint = HarmonixColors.SpotifyGreen,
+                        modifier = Modifier.size(13.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                }
+                Text(
+                    text = track.artist.ifBlank { "Unknown Artist" },
+                    color = HarmonixColors.Gray70,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = SpotifyType.Body2,
+                )
+            }
         }
 
         if (durStr.isNotEmpty()) {

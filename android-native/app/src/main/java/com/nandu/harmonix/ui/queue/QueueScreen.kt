@@ -21,10 +21,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,6 +53,7 @@ import com.nandu.harmonix.data.model.Track
 import com.nandu.harmonix.ui.components.CoverImage
 import com.nandu.harmonix.ui.components.LocalSnackbar
 import com.nandu.harmonix.ui.components.PressableScale
+import com.nandu.harmonix.ui.downloads.DownloadViewModel
 import com.nandu.harmonix.ui.library.LibraryViewModel
 import com.nandu.harmonix.ui.player.PlayerViewModel
 import com.nandu.harmonix.ui.theme.AppRadius
@@ -74,8 +77,11 @@ fun QueueScreen(
     modifier: Modifier = Modifier,
     player: PlayerViewModel = hiltViewModel(),
     library: LibraryViewModel = hiltViewModel(),
+    downloadVm: DownloadViewModel = hiltViewModel(),
 ) {
     val state by player.state.collectAsStateWithLifecycle()
+    val downloads by downloadVm.downloads.collectAsStateWithLifecycle()
+    val activeIds by downloadVm.activeIds.collectAsStateWithLifecycle()
     val snackbar = LocalSnackbar.current
     val queue = state.queue
     val current = state.current
@@ -140,6 +146,8 @@ fun QueueScreen(
                 queue = queue,
                 currentIndex = currentIndex,
                 upNextStart = upNextStart,
+                downloads = downloads,
+                activeIds = activeIds,
                 onJump = { player.jumpToQueueIndex(it) },
                 onRemove = { player.removeFromQueue(it) },
                 onMove = { from, to -> player.reorderQueue(from, to) },
@@ -185,6 +193,8 @@ private fun QueueList(
     queue: List<Track>,
     currentIndex: Int,
     upNextStart: Int,
+    downloads: Map<String, com.nandu.harmonix.data.model.DownloadedTrack>,
+    activeIds: Set<String>,
     onJump: (Int) -> Unit,
     onRemove: (Int) -> Unit,
     onMove: (Int, Int) -> Unit,
@@ -246,6 +256,8 @@ private fun QueueList(
                         track = np,
                         isCurrent = true,
                         dragging = false,
+                        isDownloaded = downloads.containsKey(np.id),
+                        isDownloading = activeIds.contains(np.id),
                         onTap = {},
                         onRemove = null,
                     )
@@ -265,6 +277,8 @@ private fun QueueList(
                 track = track,
                 isCurrent = false,
                 dragging = isDragging,
+                isDownloaded = downloads.containsKey(track.id),
+                isDownloading = activeIds.contains(track.id),
                 modifier = if (isDragging) Modifier.graphicsLayer { translationY = dragOffsetY } else Modifier,
                 onTap = { onJump(qIndex) },
                 onRemove = { onRemove(qIndex) },
@@ -297,6 +311,8 @@ private fun QueueRow(
     track: Track,
     isCurrent: Boolean,
     dragging: Boolean,
+    isDownloaded: Boolean = false,
+    isDownloading: Boolean = false,
     modifier: Modifier = Modifier,
     onTap: () -> Unit,
     onRemove: (() -> Unit)?,
@@ -336,13 +352,31 @@ private fun QueueRow(
                     style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                 )
                 Spacer(Modifier.size(2.dp))
-                Text(
-                    track.artist,
-                    color = HarmonixColors.Subtle,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (isDownloading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(12.dp),
+                            strokeWidth = 1.5.dp,
+                            color = HarmonixColors.AccentBright,
+                        )
+                        Spacer(Modifier.width(4.dp))
+                    } else if (isDownloaded) {
+                        Icon(
+                            Icons.Rounded.CheckCircle,
+                            contentDescription = "Downloaded",
+                            tint = HarmonixColors.SpotifyGreen,
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    Text(
+                        track.artist,
+                        color = HarmonixColors.Subtle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
             if (onRemove != null) {
                 PressableScale(onTap = onRemove, pressedScale = 0.85f, haptic = false) {
