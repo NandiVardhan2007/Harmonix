@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
@@ -41,156 +43,203 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.nandu.harmonix.ui.components.LocalReducedMotion
+import com.nandu.harmonix.ui.components.PressableScale
+import com.nandu.harmonix.ui.library.LibraryViewModel
 import com.nandu.harmonix.ui.theme.AppRadius
 import com.nandu.harmonix.ui.theme.AppSpacing
 import com.nandu.harmonix.ui.theme.HarmonixColors
+import com.nandu.harmonix.ui.theme.SpotifyType
 
 /**
- * Compact now-playing bar shown above the nav bar whenever a track is loaded. Ports the
- * Flutter `MiniPlayer`: solid near-black surface, square artwork, title/artist, a
- * play-pause control and skip-next, with a thin progress hairline along the top edge.
- * Tapping the body will open the full Now-Playing screen (wired in Stage 5).
+ * Spotify Encore Floating Mini Player Bar (`now_playing_bar.xml` parity).
  *
- * Renders nothing when there is no current track (returns early), so the caller can
- * always place it in the layout unconditionally.
+ * Implements Spotify's iconic floating pill player bar:
+ * - Floating card with 8dp horizontal margin, elevated above bottom navigation
+ * - 8dp corner radius ([AppRadius.miniPlayer]) with elevation shadow
+ * - 48x48dp rounded artwork with 4dp corners
+ * - Single-line marquee scrolling track title in Circular Spotify bold
+ * - Artist subtitle in Circular regular
+ * - Inline Heart/Like toggle for instant favorite toggling
+ * - Play/Pause disc with smooth morph
+ * - 2dp linear progress indicator pinned along the bottom edge (#1ED760 on #333333)
+ * - Horizontal swipe gesture to skip to next/previous track
  */
 @Composable
 fun MiniPlayer(
     modifier: Modifier = Modifier,
     onExpand: () -> Unit = {},
     viewModel: PlayerViewModel = hiltViewModel(),
+    libraryViewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val positionMs by viewModel.positionMs.collectAsStateWithLifecycle()
     val durationMs by viewModel.durationMs.collectAsStateWithLifecycle()
+    val liked by libraryViewModel.liked.collectAsStateWithLifecycle()
 
     val track = state.current ?: return
+    val isLiked = liked.any { it.id == track.id }
 
     val rawProgress = if (durationMs > 0) {
         (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
     } else {
         0f
     }
-    // Glide the hairline between position ticks so it flows rather than stepping.
+    // Smooth glide between position ticks
     val progress by animateFloatAsState(
         targetValue = rawProgress,
-        animationSpec = tween(durationMillis = 500, easing = LinearEasing),
+        animationSpec = tween(durationMillis = 350, easing = LinearEasing),
         label = "miniProgress",
     )
 
-    // Swipe the body left → next, right → previous (Spotify/YT Music parity). The row follows
-    // the finger with damped resistance; a commit past the threshold triggers the skip.
+    // Swipe left -> next, swipe right -> previous (Spotify parity)
     val reducedMotion = LocalReducedMotion.current
     var dragX by remember { mutableStateOf(0f) }
-    val thresholdPx = with(LocalDensity.current) { 72.dp.toPx() }
+    val thresholdPx = with(LocalDensity.current) { 68.dp.toPx() }
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .background(HarmonixColors.Surface)
-            .clickable(onClick = onExpand),
+            .padding(
+                horizontal = AppSpacing.miniPlayerMarginHorizontal,
+                vertical = AppSpacing.miniPlayerMarginBottom,
+            ),
     ) {
-        // Progress hairline (top edge).
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(2.dp)
-                .background(HarmonixColors.SurfaceHi),
+                .shadow(elevation = 10.dp, shape = RoundedCornerShape(AppRadius.miniPlayer))
+                .clip(RoundedCornerShape(AppRadius.miniPlayer))
+                .background(HarmonixColors.Gray15)
+                .clickable(onClick = onExpand),
         ) {
-            Box(
+            Row(
                 modifier = Modifier
-                    .fillMaxWidth(progress)
-                    .height(2.dp)
-                    .background(HarmonixColors.Accent),
-            )
-        }
+                    .fillMaxWidth()
+                    .height(AppSpacing.miniPlayerHeight)
+                    .graphicsLayer { translationX = if (reducedMotion) 0f else dragX }
+                    .pointerInput(state.hasNext, state.hasPrev) {
+                        detectHorizontalDragGestures(
+                            onDragEnd = {
+                                when {
+                                    dragX <= -thresholdPx && state.hasNext -> viewModel.next()
+                                    dragX >= thresholdPx && state.hasPrev -> viewModel.previous()
+                                }
+                                dragX = 0f
+                            },
+                            onDragCancel = { dragX = 0f },
+                        ) { change, delta ->
+                            change.consume()
+                            val next = (dragX + delta * 0.5f)
+                            dragX = next.coerceIn(
+                                if (state.hasNext) -thresholdPx else 0f,
+                                if (state.hasPrev) thresholdPx else 0f,
+                            )
+                        }
+                    }
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // 48x48dp rounded square cover art (4dp radius)
+                AsyncImage(
+                    model = track.imageUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(AppRadius.xs))
+                        .background(HarmonixColors.Gray20),
+                )
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(AppSpacing.miniPlayerHeight)
-                .graphicsLayer { translationX = if (reducedMotion) 0f else dragX }
-                .pointerInput(state.hasNext, state.hasPrev) {
-                    detectHorizontalDragGestures(
-                        onDragEnd = {
-                            when {
-                                dragX <= -thresholdPx && state.hasNext -> viewModel.next()
-                                dragX >= thresholdPx && state.hasPrev -> viewModel.previous()
-                            }
-                            dragX = 0f
-                        },
-                        onDragCancel = { dragX = 0f },
-                    ) { change, delta ->
-                        change.consume()
-                        // Damp the follow and clamp so a disabled direction gives no travel.
-                        val next = (dragX + delta * 0.5f)
-                        dragX = next.coerceIn(
-                            if (state.hasNext) -thresholdPx else 0f,
-                            if (state.hasPrev) thresholdPx else 0f,
+                Spacer(Modifier.width(10.dp))
+
+                // Title and Artist column
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 4.dp),
+                ) {
+                    Text(
+                        text = track.title,
+                        color = HarmonixColors.White,
+                        style = SpotifyType.Subhead.copy(fontSize = 14.sp),
+                        maxLines = 1,
+                        modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
+                    )
+                    Spacer(Modifier.height(1.dp))
+                    Text(
+                        text = track.artist.ifBlank { "Harmonix" },
+                        color = HarmonixColors.Gray70,
+                        style = SpotifyType.Body2.copy(fontSize = 12.sp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                // Heart / Like Quick Action
+                PressableScale(
+                    onTap = { libraryViewModel.toggleLike(track) },
+                    pressedScale = 0.82f,
+                    haptic = false,
+                ) {
+                    Box(Modifier.padding(6.dp)) {
+                        Icon(
+                            imageVector = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                            contentDescription = if (isLiked) "Unlike" else "Like",
+                            tint = if (isLiked) HarmonixColors.SpotifyGreen else HarmonixColors.Gray70,
+                            modifier = Modifier.size(22.dp),
                         )
                     }
                 }
-                .padding(horizontal = AppSpacing.xs),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AsyncImage(
-                model = track.imageUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(AppRadius.sm))
-                    .background(HarmonixColors.SurfaceHi),
-            )
 
-            Spacer(Modifier.width(AppSpacing.sm))
+                // Play / Pause Toggle Button
+                PlayPauseButton(
+                    isPlaying = state.isPlaying,
+                    isLoading = state.isLoading || state.isBuffering,
+                    onClick = viewModel::togglePlay,
+                )
 
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = AppSpacing.xs),
-            ) {
-                Text(
-                    text = track.title,
-                    color = HarmonixColors.White,
-                    style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                    modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
-                )
-                Text(
-                    text = track.artist,
-                    color = HarmonixColors.Subtle,
-                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                // Skip Next Button
+                if (state.hasNext) {
+                    IconButton(
+                        onClick = viewModel::next,
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SkipNext,
+                            contentDescription = "Next",
+                            tint = HarmonixColors.White,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                }
             }
 
-            PlayPauseButton(
-                isPlaying = state.isPlaying,
-                isLoading = state.isLoading || state.isBuffering,
-                onClick = viewModel::togglePlay,
-            )
-
-            IconButton(
-                onClick = viewModel::next,
-                enabled = state.hasNext,
+            // Pinned 2dp Progress Bar along bottom edge (Spotify signature: #1ED760 on #333333)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .background(HarmonixColors.Gray20),
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.SkipNext,
-                    contentDescription = "Next",
-                    tint = if (state.hasNext) HarmonixColors.White else HarmonixColors.Faint,
-                    modifier = Modifier.size(28.dp),
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(progress)
+                        .height(2.dp)
+                        .background(HarmonixColors.SpotifyGreen),
                 )
             }
         }
@@ -203,15 +252,17 @@ private fun PlayPauseButton(
     isLoading: Boolean,
     onClick: () -> Unit,
 ) {
-    IconButton(onClick = onClick) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.size(40.dp),
+    ) {
         if (isLoading) {
             CircularProgressIndicator(
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(20.dp),
                 color = HarmonixColors.White,
                 strokeWidth = 2.dp,
             )
         } else {
-            // Play↔pause morphs with a scale+fade instead of snapping.
             AnimatedContent(
                 targetState = isPlaying,
                 transitionSpec = {
@@ -224,9 +275,10 @@ private fun PlayPauseButton(
                     imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     contentDescription = if (playing) "Pause" else "Play",
                     tint = HarmonixColors.White,
-                    modifier = Modifier.size(30.dp),
+                    modifier = Modifier.size(28.dp),
                 )
             }
         }
     }
 }
+

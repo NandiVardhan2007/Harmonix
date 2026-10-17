@@ -239,13 +239,13 @@ fun PlaylistScreen(
                                 modifier = Modifier
                                     .size(56.dp)
                                     .clip(CircleShape)
-                                    .background(HarmonixColors.Accent),
+                                    .background(HarmonixColors.SpotifyGreen),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
                                     imageVector = if (isCurrentQueue && playerState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                     contentDescription = if (isCurrentQueue && playerState.isPlaying) "Pause" else "Play",
-                                    tint = Color.White,
+                                    tint = Color.Black,
                                     modifier = Modifier.size(32.dp),
                                 )
                             }

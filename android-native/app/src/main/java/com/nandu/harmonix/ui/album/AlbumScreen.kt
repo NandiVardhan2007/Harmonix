@@ -104,46 +104,86 @@ fun AlbumScreen(
             // Header.
             item { AlbumHeader(stub = stub, songCount = if (tracks.isNotEmpty()) tracks.size else stub.songCount) }
 
-            // Action row.
+            // Spotify Album Action Row: Save/Add on left, Shuffle & 56dp Green Play on right
             item {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = AppSpacing.md, end = AppSpacing.md, top = AppSpacing.sm, bottom = AppSpacing.xs),
+                        .padding(horizontal = AppSpacing.md, vertical = AppSpacing.xs),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PressableScale(
-                        onTap = { if (tracks.isNotEmpty()) player.playQueue(tracks, 0) },
-                        pressedScale = 0.94f,
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(AppRadius.full))
-                                .background(HarmonixColors.Accent)
-                                .padding(horizontal = AppSpacing.lg, vertical = AppSpacing.xs),
-                            verticalAlignment = Alignment.CenterVertically,
+                        // Save / Bookmark
+                        PressableScale(
+                            onTap = { follow.toggleSaveAlbum(if (tracks.isNotEmpty()) album else stub) },
+                            pressedScale = 0.85f,
                         ) {
-                            Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(24.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Play All", color = Color.White, fontWeight = FontWeight.Bold)
+                            Icon(
+                                imageVector = if (isSaved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                                contentDescription = if (isSaved) "Saved" else "Save",
+                                tint = if (isSaved) HarmonixColors.SpotifyGreen else HarmonixColors.Gray70,
+                                modifier = Modifier.size(28.dp),
+                            )
+                        }
+
+                        // Add whole album to custom playlist
+                        PressableScale(
+                            onTap = { if (tracks.isNotEmpty()) showAddSheet = true },
+                            pressedScale = 0.85f,
+                            enabled = tracks.isNotEmpty(),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                                contentDescription = "Add to playlist",
+                                tint = if (tracks.isNotEmpty()) HarmonixColors.Gray70 else HarmonixColors.Gray50,
+                                modifier = Modifier.size(28.dp),
+                            )
                         }
                     }
-                    Spacer(Modifier.width(AppSpacing.sm))
-                    GlassCircleButton(Icons.Rounded.Shuffle, enabled = tracks.isNotEmpty()) {
-                        player.playQueue(tracks.shuffled(), 0)
-                    }
-                    Spacer(Modifier.width(AppSpacing.xs))
-                    GlassCircleButton(Icons.AutoMirrored.Rounded.PlaylistAdd, enabled = tracks.isNotEmpty()) {
-                        showAddSheet = true
-                    }
-                    Spacer(Modifier.width(AppSpacing.xs))
-                    GlassCircleButton(
-                        if (isSaved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                        enabled = true,
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        // Save the fully-loaded album when tracks are in; else the stub.
-                        follow.toggleSaveAlbum(if (tracks.isNotEmpty()) album else stub)
+                        // Shuffle button
+                        PressableScale(
+                            onTap = { if (tracks.isNotEmpty()) player.playQueue(tracks.shuffled(), 0) },
+                            pressedScale = 0.85f,
+                            enabled = tracks.isNotEmpty(),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Shuffle,
+                                contentDescription = "Shuffle play",
+                                tint = HarmonixColors.SpotifyGreen,
+                                modifier = Modifier.size(26.dp),
+                            )
+                        }
+
+                        // Large 56dp Circular Spotify Green Play Button
+                        PressableScale(
+                            onTap = { if (tracks.isNotEmpty()) player.playQueue(tracks, 0) },
+                            pressedScale = 0.92f,
+                            enabled = tracks.isNotEmpty(),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .clip(CircleShape)
+                                    .background(HarmonixColors.SpotifyGreen),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PlayArrow,
+                                    contentDescription = "Play",
+                                    tint = Color.Black,
+                                    modifier = Modifier.size(32.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }

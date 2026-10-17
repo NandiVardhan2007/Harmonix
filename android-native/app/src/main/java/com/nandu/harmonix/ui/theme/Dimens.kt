@@ -20,23 +20,32 @@ object AppSpacing {
     val xxxl = 40.dp
     val huge = 48.dp
 
-    // Component sizes
+    // Component sizes (Spotify Encore standard)
     val touchTarget = 48.dp
-    val miniPlayerHeight = 64.dp
+    val miniPlayerHeight = 58.dp
+    val miniPlayerArtSize = 48.dp
+    val miniPlayerMarginHorizontal = 8.dp
+    val miniPlayerMarginBottom = 6.dp
     val navBarHeight = 64.dp
     val quickTileHeight = 56.dp
     val trackTileHeight = 64.dp
 }
 
-/** Corner radii — ported from `AppRadius` (md==lg==16 preserved from source). */
+/** Corner radii — Spotify Encore Design System standards. */
 object AppRadius {
-    val xs = 4.dp
-    val sm = 8.dp   // album art / small tiles
-    val md = 16.dp
+    val xs = 4.dp   // small artwork rounded corners
+    val sm = 8.dp   // album art / cards / floating mini player
+    val md = 16.dp  // bottom sheets (spacer_16)
     val lg = 16.dp
-    val xl = 24.dp  // dialogs / sheets
+    val xl = 24.dp  // dialogs
     val xxl = 32.dp
     val full = 999.dp
+
+    // Spotify Encore aliases
+    val miniPlayer = 8.dp
+    val card = 8.dp
+    val bottomSheet = 16.dp
+    val pill = 999.dp
 }
 
 /** WCAG 2.5.5 / HIG minimum touch target. */

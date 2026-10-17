@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nandu.harmonix.data.model.Track
@@ -58,6 +59,7 @@ import com.nandu.harmonix.ui.player.PlayerViewModel
 import com.nandu.harmonix.ui.theme.AppRadius
 import com.nandu.harmonix.ui.theme.AppSpacing
 import com.nandu.harmonix.ui.theme.HarmonixColors
+import com.nandu.harmonix.ui.theme.SpotifyType
 
 /**
  * The shared track row. Direct port of `lib/widgets/track_tile.dart`.
@@ -151,14 +153,14 @@ fun TrackTile(
         modifier = Modifier
             .fillMaxWidth()
             .background(HarmonixColors.Background)
-            .padding(horizontal = AppSpacing.md, vertical = 4.dp)
-            .clip(RoundedCornerShape(AppRadius.md))
+            .padding(horizontal = AppSpacing.sm, vertical = 2.dp)
+            .clip(RoundedCornerShape(AppRadius.sm))
             .background(
-                if (isCurrent) highlight.copy(alpha = 0.15f)
-                else HarmonixColors.SurfaceAlt.copy(alpha = 0.5f),
+                if (isCurrent) HarmonixColors.Gray15
+                else androidx.compose.ui.graphics.Color.Transparent,
             )
             .then(
-                if (isCurrent) Modifier.border(1.dp, highlight.copy(alpha = 0.5f), RoundedCornerShape(AppRadius.md))
+                if (isCurrent) Modifier.border(1.dp, highlight.copy(alpha = 0.35f), RoundedCornerShape(AppRadius.sm))
                 else Modifier,
             )
             .combinedClickable(
@@ -171,7 +173,7 @@ fun TrackTile(
                     sheets.showOptions(track, onRemove)
                 },
             )
-            .padding(horizontal = AppSpacing.md, vertical = AppSpacing.sm),
+            .padding(horizontal = AppSpacing.sm, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (showIndex) {
@@ -181,36 +183,36 @@ fun TrackTile(
                 } else {
                     Text(
                         "${index + 1}",
-                        color = HarmonixColors.Subtle,
+                        color = HarmonixColors.Gray70,
                         style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center,
                     )
                 }
             }
-            Spacer(Modifier.width(AppSpacing.sm))
+            Spacer(Modifier.width(AppSpacing.xs))
         }
 
-        CoverImage(url = track.imageUrl, modifier = Modifier.size(48.dp), radius = AppRadius.md)
+        CoverImage(url = track.imageUrl, modifier = Modifier.size(48.dp), radius = AppRadius.xs)
 
-        Spacer(Modifier.width(AppSpacing.md))
+        Spacer(Modifier.width(AppSpacing.sm))
 
         Column(Modifier.weight(1f)) {
             Text(
                 text = track.title,
                 color = if (isCurrent) highlight else HarmonixColors.White,
-                fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.SemiBold,
+                fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = androidx.compose.material3.MaterialTheme.typography.titleSmall,
+                style = SpotifyType.Subhead.copy(fontSize = 15.sp),
             )
             Spacer(Modifier.size(2.dp))
             Text(
-                text = track.artist,
-                color = HarmonixColors.Subtle,
+                text = track.artist.ifBlank { "Unknown Artist" },
+                color = HarmonixColors.Gray70,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                style = SpotifyType.Body2,
             )
         }
 

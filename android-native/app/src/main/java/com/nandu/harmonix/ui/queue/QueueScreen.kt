@@ -312,16 +312,16 @@ private fun QueueRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(contentAlignment = Alignment.Center) {
-                CoverImage(url = track.imageUrl, modifier = Modifier.size(46.dp), radius = AppRadius.sm)
+                CoverImage(url = track.imageUrl, modifier = Modifier.size(46.dp), radius = AppRadius.xs)
                 if (isCurrent) {
                     Box(
                         modifier = Modifier
                             .size(46.dp)
-                            .clip(RoundedCornerShape(AppRadius.sm))
+                            .clip(RoundedCornerShape(AppRadius.xs))
                             .background(Color.Black.copy(alpha = 0.45f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.AutoMirrored.Rounded.VolumeUp, null, tint = HarmonixColors.Accent, modifier = Modifier.size(20.dp))
+                        Icon(Icons.AutoMirrored.Rounded.VolumeUp, null, tint = HarmonixColors.SpotifyGreen, modifier = Modifier.size(20.dp))
                     }
                 }
             }
@@ -329,7 +329,7 @@ private fun QueueRow(
             Column(Modifier.weight(1f)) {
                 Text(
                     track.title,
-                    color = if (isCurrent) HarmonixColors.Accent else HarmonixColors.White,
+                    color = if (isCurrent) HarmonixColors.SpotifyGreen else HarmonixColors.White,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

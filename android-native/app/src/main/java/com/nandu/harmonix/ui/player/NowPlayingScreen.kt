@@ -56,6 +56,7 @@ import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
@@ -200,83 +201,96 @@ fun NowPlayingScreen(
                 ),
         )
 
-        Column(modifier = Modifier.fillMaxSize().padding(top = 24.dp, bottom = 32.dp)) {
-            // Top bar.
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = 16.dp, bottom = 20.dp),
+        ) {
+            // Grab-handle / Top bar.
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Box(
                     modifier = Modifier
-                        .padding(top = 8.dp, bottom = 8.dp)
-                        .size(width = 40.dp, height = 4.dp)
+                        .padding(top = 6.dp, bottom = 6.dp)
+                        .size(width = 36.dp, height = 4.dp)
                         .clip(RoundedCornerShape(percent = 50))
-                        .background(Color.White.copy(alpha = 0.3f)),
+                        .background(Color.White.copy(alpha = 0.25f)),
                 )
+                // Spotify Context Header Row
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .padding(horizontal = 12.dp, vertical = 2.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     PressableScale(onTap = onBack, haptic = false) {
-                        Box(Modifier.padding(10.dp)) {
-                            Icon(Icons.Rounded.KeyboardArrowDown, "Close", tint = Color.White, modifier = Modifier.size(30.dp))
+                        Box(Modifier.padding(8.dp)) {
+                            Icon(
+                                imageVector = Icons.Rounded.KeyboardArrowDown,
+                                contentDescription = "Collapse",
+                                tint = Color.White,
+                                modifier = Modifier.size(28.dp),
+                            )
                         }
                     }
-                    Text(
-                        "NOW PLAYING",
-                        color = Color.White.copy(alpha = 0.7f),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp,
-                        letterSpacing = 2.sp,
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        PressableScale(onTap = onOpenQueue, haptic = false) {
-                            Box(Modifier.padding(8.dp)) {
-                                Icon(Icons.AutoMirrored.Rounded.QueueMusic, "Queue", tint = Color.White, modifier = Modifier.size(22.dp))
-                            }
-                        }
-                        PressableScale(onTap = { showDeviceSheet = true }, haptic = false) {
-                            Box(Modifier.padding(8.dp)) {
-                                Icon(Icons.Rounded.Cast, "Audio output & devices", tint = Color.White, modifier = Modifier.size(22.dp))
-                            }
-                        }
-                        PressableScale(onTap = onOpenEqualizer, haptic = false) {
-                            Box(Modifier.padding(8.dp)) {
-                                Icon(Icons.Rounded.GraphicEq, "Equalizer", tint = Color.White, modifier = Modifier.size(22.dp))
-                            }
-                        }
-                        PressableScale(onTap = onOpenAmbient, haptic = false) {
-                            Box(Modifier.padding(8.dp)) {
-                                Icon(Icons.Rounded.Fullscreen, "Ambient mode", tint = Color.White, modifier = Modifier.size(22.dp))
-                            }
-                        }
-                        PressableScale(onTap = { showSpeedSheet = true }, haptic = false) {
-                            Box(Modifier.padding(8.dp)) {
-                                Icon(Icons.Rounded.Speed, "Playback speed", tint = if (state.speed != 1f) accent else Color.White, modifier = Modifier.size(22.dp))
-                            }
-                        }
-                        PressableScale(onTap = { showSleepSheet = true }, haptic = false) {
-                            Box(Modifier.padding(8.dp)) {
-                                Icon(Icons.Rounded.Bedtime, "Sleep timer", tint = Color.White, modifier = Modifier.size(22.dp))
-                            }
-                        }
-                        PressableScale(onTap = { sheets.showOptions(track) }, haptic = false) {
-                            Box(Modifier.padding(8.dp)) {
-                                Icon(Icons.Rounded.MoreHoriz, "Options", tint = Color.White)
-                            }
+
+                    // Centered Context Title (e.g. "PLAYING FROM PLAYLIST" / Album name)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                    ) {
+                        Text(
+                            text = if (!track.album.isNullOrBlank()) "PLAYING FROM ALBUM" else "PLAYING FROM QUEUE",
+                            color = HarmonixColors.Gray70,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.sp,
+                            letterSpacing = 1.5.sp,
+                            maxLines = 1,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = track.album?.ifBlank { "Harmonix Autoplay" } ?: "Harmonix Autoplay",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
+                    // 3-dots More Options
+                    PressableScale(
+                        onTap = { sheets.showOptions(track) },
+                        haptic = false,
+                    ) {
+                        Box(Modifier.padding(8.dp)) {
+                            Icon(
+                                imageVector = Icons.Rounded.MoreHoriz,
+                                contentDescription = "More options",
+                                tint = Color.White,
+                                modifier = Modifier.size(26.dp),
+                            )
                         }
                     }
                 }
             }
 
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.weight(0.4f))
 
-            // Artwork.
-            Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+            // Main Stage: 1:1 Square Artwork with elevation shadow
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
                 PressableScale(
                     onTap = { player.togglePlay() },
                     haptic = false,
-                    pressedScale = 0.97f,
+                    pressedScale = 0.98f,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Box(
@@ -286,72 +300,79 @@ fun NowPlayingScreen(
                             .graphicsLayer {
                                 scaleX = artScale
                                 scaleY = artScale
-                            },
+                            }
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(HarmonixColors.Gray20),
                     ) {
                         CoverImage(
                             url = track.imageUrl,
                             modifier = Modifier.fillMaxSize(),
-                            radius = 24.dp,
+                            radius = 12.dp,
                         )
                     }
                 }
             }
 
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.weight(0.5f))
 
-            // Title + artist + like.
+            // Track metadata row: Title + Artist on left, Heart + Playlist on right
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        track.title,
+                        text = track.title,
                         color = Color.White,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 26.sp,
-                        letterSpacing = (-0.6).sp,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 22.sp,
+                        letterSpacing = (-0.4).sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        // Long titles scroll gently instead of truncating (off under reduced motion).
                         modifier = if (reducedMotion) Modifier else Modifier.basicMarquee(iterations = Int.MAX_VALUE),
                     )
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(3.dp))
                     Text(
-                        track.artist,
-                        color = Color.White.copy(alpha = 0.72f),
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 17.sp,
+                        text = track.artist.ifBlank { "Unknown Artist" },
+                        color = HarmonixColors.Gray70,
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 15.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.clickable(enabled = track.artist.isNotBlank()) { onOpenArtist(track.artist) },
                     )
                 }
+
+                Spacer(Modifier.width(8.dp))
+
                 PressableScale(onTap = { sheets.addToPlaylistTarget = track }, pressedScale = 0.8f, haptic = false) {
-                    Box(Modifier.padding(8.dp)) {
+                    Box(Modifier.padding(6.dp)) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd,
                             contentDescription = "Add to playlist",
-                            tint = Color.White.copy(alpha = 0.85f),
-                            modifier = Modifier.size(26.dp),
+                            tint = Color.White.copy(alpha = 0.8f),
+                            modifier = Modifier.size(24.dp),
                         )
                     }
                 }
+
                 PressableScale(onTap = { library.toggleLike(track) }, pressedScale = 0.8f) {
-                    Box(Modifier.padding(8.dp)) {
+                    Box(Modifier.padding(6.dp)) {
                         Icon(
                             imageVector = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                             contentDescription = if (isLiked) "Unlike" else "Like",
-                            tint = if (isLiked) accent else Color.White.copy(alpha = 0.85f),
-                            modifier = Modifier.size(28.dp),
+                            tint = if (isLiked) HarmonixColors.SpotifyGreen else Color.White.copy(alpha = 0.85f),
+                            modifier = Modifier.size(26.dp),
                         )
                     }
                 }
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(16.dp))
 
-            // Progress.
+            // Progress Bar / Scrubber
             ProgressBar(
                 positionMs = positionMs,
                 durationMs = durationMs,
@@ -359,18 +380,17 @@ fun NowPlayingScreen(
                 onSeek = { player.seekTo(it) },
             )
 
-            // Crossfade indicator — appears only in the final crossfadeSeconds while the next
-            // track fades in, so the feature reads visually, not just audibly.
+            // Crossfade indicator
             val inCrossfade = state.crossfadeSeconds > 0 && state.hasNext && durationMs > 0 &&
                 (durationMs - positionMs) in 0..(state.crossfadeSeconds * 1000L)
             AnimatedVisibility(visible = inCrossfade, enter = fadeIn(), exit = fadeOut()) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                     horizontalArrangement = Arrangement.Center,
                 ) {
                     Text(
                         "⇄  Crossfading to next",
-                        color = accent,
+                        color = HarmonixColors.SpotifyGreen,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -379,61 +399,190 @@ fun NowPlayingScreen(
 
             Spacer(Modifier.height(8.dp))
 
-            // Transport.
+            // Spotify Primary Transport Controls: Shuffle | Prev | Play/Pause | Next | Repeat
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                CircleControl(Icons.Rounded.Shuffle, active = state.shuffle, accent = accent, size = 24.dp) { player.toggleShuffle() }
-                CircleControl(Icons.Rounded.SkipPrevious, accent = accent, size = 38.dp) { player.previous() }
-                // Play/pause disc.
-                PressableScale(onTap = { player.togglePlay() }, pressedScale = 0.9f) {
+                CircleControl(
+                    icon = Icons.Rounded.Shuffle,
+                    active = state.shuffle,
+                    accent = HarmonixColors.SpotifyGreen,
+                    size = 22.dp,
+                ) { player.toggleShuffle() }
+
+                CircleControl(
+                    icon = Icons.Rounded.SkipPrevious,
+                    accent = HarmonixColors.SpotifyGreen,
+                    size = 36.dp,
+                ) { player.previous() }
+
+                // Large 64dp Circular Play/Pause button
+                PressableScale(onTap = { player.togglePlay() }, pressedScale = 0.92f) {
                     Box(
                         modifier = Modifier
-                            .size(72.dp)
+                            .size(66.dp)
                             .clip(CircleShape)
                             .background(Color.White),
                         contentAlignment = Alignment.Center,
                     ) {
-                        // Play↔pause as a true shape morph (triangle ↔ two bars), spring-driven.
                         PlayPauseMorph(
                             playing = state.isPlaying,
                             tint = Color.Black,
-                            modifier = Modifier.size(40.dp),
+                            modifier = Modifier.size(36.dp),
                         )
                     }
                 }
-                CircleControl(Icons.Rounded.SkipNext, accent = accent, size = 38.dp) { player.next() }
+
+                CircleControl(
+                    icon = Icons.Rounded.SkipNext,
+                    accent = HarmonixColors.SpotifyGreen,
+                    size = 36.dp,
+                ) { player.next() }
+
                 CircleControl(
                     icon = if (state.repeat == RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
                     active = state.repeat != RepeatMode.OFF,
-                    accent = accent,
-                    size = 24.dp,
+                    accent = HarmonixColors.SpotifyGreen,
+                    size = 22.dp,
                 ) { player.cycleRepeat() }
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(16.dp))
 
-            // Lyrics pill → full-screen live lyrics.
-            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                PressableScale(onTap = onOpenLyrics, haptic = false) {
+            // Spotify Footer Utilities Row: Audio Output | Lyrics Pill | Share | Queue
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // Connect Audio Device Picker
+                PressableScale(onTap = { showDeviceSheet = true }, haptic = false) {
                     Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(percent = 50))
-                            .background(Color.White.copy(alpha = 0.14f))
-                            .padding(horizontal = 24.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(vertical = 4.dp),
                     ) {
-                        Icon(Icons.Rounded.Lyrics, null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            "LYRICS",
-                            color = Color.White.copy(alpha = 0.8f),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            letterSpacing = 2.sp,
+                        Icon(
+                            imageVector = Icons.Rounded.Cast,
+                            contentDescription = "Audio output",
+                            tint = HarmonixColors.SpotifyGreen,
+                            modifier = Modifier.size(18.dp),
                         )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "Phone Speaker",
+                            color = HarmonixColors.SpotifyGreen,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Equalizer shortcut
+                    PressableScale(onTap = onOpenEqualizer, haptic = false) {
+                        Box(Modifier.padding(6.dp)) {
+                            Icon(
+                                imageVector = Icons.Rounded.GraphicEq,
+                                contentDescription = "Equalizer",
+                                tint = HarmonixColors.Gray70,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+
+                    // Share button
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    PressableScale(onTap = { com.nandu.harmonix.util.Share.track(ctx, track) }, haptic = false) {
+                        Box(Modifier.padding(6.dp)) {
+                            Icon(
+                                imageVector = androidx.compose.material.icons.Icons.Rounded.Share,
+                                contentDescription = "Share",
+                                tint = HarmonixColors.Gray70,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+
+                    // Queue drawer button
+                    PressableScale(onTap = onOpenQueue, haptic = false) {
+                        Box(Modifier.padding(6.dp)) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
+                                contentDescription = "Queue",
+                                tint = HarmonixColors.Gray70,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // Spotify Synced Lyrics Peek Card
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+            ) {
+                PressableScale(onTap = onOpenLyrics, haptic = false, modifier = Modifier.fillMaxWidth()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(HarmonixColors.Gray15.copy(alpha = 0.85f))
+                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Lyrics,
+                                        contentDescription = null,
+                                        tint = HarmonixColors.SpotifyGreen,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = "LYRICS",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp,
+                                        letterSpacing = 1.sp,
+                                    )
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = "Tap to sing along with live synchronized lyrics",
+                                    color = HarmonixColors.Gray70,
+                                    fontSize = 13.sp,
+                                )
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .background(Color.White.copy(alpha = 0.15f))
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                            ) {
+                                Text(
+                                    text = "OPEN",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp,
+                                )
+                            }
+                        }
                     }
                 }
             }

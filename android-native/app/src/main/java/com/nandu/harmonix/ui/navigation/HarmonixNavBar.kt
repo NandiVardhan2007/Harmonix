@@ -48,10 +48,10 @@ fun HarmonixNavBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(HarmonixColors.Background)
+            .background(HarmonixColors.Gray10)
             .drawBehind {
                 drawLine(
-                    color = HarmonixColors.Border,
+                    color = HarmonixColors.Gray20,
                     start = Offset(0f, 0f),
                     end = Offset(size.width, 0f),
                     strokeWidth = 1f,
@@ -67,6 +67,7 @@ fun HarmonixNavBar(
                 dest = dest,
                 selected = dest == current,
                 onClick = { onSelect(dest) },
+                modifier = Modifier.weight(1f),
             )
         }
     }
@@ -77,10 +78,11 @@ private fun NavBarTab(
     dest: TopLevelDestination,
     selected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     // Smooth grey↔white crossfade instead of an instant tint swap.
     val tint by animateColorAsState(
-        targetValue = if (selected) HarmonixColors.White else HarmonixColors.Faint,
+        targetValue = if (selected) HarmonixColors.White else HarmonixColors.Gray50,
         label = "navTint",
     )
     // Icon springs with a small pop the moment its tab becomes active.
@@ -92,8 +94,7 @@ private fun NavBarTab(
         }
     }
     Column(
-        modifier = Modifier
-            .width(72.dp)
+        modifier = modifier
             .selectable(
                 selected = selected,
                 onClick = onClick,

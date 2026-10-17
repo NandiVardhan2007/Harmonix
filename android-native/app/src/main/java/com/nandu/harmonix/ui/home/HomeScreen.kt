@@ -59,6 +59,8 @@ import com.nandu.harmonix.ui.player.PlayerViewModel
 import com.nandu.harmonix.ui.theme.AppRadius
 import com.nandu.harmonix.ui.theme.AppSpacing
 import com.nandu.harmonix.ui.theme.HarmonixColors
+import com.nandu.harmonix.ui.theme.SpotifyType
+import androidx.compose.ui.unit.sp
 import kotlin.math.ceil
 import kotlin.math.min
 import kotlinx.coroutines.delay
@@ -83,6 +85,12 @@ fun HomeScreen(
     val dailyMixes by viewModel.dailyMixes.collectAsStateWithLifecycle()
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val shelfCollections = viewModel.madeForYou.ifEmpty { viewModel.collections }
+
+    // Spotify 6-item Shortcuts Grid (HomeShortcutsSectionView from decompiled app)
+    val shortcutTracks = remember(recentlyPlayed, trending) {
+        if (recentlyPlayed.isNotEmpty()) recentlyPlayed.take(6)
+        else (trending as? Async.Data)?.value?.take(6).orEmpty()
+    }
 
     PullToRefreshBox(
         isRefreshing = refreshing,
@@ -127,7 +135,17 @@ fun HomeScreen(
             }
         }
 
-        item { Spacer(Modifier.height(AppSpacing.lg)) }
+        item { Spacer(Modifier.height(AppSpacing.md)) }
+
+        if (shortcutTracks.isNotEmpty()) {
+            item {
+                ShortcutsGrid(
+                    tracks = shortcutTracks,
+                    onPlay = { list, i -> player.playQueue(list, i) },
+                )
+            }
+            item { Spacer(Modifier.height(AppSpacing.xl)) }
+        }
 
         // Recently played (only if there's history).
         if (recentlyPlayed.isNotEmpty()) {
@@ -316,12 +334,86 @@ private fun StaggeredEntrance(index: Int, content: @Composable () -> Unit) {
 @Composable
 private fun ShelfHeader(title: String) {
     Text(
-        title,
+        text = title,
         modifier = Modifier.padding(horizontal = AppSpacing.md),
         color = HarmonixColors.White,
         fontWeight = FontWeight.Bold,
-        style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
+        style = SpotifyType.DisplayTitle2.copy(fontSize = 22.sp),
     )
+}
+
+/**
+ * Spotify 6-item Shortcuts Grid (`HomeShortcutsSectionView.java` in decompiled Spotify app).
+ * 2-column grid of 56dp tall quick-launch shortcut cards.
+ */
+@Composable
+private fun ShortcutsGrid(
+    tracks: List<Track>,
+    onPlay: (List<Track>, Int) -> Unit,
+) {
+    val items = tracks.take(6)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = AppSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items.chunked(2).forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                row.forEach { track ->
+                    val idx = tracks.indexOf(track)
+                    ShortcutCard(
+                        track = track,
+                        onClick = { onPlay(tracks, idx) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (row.size == 1) {
+                    Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShortcutCard(
+    track: Track,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    PressableScale(onTap = onClick, pressedScale = 0.96f, modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(HarmonixColors.Gray15),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CoverImage(
+                url = track.imageUrl,
+                modifier = Modifier.size(56.dp),
+                radius = 0.dp,
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = track.title,
+                color = HarmonixColors.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                lineHeight = 16.sp,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp),
+            )
+        }
+    }
 }
 
 @Composable

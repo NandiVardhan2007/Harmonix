@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -38,14 +39,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nandu.harmonix.data.model.Collection
@@ -153,7 +157,7 @@ private fun SearchFilterChips(selected: SearchFilter, onSelect: (SearchFilter) -
         SearchFilter.entries.forEach { f ->
             val active = f == selected
             val bg by androidx.compose.animation.animateColorAsState(
-                if (active) HarmonixColors.Accent else HarmonixColors.SurfaceHi,
+                if (active) HarmonixColors.SpotifyGreen else HarmonixColors.Gray15,
                 label = "searchChipBg",
             )
             val scale by androidx.compose.animation.core.animateFloatAsState(if (active) 1.05f else 1f, label = "searchChipScale")
@@ -167,8 +171,8 @@ private fun SearchFilterChips(selected: SearchFilter, onSelect: (SearchFilter) -
             ) {
                 Text(
                     f.name.lowercase().replaceFirstChar { it.uppercase() },
-                    color = if (active) androidx.compose.ui.graphics.Color.White else HarmonixColors.White,
-                    fontWeight = FontWeight.SemiBold,
+                    color = if (active) Color.Black else HarmonixColors.White,
+                    fontWeight = FontWeight.Bold,
                     style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -189,17 +193,17 @@ private fun SearchField(
             .fillMaxWidth()
             .padding(AppSpacing.md)
             .clip(RoundedCornerShape(AppRadius.md))
-            .background(HarmonixColors.SurfaceHi)
+            .background(HarmonixColors.Gray15)
             .padding(horizontal = AppSpacing.sm, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.Search, null, tint = HarmonixColors.Subtle, modifier = Modifier.size(22.dp))
+        Icon(Icons.Rounded.Search, null, tint = HarmonixColors.Gray70, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(AppSpacing.xs))
         Box(Modifier.weight(1f)) {
             if (value.isEmpty()) {
                 Text(
-                    "Artists, songs, or podcasts",
-                    color = HarmonixColors.Faint,
+                    "What do you want to listen to?",
+                    color = HarmonixColors.Gray70,
                     style = androidx.compose.material3.MaterialTheme.typography.bodyLarge,
                 )
             }
@@ -207,7 +211,7 @@ private fun SearchField(
                 value = value,
                 onValueChange = onValueChange,
                 singleLine = true,
-                cursorBrush = SolidColor(HarmonixColors.Accent),
+                cursorBrush = SolidColor(HarmonixColors.SpotifyGreen),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                     imeAction = androidx.compose.ui.text.input.ImeAction.Search,
                 ),
@@ -220,11 +224,11 @@ private fun SearchField(
         }
         if (value.isNotEmpty()) {
             PressableScale(onTap = onClear, pressedScale = 0.9f, haptic = false) {
-                Icon(Icons.Rounded.Close, "Clear", tint = HarmonixColors.Subtle, modifier = Modifier.size(20.dp))
+                Icon(Icons.Rounded.Close, "Clear", tint = HarmonixColors.Gray70, modifier = Modifier.size(20.dp))
             }
         } else {
             PressableScale(onTap = onVoice, pressedScale = 0.9f) {
-                Icon(Icons.Rounded.Mic, "Voice search", tint = HarmonixColors.Subtle, modifier = Modifier.size(22.dp))
+                Icon(Icons.Rounded.Mic, "Voice search", tint = HarmonixColors.Gray70, modifier = Modifier.size(22.dp))
             }
         }
     }
@@ -264,7 +268,7 @@ private fun BrowseGrid(
                             style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
                         )
                         PressableScale(onTap = onClearRecents, pressedScale = 0.9f, haptic = false) {
-                            Text("Clear", color = HarmonixColors.Subtle, fontWeight = FontWeight.SemiBold, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+                            Text("Clear", color = HarmonixColors.Gray70, fontWeight = FontWeight.SemiBold, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
                         }
                     }
                     Spacer(Modifier.height(AppSpacing.xs))
@@ -276,17 +280,17 @@ private fun BrowseGrid(
                             Row(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(AppRadius.full))
-                                    .background(HarmonixColors.SurfaceHi)
+                                    .background(HarmonixColors.Gray15)
                                     .clickable { onRecentTap(r) }
                                     .padding(start = AppSpacing.sm, end = 6.dp, top = 7.dp, bottom = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Icon(Icons.Rounded.History, null, tint = HarmonixColors.Subtle, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Rounded.History, null, tint = HarmonixColors.Gray70, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text(r, color = HarmonixColors.White, maxLines = 1, overflow = TextOverflow.Ellipsis, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
                                 Spacer(Modifier.width(4.dp))
                                 PressableScale(onTap = { onRecentRemove(r) }, pressedScale = 0.85f, haptic = false) {
-                                    Icon(Icons.Rounded.Close, "Remove", tint = HarmonixColors.Faint, modifier = Modifier.size(15.dp))
+                                    Icon(Icons.Rounded.Close, "Remove", tint = HarmonixColors.Gray50, modifier = Modifier.size(15.dp))
                                 }
                             }
                         }
@@ -297,55 +301,98 @@ private fun BrowseGrid(
         }
         item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(2) }) {
             Text(
-                "Browse categories",
+                "Browse all",
                 color = HarmonixColors.White,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(bottom = 4.dp),
                 style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
             )
         }
-        items(collections, key = { it.id }) { c ->
-            BrowseTile(collection = c, collectionRepository = collectionRepository) {
+        itemsIndexed(collections, key = { _, it -> it.id }) { index, c ->
+            BrowseTile(
+                collection = c,
+                collectionRepository = collectionRepository,
+                index = index,
+            ) {
                 onOpenCollection(c.id)
             }
         }
     }
 }
 
+private val CategoryColors = listOf(
+    HarmonixColors.EncoreOrange,
+    HarmonixColors.EncoreAzure,
+    HarmonixColors.EncoreElectricSeafoam,
+    HarmonixColors.EncoreSalmon,
+    HarmonixColors.EncorePurple,
+    HarmonixColors.EncoreRed,
+    HarmonixColors.EncoreLavender,
+    HarmonixColors.EncoreWarmYellow,
+    HarmonixColors.EncoreHotPink,
+    HarmonixColors.EncoreDeepGreen,
+    HarmonixColors.EncoreBrown,
+)
+
+/**
+ * Spotify Encore Category Card.
+ * Solid genre color tile with bold title at top-left and rotated 24-degree artwork
+ * half-clipped in the bottom-right corner.
+ */
 @Composable
 private fun BrowseTile(
     collection: Collection,
     collectionRepository: CollectionRepository,
+    index: Int,
     onTap: () -> Unit,
 ) {
     val art by produceState<String?>(initialValue = null, collection.id) {
         value = runCatching { collectionRepository.artFor(collection.id) }.getOrNull()
     }
-    PressableScale(onTap = onTap, pressedScale = 0.95f) {
-        Column {
-            CoverImage(
-                url = art,
+    val cardColor = remember(collection.id, index) {
+        CategoryColors[index % CategoryColors.size]
+    }
+
+    PressableScale(onTap = onTap, pressedScale = 0.96f) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(96.dp)
+                .clip(RoundedCornerShape(AppRadius.card))
+                .background(cardColor),
+        ) {
+            // Tilted 24-degree artwork half-clipped in the bottom-right corner (Spotify signature)
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f),
-                radius = AppRadius.sm,
-            )
-            Spacer(Modifier.height(AppSpacing.xs))
+                    .align(Alignment.BottomEnd)
+                    .graphicsLayer {
+                        rotationZ = 24f
+                        translationX = 14.dp.toPx()
+                        translationY = 8.dp.toPx()
+                    }
+                    .size(68.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(HarmonixColors.Gray20),
+            ) {
+                CoverImage(
+                    url = art,
+                    modifier = Modifier.fillMaxSize(),
+                    radius = 4.dp,
+                )
+            }
+
+            // Bold white category title at top-left
             Text(
-                collection.title,
+                text = collection.title,
                 color = HarmonixColors.White,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-            )
-            Spacer(Modifier.size(2.dp))
-            Text(
-                collection.description,
-                color = HarmonixColors.Subtle,
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp,
+                lineHeight = 20.sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                modifier = Modifier
+                    .fillMaxWidth(0.68f)
+                    .padding(start = 12.dp, top = 12.dp, end = 4.dp),
             )
         }
     }
