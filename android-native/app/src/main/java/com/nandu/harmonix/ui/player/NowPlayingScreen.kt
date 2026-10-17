@@ -42,6 +42,8 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Forward10
@@ -139,20 +141,31 @@ fun NowPlayingScreen(
     modifier: Modifier = Modifier,
     player: PlayerViewModel = hiltViewModel(),
     library: LibraryViewModel = hiltViewModel(),
+    downloadVm: com.nandu.harmonix.ui.downloads.DownloadViewModel = hiltViewModel(),
+    lyricsVm: com.nandu.harmonix.ui.lyrics.LyricsViewModel = hiltViewModel(),
 ) {
     val state by player.state.collectAsStateWithLifecycle()
     val positionMs by player.positionMs.collectAsStateWithLifecycle()
     val durationMs by player.durationMs.collectAsStateWithLifecycle()
     val canvasUrl by player.canvasUrl.collectAsStateWithLifecycle()
+    val lyricsAsync by lyricsVm.lyrics.collectAsStateWithLifecycle()
     val settingsVm: com.nandu.harmonix.ui.settings.SettingsViewModel = hiltViewModel()
     val settings by settingsVm.state.collectAsStateWithLifecycle()
     val liked by library.liked.collectAsStateWithLifecycle()
+    val downloads by downloadVm.downloads.collectAsStateWithLifecycle()
+    val activeIds by downloadVm.activeIds.collectAsStateWithLifecycle()
     val sheets = LocalTrackSheets.current
+    val snackbar = LocalSnackbar.current
     var showSleepSheet by remember { mutableStateOf(false) }
     var showDeviceSheet by remember { mutableStateOf(false) }
     var showSpeedSheet by remember { mutableStateOf(false) }
 
     val track = state.current
+    androidx.compose.runtime.LaunchedEffect(track?.id) {
+        if (track != null) {
+            lyricsVm.load(track)
+        }
+    }
     if (track == null) {
         Box(
             modifier = modifier.fillMaxSize().background(Color.Black),
@@ -179,8 +192,9 @@ fun NowPlayingScreen(
 
     Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
         if (settings.canvasOn && !canvasUrl.isNullOrBlank()) {
-            CanvasVideoBackground(
+            CanvasArtworkPlayer(
                 url = canvasUrl!!,
+                isPlaying = state.isPlaying,
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
@@ -325,13 +339,20 @@ fun NowPlayingScreen(
                             modifier = Modifier.fillMaxSize(),
                             radius = 12.dp,
                         )
+                        if (settings.canvasOn && !canvasUrl.isNullOrBlank()) {
+                            CanvasArtworkPlayer(
+                                url = canvasUrl!!,
+                                isPlaying = state.isPlaying,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
                     }
                 }
             }
 
             Spacer(Modifier.weight(0.5f))
 
-            // Track metadata row: Title + Artist on left, Heart + Playlist on right
+            // Track metadata row: Title + Artist on left, Download + Heart + Playlist on right
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -347,7 +368,11 @@ fun NowPlayingScreen(
                         letterSpacing = (-0.4).sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = if (reducedMotion) Modifier else Modifier.basicMarquee(iterations = Int.MAX_VALUE),
+                        modifier = if (reducedMotion) Modifier else Modifier.basicMarquee(
+                            iterations = Int.MAX_VALUE,
+                            initialDelayMillis = 2000,
+                            repeatDelayMillis = 1500,
+                        ),
                     )
                     Spacer(Modifier.height(3.dp))
                     Text(
@@ -362,6 +387,47 @@ fun NowPlayingScreen(
                 }
 
                 Spacer(Modifier.width(8.dp))
+
+                // Offline Download Action
+                val isDownloaded = downloads.containsKey(track.id)
+                val isDownloading = activeIds.contains(track.id)
+                PressableScale(
+                    onTap = {
+                        when {
+                            isDownloaded -> {
+                                downloadVm.delete(track.id)
+                                snackbar("Removed download: \"${track.title}\"")
+                            }
+                            isDownloading -> {
+                                downloadVm.cancel(track.id)
+                                snackbar("Cancelled download: \"${track.title}\"")
+                            }
+                            else -> {
+                                downloadVm.download(track)
+                                snackbar("Downloading \"${track.title}\"")
+                            }
+                        }
+                    },
+                    pressedScale = 0.8f,
+                    haptic = false,
+                ) {
+                    Box(Modifier.padding(6.dp)) {
+                        if (isDownloading) {
+                            androidx.compose.material3.CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                                color = HarmonixColors.Accent,
+                            )
+                        } else {
+                            Icon(
+                                imageVector = if (isDownloaded) Icons.Rounded.DownloadDone else Icons.Rounded.Download,
+                                contentDescription = if (isDownloaded) "Downloaded" else "Download",
+                                tint = if (isDownloaded) HarmonixColors.Accent else Color.White.copy(alpha = 0.8f),
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                    }
+                }
 
                 PressableScale(onTap = { sheets.addToPlaylistTarget = track }, pressedScale = 0.8f, haptic = false) {
                     Box(Modifier.padding(6.dp)) {
@@ -698,66 +764,13 @@ fun NowPlayingScreen(
                 }
             } else {
                 // Spotify Synced Lyrics Peek Card
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
-                ) {
-                    PressableScale(onTap = onOpenLyrics, haptic = false, modifier = Modifier.fillMaxWidth()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(HarmonixColors.Gray15.copy(alpha = 0.85f))
-                                .padding(horizontal = 18.dp, vertical = 14.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Lyrics,
-                                            contentDescription = null,
-                                            tint = HarmonixColors.Accent,
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(
-                                            text = "LYRICS",
-                                            color = Color.White,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 12.sp,
-                                            letterSpacing = 1.sp,
-                                        )
-                                    }
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(
-                                        text = "Tap to sing along with live synchronized lyrics",
-                                        color = HarmonixColors.Gray70,
-                                        fontSize = 13.sp,
-                                    )
-                                }
-
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(percent = 50))
-                                        .background(Color.White.copy(alpha = 0.15f))
-                                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                                ) {
-                                    Text(
-                                        text = "OPEN",
-                                        color = Color.White,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 11.sp,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+                SpotifyLyricsPeekCard(
+                    lyricsAsync = lyricsAsync,
+                    positionMs = positionMs,
+                    cardTint = artTint,
+                    track = track,
+                    onOpenLyrics = onOpenLyrics,
+                )
             }
         }
 
@@ -989,36 +1002,243 @@ private fun PlaybackSpeedSheet(current: Float, onSelect: (Float) -> Unit, onDism
 }
 
 @Composable
-private fun CanvasVideoBackground(url: String, modifier: Modifier = Modifier) {
+fun CanvasArtworkPlayer(
+    url: String,
+    isPlaying: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var hasError by remember(url) { mutableStateOf(false) }
+    var isVideoReady by remember(url) { mutableStateOf(false) }
     if (hasError) return
 
     val exoPlayer = remember(url) {
         androidx.media3.exoplayer.ExoPlayer.Builder(context).build().apply {
             setMediaItem(androidx.media3.common.MediaItem.fromUri(url))
-            repeatMode = androidx.media3.common.Player.REPEAT_MODE_ALL
+            repeatMode = androidx.media3.common.Player.REPEAT_MODE_ONE
+            videoScalingMode = androidx.media3.common.C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
             volume = 0f
             addListener(object : androidx.media3.common.Player.Listener {
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                    android.util.Log.w("HarmonixCanvas", "Canvas playback error: ${error.message}")
                     hasError = true
+                }
+                override fun onRenderedFirstFrame() {
+                    isVideoReady = true
                 }
             })
             prepare()
-            playWhenReady = true
+            playWhenReady = isPlaying
         }
     }
+
+    androidx.compose.runtime.LaunchedEffect(isPlaying, exoPlayer) {
+        if (exoPlayer.playWhenReady != isPlaying) {
+            exoPlayer.playWhenReady = isPlaying
+        }
+    }
+
     androidx.compose.runtime.DisposableEffect(exoPlayer) {
         onDispose { exoPlayer.release() }
     }
+
+    val alpha by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (isVideoReady) 1f else 0f,
+        animationSpec = androidx.compose.animation.core.tween(durationMillis = 350),
+        label = "canvasAlpha",
+    )
+
     androidx.compose.ui.viewinterop.AndroidView(
         factory = { ctx ->
             androidx.media3.ui.PlayerView(ctx).apply {
                 player = exoPlayer
                 useController = false
                 resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                setBackgroundColor(android.graphics.Color.TRANSPARENT)
             }
         },
-        modifier = modifier,
+        modifier = modifier.graphicsLayer { this.alpha = alpha },
     )
 }
+
+@Composable
+private fun SpotifyLyricsPeekCard(
+    lyricsAsync: com.nandu.harmonix.ui.home.Async<com.nandu.harmonix.data.model.Lyrics>,
+    positionMs: Long,
+    cardTint: Color,
+    track: Track,
+    onOpenLyrics: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val effectiveTint = remember(cardTint) {
+        if (cardTint != Color.Transparent) cardTint else Color(0xFF332066)
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        PressableScale(onTap = onOpenLyrics, pressedScale = 0.98f, haptic = false) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            listOf(
+                                effectiveTint.copy(alpha = 0.95f),
+                                effectiveTint.copy(alpha = 0.82f),
+                            )
+                        )
+                    )
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // Header Row: Lyrics Title + Share & Fullscreen Icons
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Lyrics",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp,
+                            letterSpacing = (-0.2).sp,
+                        )
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            PressableScale(
+                                onTap = {
+                                    val sendIntent = android.content.Intent().apply {
+                                        action = android.content.Intent.ACTION_SEND
+                                        putExtra(
+                                            android.content.Intent.EXTRA_TEXT,
+                                            "Listening to \"${track.title}\" by ${track.artist} on Harmonix",
+                                        )
+                                        type = "text/plain"
+                                    }
+                                    context.startActivity(android.content.Intent.createChooser(sendIntent, null))
+                                },
+                                pressedScale = 0.85f,
+                                haptic = false,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.Black.copy(alpha = 0.25f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Share,
+                                        contentDescription = "Share",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+
+                            PressableScale(
+                                onTap = onOpenLyrics,
+                                pressedScale = 0.85f,
+                                haptic = false,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.Black.copy(alpha = 0.25f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Fullscreen,
+                                        contentDescription = "Fullscreen",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+
+                    // Dynamic synced preview lines
+                    when (lyricsAsync) {
+                        is com.nandu.harmonix.ui.home.Async.Data -> {
+                            val l = lyricsAsync.value
+                            if (l.lines.isNotEmpty()) {
+                                if (l.synced) {
+                                    val activeIdx = l.indexAt(positionMs)
+                                    val startIdx = if (activeIdx >= 0) (activeIdx - 1).coerceAtLeast(0) else 0
+                                    val displayLines = l.lines.drop(startIdx).take(3)
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        displayLines.forEachIndexed { i, line ->
+                                            val realIdx = startIdx + i
+                                            val isCurrent = realIdx == activeIdx
+                                            Text(
+                                                text = line.text,
+                                                color = if (isCurrent) Color.White else Color.White.copy(alpha = 0.45f),
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = if (isCurrent) 21.sp else 18.sp,
+                                                lineHeight = if (isCurrent) 28.sp else 24.sp,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    // Plain lyrics: show first 3 lines
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        l.lines.take(3).forEach { line ->
+                                            Text(
+                                                text = line.text,
+                                                color = Color.White.copy(alpha = 0.85f),
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 18.sp,
+                                                lineHeight = 24.sp,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
+                            } else {
+                                Text(
+                                    text = "Tap to view lyrics",
+                                    color = Color.White.copy(alpha = 0.6f),
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 15.sp,
+                                )
+                            }
+                        }
+                        is com.nandu.harmonix.ui.home.Async.Loading -> {
+                            Text(
+                                text = "Loading lyrics…",
+                                color = Color.White.copy(alpha = 0.6f),
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 15.sp,
+                            )
+                        }
+                        is com.nandu.harmonix.ui.home.Async.Error -> {
+                            Text(
+                                text = "Tap to open lyrics",
+                                color = Color.White.copy(alpha = 0.6f),
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 15.sp,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+

@@ -145,6 +145,7 @@ fun SettingsScreen(
 
     var showImport by remember { mutableStateOf(false) }
     var showFontDialog by remember { mutableStateOf(false) }
+    var showAccentDialog by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var showBackup by remember { mutableStateOf(false) }
     var showSignOut by remember { mutableStateOf(false) }
@@ -304,12 +305,25 @@ fun SettingsScreen(
                     onClick = { showFontDialog = true },
                 )
                 RowDivider()
-                MenuRow(
-                    Icons.Rounded.Palette, "Accent Theme Color",
-                    accentLabel(settings.appAccentIndex),
-                    options = ACCENT_OPTIONS,
-                    selected = settings.appAccentIndex,
-                ) { settingsVm.setAppAccentIndex(it) }
+                RowScaffold(
+                    icon = Icons.Rounded.Palette,
+                    title = "Accent Theme Color",
+                    subtitle = accentLabel(settings.appAccentIndex),
+                    trailing = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .clip(CircleShape)
+                                    .background(com.nandu.harmonix.ui.theme.accentFor(settings.appAccentIndex))
+                                    .border(1.dp, Color.White.copy(alpha = 0.4f), CircleShape),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Icon(Icons.Rounded.ChevronRight, null, tint = HarmonixColors.Subtle, modifier = Modifier.size(22.dp))
+                        }
+                    },
+                    onClick = { showAccentDialog = true },
+                )
             }
             Spacer(Modifier.size(20.dp))
         }
@@ -645,6 +659,17 @@ fun SettingsScreen(
             onDismiss = { showFontDialog = false },
         )
     }
+
+    if (showAccentDialog) {
+        AccentSelectorDialog(
+            current = settings.appAccentIndex,
+            onSelect = {
+                settingsVm.setAppAccentIndex(it)
+                showAccentDialog = false
+            },
+            onDismiss = { showAccentDialog = false },
+        )
+    }
 }
 
 @Composable
@@ -735,6 +760,105 @@ private fun FontSelectorDialog(
                                         imageVector = Icons.Rounded.Check,
                                         contentDescription = null,
                                         tint = Color.Black,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = HarmonixColors.Subtle, fontWeight = FontWeight.SemiBold)
+            }
+        },
+    )
+}
+
+@Composable
+private fun AccentSelectorDialog(
+    current: Int,
+    onSelect: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = HarmonixColors.SurfaceAlt,
+        titleContentColor = HarmonixColors.White,
+        title = {
+            Column {
+                Text(
+                    text = "Accent Theme Color",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                    color = HarmonixColors.White,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Choose your brand highlight color",
+                    color = HarmonixColors.Subtle,
+                    fontSize = 13.sp,
+                )
+            }
+        },
+        text = {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 440.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(ACCENT_OPTIONS.size) { i ->
+                    val (index, label) = ACCENT_OPTIONS[i]
+                    val isSelected = index == current
+                    val accentColor = com.nandu.harmonix.ui.theme.accentFor(index)
+
+                    com.nandu.harmonix.ui.components.PressableScale(onTap = { onSelect(index) }, pressedScale = 0.98f) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(AppRadius.sm))
+                                .background(
+                                    if (isSelected) accentColor.copy(alpha = 0.15f)
+                                    else HarmonixColors.SurfaceHi.copy(alpha = 0.6f)
+                                )
+                                .border(
+                                    width = if (isSelected) 1.5.dp else 0.5.dp,
+                                    color = if (isSelected) accentColor else HarmonixColors.Gray30,
+                                    shape = RoundedCornerShape(AppRadius.sm),
+                                )
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(accentColor)
+                                    .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape),
+                            )
+                            Spacer(Modifier.width(14.dp))
+                            Text(
+                                text = label,
+                                color = if (isSelected) accentColor else HarmonixColors.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (isSelected) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .clip(CircleShape)
+                                        .background(accentColor),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = com.nandu.harmonix.ui.theme.onAccentFor(accentColor),
                                         modifier = Modifier.size(16.dp),
                                     )
                                 }
@@ -936,6 +1060,14 @@ private val QUALITY_OPTIONS = listOf(320 to "320 kbps (Lossless Studio HD)", 160
 
 private val FONT_OPTIONS = listOf(
     "default" to "Default (Outfit & Jakarta)",
+    "montserrat" to "Montserrat (Clean & Geometric)",
+    "syne" to "Syne (Avant-Garde & Stylish)",
+    "caveat" to "Caveat (Playful & Handwritten)",
+    "press_start_2p" to "Press Start 2P (Retro 8-Bit)",
+    "silkscreen" to "Silkscreen (Cyberpunk Pixel)",
+    "rubik_glitch" to "Rubik Glitch (Distorted Digital)",
+    "bungee" to "Bungee (Urban Pop Display)",
+    "playfair" to "Playfair Display (Luxury Editorial)",
     "ubuntu" to "Ubuntu (Clean & Modern)",
     "dynapuff" to "DynaPuff (Bubbly & Playful)",
     "righteous" to "Righteous (Retro Synthwave)",
@@ -950,6 +1082,14 @@ private val FONT_OPTIONS = listOf(
 )
 
 private fun fontLabel(key: String): String = when (key.lowercase().trim()) {
+    "montserrat" -> "Montserrat (Clean & Geometric)"
+    "syne" -> "Syne (Avant-Garde & Stylish)"
+    "caveat" -> "Caveat (Playful & Handwritten)"
+    "press_start_2p", "press start 2p" -> "Press Start 2P (Retro 8-Bit)"
+    "silkscreen" -> "Silkscreen (Cyberpunk Pixel)"
+    "rubik_glitch", "rubik glitch" -> "Rubik Glitch (Distorted Digital)"
+    "bungee" -> "Bungee (Urban Pop Display)"
+    "playfair", "playfair display" -> "Playfair Display (Luxury Editorial)"
     "ubuntu" -> "Ubuntu (Clean & Modern)"
     "dynapuff" -> "DynaPuff (Bubbly & Playful)"
     "righteous" -> "Righteous (Retro Synthwave)"

@@ -31,7 +31,9 @@ import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.Downloading
 import androidx.compose.material.icons.rounded.DriveFileMove
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
@@ -87,7 +89,7 @@ import com.nandu.harmonix.ui.theme.AppSpacing
 import com.nandu.harmonix.ui.theme.HarmonixColors
 
 private enum class LibraryTab(val label: String) {
-    Playlists("Playlists"), Songs("Songs"), Artists("Artists"), Albums("Albums"), Podcasts("Podcasts"), Downloads("Downloads"), History("History")
+    Playlists("Playlists"), Artists("Artists"), Albums("Albums"), Podcasts("Podcasts"), Downloads("Downloads"), History("History")
 }
 
 private enum class SortMode { Recent, Alpha }
@@ -173,8 +175,8 @@ fun LibraryScreen(
             }
         }
 
-        // Sort control (Playlists + Songs only).
-        if (tab == LibraryTab.Playlists || tab == LibraryTab.Songs) {
+        // Sort control (Playlists only).
+        if (tab == LibraryTab.Playlists) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -224,7 +226,6 @@ fun LibraryScreen(
                         onRenameFolder = { renameTarget = it },
                         onDeleteFolder = { deleteTarget = it },
                     )
-                    LibraryTab.Songs -> SongsTab(liked, sort, player)
                     LibraryTab.Artists -> ArtistsTab(followedArtists, onOpenArtist)
                     LibraryTab.Albums -> AlbumsTab(savedAlbums, onOpenAlbum)
                     LibraryTab.Podcasts -> PodcastsTab(followedPodcasts, onOpenPodcastShow)
@@ -319,11 +320,6 @@ private fun PlaylistsTab(
     onRenameFolder: (PlaylistFolder) -> Unit,
     onDeleteFolder: (PlaylistFolder) -> Unit,
 ) {
-    if (playlists.isEmpty() && folders.isEmpty() && likedCount == 0) {
-        EmptyTab(Icons.AutoMirrored.Rounded.PlaylistPlay, "No playlists yet", "Tap New to create one, or import from the Settings tab.")
-        return
-    }
-
     fun sortPlaylists(list: List<CustomPlaylist>) = when (sort) {
         SortMode.Alpha -> list.sortedBy { it.name.lowercase() }
         SortMode.Recent -> list.sortedByDescending { it.createdAt }
@@ -764,7 +760,13 @@ private fun DownloadingRow(progress: Float) {
                 progress = { progress.coerceIn(0f, 1f) },
                 color = HarmonixColors.Accent,
                 trackColor = HarmonixColors.Border,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(36.dp),
+            )
+            Icon(
+                Icons.Rounded.Downloading,
+                contentDescription = null,
+                tint = HarmonixColors.Accent,
+                modifier = Modifier.size(18.dp),
             )
         }
         Spacer(Modifier.width(AppSpacing.sm))
@@ -859,9 +861,16 @@ private fun PlaylistRow(
                     style = androidx.compose.material3.MaterialTheme.typography.titleSmall,
                 )
                 Spacer(Modifier.size(2.dp))
+                val subtitle = if (playlist.isOnline && playlist.description.isNotBlank() && !playlist.description.contains("song", ignoreCase = true)) {
+                    "Playlist • ${playlist.description}"
+                } else {
+                    "Playlist • ${playlist.tracks.size} ${if (playlist.tracks.size == 1) "song" else "songs"}"
+                }
                 Text(
-                    "${playlist.tracks.size} ${if (playlist.tracks.size == 1) "song" else "songs"}",
+                    subtitle,
                     color = HarmonixColors.Subtle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                 )
             }

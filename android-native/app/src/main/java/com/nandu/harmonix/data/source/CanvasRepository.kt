@@ -53,11 +53,16 @@ class CanvasRepository @Inject constructor(
         return runCatching {
             val title = normalizeCanvasSongTitle(track.title)
             val artist = normalizeCanvasArtistName(track.artist)
-            val q = enc("$title $artist")
+            val query = if (!track.album.isNullOrBlank() && !track.album.equals("YouTube Music", true) && !track.album.equals("Unknown Album", true)) {
+                enc("${track.album} $artist $title")
+            } else {
+                enc("$title $artist")
+            }
             val headers = mapOf("X-Tidal-Token" to TIDAL_TOKEN)
+            val countryCode = java.util.Locale.getDefault().country.takeIf { it.length == 2 } ?: "US"
 
             // 1. Search TRACKS on Tidal
-            val tracksUrl = "https://api.tidal.com/v1/search?query=$q&types=TRACKS&limit=5&countryCode=US"
+            val tracksUrl = "https://api.tidal.com/v1/search?query=$query&types=TRACKS&limit=5&countryCode=$countryCode"
             val text = http.getText(tracksUrl, timeoutMs = 3500, headers = headers)
             val json = http.json.parseToJsonElement(text).asObj()
             val tracks = json.obj("tracks")?.arr("items")?.mapNotNull { it.asObj() } ?: emptyList()
@@ -67,12 +72,15 @@ class CanvasRepository @Inject constructor(
                 val videoCover = album.str("videoCover") ?: t.str("videoCover")
                 if (!videoCover.isNullOrBlank()) {
                     val url = formatTidalVideoUrl(videoCover)
-                    if (url != null) return url
+                    if (url != null) {
+                        android.util.Log.d("HarmonixCanvas", "Found Tidal track canvas: $url")
+                        return url
+                    }
                 }
             }
 
             // 2. Search ALBUMS on Tidal as secondary fallback
-            val albumsUrl = "https://api.tidal.com/v1/search?query=$q&types=ALBUMS&limit=5&countryCode=US"
+            val albumsUrl = "https://api.tidal.com/v1/search?query=$query&types=ALBUMS&limit=5&countryCode=$countryCode"
             val albumText = http.getText(albumsUrl, timeoutMs = 3500, headers = headers)
             val albumJson = http.json.parseToJsonElement(albumText).asObj()
             val albums = albumJson.obj("albums")?.arr("items")?.mapNotNull { it.asObj() } ?: emptyList()
@@ -81,17 +89,22 @@ class CanvasRepository @Inject constructor(
                 val videoCover = a.str("videoCover")
                 if (!videoCover.isNullOrBlank()) {
                     val url = formatTidalVideoUrl(videoCover)
-                    if (url != null) return url
+                    if (url != null) {
+                        android.util.Log.d("HarmonixCanvas", "Found Tidal album canvas: $url")
+                        return url
+                    }
                 }
             }
             null
+        }.onFailure {
+            android.util.Log.w("HarmonixCanvas", "Tidal canvas fetch failed: ${it.message}")
         }.getOrNull()
     }
 
     private fun formatTidalVideoUrl(videoCover: String): String? {
         val parts = videoCover.split("-")
         if (parts.size != 5) return null
-        return "https://resources.tidal.com/videos/${parts[0]}/${parts[1]}/${parts[2]}/${parts[3]}/${parts[4]}/720x720.mp4"
+        return "https://resources.tidal.com/videos/${parts[0]}/${parts[1]}/${parts[2]}/${parts[3]}/${parts[4]}/1280x1280.mp4"
     }
 
     private fun normalizeCanvasSongTitle(raw: String): String {
@@ -121,9 +134,19 @@ class CanvasRepository @Inject constructor(
                 .sortedBy { resolutionHeight(it) }
             if (muxedMp4.isNotEmpty()) {
                 val best = muxedMp4.firstOrNull { resolutionHeight(it) >= 360 } ?: muxedMp4.first()
-                return best.content?.takeIf { it.startsWith("http") }
+                val url = best.content?.takeIf { it.startsWith("http") }
+                if (url != null) {
+                    android.util.Log.d("HarmonixCanvas", "Found YouTube video canvas: $url")
+                    return url
+                }
             }
-            info.videoStreams.firstOrNull { it.isUrl }?.content?.takeIf { it.startsWith("http") }
+            val streamUrl = info.videoStreams.firstOrNull { it.isUrl }?.content?.takeIf { it.startsWith("http") }
+            if (streamUrl != null) {
+                android.util.Log.d("HarmonixCanvas", "Found YouTube video fallback: $streamUrl")
+            }
+            streamUrl
+        }.onFailure {
+            android.util.Log.w("HarmonixCanvas", "YouTube canvas stream failed: ${it.message}")
         }.getOrNull()
     }
 

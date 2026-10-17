@@ -241,15 +241,20 @@ fun OnlinePlaylistDetailScreen(
                                 overflow = TextOverflow.Ellipsis,
                                 textAlign = TextAlign.Center,
                             )
+                            val editorialSubtitle = d.subtitle?.takeIf {
+                                !it.contains("song", ignoreCase = true) && !it.contains("follower", ignoreCase = true)
+                            }
+                            if (!editorialSubtitle.isNullOrBlank()) {
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = editorialSubtitle,
+                                    color = HarmonixColors.Gray70,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
                             Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = d.subtitle ?: "Curated by JioSaavn • Harmonix",
-                                color = HarmonixColors.Gray70,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                textAlign = TextAlign.Center,
-                            )
-                            Spacer(Modifier.height(2.dp))
                             Text(
                                 text = "${allTracks.size} songs" + if (!d.fanCount.isNullOrBlank()) " • ${d.fanCount} saves" else "",
                                 color = HarmonixColors.Gray70,

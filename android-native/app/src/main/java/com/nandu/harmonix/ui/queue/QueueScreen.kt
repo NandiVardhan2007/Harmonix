@@ -23,6 +23,9 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.Downloading
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
@@ -151,6 +154,18 @@ fun QueueScreen(
                 onJump = { player.jumpToQueueIndex(it) },
                 onRemove = { player.removeFromQueue(it) },
                 onMove = { from, to -> player.reorderQueue(from, to) },
+                onDownload = { track ->
+                    if (downloads.containsKey(track.id)) {
+                        downloadVm.delete(track.id)
+                        snackbar("Removed download: \"${track.title}\"")
+                    } else if (activeIds.contains(track.id)) {
+                        downloadVm.cancel(track.id)
+                        snackbar("Cancelled download: \"${track.title}\"")
+                    } else {
+                        downloadVm.download(track)
+                        snackbar("Downloading \"${track.title}\"")
+                    }
+                },
             )
         }
     }
@@ -198,6 +213,7 @@ private fun QueueList(
     onJump: (Int) -> Unit,
     onRemove: (Int) -> Unit,
     onMove: (Int, Int) -> Unit,
+    onDownload: (Track) -> Unit,
 ) {
     val listState = rememberLazyListState()
     // Drag state: the queue index being dragged and the accumulated vertical drag in px.
@@ -260,6 +276,7 @@ private fun QueueList(
                         isDownloading = activeIds.contains(np.id),
                         onTap = {},
                         onRemove = null,
+                        onDownload = { onDownload(np) },
                     )
                     Spacer(Modifier.height(AppSpacing.xs))
                     SectionLabel("Up next · ${(queue.size - upNextStart).coerceAtLeast(0)}")
@@ -282,6 +299,7 @@ private fun QueueList(
                 modifier = if (isDragging) Modifier.graphicsLayer { translationY = dragOffsetY } else Modifier,
                 onTap = { onJump(qIndex) },
                 onRemove = { onRemove(qIndex) },
+                onDownload = { onDownload(track) },
             )
         }
     }
@@ -316,6 +334,7 @@ private fun QueueRow(
     modifier: Modifier = Modifier,
     onTap: () -> Unit,
     onRemove: (() -> Unit)?,
+    onDownload: (() -> Unit)? = null,
 ) {
     val bg = if (dragging) HarmonixColors.SurfaceHi else Color.Transparent
     PressableScale(onTap = onTap, pressedScale = 0.99f, haptic = false, modifier = modifier.fillMaxWidth()) {
@@ -354,10 +373,11 @@ private fun QueueRow(
                 Spacer(Modifier.size(2.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (isDownloading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(12.dp),
-                            strokeWidth = 1.5.dp,
-                            color = HarmonixColors.AccentBright,
+                        Icon(
+                            Icons.Rounded.Downloading,
+                            contentDescription = "Downloading",
+                            tint = HarmonixColors.AccentBright,
+                            modifier = Modifier.size(13.dp),
                         )
                         Spacer(Modifier.width(4.dp))
                     } else if (isDownloaded) {
@@ -376,6 +396,23 @@ private fun QueueRow(
                         overflow = TextOverflow.Ellipsis,
                         style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                     )
+                }
+            }
+            if (onDownload != null) {
+                PressableScale(onTap = onDownload, pressedScale = 0.85f, haptic = false) {
+                    Box(Modifier.padding(6.dp)) {
+                        if (isDownloading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = HarmonixColors.Accent,
+                            )
+                        } else if (isDownloaded) {
+                            Icon(Icons.Rounded.DownloadDone, "Downloaded", tint = HarmonixColors.Accent, modifier = Modifier.size(20.dp))
+                        } else {
+                            Icon(Icons.Rounded.Download, "Download", tint = HarmonixColors.Faint, modifier = Modifier.size(20.dp))
+                        }
+                    }
                 }
             }
             if (onRemove != null) {

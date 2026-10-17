@@ -177,7 +177,11 @@ fun MiniPlayer(
                         color = HarmonixColors.White,
                         style = SpotifyType.Subhead.copy(fontSize = 14.sp),
                         maxLines = 1,
-                        modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
+                        modifier = Modifier.basicMarquee(
+                            iterations = Int.MAX_VALUE,
+                            initialDelayMillis = 2000,
+                            repeatDelayMillis = 1500,
+                        ),
                     )
                     Spacer(Modifier.height(1.dp))
                     Text(

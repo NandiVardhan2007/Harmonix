@@ -105,6 +105,48 @@ val HennyPennyFamily = FontFamily(
     androidx.compose.ui.text.font.Font(R.font.henny_penny, FontWeight.Bold),
 )
 
+val MontserratFamily = FontFamily(
+    Font(GoogleFont("Montserrat"), provider, FontWeight.Normal),
+    Font(GoogleFont("Montserrat"), provider, FontWeight.Medium),
+    Font(GoogleFont("Montserrat"), provider, FontWeight.SemiBold),
+    Font(GoogleFont("Montserrat"), provider, FontWeight.Bold),
+)
+
+val SyneFamily = FontFamily(
+    Font(GoogleFont("Syne"), provider, FontWeight.Normal),
+    Font(GoogleFont("Syne"), provider, FontWeight.SemiBold),
+    Font(GoogleFont("Syne"), provider, FontWeight.Bold),
+    Font(GoogleFont("Syne"), provider, FontWeight.ExtraBold),
+)
+
+val CaveatFamily = FontFamily(
+    Font(GoogleFont("Caveat"), provider, FontWeight.Normal),
+    Font(GoogleFont("Caveat"), provider, FontWeight.Bold),
+)
+
+val PressStart2PFamily = FontFamily(
+    Font(GoogleFont("Press Start 2P"), provider, FontWeight.Normal),
+)
+
+val SilkscreenFamily = FontFamily(
+    Font(GoogleFont("Silkscreen"), provider, FontWeight.Normal),
+    Font(GoogleFont("Silkscreen"), provider, FontWeight.Bold),
+)
+
+val RubikGlitchFamily = FontFamily(
+    Font(GoogleFont("Rubik Glitch"), provider, FontWeight.Normal),
+)
+
+val BungeeFamily = FontFamily(
+    Font(GoogleFont("Bungee"), provider, FontWeight.Normal),
+)
+
+val PlayfairFamily = FontFamily(
+    Font(GoogleFont("Playfair Display"), provider, FontWeight.Normal),
+    Font(GoogleFont("Playfair Display"), provider, FontWeight.SemiBold),
+    Font(GoogleFont("Playfair Display"), provider, FontWeight.Bold),
+)
+
 fun getHarmonixTypography(fontStyle: String): Typography {
     val (displayFont, bodyFont) = when (fontStyle.lowercase().trim()) {
         "ubuntu" -> UbuntuFamily to UbuntuFamily
@@ -118,6 +160,14 @@ fun getHarmonixTypography(fontStyle: String): Typography {
         "black_ops_one", "black ops one" -> BlackOpsOneFamily to BlackOpsOneFamily
         "creepster" -> CreepsterFamily to CreepsterFamily
         "henny_penny", "henny penny" -> HennyPennyFamily to HennyPennyFamily
+        "montserrat" -> MontserratFamily to MontserratFamily
+        "syne" -> SyneFamily to SyneFamily
+        "caveat" -> CaveatFamily to CaveatFamily
+        "press_start_2p", "press start 2p" -> PressStart2PFamily to PressStart2PFamily
+        "silkscreen" -> SilkscreenFamily to SilkscreenFamily
+        "rubik_glitch", "rubik glitch" -> RubikGlitchFamily to RubikGlitchFamily
+        "bungee" -> BungeeFamily to BungeeFamily
+        "playfair", "playfair display" -> PlayfairFamily to PlayfairFamily
         else -> Display to Body
     }
     return Typography(
@@ -157,6 +207,14 @@ fun getFontFamilyPreview(fontStyle: String): FontFamily = when (fontStyle.lowerc
     "black_ops_one", "black ops one" -> BlackOpsOneFamily
     "creepster" -> CreepsterFamily
     "henny_penny", "henny penny" -> HennyPennyFamily
+    "montserrat" -> MontserratFamily
+    "syne" -> SyneFamily
+    "caveat" -> CaveatFamily
+    "press_start_2p", "press start 2p" -> PressStart2PFamily
+    "silkscreen" -> SilkscreenFamily
+    "rubik_glitch", "rubik glitch" -> RubikGlitchFamily
+    "bungee" -> BungeeFamily
+    "playfair", "playfair display" -> PlayfairFamily
     else -> Display
 }
 

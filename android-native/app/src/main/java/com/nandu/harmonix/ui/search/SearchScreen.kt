@@ -163,13 +163,12 @@ fun SearchScreen(
 
 @Composable
 private fun SearchFilterChips(selected: SearchFilter, onSelect: (SearchFilter) -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = AppSpacing.md, vertical = AppSpacing.xs),
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = AppSpacing.md, vertical = AppSpacing.xs),
         horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs),
     ) {
-        SearchFilter.entries.forEach { f ->
+        items(SearchFilter.entries.size) { i ->
+            val f = SearchFilter.entries[i]
             val active = f == selected
             val bg by androidx.compose.animation.animateColorAsState(
                 if (active) HarmonixColors.Accent else HarmonixColors.Gray15,
@@ -188,6 +187,8 @@ private fun SearchFilterChips(selected: SearchFilter, onSelect: (SearchFilter) -
                     f.name.lowercase().replaceFirstChar { it.uppercase() },
                     color = if (active) Color.Black else HarmonixColors.White,
                     fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
                     style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                 )
             }
