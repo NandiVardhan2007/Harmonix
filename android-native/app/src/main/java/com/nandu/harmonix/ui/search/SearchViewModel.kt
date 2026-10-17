@@ -22,13 +22,15 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import com.nandu.harmonix.data.model.OnlinePlaylist
+import com.nandu.harmonix.data.model.PodcastShow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
-/** Search result category filter shown as chips above the results. */
-enum class SearchFilter { ALL, SONGS, ALBUMS }
+/** Search result category filter shown as chips above the results (Spotify standard). */
+enum class SearchFilter { ALL, SONGS, PLAYLISTS, ALBUMS, PODCASTS }
 
 /**
  * Search screen state. Ports `search_screen.dart` + `search_provider.dart`
@@ -43,7 +45,7 @@ enum class SearchFilter { ALL, SONGS, ALBUMS }
 @HiltViewModel
 class SearchViewModel @Inject constructor(
     private val repository: MusicRepository,
-    private val saavn: SaavnSource,
+    val saavn: SaavnSource,
     val collectionRepository: CollectionRepository,
     private val searchHistory: SearchHistoryRepository,
 ) : ViewModel() {
@@ -102,15 +104,27 @@ class SearchViewModel @Inject constructor(
             } else {
                 flow {
                     emit(Async.Loading)
+                    // Low-Latency Phase 1: Emit fast Saavn results immediately (<250ms)
+                    val fastSaavn = runCatching { saavn.search(q, 25) }.getOrDefault(emptyList())
+                    if (fastSaavn.isNotEmpty()) {
+                        emit(Async.Data(fastSaavn))
+                    }
+                    // Phase 2: Full multi-source aggregated & ranked search
                     val base = runCatching { repository.search(q, enrich = false) }
                     base.fold(
                         onSuccess = { list ->
-                            emit(Async.Data(list))
-                            // Phase 2: corrected covers, emitted only if anything changed.
+                            if (list.isNotEmpty() && list != fastSaavn) {
+                                emit(Async.Data(list))
+                            } else if (fastSaavn.isEmpty()) {
+                                emit(Async.Data(list))
+                            }
+                            // Phase 3: Corrected covers for YouTube tracks
                             val enriched = runCatching { repository.enrichArtwork(list) }.getOrDefault(list)
                             if (enriched !== list && enriched != list) emit(Async.Data(enriched))
                         },
-                        onFailure = { emit(Async.Error(it.message ?: "Search failed")) },
+                        onFailure = {
+                            if (fastSaavn.isEmpty()) emit(Async.Error(it.message ?: "Search failed"))
+                        },
                     )
                 }
             }
@@ -134,4 +148,46 @@ class SearchViewModel @Inject constructor(
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Async.Data(emptyList()))
+
+    /** Online playlists matching the search query. */
+    val playlists: StateFlow<Async<List<OnlinePlaylist>>> = debouncedQuery
+        .flatMapLatest { q ->
+            if (q.isEmpty()) {
+                flowOf(Async.Data(emptyList()))
+            } else {
+                flow {
+                    emit(Async.Loading)
+                    val r = runCatching { saavn.searchPlaylists(q, 12) }
+                    emit(r.fold(
+                        onSuccess = { Async.Data(it) },
+                        onFailure = { Async.Error(it.message ?: "Playlist search failed") },
+                    ))
+                }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Async.Data(emptyList()))
+
+    /** Podcast shows matching the search query. */
+    val podcasts: StateFlow<Async<List<PodcastShow>>> = debouncedQuery
+        .flatMapLatest { q ->
+            if (q.isEmpty()) {
+                flowOf(Async.Data(emptyList()))
+            } else {
+                flow {
+                    emit(Async.Loading)
+                    val r = runCatching { saavn.searchPodcasts(q, 10) }
+                    emit(r.fold(
+                        onSuccess = { Async.Data(it) },
+                        onFailure = { Async.Error(it.message ?: "Podcast search failed") },
+                    ))
+                }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Async.Data(emptyList()))
+
+    /** Fetch full tracklist for an online playlist by ID. */
+    suspend fun getPlaylistDetails(id: String) = saavn.getPlaylistDetails(id)
+
+    /** Fetch playable tracks/episodes for a podcast show by title. */
+    suspend fun getPodcastTracks(title: String): List<Track> = saavn.search(title, 10)
 }

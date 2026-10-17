@@ -77,6 +77,20 @@ object MusicCollections {
             queries = listOf("south trending", "viral songs", "top hits"),
             editorial = true,
         ),
+        Collection(
+            id = "podcasts_talk",
+            title = "Podcasts & Shows",
+            description = "Trending talks, interviews and investigative stories.",
+            queries = listOf("podcast", "talk show", "stories"),
+            editorial = true,
+        ),
+        Collection(
+            id = "featured_playlists",
+            title = "Featured Playlists",
+            description = "Viral playlists, party anthems & chartbusters.",
+            queries = listOf("trending playlist", "viral hits", "party songs"),
+            editorial = true,
+        ),
     )
 
     /** The editorial subset for the Home "Made for you" shelf (falls back to all). */

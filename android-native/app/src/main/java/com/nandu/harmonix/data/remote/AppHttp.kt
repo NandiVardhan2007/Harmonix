@@ -28,8 +28,13 @@ import javax.inject.Singleton
 @Singleton
 class AppHttp @Inject constructor() {
 
+    private val connectionPool = okhttp3.ConnectionPool(32, 5, TimeUnit.MINUTES)
+
     private val client = OkHttpClient.Builder()
+        .connectionPool(connectionPool)
         .connectTimeout(5, TimeUnit.SECONDS)
+        .readTimeout(5, TimeUnit.SECONDS)
+        .callTimeout(5, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .build()
 
@@ -102,11 +107,13 @@ class AppHttp @Inject constructor() {
             if (now - ts < ttlMs && cacheableType(data)) return@withContext data
         }
 
-        val call = client.newBuilder()
-            .callTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-            .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-            .build()
-            .newCall(defaultHeaders(Request.Builder().url(url)).get().build())
+        val httpClient = if (timeoutMs == DEFAULT_TIMEOUT_MS) client else {
+            client.newBuilder()
+                .callTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+                .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+                .build()
+        }
+        val call = httpClient.newCall(defaultHeaders(Request.Builder().url(url)).get().build())
 
         call.execute().use { res ->
             if (!res.isSuccessful) throw IllegalStateException("HTTP ${res.code} for $url")
@@ -136,11 +143,13 @@ class AppHttp @Inject constructor() {
         val builder = Request.Builder().url(url)
         defaultHeaders(builder)
         headers.forEach { (k, v) -> builder.header(k, v) }
-        val call = client.newBuilder()
-            .callTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-            .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-            .build()
-            .newCall(builder.get().build())
+        val httpClient = if (timeoutMs == DEFAULT_TIMEOUT_MS) client else {
+            client.newBuilder()
+                .callTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+                .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+                .build()
+        }
+        val call = httpClient.newCall(builder.get().build())
         call.execute().use { res ->
             if (!res.isSuccessful) throw IllegalStateException("HTTP ${res.code} for $url")
             res.body?.string() ?: throw IllegalStateException("Empty body for $url")

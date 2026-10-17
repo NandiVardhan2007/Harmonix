@@ -22,6 +22,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+import com.nandu.harmonix.data.model.OnlinePlaylist
+import com.nandu.harmonix.data.model.PodcastShow
+
+/** Spotify top pill categories for the Home screen. */
+enum class HomeTabFilter { ALL, MUSIC, PODCASTS }
+
 /** Loading state for an async list, mirroring Flutter's AsyncValue. */
 sealed interface Async<out T> {
     data object Loading : Async<Nothing>
@@ -38,7 +44,7 @@ sealed interface Async<out T> {
  */
 @HiltViewModel
 class HomeViewModel @Inject constructor(
-    private val repository: MusicRepository,
+    val repository: MusicRepository,
     val collectionRepository: CollectionRepository,
     private val recommendations: RecommendationRepository,
     settingsRepository: SettingsRepository,
@@ -85,9 +91,26 @@ class HomeViewModel @Inject constructor(
     private val _refreshing = MutableStateFlow(false)
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
 
+    private val _tabFilter = MutableStateFlow(HomeTabFilter.ALL)
+    val tabFilter: StateFlow<HomeTabFilter> = _tabFilter.asStateFlow()
+
+    fun setTabFilter(tab: HomeTabFilter) {
+        _tabFilter.value = tab
+    }
+
+    /** Featured and trending online playlists from streaming backend. */
+    private val _featuredPlaylists = MutableStateFlow<List<OnlinePlaylist>>(emptyList())
+    val featuredPlaylists: StateFlow<List<OnlinePlaylist>> = _featuredPlaylists.asStateFlow()
+
+    /** Featured podcasts and talk shows. */
+    private val _featuredPodcasts = MutableStateFlow<List<PodcastShow>>(emptyList())
+    val featuredPodcasts: StateFlow<List<PodcastShow>> = _featuredPodcasts.asStateFlow()
+
     init {
         loadTrending()
         loadDailyMixes()
+        loadFeaturedPlaylists()
+        loadFeaturedPodcasts()
     }
 
     private companion object {
@@ -119,6 +142,20 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    fun loadFeaturedPlaylists() {
+        viewModelScope.launch {
+            runCatching { repository.saavn.featuredPlaylists() }
+                .onSuccess { _featuredPlaylists.value = it }
+        }
+    }
+
+    fun loadFeaturedPodcasts() {
+        viewModelScope.launch {
+            runCatching { repository.saavn.featuredPodcasts() }
+                .onSuccess { _featuredPodcasts.value = it }
+        }
+    }
+
     /** Pull-to-refresh: re-fetch trending (force) without clearing the current shelf to a spinner. */
     fun refresh() {
         if (_refreshing.value) return
@@ -130,5 +167,7 @@ class HomeViewModel @Inject constructor(
             _refreshing.value = false
         }
         loadDailyMixes()
+        loadFeaturedPlaylists()
+        loadFeaturedPodcasts()
     }
 }

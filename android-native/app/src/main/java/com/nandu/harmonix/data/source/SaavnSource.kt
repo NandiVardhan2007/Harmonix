@@ -1,6 +1,10 @@
 package com.nandu.harmonix.data.source
 
 import com.nandu.harmonix.data.model.MovieAlbum
+import com.nandu.harmonix.data.model.OnlinePlaylist
+import com.nandu.harmonix.data.model.OnlinePlaylistDetails
+import com.nandu.harmonix.data.model.PodcastEpisode
+import com.nandu.harmonix.data.model.PodcastShow
 import com.nandu.harmonix.data.model.Track
 import com.nandu.harmonix.data.remote.AppHttp
 import com.nandu.harmonix.data.remote.arr
@@ -651,6 +655,138 @@ class SaavnSource @Inject constructor(
         if (a.contains("malayalam") && groupLang != "malayalam") return true
         if (a.contains("kannada") && groupLang != "kannada") return true
         return false
+    }
+
+    /** Search JioSaavn for online playlists. */
+    suspend fun searchPlaylists(query: String, limit: Int = 12): List<OnlinePlaylist> {
+        val q = query.trim()
+        if (q.isEmpty()) return emptyList()
+        try {
+            val url = "https://www.jiosaavn.com/api.php?__call=search.getPlaylistResults&q=${enc(q)}" +
+                "&_format=json&_marker=0&api_version=4&ctx=web6dot0&n=$limit&p=1"
+            val data = http.getJson(url, ttlMs = 15 * 60 * 1000L, timeoutMs = 5000)
+            val results = extractResults(data)
+            return results.mapNotNull { r ->
+                val id = r.str("id") ?: return@mapNotNull null
+                val title = r.str("title") ?: r.str("name") ?: "Playlist"
+                val img = r.str("image")?.replace("150x150", "500x500")?.replace("50x50", "500x500")
+                val more = r.obj("more_info")
+                val songCount = (more.str("song_count") ?: r.str("subtitle"))
+                    ?.filter { it.isDigit() }?.toIntOrNull() ?: 0
+                OnlinePlaylist(
+                    id = id,
+                    title = decodeHtml(title),
+                    subtitle = r.str("subtitle") ?: "$songCount songs",
+                    imageUrl = img,
+                    songCount = songCount,
+                    language = more.str("language"),
+                    source = "saavn",
+                    description = more.str("firstname")?.let { "Curated by $it" },
+                )
+            }
+        } catch (_: Exception) {
+            return emptyList()
+        }
+    }
+
+    /** Fetch online playlist tracklist & metadata by playlist id. */
+    suspend fun getPlaylistDetails(playlistId: String): OnlinePlaylistDetails? {
+        if (playlistId.isBlank()) return null
+        try {
+            val url = "https://www.jiosaavn.com/api.php?__call=playlist.getDetails&listid=${enc(playlistId)}" +
+                "&_format=json&_marker=0&api_version=4&ctx=web6dot0"
+            val data = http.getJson(url, ttlMs = 30 * 60 * 1000L, timeoutMs = 6000)
+            val id = data.str("id") ?: playlistId
+            val title = data.str("title") ?: data.str("name") ?: "Playlist"
+            val img = data.str("image")?.replace("150x150", "500x500")?.replace("50x50", "500x500")
+            val more = data.obj("more_info")
+            val fanCount = more.str("fan_count")
+            val songsRaw = data["list"] ?: data["songs"]
+            val tracks = songsRaw.asArr().mapNotNull { it.asObj() }.map { toTrack(it) }
+            return OnlinePlaylistDetails(
+                id = id,
+                title = decodeHtml(title),
+                subtitle = "${tracks.size} songs" + (if (!fanCount.isNullOrBlank()) " • $fanCount followers" else ""),
+                description = more.str("firstname")?.let { "Created by $it" } ?: "Curated Playlist",
+                imageUrl = img ?: tracks.firstOrNull()?.imageUrl,
+                tracks = tracks,
+                fanCount = fanCount,
+                source = "saavn",
+            )
+        } catch (_: Exception) {
+            return null
+        }
+    }
+
+    /** Curated & trending playlists for the Home screen shelf. */
+    suspend fun featuredPlaylists(limit: Int = 10): List<OnlinePlaylist> {
+        val topPicks = searchPlaylists("top viral trending hits", limit)
+        if (topPicks.isNotEmpty()) return topPicks
+        return searchPlaylists("latest hits", limit)
+    }
+
+    /** Search podcasts & talk shows via JioSaavn. */
+    suspend fun searchPodcasts(query: String, limit: Int = 10): List<PodcastShow> {
+        val q = query.trim()
+        if (q.isEmpty()) return emptyList()
+        try {
+            val url = "https://www.jiosaavn.com/api.php?__call=autocomplete.get&query=${enc(q)}" +
+                "&_format=json&_marker=0&api_version=4&ctx=web6dot0"
+            val data = http.getJson(url, ttlMs = 15 * 60 * 1000L, timeoutMs = 4000)
+            val shows = data.obj("shows")?.get("data").asArr().mapNotNull { it.asObj() }
+            if (shows.isNotEmpty()) {
+                return shows.take(limit).map { s ->
+                    val id = s.str("id") ?: ""
+                    val title = s.str("title") ?: "Podcast"
+                    val img = s.str("image")?.replace("150x150", "500x500")?.replace("50x50", "500x500")
+                    val more = s.obj("more_info")
+                    val season = more.str("season_number")?.toIntOrNull() ?: 1
+                    PodcastShow(
+                        id = id,
+                        title = decodeHtml(title),
+                        publisher = s.str("description") ?: "JioSaavn Podcast",
+                        description = "Season $season",
+                        imageUrl = img,
+                        seasonNumber = season,
+                        source = "saavn",
+                    )
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return emptyList()
+    }
+
+    /** Curated top podcasts for the Home / Search screen. */
+    suspend fun featuredPodcasts(): List<PodcastShow> {
+        val searched = searchPodcasts("stories talk podcast", 10)
+        if (searched.isNotEmpty()) return searched
+        return listOf(
+            PodcastShow(
+                id = "pod_ted",
+                title = "TED Talks Daily",
+                publisher = "TED Audio Collective",
+                description = "Every weekday, thought-provoking ideas on every subject imaginable.",
+                imageUrl = "https://c.sop.saavncdn.com/Podcast-20220117002021-500x500.jpg",
+                totalEpisodes = 120,
+            ),
+            PodcastShow(
+                id = "pod_stories",
+                title = "South Indian Crime Files & Stories",
+                publisher = "Harmonix Originals",
+                description = "Fascinating tales, interviews and investigative true crime.",
+                imageUrl = "https://c.sop.saavncdn.com/Podcast-20200921002221-500x500.jpg",
+                totalEpisodes = 45,
+            ),
+            PodcastShow(
+                id = "pod_music_talks",
+                title = "Cinema & Music Rendezvous",
+                publisher = "South Beats Studio",
+                description = "Deep dives into legendary composers, film music and interviews.",
+                imageUrl = "https://c.sop.saavncdn.com/Podcast-20210429013340-500x500.jpg",
+                totalEpisodes = 60,
+            ),
+        )
     }
 
     companion object {

@@ -60,7 +60,12 @@ import com.nandu.harmonix.ui.theme.AppRadius
 import com.nandu.harmonix.ui.theme.AppSpacing
 import com.nandu.harmonix.ui.theme.HarmonixColors
 import com.nandu.harmonix.ui.theme.SpotifyType
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import com.nandu.harmonix.data.model.OnlinePlaylist
+import com.nandu.harmonix.data.model.PodcastShow
 import kotlin.math.ceil
 import kotlin.math.min
 import kotlinx.coroutines.delay
@@ -85,6 +90,11 @@ fun HomeScreen(
     val dailyMixes by viewModel.dailyMixes.collectAsStateWithLifecycle()
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val shelfCollections = viewModel.madeForYou.ifEmpty { viewModel.collections }
+
+    val tabFilter by viewModel.tabFilter.collectAsStateWithLifecycle()
+    val featuredPlaylists by viewModel.featuredPlaylists.collectAsStateWithLifecycle()
+    val featuredPodcasts by viewModel.featuredPodcasts.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
 
     // Spotify 6-item Shortcuts Grid (HomeShortcutsSectionView from decompiled app)
     val shortcutTracks = remember(recentlyPlayed, trending) {
@@ -122,42 +132,144 @@ fun HomeScreen(
             }
         }
 
-        // Mood / genre chips.
+        // Spotify top category pills (All | Music | Podcasts).
         item {
-            LazyRow(
-                modifier = Modifier.padding(top = AppSpacing.xs),
-                contentPadding = PaddingValues(horizontal = AppSpacing.md),
-                horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = AppSpacing.md, end = AppSpacing.md, top = 8.dp, bottom = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(viewModel.collections, key = { it.id }) { c ->
-                    MoodChip(c.title) { onOpenCollection(c.id) }
+                HomePill("All", tabFilter == HomeTabFilter.ALL) { viewModel.setTabFilter(HomeTabFilter.ALL) }
+                HomePill("Music", tabFilter == HomeTabFilter.MUSIC) { viewModel.setTabFilter(HomeTabFilter.MUSIC) }
+                HomePill("Podcasts", tabFilter == HomeTabFilter.PODCASTS) { viewModel.setTabFilter(HomeTabFilter.PODCASTS) }
+            }
+        }
+
+        if (tabFilter == HomeTabFilter.PODCASTS) {
+            item { Spacer(Modifier.height(AppSpacing.sm)) }
+            if (featuredPodcasts.isNotEmpty()) {
+                item { ShelfHeader("Popular podcasts & talk shows") }
+                item { Spacer(Modifier.height(AppSpacing.md)) }
+                item {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = AppSpacing.md),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        items(featuredPodcasts, key = { it.id }) { pod ->
+                            PodcastCard(show = pod) {
+                                scope.launch {
+                                    val eps = viewModel.repository.saavn.search(pod.title, 10)
+                                    if (eps.isNotEmpty()) player.playQueue(eps, 0)
+                                }
+                            }
+                        }
+                    }
                 }
+                item { Spacer(Modifier.height(AppSpacing.xl)) }
             }
-        }
-
-        item { Spacer(Modifier.height(AppSpacing.md)) }
-
-        if (shortcutTracks.isNotEmpty()) {
-            item {
-                ShortcutsGrid(
-                    tracks = shortcutTracks,
-                    onPlay = { list, i -> player.playQueue(list, i) },
-                )
-            }
-            item { Spacer(Modifier.height(AppSpacing.xl)) }
-        }
-
-        // Recently played (only if there's history).
-        if (recentlyPlayed.isNotEmpty()) {
-            item { ShelfHeader("Recently played") }
+            item { ShelfHeader("Stories & Investigations") }
             item { Spacer(Modifier.height(AppSpacing.md)) }
             item {
-                TrackArtShelf(
-                    tracks = recentlyPlayed.take(12),
-                    onPlay = { list, i -> player.playQueue(list, i) },
-                )
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = AppSpacing.md),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    items(featuredPodcasts.reversed(), key = { "rev_${it.id}" }) { pod ->
+                        PodcastCard(show = pod) {
+                            scope.launch {
+                                val eps = viewModel.repository.saavn.search("${pod.title} story episode", 10)
+                                if (eps.isNotEmpty()) player.playQueue(eps, 0)
+                            }
+                        }
+                    }
+                }
             }
             item { Spacer(Modifier.height(AppSpacing.xl)) }
+        } else {
+            // Mood / genre chips (Music & All).
+            item {
+                LazyRow(
+                    modifier = Modifier.padding(top = AppSpacing.xs),
+                    contentPadding = PaddingValues(horizontal = AppSpacing.md),
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+                ) {
+                    items(viewModel.collections, key = { it.id }) { c ->
+                        MoodChip(c.title) { onOpenCollection(c.id) }
+                    }
+                }
+            }
+
+            item { Spacer(Modifier.height(AppSpacing.md)) }
+
+            if (shortcutTracks.isNotEmpty()) {
+                item {
+                    ShortcutsGrid(
+                        tracks = shortcutTracks,
+                        onPlay = { list, i -> player.playQueue(list, i) },
+                    )
+                }
+                item { Spacer(Modifier.height(AppSpacing.xl)) }
+            }
+
+            // Featured playlists shelf.
+            if (featuredPlaylists.isNotEmpty()) {
+                item { ShelfHeader("Featured playlists") }
+                item { Spacer(Modifier.height(AppSpacing.md)) }
+                item {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = AppSpacing.md),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        items(featuredPlaylists, key = { it.id }) { pl ->
+                            PlaylistCard(playlist = pl) {
+                                scope.launch {
+                                    val details = viewModel.repository.saavn.getPlaylistDetails(pl.id)
+                                    if (details != null && details.tracks.isNotEmpty()) {
+                                        player.playQueue(details.tracks, 0)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                item { Spacer(Modifier.height(AppSpacing.xl)) }
+            }
+
+            // Podcasts shelf on ALL tab.
+            if (tabFilter == HomeTabFilter.ALL && featuredPodcasts.isNotEmpty()) {
+                item { ShelfHeader("Podcasts & shows") }
+                item { Spacer(Modifier.height(AppSpacing.md)) }
+                item {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = AppSpacing.md),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        items(featuredPodcasts, key = { it.id }) { pod ->
+                            PodcastCard(show = pod) {
+                                scope.launch {
+                                    val eps = viewModel.repository.saavn.search(pod.title, 10)
+                                    if (eps.isNotEmpty()) player.playQueue(eps, 0)
+                                }
+                            }
+                        }
+                    }
+                }
+                item { Spacer(Modifier.height(AppSpacing.xl)) }
+            }
+
+            // Recently played (only if there's history).
+            if (recentlyPlayed.isNotEmpty()) {
+                item { ShelfHeader("Recently played") }
+                item { Spacer(Modifier.height(AppSpacing.md)) }
+                item {
+                    TrackArtShelf(
+                        tracks = recentlyPlayed.take(12),
+                        onPlay = { list, i -> player.playQueue(list, i) },
+                    )
+                }
+                item { Spacer(Modifier.height(AppSpacing.xl)) }
+            }
         }
 
         // On Repeat — songs the user keeps replaying (on-device, from play stats).
@@ -603,6 +715,93 @@ private fun ShelfSkeleton() {
     ) {
         items(4) {
             Box(Modifier.size(140.dp).clip(RoundedCornerShape(AppRadius.sm)).shimmer())
+        }
+    }
+}
+
+/** Spotify category pill filter for the Home top bar. */
+@Composable
+private fun HomePill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    PressableScale(onTap = onClick, haptic = false) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(AppRadius.full))
+                .background(if (selected) HarmonixColors.SpotifyGreen else HarmonixColors.Gray20)
+                .padding(horizontal = 16.dp, vertical = 7.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label,
+                color = if (selected) Color.Black else HarmonixColors.White,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                fontSize = 13.sp,
+            )
+        }
+    }
+}
+
+/** Spotify-style square card for online playlists. */
+@Composable
+private fun PlaylistCard(playlist: OnlinePlaylist, onClick: () -> Unit) {
+    PressableScale(onTap = onClick, pressedScale = 0.94f) {
+        Column(Modifier.width(140.dp)) {
+            CoverImage(
+                url = playlist.imageUrl,
+                modifier = Modifier.size(140.dp),
+                radius = 6.dp,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                playlist.title,
+                color = HarmonixColors.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                playlist.subtitle ?: "${playlist.songCount} songs",
+                color = HarmonixColors.Gray70,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** Spotify-style podcast and show card. */
+@Composable
+private fun PodcastCard(show: PodcastShow, onClick: () -> Unit) {
+    PressableScale(onTap = onClick, pressedScale = 0.94f) {
+        Column(Modifier.width(140.dp)) {
+            CoverImage(
+                url = show.imageUrl,
+                modifier = Modifier.size(140.dp),
+                radius = 8.dp,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                show.title,
+                color = HarmonixColors.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                show.publisher ?: "Show • Season ${show.seasonNumber}",
+                color = HarmonixColors.Gray70,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

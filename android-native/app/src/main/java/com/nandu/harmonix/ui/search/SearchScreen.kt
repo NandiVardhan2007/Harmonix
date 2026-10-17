@@ -54,15 +54,20 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nandu.harmonix.data.model.Collection
 import com.nandu.harmonix.data.model.MovieAlbum
+import com.nandu.harmonix.data.model.OnlinePlaylist
+import com.nandu.harmonix.data.model.PodcastShow
 import com.nandu.harmonix.data.source.CollectionRepository
 import com.nandu.harmonix.ui.components.CoverImage
 import com.nandu.harmonix.ui.components.topFadingEdge
 import com.nandu.harmonix.ui.components.PressableScale
 import com.nandu.harmonix.ui.components.TrackTile
 import com.nandu.harmonix.ui.home.Async
+import com.nandu.harmonix.ui.player.PlayerViewModel
 import com.nandu.harmonix.ui.theme.AppRadius
 import com.nandu.harmonix.ui.theme.AppSpacing
 import com.nandu.harmonix.ui.theme.HarmonixColors
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * Search ("Discover"). Direct port of `search_screen.dart`: a floating search field, a
@@ -75,13 +80,17 @@ fun SearchScreen(
     onOpenAlbum: (MovieAlbum) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SearchViewModel = hiltViewModel(),
+    player: PlayerViewModel = hiltViewModel(),
 ) {
     val query by viewModel.query.collectAsStateWithLifecycle()
     val results by viewModel.results.collectAsStateWithLifecycle()
     val albums by viewModel.albums.collectAsStateWithLifecycle()
+    val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+    val podcasts by viewModel.podcasts.collectAsStateWithLifecycle()
     val recents by viewModel.recentSearches.collectAsStateWithLifecycle()
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     val filter by viewModel.filter.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
 
     // Voice search: fire the system speech recognizer and feed the top result straight into a
     // committed search. Gracefully no-ops if no recognizer is installed (rare, but possible).
@@ -136,10 +145,26 @@ fun SearchScreen(
                     query = q,
                     results = results,
                     albums = albums,
+                    playlists = playlists,
+                    podcasts = podcasts,
                     filter = filter,
                     suggestions = suggestions,
                     onOpenAlbum = onOpenAlbum,
                     onSuggestionTap = { viewModel.commitSearch(it) },
+                    onPlayPlaylist = { pl ->
+                        scope.launch {
+                            val details = viewModel.getPlaylistDetails(pl.id)
+                            if (details != null && details.tracks.isNotEmpty()) {
+                                player.playQueue(details.tracks, 0)
+                            }
+                        }
+                    },
+                    onPlayPodcast = { pod ->
+                        scope.launch {
+                            val eps = viewModel.getPodcastTracks(pod.title)
+                            if (eps.isNotEmpty()) player.playQueue(eps, 0)
+                        }
+                    },
                 )
             }
         }
@@ -403,12 +428,18 @@ private fun SearchResults(
     query: String,
     results: Async<List<com.nandu.harmonix.data.model.Track>>,
     albums: Async<List<MovieAlbum>>,
+    playlists: Async<List<OnlinePlaylist>>,
+    podcasts: Async<List<PodcastShow>>,
     filter: SearchFilter,
     suggestions: List<String>,
     onOpenAlbum: (MovieAlbum) -> Unit,
     onSuggestionTap: (String) -> Unit,
+    onPlayPlaylist: (OnlinePlaylist) -> Unit,
+    onPlayPodcast: (PodcastShow) -> Unit,
 ) {
     val showAlbums = filter == SearchFilter.ALL || filter == SearchFilter.ALBUMS
+    val showPlaylists = filter == SearchFilter.ALL || filter == SearchFilter.PLAYLISTS
+    val showPodcasts = filter == SearchFilter.ALL || filter == SearchFilter.PODCASTS
     val showSongs = filter == SearchFilter.ALL || filter == SearchFilter.SONGS
 
     LazyColumn(
@@ -455,6 +486,118 @@ private fun SearchResults(
                     items(albumList, key = { it.id }) { album ->
                         AlbumTile(album = album) { onOpenAlbum(album) }
                     }
+                }
+            }
+        } else if (filter == SearchFilter.ALBUMS && albums is Async.Loading) {
+            item { com.nandu.harmonix.ui.components.TrackListSkeleton(count = 6) }
+        } else if (filter == SearchFilter.ALBUMS && albums is Async.Data && albumList.isEmpty()) {
+            item {
+                Box(Modifier.fillMaxWidth().padding(AppSpacing.xxl), contentAlignment = Alignment.Center) {
+                    Text("No albums found for \"$query\"", color = HarmonixColors.Subtle)
+                }
+            }
+        }
+
+        // Playlists shelf / list.
+        val playlistList = (playlists as? Async.Data)?.value.orEmpty()
+        if (showPlaylists && playlistList.isNotEmpty()) {
+            item {
+                Text(
+                    "Playlists",
+                    color = HarmonixColors.White,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = AppSpacing.md, vertical = AppSpacing.xs),
+                    style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
+                )
+            }
+            if (filter == SearchFilter.PLAYLISTS) {
+                items(playlistList, key = { "pl_${it.id}" }) { pl ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onPlayPlaylist(pl) }
+                            .padding(horizontal = AppSpacing.md, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CoverImage(url = pl.imageUrl, modifier = Modifier.size(56.dp), radius = 6.dp)
+                        Spacer(Modifier.width(AppSpacing.sm))
+                        Column(Modifier.weight(1f)) {
+                            Text(pl.title, color = HarmonixColors.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, style = androidx.compose.material3.MaterialTheme.typography.bodyLarge)
+                            Text(pl.subtitle ?: "Playlist • ${pl.songCount} songs", color = HarmonixColors.Subtle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            } else {
+                item {
+                    LazyRow(
+                        modifier = Modifier.height(180.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+                    ) {
+                        items(playlistList, key = { it.id }) { pl ->
+                            OnlinePlaylistTile(playlist = pl) { onPlayPlaylist(pl) }
+                        }
+                    }
+                }
+            }
+        } else if (filter == SearchFilter.PLAYLISTS && playlists is Async.Loading) {
+            item { com.nandu.harmonix.ui.components.TrackListSkeleton(count = 6) }
+        } else if (filter == SearchFilter.PLAYLISTS && playlists is Async.Data && playlistList.isEmpty()) {
+            item {
+                Box(Modifier.fillMaxWidth().padding(AppSpacing.xxl), contentAlignment = Alignment.Center) {
+                    Text("No playlists found for \"$query\"", color = HarmonixColors.Subtle)
+                }
+            }
+        }
+
+        // Podcasts & Shows shelf / list.
+        val podcastList = (podcasts as? Async.Data)?.value.orEmpty()
+        if (showPodcasts && podcastList.isNotEmpty()) {
+            item {
+                Text(
+                    "Podcasts & Shows",
+                    color = HarmonixColors.White,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = AppSpacing.md, vertical = AppSpacing.xs),
+                    style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
+                )
+            }
+            if (filter == SearchFilter.PODCASTS) {
+                items(podcastList, key = { "pod_${it.id}" }) { pod ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onPlayPodcast(pod) }
+                            .padding(horizontal = AppSpacing.md, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CoverImage(url = pod.imageUrl, modifier = Modifier.size(56.dp), radius = 8.dp)
+                        Spacer(Modifier.width(AppSpacing.sm))
+                        Column(Modifier.weight(1f)) {
+                            Text(pod.title, color = HarmonixColors.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, style = androidx.compose.material3.MaterialTheme.typography.bodyLarge)
+                            Text(pod.publisher ?: "Show • Season ${pod.seasonNumber}", color = HarmonixColors.Subtle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            } else {
+                item {
+                    LazyRow(
+                        modifier = Modifier.height(180.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+                    ) {
+                        items(podcastList, key = { it.id }) { pod ->
+                            PodcastTile(podcast = pod) { onPlayPodcast(pod) }
+                        }
+                    }
+                }
+            }
+        } else if (filter == SearchFilter.PODCASTS && podcasts is Async.Loading) {
+            item { com.nandu.harmonix.ui.components.TrackListSkeleton(count = 6) }
+        } else if (filter == SearchFilter.PODCASTS && podcasts is Async.Data && podcastList.isEmpty()) {
+            item {
+                Box(Modifier.fillMaxWidth().padding(AppSpacing.xxl), contentAlignment = Alignment.Center) {
+                    Text("No podcasts found for \"$query\"", color = HarmonixColors.Subtle)
                 }
             }
         }
@@ -514,6 +657,56 @@ private fun AlbumTile(album: MovieAlbum, onTap: () -> Unit) {
             )
             Text(
                 album.subtitle,
+                color = HarmonixColors.Subtle,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
+
+@Composable
+private fun OnlinePlaylistTile(playlist: OnlinePlaylist, onTap: () -> Unit) {
+    PressableScale(onTap = onTap, pressedScale = 0.94f) {
+        Column(Modifier.width(130.dp).padding(horizontal = 4.dp)) {
+            CoverImage(url = playlist.imageUrl, modifier = Modifier.size(130.dp), radius = 8.dp)
+            Spacer(Modifier.height(AppSpacing.xs))
+            Text(
+                playlist.title,
+                color = HarmonixColors.White,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                playlist.subtitle ?: "${playlist.songCount} songs",
+                color = HarmonixColors.Subtle,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PodcastTile(podcast: PodcastShow, onTap: () -> Unit) {
+    PressableScale(onTap = onTap, pressedScale = 0.94f) {
+        Column(Modifier.width(130.dp).padding(horizontal = 4.dp)) {
+            CoverImage(url = podcast.imageUrl, modifier = Modifier.size(130.dp), radius = 10.dp)
+            Spacer(Modifier.height(AppSpacing.xs))
+            Text(
+                podcast.title,
+                color = HarmonixColors.White,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                podcast.publisher ?: "Show • Season ${podcast.seasonNumber}",
                 color = HarmonixColors.Subtle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
