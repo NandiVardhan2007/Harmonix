@@ -81,6 +81,8 @@ private object Routes {
     const val COLLECTION = "collection/{collectionId}"
     const val ALBUM = "album/{albumJson}"
     const val PLAYLIST = "playlist/{playlistId}"
+    const val ONLINE_PLAYLIST = "online_playlist/{playlistId}"
+    const val PODCAST_SHOW = "podcast_show/{showTitle}"
     const val ARTIST = "artist/{artistName}"
     const val PRIVACY = "info/privacy"
     const val TERMS = "info/terms"
@@ -88,6 +90,8 @@ private object Routes {
     fun collection(id: String) = "collection/$id"
     fun album(albumJson: String) = "album/$albumJson"
     fun playlist(id: String) = "playlist/$id"
+    fun onlinePlaylist(id: String) = "online_playlist/$id"
+    fun podcastShow(title: String) = "podcast_show/${java.net.URLEncoder.encode(title, "UTF-8")}"
     fun artist(name: String) = "artist/${encodeArtistArg(name)}"
 }
 
@@ -121,7 +125,9 @@ fun HarmonixRoot(openNowPlayingSignal: StateFlow<Int> = MutableStateFlow(0)) {
         currentRoute == Routes.TERMS || currentRoute == Routes.LICENSES ||
         currentRoute == Routes.STATS || currentRoute == Routes.STATS_STORY ||
         currentRoute == Routes.LYRICS ||
-        currentRoute == Routes.EQUALIZER
+        currentRoute == Routes.EQUALIZER ||
+        currentRoute == Routes.ONLINE_PLAYLIST ||
+        currentRoute == Routes.PODCAST_SHOW
     // Tab bar only on top-level tabs; mini-player everywhere except the full-screen
     // Now Playing / Ambient surfaces.
     val showNavBar = !isNowPlaying && !isAmbient && !isDetail
@@ -204,12 +210,16 @@ fun HarmonixRoot(openNowPlayingSignal: StateFlow<Int> = MutableStateFlow(0)) {
                 composable(TopLevelDestination.Home.route) {
                     HomeScreen(
                         onOpenCollection = { navController.navigate(Routes.collection(it)) },
+                        onOpenOnlinePlaylist = { navController.navigate(Routes.onlinePlaylist(it)) },
+                        onOpenPodcastShow = { navController.navigate(Routes.podcastShow(it)) },
                     )
                 }
                 composable(TopLevelDestination.Search.route) {
                     SearchScreen(
                         onOpenCollection = { navController.navigate(Routes.collection(it)) },
                         onOpenAlbum = { navController.navigate(Routes.album(encodeAlbumArg(it))) },
+                        onOpenOnlinePlaylist = { navController.navigate(Routes.onlinePlaylist(it)) },
+                        onOpenPodcastShow = { navController.navigate(Routes.podcastShow(it)) },
                     )
                 }
                 composable(TopLevelDestination.Library.route) {
@@ -251,6 +261,33 @@ fun HarmonixRoot(openNowPlayingSignal: StateFlow<Int> = MutableStateFlow(0)) {
                     PlaylistScreen(
                         playlistId = entry.arguments?.getString("playlistId").orEmpty(),
                         onBack = { navController.popBackStack() },
+                    )
+                }
+                composable(
+                    route = Routes.ONLINE_PLAYLIST,
+                    enterTransition = { slideInVertically(tween(AppMotion.page)) { it } },
+                    exitTransition = { fadeOut(tween(AppMotion.fast)) },
+                    popExitTransition = { slideOutVertically(tween(AppMotion.page)) { it } },
+                ) { entry ->
+                    val playlistId = entry.arguments?.getString("playlistId").orEmpty()
+                    com.nandu.harmonix.ui.playlist.OnlinePlaylistDetailScreen(
+                        playlistId = playlistId,
+                        onBack = { navController.popBackStack() },
+                        saavn = hiltViewModel<com.nandu.harmonix.ui.home.HomeViewModel>().repository.saavn,
+                    )
+                }
+                composable(
+                    route = Routes.PODCAST_SHOW,
+                    enterTransition = { slideInVertically(tween(AppMotion.page)) { it } },
+                    exitTransition = { fadeOut(tween(AppMotion.fast)) },
+                    popExitTransition = { slideOutVertically(tween(AppMotion.page)) { it } },
+                ) { entry ->
+                    val encodedTitle = entry.arguments?.getString("showTitle").orEmpty()
+                    val showTitle = runCatching { java.net.URLDecoder.decode(encodedTitle, "UTF-8") }.getOrDefault(encodedTitle)
+                    com.nandu.harmonix.ui.podcast.PodcastShowDetailScreen(
+                        showTitle = showTitle,
+                        onBack = { navController.popBackStack() },
+                        saavn = hiltViewModel<com.nandu.harmonix.ui.home.HomeViewModel>().repository.saavn,
                     )
                 }
                 composable(

@@ -42,6 +42,7 @@ class SettingsRepository @Inject constructor(
         val ACCENT_IDX = intPreferencesKey("app_accent_index")
         val DARK_MODE = booleanPreferencesKey("is_dark_mode")
         val CROSSFADE = intPreferencesKey("crossfade_duration")
+        val AUDIO_NORMALIZATION = booleanPreferencesKey("audio_normalization")
         val LYRICS_ALIGN = stringPreferencesKey("lyrics_alignment")
         val LYRICS_TRANSLATE_LANG = stringPreferencesKey("lyrics_translate_lang")
         val LIQUID_GLASS = booleanPreferencesKey("is_liquid_glass")
@@ -81,6 +82,7 @@ class SettingsRepository @Inject constructor(
             appAccentIndex = p[Keys.ACCENT_IDX] ?: d.appAccentIndex,
             isDarkMode = p[Keys.DARK_MODE] ?: d.isDarkMode,
             crossfadeDuration = p[Keys.CROSSFADE] ?: d.crossfadeDuration,
+            audioNormalization = p[Keys.AUDIO_NORMALIZATION] ?: d.audioNormalization,
             lyricsAlignment = p[Keys.LYRICS_ALIGN] ?: d.lyricsAlignment,
             lyricsTranslateLang = p[Keys.LYRICS_TRANSLATE_LANG] ?: d.lyricsTranslateLang,
             isLiquidGlass = p[Keys.LIQUID_GLASS] ?: d.isLiquidGlass,
@@ -133,6 +135,7 @@ class SettingsRepository @Inject constructor(
     suspend fun setAppAccentIndex(v: Int) = setInt(Keys.ACCENT_IDX, v)
     suspend fun setDarkMode(v: Boolean) = setBool(Keys.DARK_MODE, v)
     suspend fun setCrossfadeDuration(v: Int) = setInt(Keys.CROSSFADE, v)
+    suspend fun setAudioNormalization(v: Boolean) = setBool(Keys.AUDIO_NORMALIZATION, v)
     suspend fun setLyricsAlignment(v: String) = setString(Keys.LYRICS_ALIGN, v)
     suspend fun setShakeToShuffle(v: Boolean) = setBool(Keys.SHAKE_TO_SHUFFLE, v)
     suspend fun setLyricsTranslateLang(v: String) = setString(Keys.LYRICS_TRANSLATE_LANG, v)

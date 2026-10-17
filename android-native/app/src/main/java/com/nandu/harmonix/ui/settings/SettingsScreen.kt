@@ -49,12 +49,14 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MailOutline
 import androidx.compose.material.icons.rounded.MovieFilter
 import androidx.compose.material.icons.rounded.PhonelinkRing
+import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.SystemUpdateAlt
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.CloudOff
@@ -281,7 +283,7 @@ fun SettingsScreen(
         }
 
         // Streaming & Audio Engine.
-        if (settingsSectionVisible(searchQuery, "Streaming & Audio Engine", "quality", "equalizer", "gapless", "data saver", "autoplay", "shuffle", "audio")) {
+        if (settingsSectionVisible(searchQuery, "Streaming & Audio Engine", "quality", "equalizer", "gapless", "data saver", "autoplay", "shuffle", "audio", "canvas", "crossfade", "normalization")) {
         item { SectionHeader("Streaming & Audio Engine") }
         item {
             SettingsCard {
@@ -290,6 +292,28 @@ fun SettingsScreen(
                     "${settings.streamingQuality} kbps (${qualityLabel(settings.streamingQuality)})",
                     options = QUALITY_OPTIONS, selected = settings.streamingQuality,
                 ) { settingsVm.setStreamingQuality(it) }
+                RowDivider()
+                SwitchRow(
+                    Icons.AutoMirrored.Rounded.VolumeUp, "Audio Normalization",
+                    "Set the same volume level for all songs",
+                    settings.audioNormalization,
+                ) { settingsVm.setAudioNormalization(it) }
+                RowDivider()
+                MenuRow(
+                    Icons.Rounded.Sync, "Crossfade Duration",
+                    if (settings.crossfadeDuration == 0) "Off" else "${settings.crossfadeDuration} seconds",
+                    options = listOf(0 to "Off", 2 to "2 seconds", 3 to "3 seconds", 5 to "5 seconds", 8 to "8 seconds", 12 to "12 seconds"),
+                    selected = settings.crossfadeDuration,
+                ) {
+                    settingsVm.setCrossfadeDuration(it)
+                    playerVm.setCrossfadeSeconds(it)
+                }
+                RowDivider()
+                SwitchRow(
+                    Icons.Rounded.PlayCircle, "Spotify Canvas Video Loops",
+                    "Display looping visualizer videos behind Now Playing controls",
+                    settings.canvasOn,
+                ) { settingsVm.setCanvas(it) }
                 RowDivider()
                 NavRow(Icons.Rounded.Tune, "Studio Parametric Equalizer", "Multi-band frequency curves, bass boost & rotary dials", onClick = onOpenEqualizer)
                 RowDivider()
@@ -300,6 +324,7 @@ fun SettingsScreen(
                 SwitchRow(Icons.Rounded.DataSaverOn, "Data Saver", "Streams a lower bitrate to use less mobile data", settings.dataSaverMode) { settingsVm.setDataSaverMode(it) }
                 RowDivider()
                 SwitchRow(Icons.Rounded.AutoMode, "Smart Infinite Autoplay", "Auto-queues recommendations when your queue ends", player.isAutoplayEnabled) { playerVm.setAutoplayEnabled(it) }
+                RowDivider()
                 SwitchRow(Icons.Rounded.Vibration, "Shake to Shuffle", "Give your phone a shake to toggle shuffle", settings.shakeToShuffle) { settingsVm.setShakeToShuffle(it) }
             }
             Spacer(Modifier.size(20.dp))

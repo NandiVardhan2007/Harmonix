@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -53,6 +54,7 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
@@ -110,6 +112,7 @@ import com.nandu.harmonix.ui.components.PressableScale
 import com.nandu.harmonix.ui.library.LibraryViewModel
 import com.nandu.harmonix.ui.sleep.SleepTimerSheet
 import com.nandu.harmonix.ui.theme.AppMotion
+import com.nandu.harmonix.ui.theme.AppRadius
 import com.nandu.harmonix.ui.theme.HarmonixColors
 
 /**
@@ -140,6 +143,7 @@ fun NowPlayingScreen(
     val state by player.state.collectAsStateWithLifecycle()
     val positionMs by player.positionMs.collectAsStateWithLifecycle()
     val durationMs by player.durationMs.collectAsStateWithLifecycle()
+    val canvasUrl by player.canvasUrl.collectAsStateWithLifecycle()
     val liked by library.liked.collectAsStateWithLifecycle()
     val sheets = LocalTrackSheets.current
     var showSleepSheet by remember { mutableStateOf(false) }
@@ -157,6 +161,9 @@ fun NowPlayingScreen(
         return
     }
 
+    val isPodcast = track.album.equals("Podcast", ignoreCase = true) ||
+        track.source.equals("podcast", ignoreCase = true) ||
+        track.artist.contains("Podcast", ignoreCase = true)
     val accent = HarmonixColors.Accent
     val isLiked = liked.any { it.id == track.id }
     val reducedMotion = com.nandu.harmonix.ui.components.LocalReducedMotion.current
@@ -169,12 +176,19 @@ fun NowPlayingScreen(
     )
 
     Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
-        // Ambient blurred artwork.
-        CoverImage(
-            url = track.imageUrl,
-            modifier = Modifier.fillMaxSize().blur(60.dp),
-            radius = 0.dp,
-        )
+        if (!canvasUrl.isNullOrBlank()) {
+            CanvasVideoBackground(
+                url = canvasUrl!!,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            // Ambient blurred artwork.
+            CoverImage(
+                url = track.imageUrl,
+                modifier = Modifier.fillMaxSize().blur(60.dp),
+                radius = 0.dp,
+            )
+        }
         // Per-artwork colour wash (monochrome UI preserved — this only tints the backdrop).
         val artTint = com.nandu.harmonix.ui.components.rememberArtworkTint(track.imageUrl)
         Box(
@@ -243,7 +257,7 @@ fun NowPlayingScreen(
                         modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                     ) {
                         Text(
-                            text = if (!track.album.isNullOrBlank()) "PLAYING FROM ALBUM" else "PLAYING FROM QUEUE",
+                            text = if (isPodcast) "PLAYING FROM PODCAST" else if (!track.album.isNullOrBlank()) "PLAYING FROM ALBUM" else "PLAYING FROM QUEUE",
                             color = HarmonixColors.Gray70,
                             fontWeight = FontWeight.Bold,
                             fontSize = 10.sp,
@@ -399,56 +413,147 @@ fun NowPlayingScreen(
 
             Spacer(Modifier.height(8.dp))
 
-            // Spotify Primary Transport Controls: Shuffle | Prev | Play/Pause | Next | Repeat
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CircleControl(
-                    icon = Icons.Rounded.Shuffle,
-                    active = state.shuffle,
-                    accent = HarmonixColors.SpotifyGreen,
-                    size = 22.dp,
-                ) { player.toggleShuffle() }
+            // Spotify Primary Transport Controls:
+            // For Podcasts: Speed Pill | 15s Rewind | Play/Pause | 15s Forward | Sleep Timer
+            // For Music: Shuffle | SkipPrevious | Play/Pause | SkipNext | Repeat
+            if (isPodcast) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    // Playback speed pill
+                    PressableScale(onTap = {
+                        val nextSpeed = when (state.speed) {
+                            1.0f -> 1.25f
+                            1.25f -> 1.5f
+                            1.5f -> 2.0f
+                            else -> 1.0f
+                        }
+                        player.setSpeed(nextSpeed)
+                    }, pressedScale = 0.92f) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(AppRadius.full))
+                                .background(HarmonixColors.Gray20)
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "${state.speed}×",
+                                color = HarmonixColors.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                            )
+                        }
+                    }
 
-                CircleControl(
-                    icon = Icons.Rounded.SkipPrevious,
-                    accent = HarmonixColors.SpotifyGreen,
-                    size = 36.dp,
-                ) { player.previous() }
+                    // 15s Rewind
+                    PressableScale(onTap = { player.seekRelative(-15_000) }, pressedScale = 0.9f) {
+                        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Replay10,
+                                contentDescription = "Rewind 15 seconds",
+                                tint = Color.White,
+                                modifier = Modifier.size(34.dp),
+                            )
+                        }
+                    }
 
-                // Large 64dp Circular Play/Pause button
-                PressableScale(onTap = { player.togglePlay() }, pressedScale = 0.92f) {
-                    Box(
-                        modifier = Modifier
-                            .size(66.dp)
-                            .clip(CircleShape)
-                            .background(Color.White),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        PlayPauseMorph(
-                            playing = state.isPlaying,
-                            tint = Color.Black,
-                            modifier = Modifier.size(36.dp),
-                        )
+                    // Large 64dp Circular Play/Pause button
+                    PressableScale(onTap = { player.togglePlay() }, pressedScale = 0.92f) {
+                        Box(
+                            modifier = Modifier
+                                .size(66.dp)
+                                .clip(CircleShape)
+                                .background(Color.White),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            PlayPauseMorph(
+                                playing = state.isPlaying,
+                                tint = Color.Black,
+                                modifier = Modifier.size(36.dp),
+                            )
+                        }
+                    }
+
+                    // 15s Fast Forward
+                    PressableScale(onTap = { player.seekRelative(15_000) }, pressedScale = 0.9f) {
+                        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Forward10,
+                                contentDescription = "Forward 15 seconds",
+                                tint = Color.White,
+                                modifier = Modifier.size(34.dp),
+                            )
+                        }
+                    }
+
+                    // Sleep Timer
+                    PressableScale(onTap = { showSleepSheet = true }, pressedScale = 0.92f) {
+                        Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Bedtime,
+                                contentDescription = "Sleep timer",
+                                tint = HarmonixColors.White,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
                     }
                 }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircleControl(
+                        icon = Icons.Rounded.Shuffle,
+                        active = state.shuffle,
+                        accent = HarmonixColors.SpotifyGreen,
+                        size = 22.dp,
+                    ) { player.toggleShuffle() }
 
-                CircleControl(
-                    icon = Icons.Rounded.SkipNext,
-                    accent = HarmonixColors.SpotifyGreen,
-                    size = 36.dp,
-                ) { player.next() }
+                    CircleControl(
+                        icon = Icons.Rounded.SkipPrevious,
+                        accent = HarmonixColors.SpotifyGreen,
+                        size = 36.dp,
+                    ) { player.previous() }
 
-                CircleControl(
-                    icon = if (state.repeat == RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                    active = state.repeat != RepeatMode.OFF,
-                    accent = HarmonixColors.SpotifyGreen,
-                    size = 22.dp,
-                ) { player.cycleRepeat() }
+                    // Large 64dp Circular Play/Pause button
+                    PressableScale(onTap = { player.togglePlay() }, pressedScale = 0.92f) {
+                        Box(
+                            modifier = Modifier
+                                .size(66.dp)
+                                .clip(CircleShape)
+                                .background(Color.White),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            PlayPauseMorph(
+                                playing = state.isPlaying,
+                                tint = Color.Black,
+                                modifier = Modifier.size(36.dp),
+                            )
+                        }
+                    }
+
+                    CircleControl(
+                        icon = Icons.Rounded.SkipNext,
+                        accent = HarmonixColors.SpotifyGreen,
+                        size = 36.dp,
+                    ) { player.next() }
+
+                    CircleControl(
+                        icon = if (state.repeat == RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                        active = state.repeat != RepeatMode.OFF,
+                        accent = HarmonixColors.SpotifyGreen,
+                        size = 22.dp,
+                    ) { player.cycleRepeat() }
+                }
             }
 
             Spacer(Modifier.height(16.dp))
@@ -525,62 +630,128 @@ fun NowPlayingScreen(
 
             Spacer(Modifier.height(12.dp))
 
-            // Spotify Synced Lyrics Peek Card
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
-            ) {
-                PressableScale(onTap = onOpenLyrics, haptic = false, modifier = Modifier.fillMaxWidth()) {
+            var expandedNotes by remember { mutableStateOf(false) }
+            if (isPodcast) {
+                // Episode Show Notes Peek Card
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
                             .background(HarmonixColors.Gray15.copy(alpha = 0.85f))
+                            .clickable { expandedNotes = !expandedNotes }
                             .padding(horizontal = 18.dp, vertical = 14.dp),
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column {
+                        Column {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Lyrics,
+                                        imageVector = Icons.Rounded.Speed,
                                         contentDescription = null,
                                         tint = HarmonixColors.SpotifyGreen,
                                         modifier = Modifier.size(16.dp),
                                     )
                                     Spacer(Modifier.width(8.dp))
                                     Text(
-                                        text = "LYRICS",
-                                        color = Color.White,
+                                        text = "EPISODE DESCRIPTION",
+                                        color = HarmonixColors.SpotifyGreen,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp,
+                                        fontSize = 11.sp,
                                         letterSpacing = 1.sp,
                                     )
                                 }
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = "Tap to sing along with live synchronized lyrics",
-                                    color = HarmonixColors.Gray70,
-                                    fontSize = 13.sp,
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(percent = 50))
+                                        .background(Color.White.copy(alpha = 0.15f))
+                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                ) {
+                                    Text(
+                                        text = if (expandedNotes) "LESS" else "MORE",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 10.sp,
+                                    )
+                                }
                             }
-
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(percent = 50))
-                                    .background(Color.White.copy(alpha = 0.15f))
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = "Show: ${track.artist}\nEpisode: ${track.title}\nEnjoy this talk show episode and discussion on Harmonix.",
+                                color = HarmonixColors.Gray70,
+                                fontSize = 13.sp,
+                                maxLines = if (expandedNotes) 8 else 2,
+                                overflow = TextOverflow.Ellipsis,
+                                lineHeight = 18.sp,
+                            )
+                        }
+                    }
+                }
+            } else {
+                // Spotify Synced Lyrics Peek Card
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                ) {
+                    PressableScale(onTap = onOpenLyrics, haptic = false, modifier = Modifier.fillMaxWidth()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(HarmonixColors.Gray15.copy(alpha = 0.85f))
+                                .padding(horizontal = 18.dp, vertical = 14.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(
-                                    text = "OPEN",
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 11.sp,
-                                )
+                                Column {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Lyrics,
+                                            contentDescription = null,
+                                            tint = HarmonixColors.SpotifyGreen,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            text = "LYRICS",
+                                            color = Color.White,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.sp,
+                                            letterSpacing = 1.sp,
+                                        )
+                                    }
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = "Tap to sing along with live synchronized lyrics",
+                                        color = HarmonixColors.Gray70,
+                                        fontSize = 13.sp,
+                                    )
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(percent = 50))
+                                        .background(Color.White.copy(alpha = 0.15f))
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                ) {
+                                    Text(
+                                        text = "OPEN",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.sp,
+                                    )
+                                }
                             }
                         }
                     }
@@ -813,4 +984,31 @@ private fun PlaybackSpeedSheet(current: Float, onSelect: (Float) -> Unit, onDism
             Spacer(Modifier.height(16.dp))
         }
     }
+}
+
+@Composable
+private fun CanvasVideoBackground(url: String, modifier: Modifier = Modifier) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val exoPlayer = remember(url) {
+        androidx.media3.exoplayer.ExoPlayer.Builder(context).build().apply {
+            setMediaItem(androidx.media3.common.MediaItem.fromUri(url))
+            repeatMode = androidx.media3.common.Player.REPEAT_MODE_ALL
+            volume = 0f
+            prepare()
+            playWhenReady = true
+        }
+    }
+    androidx.compose.runtime.DisposableEffect(exoPlayer) {
+        onDispose { exoPlayer.release() }
+    }
+    androidx.compose.ui.viewinterop.AndroidView(
+        factory = { ctx ->
+            androidx.media3.ui.PlayerView(ctx).apply {
+                player = exoPlayer
+                useController = false
+                resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+            }
+        },
+        modifier = modifier,
+    )
 }

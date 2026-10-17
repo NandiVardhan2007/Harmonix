@@ -188,8 +188,13 @@ class PlaybackManager @Inject constructor(
     val player: ExoPlayer by lazy { buildPlayer() }
 
     init {
-        // Keep data-saver / quality current for the resolution chain.
-        scope.launch { settingsRepository.settings.collect { settings = it } }
+        // Keep data-saver / quality / crossfade current for the resolution chain.
+        scope.launch {
+            settingsRepository.settings.collect {
+                settings = it
+                setCrossfadeSeconds(it.crossfadeDuration)
+            }
+        }
         // Touch the player so its listener + position loop are live from the start.
         player
         startPositionLoop()
@@ -445,6 +450,14 @@ class PlaybackManager @Inject constructor(
     fun seekTo(positionMs: Long) {
         player.seekTo(positionMs.coerceAtLeast(0))
         _positionMs.value = positionMs
+    }
+
+    /** Relative seek by offset in milliseconds (positive forward, negative rewind). */
+    fun seekRelative(deltaMs: Long) {
+        val current = player.currentPosition
+        val duration = player.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
+        val target = (current + deltaMs).coerceIn(0L, duration)
+        seekTo(target)
     }
 
     fun setSpeed(speed: Float) {

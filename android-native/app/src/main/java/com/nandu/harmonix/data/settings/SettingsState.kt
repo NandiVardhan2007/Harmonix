@@ -28,6 +28,7 @@ data class SettingsState(
     val appAccentIndex: Int = 0,      // 0 YouTube red, 1 Cyan, 2 Emerald, 3 Amber, 4 Rose, 5 Pearl
     val isDarkMode: Boolean = true,
     val crossfadeDuration: Int = 3,   // seconds 0..12
+    val audioNormalization: Boolean = true, // ReplayGain / Loudness Normalization
     val lyricsAlignment: String = "center", // 'center' | 'left'
     val lyricsTranslateLang: String = "en", // target language for live lyric translation
     val isLiquidGlass: Boolean = false,

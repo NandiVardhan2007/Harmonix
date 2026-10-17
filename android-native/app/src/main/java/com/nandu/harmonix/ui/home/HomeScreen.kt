@@ -79,6 +79,8 @@ import kotlinx.coroutines.delay
 @Composable
 fun HomeScreen(
     onOpenCollection: (String) -> Unit,
+    onOpenOnlinePlaylist: (String) -> Unit = {},
+    onOpenPodcastShow: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
     player: PlayerViewModel = hiltViewModel(),
@@ -157,12 +159,7 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         items(featuredPodcasts, key = { it.id }) { pod ->
-                            PodcastCard(show = pod) {
-                                scope.launch {
-                                    val eps = viewModel.repository.saavn.search(pod.title, 10)
-                                    if (eps.isNotEmpty()) player.playQueue(eps, 0)
-                                }
-                            }
+                            PodcastCard(show = pod) { onOpenPodcastShow(pod.title) }
                         }
                     }
                 }
@@ -176,12 +173,7 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     items(featuredPodcasts.reversed(), key = { "rev_${it.id}" }) { pod ->
-                        PodcastCard(show = pod) {
-                            scope.launch {
-                                val eps = viewModel.repository.saavn.search("${pod.title} story episode", 10)
-                                if (eps.isNotEmpty()) player.playQueue(eps, 0)
-                            }
-                        }
+                        PodcastCard(show = pod) { onOpenPodcastShow(pod.title) }
                     }
                 }
             }
@@ -222,14 +214,7 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         items(featuredPlaylists, key = { it.id }) { pl ->
-                            PlaylistCard(playlist = pl) {
-                                scope.launch {
-                                    val details = viewModel.repository.saavn.getPlaylistDetails(pl.id)
-                                    if (details != null && details.tracks.isNotEmpty()) {
-                                        player.playQueue(details.tracks, 0)
-                                    }
-                                }
-                            }
+                            PlaylistCard(playlist = pl) { onOpenOnlinePlaylist(pl.id) }
                         }
                     }
                 }
@@ -246,12 +231,7 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         items(featuredPodcasts, key = { it.id }) { pod ->
-                            PodcastCard(show = pod) {
-                                scope.launch {
-                                    val eps = viewModel.repository.saavn.search(pod.title, 10)
-                                    if (eps.isNotEmpty()) player.playQueue(eps, 0)
-                                }
-                            }
+                            PodcastCard(show = pod) { onOpenPodcastShow(pod.title) }
                         }
                     }
                 }

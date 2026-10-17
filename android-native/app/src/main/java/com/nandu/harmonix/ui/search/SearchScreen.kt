@@ -78,6 +78,8 @@ import kotlinx.coroutines.launch
 fun SearchScreen(
     onOpenCollection: (String) -> Unit,
     onOpenAlbum: (MovieAlbum) -> Unit,
+    onOpenOnlinePlaylist: (String) -> Unit = {},
+    onOpenPodcastShow: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: SearchViewModel = hiltViewModel(),
     player: PlayerViewModel = hiltViewModel(),
@@ -151,20 +153,8 @@ fun SearchScreen(
                     suggestions = suggestions,
                     onOpenAlbum = onOpenAlbum,
                     onSuggestionTap = { viewModel.commitSearch(it) },
-                    onPlayPlaylist = { pl ->
-                        scope.launch {
-                            val details = viewModel.getPlaylistDetails(pl.id)
-                            if (details != null && details.tracks.isNotEmpty()) {
-                                player.playQueue(details.tracks, 0)
-                            }
-                        }
-                    },
-                    onPlayPodcast = { pod ->
-                        scope.launch {
-                            val eps = viewModel.getPodcastTracks(pod.title)
-                            if (eps.isNotEmpty()) player.playQueue(eps, 0)
-                        }
-                    },
+                    onPlayPlaylist = { pl -> onOpenOnlinePlaylist(pl.id) },
+                    onPlayPodcast = { pod -> onOpenPodcastShow(pod.title) },
                 )
             }
         }

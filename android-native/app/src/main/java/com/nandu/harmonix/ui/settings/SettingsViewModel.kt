@@ -65,6 +65,7 @@ class SettingsViewModel @Inject constructor(
     fun setDynamicArtworkTheme(v: Boolean) = viewModelScope.launch { repo.setDynamicArtworkTheme(v) }
     fun setProgressBarGlow(v: Boolean) = viewModelScope.launch { repo.setProgressBarGlow(v) }
     fun setCrossfadeDuration(v: Int) = viewModelScope.launch { repo.setCrossfadeDuration(v) }
+    fun setAudioNormalization(v: Boolean) = viewModelScope.launch { repo.setAudioNormalization(v) }
     fun setLyricsAlignment(v: String) = viewModelScope.launch { repo.setLyricsAlignment(v) }
     fun setLiquidGlass(v: Boolean) = viewModelScope.launch { repo.setLiquidGlass(v) }
     fun setSkeuomorphic(v: Boolean) = viewModelScope.launch { repo.setSkeuomorphic(v) }
