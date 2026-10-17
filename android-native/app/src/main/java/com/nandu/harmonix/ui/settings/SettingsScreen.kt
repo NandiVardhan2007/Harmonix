@@ -56,6 +56,8 @@ import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.SystemUpdateAlt
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.TextFormat
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.Wifi
@@ -280,6 +282,29 @@ fun SettingsScreen(
                     unfocusedPlaceholderColor = HarmonixColors.Faint,
                 ),
             )
+        }
+
+        // Appearance & Customization.
+        if (settingsSectionVisible(searchQuery, "Appearance & Interface", "font", "typography", "theme", "accent", "color", "look", "interface", "style")) {
+        item { SectionHeader("Appearance & Customization") }
+        item {
+            SettingsCard {
+                MenuRow(
+                    Icons.Rounded.TextFormat, "Font Style",
+                    fontLabel(settings.fontStyle),
+                    options = FONT_OPTIONS,
+                    selected = settings.fontStyle,
+                ) { settingsVm.setFontStyle(it) }
+                RowDivider()
+                MenuRow(
+                    Icons.Rounded.Palette, "Accent Theme Color",
+                    accentLabel(settings.appAccentIndex),
+                    options = ACCENT_OPTIONS,
+                    selected = settings.appAccentIndex,
+                ) { settingsVm.setAppAccentIndex(it) }
+            }
+            Spacer(Modifier.size(20.dp))
+        }
         }
 
         // Streaming & Audio Engine.
@@ -753,7 +778,7 @@ private fun ActionRow(
 }
 
 @Composable
-private fun MenuRow(icon: ImageVector, title: String, subtitle: String, options: List<Pair<Int, String>>, selected: Int, onSelect: (Int) -> Unit) {
+private fun <T> MenuRow(icon: ImageVector, title: String, subtitle: String, options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         RowScaffold(icon, title, subtitle, trailing = {
@@ -786,6 +811,47 @@ private fun AccountStat(label: String, value: String, icon: ImageVector, color: 
 /* ── Helpers ────────────────────────────────────────────────────────── */
 
 private val QUALITY_OPTIONS = listOf(320 to "320 kbps (Lossless Studio HD)", 160 to "160 kbps (Standard)", 96 to "96 kbps (Data Saver)")
+
+private val FONT_OPTIONS = listOf(
+    "default" to "Default (Outfit & Jakarta)",
+    "ubuntu" to "Ubuntu",
+    "dynapuff" to "DynaPuff",
+    "black_ops_one" to "Black Ops One",
+    "creepster" to "Creepster",
+    "henny_penny" to "Henny Penny",
+)
+
+private fun fontLabel(key: String): String = when (key.lowercase().trim()) {
+    "ubuntu" -> "Ubuntu"
+    "dynapuff" -> "DynaPuff"
+    "black_ops_one", "black ops one" -> "Black Ops One"
+    "creepster" -> "Creepster"
+    "henny_penny", "henny penny" -> "Henny Penny"
+    else -> "Default (Outfit & Jakarta)"
+}
+
+private val ACCENT_OPTIONS = listOf(
+    0 to "Spotify Green",
+    1 to "YouTube Red",
+    2 to "Cyan",
+    3 to "Electric Seafoam",
+    4 to "Energy Orange",
+    5 to "Chill Salmon",
+    6 to "Lavender",
+    7 to "Pearl White",
+)
+
+private fun accentLabel(idx: Int): String = when (idx) {
+    0 -> "Spotify Green"
+    1 -> "YouTube Red"
+    2 -> "Cyan"
+    3 -> "Electric Seafoam"
+    4 -> "Energy Orange"
+    5 -> "Chill Salmon"
+    6 -> "Lavender"
+    7 -> "Pearl White"
+    else -> "Spotify Green"
+}
 
 private fun qualityLabel(kbps: Int): String = when (kbps) {
     320 -> "Lossless Studio HD"

@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -78,7 +79,7 @@ fun ArtistScreen(
         ) {
             // Header.
             item {
-                Box(Modifier.fillMaxWidth().height(260.dp)) {
+                Box(Modifier.fillMaxWidth().height(320.dp)) {
                     if (heroArt != null) {
                         CoverImage(url = heroArt, modifier = Modifier.fillMaxSize().blur(48.dp), radius = 0.dp)
                     }
@@ -87,57 +88,94 @@ fun ArtistScreen(
                             .fillMaxSize()
                             .background(
                                 Brush.verticalGradient(
-                                    0f to Color.Black.copy(alpha = 0.35f),
+                                    0f to Color.Black.copy(alpha = 0.45f),
+                                    0.5f to Color.Black.copy(alpha = 0.25f),
                                     1f to HarmonixColors.Background,
                                 ),
                             ),
                     )
-                    // Back button.
+                    // Back button pinned safely at top with statusBarsPadding.
                     Row(
-                        modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(AppSpacing.xs),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(horizontal = AppSpacing.sm, vertical = AppSpacing.xs),
                     ) {
                         PressableScale(onTap = onBack, haptic = false) {
-                            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                                Icon(Icons.AutoMirrored.Rounded.ArrowBackIos, "Back", tint = Color.White, modifier = Modifier.size(22.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(RoundedCornerShape(AppRadius.full))
+                                    .background(Color.Black.copy(alpha = 0.45f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.AutoMirrored.Rounded.ArrowBackIos, "Back", tint = Color.White, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
-                    // Name.
+                    // Artist info pinned cleanly to bottom without header overlap.
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
-                            .padding(AppSpacing.md),
+                            .fillMaxWidth()
+                            .padding(horizontal = AppSpacing.md, vertical = AppSpacing.sm),
                     ) {
-                        Text("ARTIST", color = Color.White.copy(alpha = 0.7f), fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 2.sp)
-                        Spacer(Modifier.height(4.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Verified, "Verified", tint = HarmonixColors.Accent, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                "VERIFIED ARTIST",
+                                color = Color.White.copy(alpha = 0.85f),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp,
+                                letterSpacing = 1.5.sp,
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
                         Text(
                             catalog.name,
                             color = Color.White,
                             fontWeight = FontWeight.Black,
-                            fontSize = 34.sp,
+                            fontSize = if (catalog.name.length > 20) 28.sp else 34.sp,
+                            lineHeight = if (catalog.name.length > 20) 32.sp else 38.sp,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        if (tracks.isNotEmpty()) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "${tracks.size} popular songs",
+                                color = HarmonixColors.Subtle,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
                     }
                 }
             }
 
-            // Actions.
+            // Actions - in a non-wrapping horizontally scrollable row to prevent any collisions across any screen width or font size.
             if (tracks.isNotEmpty()) {
                 item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = AppSpacing.md, vertical = AppSpacing.sm),
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = AppSpacing.sm),
+                        contentPadding = PaddingValues(horizontal = AppSpacing.md),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        ActionPill(Icons.Rounded.PlayArrow, "Play", filled = true) { player.playQueue(tracks, 0) }
-                        Spacer(Modifier.width(AppSpacing.xs))
-                        ActionPill(Icons.Rounded.Shuffle, "Shuffle") { player.playQueue(tracks, 0); player.toggleShuffle() }
-                        Spacer(Modifier.width(AppSpacing.xs))
-                        ActionPill(
-                            if (isFollowing) Icons.Rounded.Check else Icons.Rounded.Add,
-                            if (isFollowing) "Following" else "Follow",
-                            filled = isFollowing,
-                        ) { follow.toggleFollow(catalog.name, heroArt) }
+                        item {
+                            ActionPill(Icons.Rounded.PlayArrow, "Play", filled = true) { player.playQueue(tracks, 0) }
+                        }
+                        item {
+                            ActionPill(Icons.Rounded.Shuffle, "Shuffle") { player.playQueue(tracks, 0); player.toggleShuffle() }
+                        }
+                        item {
+                            ActionPill(
+                                if (isFollowing) Icons.Rounded.Check else Icons.Rounded.Add,
+                                if (isFollowing) "Following" else "Follow",
+                                filled = isFollowing,
+                            ) { follow.toggleFollow(catalog.name, heroArt) }
+                        }
                     }
                 }
             }

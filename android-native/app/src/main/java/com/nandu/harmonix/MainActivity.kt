@@ -97,6 +97,7 @@ class MainActivity : ComponentActivity() {
                 // drives a broken light mode.
                 darkTheme = true,
                 accentIndex = settings.appAccentIndex,
+                fontStyle = settings.fontStyle,
             ) {
               androidx.compose.runtime.CompositionLocalProvider(
                 com.nandu.harmonix.ui.components.LocalReducedMotion provides

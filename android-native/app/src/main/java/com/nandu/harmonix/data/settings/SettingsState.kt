@@ -26,6 +26,7 @@ data class SettingsState(
     val shakeToShuffle: Boolean = false,
     val progressBarGlow: Boolean = true,
     val appAccentIndex: Int = 0,      // 0 YouTube red, 1 Cyan, 2 Emerald, 3 Amber, 4 Rose, 5 Pearl
+    val fontStyle: String = "default", // default, ubuntu, dynapuff, black_ops_one, creepster, henny_penny
     val isDarkMode: Boolean = true,
     val crossfadeDuration: Int = 3,   // seconds 0..12
     val audioNormalization: Boolean = true, // ReplayGain / Loudness Normalization

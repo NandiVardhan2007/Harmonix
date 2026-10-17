@@ -40,6 +40,7 @@ class SettingsRepository @Inject constructor(
         val SHAKE_TO_SHUFFLE = booleanPreferencesKey("shake_to_shuffle")
         val PROGRESS_GLOW = booleanPreferencesKey("progress_bar_glow")
         val ACCENT_IDX = intPreferencesKey("app_accent_index")
+        val FONT_STYLE = stringPreferencesKey("font_style")
         val DARK_MODE = booleanPreferencesKey("is_dark_mode")
         val CROSSFADE = intPreferencesKey("crossfade_duration")
         val AUDIO_NORMALIZATION = booleanPreferencesKey("audio_normalization")
@@ -80,6 +81,7 @@ class SettingsRepository @Inject constructor(
             shakeToShuffle = p[Keys.SHAKE_TO_SHUFFLE] ?: d.shakeToShuffle,
             progressBarGlow = p[Keys.PROGRESS_GLOW] ?: d.progressBarGlow,
             appAccentIndex = p[Keys.ACCENT_IDX] ?: d.appAccentIndex,
+            fontStyle = p[Keys.FONT_STYLE] ?: d.fontStyle,
             isDarkMode = p[Keys.DARK_MODE] ?: d.isDarkMode,
             crossfadeDuration = p[Keys.CROSSFADE] ?: d.crossfadeDuration,
             audioNormalization = p[Keys.AUDIO_NORMALIZATION] ?: d.audioNormalization,
@@ -133,6 +135,7 @@ class SettingsRepository @Inject constructor(
     suspend fun setHapticsEnabled(v: Boolean) = setBool(Keys.HAPTICS, v)
     suspend fun setProgressBarGlow(v: Boolean) = setBool(Keys.PROGRESS_GLOW, v)
     suspend fun setAppAccentIndex(v: Int) = setInt(Keys.ACCENT_IDX, v)
+    suspend fun setFontStyle(v: String) = setString(Keys.FONT_STYLE, v)
     suspend fun setDarkMode(v: Boolean) = setBool(Keys.DARK_MODE, v)
     suspend fun setCrossfadeDuration(v: Int) = setInt(Keys.CROSSFADE, v)
     suspend fun setAudioNormalization(v: Boolean) = setBool(Keys.AUDIO_NORMALIZATION, v)

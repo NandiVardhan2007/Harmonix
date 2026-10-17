@@ -174,7 +174,6 @@ fun HarmonixRoot(openNowPlayingSignal: StateFlow<Int> = MutableStateFlow(0)) {
             bottomBar = {
                 Column {
                     if (showMiniPlayer) {
-                        UpNextPeek()
                         MiniPlayer(onExpand = openNowPlaying)
                     }
                     if (showNavBar) {

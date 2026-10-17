@@ -48,6 +48,7 @@ class SaavnSource @Inject constructor(
 
     /** albumId -> consolidated album (mirrors static `_synthesizedAlbums`). */
     private val synthesizedAlbums = ConcurrentHashMap<String, MovieAlbum>()
+    private val playlistDetailsCache = ConcurrentHashMap<String, OnlinePlaylistDetails>()
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
@@ -692,6 +693,7 @@ class SaavnSource @Inject constructor(
     /** Fetch online playlist tracklist & metadata by playlist id. */
     suspend fun getPlaylistDetails(playlistId: String): OnlinePlaylistDetails? {
         if (playlistId.isBlank()) return null
+        playlistDetailsCache[playlistId]?.let { return it }
         try {
             val url = "https://www.jiosaavn.com/api.php?__call=playlist.getDetails&listid=${enc(playlistId)}" +
                 "&_format=json&_marker=0&api_version=4&ctx=web6dot0"
@@ -706,7 +708,7 @@ class SaavnSource @Inject constructor(
                 runCatching { toTrack(it) }.getOrNull()
             }
             if (tracks.isEmpty()) return null
-            return OnlinePlaylistDetails(
+            val details = OnlinePlaylistDetails(
                 id = id,
                 title = decodeHtml(title),
                 subtitle = "${tracks.size} songs" + (if (!fanCount.isNullOrBlank()) " • $fanCount followers" else ""),
@@ -716,6 +718,8 @@ class SaavnSource @Inject constructor(
                 fanCount = fanCount,
                 source = "saavn",
             )
+            playlistDetailsCache[playlistId] = details
+            return details
         } catch (_: Exception) {
             return null
         }

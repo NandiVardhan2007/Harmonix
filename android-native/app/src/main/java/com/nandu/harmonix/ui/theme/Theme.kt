@@ -68,10 +68,12 @@ private fun lightScheme(accent: Color) = lightColorScheme(
 fun HarmonixTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     accentIndex: Int = 0,
+    fontStyle: String = "default",
     content: @Composable () -> Unit,
 ) {
     val accent = accentFor(accentIndex)
     val colorScheme = if (darkTheme) darkScheme(accent) else lightScheme(accent)
+    val typography = androidx.compose.runtime.remember(fontStyle) { getHarmonixTypography(fontStyle) }
 
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -86,7 +88,7 @@ fun HarmonixTheme(
 
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = HarmonixTypography,
+        typography = typography,
         content = content,
     )
 }

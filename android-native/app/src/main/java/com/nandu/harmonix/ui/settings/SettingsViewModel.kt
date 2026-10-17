@@ -39,6 +39,7 @@ class SettingsViewModel @Inject constructor(
 
     fun setDarkMode(v: Boolean) = viewModelScope.launch { repo.setDarkMode(v) }
     fun setAppAccentIndex(v: Int) = viewModelScope.launch { repo.setAppAccentIndex(v) }
+    fun setFontStyle(v: String) = viewModelScope.launch { repo.setFontStyle(v) }
     fun setStreamingQuality(v: Int) = viewModelScope.launch { repo.setStreamingQuality(v) }
     fun setDownloadQuality(v: Int) = viewModelScope.launch { repo.setDownloadQuality(v) }
     fun setDataSaverMode(v: Boolean) = viewModelScope.launch { repo.setDataSaverMode(v) }
