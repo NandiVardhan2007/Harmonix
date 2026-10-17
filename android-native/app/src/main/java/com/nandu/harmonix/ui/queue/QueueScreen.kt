@@ -337,7 +337,7 @@ private fun QueueRow(
                             .background(Color.Black.copy(alpha = 0.45f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.AutoMirrored.Rounded.VolumeUp, null, tint = HarmonixColors.SpotifyGreen, modifier = Modifier.size(20.dp))
+                        Icon(Icons.AutoMirrored.Rounded.VolumeUp, null, tint = HarmonixColors.Accent, modifier = Modifier.size(20.dp))
                     }
                 }
             }
@@ -345,7 +345,7 @@ private fun QueueRow(
             Column(Modifier.weight(1f)) {
                 Text(
                     track.title,
-                    color = if (isCurrent) HarmonixColors.SpotifyGreen else HarmonixColors.White,
+                    color = if (isCurrent) HarmonixColors.Accent else HarmonixColors.White,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -364,7 +364,7 @@ private fun QueueRow(
                         Icon(
                             Icons.Rounded.CheckCircle,
                             contentDescription = "Downloaded",
-                            tint = HarmonixColors.SpotifyGreen,
+                            tint = HarmonixColors.Accent,
                             modifier = Modifier.size(13.dp),
                         )
                         Spacer(Modifier.width(4.dp))

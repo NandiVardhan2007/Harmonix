@@ -1,27 +1,25 @@
 package com.nandu.harmonix.ui.theme
 
 import android.app.Activity
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-/**
- * Readable foreground for a given accent. A light accent (e.g. the Pearl option,
- * `accentFor(5)` = #F1F1F1) needs near-black text/icons; a fixed white `onPrimary`
- * made those controls invisible (white-on-near-white). Chosen by accent luminance.
- */
-private fun onAccentFor(accent: Color): Color =
-    if (accent.luminance() > 0.5f) Color(0xFF0A0A0A) else HarmonixColors.White
 
-private fun darkScheme(accent: Color) = darkColorScheme(
+private fun darkScheme(accent: Color, accentBright: Color) = darkColorScheme(
     primary = accent,
     onPrimary = onAccentFor(accent),
     secondary = accent,
@@ -36,11 +34,11 @@ private fun darkScheme(accent: Color) = darkColorScheme(
     surfaceContainerHighest = HarmonixColors.SurfaceElevated,
     outline = HarmonixColors.Faint,
     outlineVariant = HarmonixColors.Border.copy(alpha = 0.1f),
-    error = HarmonixColors.AccentBright,
+    error = accentBright,
     onError = HarmonixColors.White,
 )
 
-private fun lightScheme(accent: Color) = lightColorScheme(
+private fun lightScheme(accent: Color, accentDeep: Color) = lightColorScheme(
     primary = accent,
     onPrimary = onAccentFor(accent),
     secondary = accent,
@@ -55,14 +53,14 @@ private fun lightScheme(accent: Color) = lightColorScheme(
     surfaceContainerHighest = HarmonixColors.LightSurfaceAlt,
     outline = HarmonixColors.LightTextFaint,
     outlineVariant = HarmonixColors.LightTextFaint.copy(alpha = 0.3f),
-    error = HarmonixColors.AccentDeep,
+    error = accentDeep,
     onError = HarmonixColors.White,
 )
 
 /**
- * Root theme. Dark by default (the shipped app is pure-black YouTube Music);
- * [darkTheme] follows the system unless overridden. [accentIndex] mirrors
- * `AppTheme.accentFor` (0 = YouTube red).
+ * Root theme. Dark by default; [accentIndex] mirrors the user's selected accent.
+ * Color switching uses [animateColorAsState] for a fluid 400ms transition across all
+ * UI components connected to [HarmonixColors.Accent].
  */
 @Composable
 fun HarmonixTheme(
@@ -71,9 +69,43 @@ fun HarmonixTheme(
     fontStyle: String = "default",
     content: @Composable () -> Unit,
 ) {
-    val accent = accentFor(accentIndex)
-    val colorScheme = if (darkTheme) darkScheme(accent) else lightScheme(accent)
-    val typography = androidx.compose.runtime.remember(fontStyle) { getHarmonixTypography(fontStyle) }
+    val targetAccent = accentFor(accentIndex)
+    val targetBright = accentBrightFor(accentIndex)
+    val targetDeep = accentDeepFor(accentIndex)
+    val targetWarm = accentWarmFor(accentIndex)
+
+    val animatedAccent by animateColorAsState(
+        targetValue = targetAccent,
+        animationSpec = tween(durationMillis = 400),
+        label = "HarmonixAccentAnimation",
+    )
+    val animatedBright by animateColorAsState(
+        targetValue = targetBright,
+        animationSpec = tween(durationMillis = 400),
+        label = "HarmonixBrightAnimation",
+    )
+    val animatedDeep by animateColorAsState(
+        targetValue = targetDeep,
+        animationSpec = tween(durationMillis = 400),
+        label = "HarmonixDeepAnimation",
+    )
+    val animatedWarm by animateColorAsState(
+        targetValue = targetWarm,
+        animationSpec = tween(durationMillis = 400),
+        label = "HarmonixWarmAnimation",
+    )
+
+    val dynamicColors = remember(animatedAccent, animatedBright, animatedDeep, animatedWarm) {
+        HarmonixDynamicColors(
+            accent = animatedAccent,
+            accentBright = animatedBright,
+            accentDeep = animatedDeep,
+            accentWarm = animatedWarm,
+        )
+    }
+
+    val colorScheme = if (darkTheme) darkScheme(animatedAccent, animatedBright) else lightScheme(animatedAccent, animatedDeep)
+    val typography = remember(fontStyle) { getHarmonixTypography(fontStyle) }
 
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -86,9 +118,13 @@ fun HarmonixTheme(
         }
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = typography,
-        content = content,
-    )
+    CompositionLocalProvider(
+        LocalHarmonixColors provides dynamicColors,
+    ) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = typography,
+            content = content,
+        )
+    }
 }

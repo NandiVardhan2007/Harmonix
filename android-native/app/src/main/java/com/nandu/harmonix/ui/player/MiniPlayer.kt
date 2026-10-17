@@ -199,7 +199,7 @@ fun MiniPlayer(
                         Icon(
                             imageVector = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                             contentDescription = if (isLiked) "Unlike" else "Like",
-                            tint = if (isLiked) HarmonixColors.SpotifyGreen else HarmonixColors.Gray70,
+                            tint = if (isLiked) HarmonixColors.Accent else HarmonixColors.Gray70,
                             modifier = Modifier.size(22.dp),
                         )
                     }
@@ -228,7 +228,7 @@ fun MiniPlayer(
                 }
             }
 
-            // Pinned 2dp Progress Bar along bottom edge (Spotify signature: #1ED760 on #333333)
+            // Pinned 2dp Progress Bar along bottom edge
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -239,7 +239,7 @@ fun MiniPlayer(
                     modifier = Modifier
                         .fillMaxWidth(progress)
                         .height(2.dp)
-                        .background(HarmonixColors.SpotifyGreen),
+                        .background(HarmonixColors.Accent),
                 )
             }
         }

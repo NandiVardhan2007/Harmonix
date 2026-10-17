@@ -434,30 +434,14 @@ private fun LikedSongsPlaylistCard(
             }
             Spacer(Modifier.width(AppSpacing.md))
             Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "Liked Songs",
-                        color = HarmonixColors.White,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = androidx.compose.material3.MaterialTheme.typography.titleSmall,
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(HarmonixColors.SpotifyGreen.copy(alpha = 0.18f))
-                            .padding(horizontal = 4.dp, vertical = 1.dp),
-                    ) {
-                        Text(
-                            "PINNED",
-                            color = HarmonixColors.SpotifyGreen,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Black,
-                        )
-                    }
-                }
+                Text(
+                    "Liked Songs",
+                    color = HarmonixColors.White,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = androidx.compose.material3.MaterialTheme.typography.titleSmall,
+                )
                 Spacer(Modifier.size(2.dp))
                 Text(
                     "Playlist · $songCount ${if (songCount == 1) "song" else "songs"}",

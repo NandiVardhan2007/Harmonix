@@ -379,7 +379,7 @@ fun NowPlayingScreen(
                         Icon(
                             imageVector = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                             contentDescription = if (isLiked) "Unlike" else "Like",
-                            tint = if (isLiked) HarmonixColors.SpotifyGreen else Color.White.copy(alpha = 0.85f),
+                            tint = if (isLiked) HarmonixColors.Accent else Color.White.copy(alpha = 0.85f),
                             modifier = Modifier.size(26.dp),
                         )
                     }
@@ -406,7 +406,7 @@ fun NowPlayingScreen(
                 ) {
                     Text(
                         "⇄  Crossfading to next",
-                        color = HarmonixColors.SpotifyGreen,
+                        color = HarmonixColors.Accent,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -516,13 +516,13 @@ fun NowPlayingScreen(
                     CircleControl(
                         icon = Icons.Rounded.Shuffle,
                         active = state.shuffle,
-                        accent = HarmonixColors.SpotifyGreen,
+                        accent = HarmonixColors.Accent,
                         size = 22.dp,
                     ) { player.toggleShuffle() }
 
                     CircleControl(
                         icon = Icons.Rounded.SkipPrevious,
-                        accent = HarmonixColors.SpotifyGreen,
+                        accent = HarmonixColors.Accent,
                         size = 36.dp,
                     ) { player.previous() }
 
@@ -545,14 +545,14 @@ fun NowPlayingScreen(
 
                     CircleControl(
                         icon = Icons.Rounded.SkipNext,
-                        accent = HarmonixColors.SpotifyGreen,
+                        accent = HarmonixColors.Accent,
                         size = 36.dp,
                     ) { player.next() }
 
                     CircleControl(
                         icon = if (state.repeat == RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
                         active = state.repeat != RepeatMode.OFF,
-                        accent = HarmonixColors.SpotifyGreen,
+                        accent = HarmonixColors.Accent,
                         size = 22.dp,
                     ) { player.cycleRepeat() }
                 }
@@ -577,13 +577,13 @@ fun NowPlayingScreen(
                         Icon(
                             imageVector = Icons.Rounded.Cast,
                             contentDescription = "Audio output",
-                            tint = HarmonixColors.SpotifyGreen,
+                            tint = HarmonixColors.Accent,
                             modifier = Modifier.size(18.dp),
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
                             text = "Phone Speaker",
-                            color = HarmonixColors.SpotifyGreen,
+                            color = HarmonixColors.Accent,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -658,13 +658,13 @@ fun NowPlayingScreen(
                                     Icon(
                                         imageVector = Icons.Rounded.Speed,
                                         contentDescription = null,
-                                        tint = HarmonixColors.SpotifyGreen,
+                                        tint = HarmonixColors.Accent,
                                         modifier = Modifier.size(16.dp),
                                     )
                                     Spacer(Modifier.width(8.dp))
                                     Text(
                                         text = "EPISODE DESCRIPTION",
-                                        color = HarmonixColors.SpotifyGreen,
+                                        color = HarmonixColors.Accent,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 11.sp,
                                         letterSpacing = 1.sp,
@@ -721,7 +721,7 @@ fun NowPlayingScreen(
                                         Icon(
                                             imageVector = Icons.Rounded.Lyrics,
                                             contentDescription = null,
-                                            tint = HarmonixColors.SpotifyGreen,
+                                            tint = HarmonixColors.Accent,
                                             modifier = Modifier.size(16.dp),
                                         )
                                         Spacer(Modifier.width(8.dp))

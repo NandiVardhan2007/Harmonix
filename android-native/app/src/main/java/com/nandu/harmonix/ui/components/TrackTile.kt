@@ -230,7 +230,7 @@ fun TrackTile(
                     Icon(
                         Icons.Rounded.CheckCircle,
                         contentDescription = "Downloaded",
-                        tint = HarmonixColors.SpotifyGreen,
+                        tint = HarmonixColors.Accent,
                         modifier = Modifier.size(13.dp),
                     )
                     Spacer(Modifier.width(4.dp))

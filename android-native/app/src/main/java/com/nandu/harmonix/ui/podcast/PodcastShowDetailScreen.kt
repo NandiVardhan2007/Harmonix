@@ -95,7 +95,7 @@ fun PodcastShowDetailScreen(
                     }
                     Box(Modifier.fillMaxSize().weight(1f), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            CircularProgressIndicator(color = HarmonixColors.SpotifyGreen)
+                            CircularProgressIndicator(color = HarmonixColors.Accent)
                             Spacer(Modifier.height(16.dp))
                             Text("Loading podcast episodes...", color = HarmonixColors.Subtle, fontSize = 14.sp)
                         }
@@ -239,7 +239,7 @@ fun PodcastShowDetailScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.Podcasts,
                                     contentDescription = null,
-                                    tint = HarmonixColors.SpotifyGreen,
+                                    tint = HarmonixColors.Accent,
                                     modifier = Modifier.size(14.dp),
                                 )
                                 Spacer(Modifier.width(6.dp))
@@ -276,7 +276,7 @@ fun PodcastShowDetailScreen(
                                     Icon(
                                         imageVector = if (isFollowed) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
                                         contentDescription = "Follow show",
-                                        tint = if (isFollowed) HarmonixColors.SpotifyGreen else HarmonixColors.White,
+                                        tint = if (isFollowed) HarmonixColors.Accent else HarmonixColors.White,
                                         modifier = Modifier.size(20.dp),
                                     )
                                     Spacer(Modifier.width(6.dp))
@@ -289,7 +289,7 @@ fun PodcastShowDetailScreen(
                                 }
                             }
 
-                            // Green Circular Play Button
+                            // Accent Circular Play Button
                             PressableScale(
                                 onTap = {
                                     if (episodes.isNotEmpty()) player.playQueue(episodes, 0)
@@ -300,7 +300,7 @@ fun PodcastShowDetailScreen(
                                     modifier = Modifier
                                         .size(56.dp)
                                         .clip(CircleShape)
-                                        .background(HarmonixColors.SpotifyGreen),
+                                        .background(HarmonixColors.Accent),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(

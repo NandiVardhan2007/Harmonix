@@ -125,7 +125,7 @@ fun AlbumScreen(
                             Icon(
                                 imageVector = if (isSaved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
                                 contentDescription = if (isSaved) "Saved" else "Save",
-                                tint = if (isSaved) HarmonixColors.SpotifyGreen else HarmonixColors.Gray70,
+                                tint = if (isSaved) HarmonixColors.Accent else HarmonixColors.Gray70,
                                 modifier = Modifier.size(28.dp),
                             )
                         }
@@ -158,12 +158,12 @@ fun AlbumScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Shuffle,
                                 contentDescription = "Shuffle play",
-                                tint = HarmonixColors.SpotifyGreen,
+                                tint = HarmonixColors.Accent,
                                 modifier = Modifier.size(26.dp),
                             )
                         }
 
-                        // Large 56dp Circular Spotify Green Play Button
+                        // Large 56dp Circular Accent Play Button
                         PressableScale(
                             onTap = { if (tracks.isNotEmpty()) player.playQueue(tracks, 0) },
                             pressedScale = 0.92f,
@@ -173,7 +173,7 @@ fun AlbumScreen(
                                 modifier = Modifier
                                     .size(56.dp)
                                     .clip(CircleShape)
-                                    .background(HarmonixColors.SpotifyGreen),
+                                    .background(HarmonixColors.Accent),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(

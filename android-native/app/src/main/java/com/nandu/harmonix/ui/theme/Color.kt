@@ -1,6 +1,29 @@
 package com.nandu.harmonix.ui.theme
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+
+/**
+ * Readable foreground for a given accent. A light accent (e.g. Pearl White)
+ * needs dark text/icons; a darker accent needs white.
+ */
+fun onAccentFor(accent: Color): Color =
+    if (accent.luminance() > 0.45f) Color(0xFF0A0A0A) else Color(0xFFFFFFFF)
+
+/**
+ * Dynamic Harmonix accent color set provided through CompositionLocal.
+ * Animated via animateColorAsState so theme accent transitions are silky smooth.
+ */
+data class HarmonixDynamicColors(
+    val accent: Color = Color(0xFF1ED760),
+    val accentBright: Color = Color(0xFF20E568),
+    val accentDeep: Color = Color(0xFF169C46),
+    val accentWarm: Color = Color(0xFF1DB954),
+)
+
+val LocalHarmonixColors = compositionLocalOf { HarmonixDynamicColors() }
 
 /**
  * Harmonix color tokens — Spotify Encore Design System palette.
@@ -42,11 +65,26 @@ object HarmonixColors {
     val SpotifyGreen = Color(0xFF1ED760)
     val SpotifyGreenDark = Color(0xFF169C46) // pressed state
 
-    // Default accent is Spotify Green (index 0)
-    val Accent = SpotifyGreen
-    val AccentWarm = Color(0xFF1DB954)
-    val AccentBright = Color(0xFF20E568)
-    val AccentDeep = SpotifyGreenDark
+    // Dynamic user-selected theme accent with smooth animated transitions
+    val Accent: Color
+        @Composable
+        get() = LocalHarmonixColors.current.accent
+
+    val AccentWarm: Color
+        @Composable
+        get() = LocalHarmonixColors.current.accentWarm
+
+    val AccentBright: Color
+        @Composable
+        get() = LocalHarmonixColors.current.accentBright
+
+    val AccentDeep: Color
+        @Composable
+        get() = LocalHarmonixColors.current.accentDeep
+
+    val OnAccent: Color
+        @Composable
+        get() = onAccentFor(Accent)
 
     // Legacy YouTube Music Red (accessible via settings accent index 1)
     val YouTubeRed = Color(0xFFFF0033)
@@ -106,6 +144,9 @@ object HarmonixColors {
  * Index 5 = Salmon (Encore Salmon);
  * Index 6 = Lavender (Encore Lavender);
  * Index 7 = Pearl;
+ * Index 8 = Deep Violet;
+ * Index 9 = Amber Gold;
+ * Index 10 = Neon Pink;
  */
 fun accentFor(index: Int): Color = when (index) {
     0 -> HarmonixColors.SpotifyGreen
@@ -116,5 +157,53 @@ fun accentFor(index: Int): Color = when (index) {
     5 -> HarmonixColors.EncoreSalmon
     6 -> HarmonixColors.EncoreLavender
     7 -> HarmonixColors.Pearl
+    8 -> HarmonixColors.EncorePurple
+    9 -> HarmonixColors.Amber
+    10 -> HarmonixColors.EncoreHotPink
     else -> HarmonixColors.SpotifyGreen
+}
+
+fun accentBrightFor(index: Int): Color = when (index) {
+    0 -> Color(0xFF20E568)
+    1 -> Color(0xFFFF3355)
+    2 -> Color(0xFF64B5F6)
+    3 -> Color(0xFF4EEDB0)
+    4 -> Color(0xFFFF8559)
+    5 -> Color(0xFFF794B7)
+    6 -> Color(0xFFCBB7D8)
+    7 -> Color(0xFFFFFFFF)
+    8 -> Color(0xFFA889C5)
+    9 -> Color(0xFFFFC633)
+    10 -> Color(0xFFFF3D7F)
+    else -> Color(0xFF20E568)
+}
+
+fun accentDeepFor(index: Int): Color = when (index) {
+    0 -> Color(0xFF169C46)
+    1 -> Color(0xFFCC0029)
+    2 -> Color(0xFF1976D2)
+    3 -> Color(0xFF12B36D)
+    4 -> Color(0xFFD84A1B)
+    5 -> Color(0xFFD44B78)
+    6 -> Color(0xFF7E5B99)
+    7 -> Color(0xFFD1D1D1)
+    8 -> Color(0xFF6F4F89)
+    9 -> Color(0xFFD99700)
+    10 -> Color(0xFFB80B44)
+    else -> Color(0xFF169C46)
+}
+
+fun accentWarmFor(index: Int): Color = when (index) {
+    0 -> Color(0xFF1DB954)
+    1 -> Color(0xFFFF2244)
+    2 -> Color(0xFF42A5F5)
+    3 -> Color(0xFF22D988)
+    4 -> Color(0xFFF55A2B)
+    5 -> Color(0xFFEE6392)
+    6 -> Color(0xFFA68BB8)
+    7 -> Color(0xFFE5E5E5)
+    8 -> Color(0xFF815B9D)
+    9 -> Color(0xFFFFA000)
+    10 -> Color(0xFFDB0D51)
+    else -> Color(0xFF1DB954)
 }

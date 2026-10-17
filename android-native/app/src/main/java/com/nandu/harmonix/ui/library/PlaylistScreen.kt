@@ -268,7 +268,7 @@ fun PlaylistScreen(
                                 modifier = Modifier
                                     .size(56.dp)
                                     .clip(CircleShape)
-                                    .background(HarmonixColors.SpotifyGreen),
+                                    .background(HarmonixColors.Accent),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(

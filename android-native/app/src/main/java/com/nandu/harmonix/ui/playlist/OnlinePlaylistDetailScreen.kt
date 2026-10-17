@@ -98,7 +98,7 @@ fun OnlinePlaylistDetailScreen(
                     }
                     Box(Modifier.fillMaxSize().weight(1f), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            CircularProgressIndicator(color = HarmonixColors.SpotifyGreen)
+                            CircularProgressIndicator(color = HarmonixColors.Accent)
                             Spacer(Modifier.height(16.dp))
                             Text("Loading playlist...", color = HarmonixColors.Subtle, fontSize = 14.sp)
                         }
@@ -267,7 +267,7 @@ fun OnlinePlaylistDetailScreen(
                                     Icon(
                                         imageVector = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                                         contentDescription = "Save playlist",
-                                        tint = if (isLiked) HarmonixColors.SpotifyGreen else HarmonixColors.Gray70,
+                                        tint = if (isLiked) HarmonixColors.Accent else HarmonixColors.Gray70,
                                         modifier = Modifier.size(28.dp),
                                     )
                                 }
@@ -286,7 +286,7 @@ fun OnlinePlaylistDetailScreen(
                                 }
                             }
 
-                            // Green 56dp Circular Play Button
+                            // Accent 56dp Circular Play Button
                             PressableScale(
                                 onTap = {
                                     if (allTracks.isNotEmpty()) player.playQueue(allTracks, 0)
@@ -297,7 +297,7 @@ fun OnlinePlaylistDetailScreen(
                                     modifier = Modifier
                                         .size(56.dp)
                                         .clip(CircleShape)
-                                        .background(HarmonixColors.SpotifyGreen),
+                                        .background(HarmonixColors.Accent),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
@@ -329,7 +329,7 @@ fun OnlinePlaylistDetailScreen(
                                     value = searchQuery,
                                     onValueChange = { searchQuery = it },
                                     singleLine = true,
-                                    cursorBrush = SolidColor(HarmonixColors.SpotifyGreen),
+                                    cursorBrush = SolidColor(HarmonixColors.Accent),
                                     textStyle = androidx.compose.material3.MaterialTheme.typography.bodyMedium.copy(color = HarmonixColors.White),
                                     modifier = Modifier.fillMaxWidth(),
                                     decorationBox = { innerTextField ->

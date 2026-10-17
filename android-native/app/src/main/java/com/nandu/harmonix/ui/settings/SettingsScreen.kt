@@ -461,8 +461,6 @@ fun SettingsScreen(
                 RowDivider()
                 ActionRow(Icons.Rounded.Info, "Harmonix Music", "320kbps HD Audio & Real-Time Synced Lyrics Engine", actionLabel = "v${BuildConfig.VERSION_NAME}", actionColor = HarmonixColors.Faint) {}
                 RowDivider()
-                SwitchRow(Icons.Rounded.MovieFilter, "Canvas Video Covers", "Play looping video artwork on the Now Playing screen", settings.canvasOn) { settingsVm.setCanvas(it) }
-                RowDivider()
                 NavRow(Icons.Rounded.Shield, "Privacy Policy", "Zero telemetry, local storage only", onClick = onOpenPrivacy)
                 RowDivider()
                 NavRow(Icons.Rounded.Description, "Terms of Use", "Personal use, content ownership & GPLv3 license", onClick = onOpenTerms)
@@ -814,42 +812,60 @@ private val QUALITY_OPTIONS = listOf(320 to "320 kbps (Lossless Studio HD)", 160
 
 private val FONT_OPTIONS = listOf(
     "default" to "Default (Outfit & Jakarta)",
-    "ubuntu" to "Ubuntu",
-    "dynapuff" to "DynaPuff",
-    "black_ops_one" to "Black Ops One",
-    "creepster" to "Creepster",
-    "henny_penny" to "Henny Penny",
+    "ubuntu" to "Ubuntu (Clean & Modern)",
+    "dynapuff" to "DynaPuff (Bubbly & Playful)",
+    "righteous" to "Righteous (Retro Synthwave)",
+    "comfortaa" to "Comfortaa (Smooth & Rounded)",
+    "fredoka" to "Fredoka (Cute & Bouncy)",
+    "orbitron" to "Orbitron (Futuristic Sci-Fi)",
+    "cinzel" to "Cinzel (Cinematic Elegance)",
+    "pacifico" to "Pacifico (Vintage Brush Script)",
+    "black_ops_one" to "Black Ops One (Heavy Stencil)",
+    "creepster" to "Creepster (Spooky Expressive)",
+    "henny_penny" to "Henny Penny (Whimsical Carnival)",
 )
 
 private fun fontLabel(key: String): String = when (key.lowercase().trim()) {
-    "ubuntu" -> "Ubuntu"
-    "dynapuff" -> "DynaPuff"
-    "black_ops_one", "black ops one" -> "Black Ops One"
-    "creepster" -> "Creepster"
-    "henny_penny", "henny penny" -> "Henny Penny"
+    "ubuntu" -> "Ubuntu (Clean & Modern)"
+    "dynapuff" -> "DynaPuff (Bubbly & Playful)"
+    "righteous" -> "Righteous (Retro Synthwave)"
+    "comfortaa" -> "Comfortaa (Smooth & Rounded)"
+    "fredoka" -> "Fredoka (Cute & Bouncy)"
+    "orbitron" -> "Orbitron (Futuristic Sci-Fi)"
+    "cinzel" -> "Cinzel (Cinematic Elegance)"
+    "pacifico" -> "Pacifico (Vintage Brush Script)"
+    "black_ops_one", "black ops one" -> "Black Ops One (Heavy Stencil)"
+    "creepster" -> "Creepster (Spooky Expressive)"
+    "henny_penny", "henny penny" -> "Henny Penny (Whimsical Carnival)"
     else -> "Default (Outfit & Jakarta)"
 }
 
 private val ACCENT_OPTIONS = listOf(
     0 to "Spotify Green",
     1 to "YouTube Red",
-    2 to "Cyan",
+    2 to "Electric Cyan",
     3 to "Electric Seafoam",
     4 to "Energy Orange",
     5 to "Chill Salmon",
-    6 to "Lavender",
+    6 to "Soft Lavender",
     7 to "Pearl White",
+    8 to "Deep Violet",
+    9 to "Amber Gold",
+    10 to "Neon Pink",
 )
 
 private fun accentLabel(idx: Int): String = when (idx) {
     0 -> "Spotify Green"
     1 -> "YouTube Red"
-    2 -> "Cyan"
+    2 -> "Electric Cyan"
     3 -> "Electric Seafoam"
     4 -> "Energy Orange"
     5 -> "Chill Salmon"
-    6 -> "Lavender"
+    6 -> "Soft Lavender"
     7 -> "Pearl White"
+    8 -> "Deep Violet"
+    9 -> "Amber Gold"
+    10 -> "Neon Pink"
     else -> "Spotify Green"
 }
 

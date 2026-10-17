@@ -710,13 +710,13 @@ private fun HomePill(
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(AppRadius.full))
-                .background(if (selected) HarmonixColors.SpotifyGreen else HarmonixColors.Gray20)
+                .background(if (selected) HarmonixColors.Accent else HarmonixColors.Gray20)
                 .padding(horizontal = 16.dp, vertical = 7.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = label,
-                color = if (selected) Color.Black else HarmonixColors.White,
+                color = if (selected) HarmonixColors.OnAccent else HarmonixColors.White,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 fontSize = 13.sp,
             )

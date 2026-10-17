@@ -1,6 +1,8 @@
 package com.nandu.harmonix.ui.theme
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -58,6 +60,36 @@ val DynaPuffFamily = FontFamily(
     androidx.compose.ui.text.font.Font(R.font.dynapuff_bold, FontWeight.Bold),
 )
 
+val RighteousFamily = FontFamily(
+    androidx.compose.ui.text.font.Font(R.font.righteous_regular, FontWeight.Normal),
+    androidx.compose.ui.text.font.Font(R.font.righteous_regular, FontWeight.Bold),
+)
+
+val ComfortaaFamily = FontFamily(
+    androidx.compose.ui.text.font.Font(R.font.comfortaa, FontWeight.Normal),
+    androidx.compose.ui.text.font.Font(R.font.comfortaa, FontWeight.Bold),
+)
+
+val FredokaFamily = FontFamily(
+    androidx.compose.ui.text.font.Font(R.font.fredoka, FontWeight.Normal),
+    androidx.compose.ui.text.font.Font(R.font.fredoka, FontWeight.Bold),
+)
+
+val OrbitronFamily = FontFamily(
+    androidx.compose.ui.text.font.Font(R.font.orbitron, FontWeight.Normal),
+    androidx.compose.ui.text.font.Font(R.font.orbitron, FontWeight.Bold),
+)
+
+val CinzelFamily = FontFamily(
+    androidx.compose.ui.text.font.Font(R.font.cinzel, FontWeight.Normal),
+    androidx.compose.ui.text.font.Font(R.font.cinzel, FontWeight.Bold),
+)
+
+val PacificoFamily = FontFamily(
+    androidx.compose.ui.text.font.Font(R.font.pacifico_regular, FontWeight.Normal),
+    androidx.compose.ui.text.font.Font(R.font.pacifico_regular, FontWeight.Bold),
+)
+
 val BlackOpsOneFamily = FontFamily(
     androidx.compose.ui.text.font.Font(R.font.black_ops_one, FontWeight.Normal),
     androidx.compose.ui.text.font.Font(R.font.black_ops_one, FontWeight.Bold),
@@ -77,6 +109,12 @@ fun getHarmonixTypography(fontStyle: String): Typography {
     val (displayFont, bodyFont) = when (fontStyle.lowercase().trim()) {
         "ubuntu" -> UbuntuFamily to UbuntuFamily
         "dynapuff" -> DynaPuffFamily to DynaPuffFamily
+        "righteous" -> RighteousFamily to RighteousFamily
+        "comfortaa" -> ComfortaaFamily to ComfortaaFamily
+        "fredoka" -> FredokaFamily to FredokaFamily
+        "orbitron" -> OrbitronFamily to OrbitronFamily
+        "cinzel" -> CinzelFamily to CinzelFamily
+        "pacifico" -> PacificoFamily to PacificoFamily
         "black_ops_one", "black ops one" -> BlackOpsOneFamily to BlackOpsOneFamily
         "creepster" -> CreepsterFamily to CreepsterFamily
         "henny_penny", "henny penny" -> HennyPennyFamily to HennyPennyFamily
@@ -109,15 +147,35 @@ val HarmonixTypography = getHarmonixTypography("default")
 
 /**
  * Spotify Circular Type Scale (Section 3.1 of UI/UX Design System Specification).
- * Maps directly to the proprietary Circular Spotify hierarchy.
+ * Dynamically resolves against the active MaterialTheme font family.
  */
 object SpotifyType {
-    val DisplayTitle1 = TextStyle(fontFamily = Display, fontWeight = FontWeight.Black, fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = (-0.5).sp)
-    val DisplayTitle2 = TextStyle(fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 30.sp, letterSpacing = (-0.2).sp)
-    val Headline = TextStyle(fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 18.sp, lineHeight = 24.sp, letterSpacing = 0.sp)
-    val Subhead = TextStyle(fontFamily = Body, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 22.sp, letterSpacing = 0.1.sp)
-    val Body1 = TextStyle(fontFamily = Body, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.2.sp)
-    val Body2 = TextStyle(fontFamily = Body, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.25.sp)
-    val ButtonLabel = TextStyle(fontFamily = Body, fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.5.sp)
+    val DisplayTitle1: TextStyle
+        @Composable
+        get() = MaterialTheme.typography.headlineLarge.copy(fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = (-0.5).sp, fontWeight = FontWeight.Black)
+
+    val DisplayTitle2: TextStyle
+        @Composable
+        get() = MaterialTheme.typography.headlineMedium.copy(fontSize = 24.sp, lineHeight = 30.sp, letterSpacing = (-0.2).sp, fontWeight = FontWeight.Bold)
+
+    val Headline: TextStyle
+        @Composable
+        get() = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp, lineHeight = 24.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Bold)
+
+    val Subhead: TextStyle
+        @Composable
+        get() = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, lineHeight = 22.sp, letterSpacing = 0.1.sp, fontWeight = FontWeight.Bold)
+
+    val Body1: TextStyle
+        @Composable
+        get() = MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.2.sp, fontWeight = FontWeight.Normal)
+
+    val Body2: TextStyle
+        @Composable
+        get() = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.25.sp, fontWeight = FontWeight.Normal)
+
+    val ButtonLabel: TextStyle
+        @Composable
+        get() = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.5.sp, fontWeight = FontWeight.Bold)
 }
 

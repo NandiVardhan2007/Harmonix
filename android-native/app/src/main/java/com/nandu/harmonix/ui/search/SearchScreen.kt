@@ -172,7 +172,7 @@ private fun SearchFilterChips(selected: SearchFilter, onSelect: (SearchFilter) -
         SearchFilter.entries.forEach { f ->
             val active = f == selected
             val bg by androidx.compose.animation.animateColorAsState(
-                if (active) HarmonixColors.SpotifyGreen else HarmonixColors.Gray15,
+                if (active) HarmonixColors.Accent else HarmonixColors.Gray15,
                 label = "searchChipBg",
             )
             val scale by androidx.compose.animation.core.animateFloatAsState(if (active) 1.05f else 1f, label = "searchChipScale")
@@ -226,7 +226,7 @@ private fun SearchField(
                 value = value,
                 onValueChange = onValueChange,
                 singleLine = true,
-                cursorBrush = SolidColor(HarmonixColors.SpotifyGreen),
+                cursorBrush = SolidColor(HarmonixColors.Accent),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                     imeAction = androidx.compose.ui.text.input.ImeAction.Search,
                 ),
