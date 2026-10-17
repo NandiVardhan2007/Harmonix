@@ -66,6 +66,10 @@ class RecommendationRepository @Inject constructor(
         return mixes
     }
 
+    /** Retrieve a specific daily mix by its unique id. */
+    suspend fun getMix(id: String): DailyMix? =
+        dailyMixes().firstOrNull { it.id == id }
+
     /** Top distinct artists by lifetime play count, requiring a minimum of real listens. */
     private fun topArtists(): List<String> =
         stats.stats.value

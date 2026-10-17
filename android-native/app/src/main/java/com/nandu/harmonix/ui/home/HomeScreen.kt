@@ -80,7 +80,7 @@ import kotlinx.coroutines.delay
 fun HomeScreen(
     onOpenCollection: (String) -> Unit,
     onOpenOnlinePlaylist: (String) -> Unit = {},
-    onOpenPodcastShow: (String) -> Unit = {},
+    onOpenPodcastShow: (String, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
     player: PlayerViewModel = hiltViewModel(),
@@ -159,7 +159,7 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         items(featuredPodcasts, key = { it.id }) { pod ->
-                            PodcastCard(show = pod) { onOpenPodcastShow(pod.title) }
+                            PodcastCard(show = pod) { onOpenPodcastShow(pod.id, pod.title) }
                         }
                     }
                 }
@@ -173,7 +173,7 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     items(featuredPodcasts.reversed(), key = { "rev_${it.id}" }) { pod ->
-                        PodcastCard(show = pod) { onOpenPodcastShow(pod.title) }
+                        PodcastCard(show = pod) { onOpenPodcastShow(pod.id, pod.title) }
                     }
                 }
             }
@@ -231,7 +231,7 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         items(featuredPodcasts, key = { it.id }) { pod ->
-                            PodcastCard(show = pod) { onOpenPodcastShow(pod.title) }
+                            PodcastCard(show = pod) { onOpenPodcastShow(pod.id, pod.title) }
                         }
                     }
                 }
@@ -272,7 +272,7 @@ fun HomeScreen(
             item {
                 DailyMixShelf(
                     mixes = dailyMixes,
-                    onPlay = { mix -> player.playQueue(mix.tracks, 0) },
+                    onOpen = { mix -> onOpenOnlinePlaylist(mix.id) },
                 )
             }
             item { Spacer(Modifier.height(AppSpacing.xl)) }
@@ -585,9 +585,9 @@ private fun QuickPickRow(track: Track, onTap: () -> Unit) {
     }
 }
 
-/** Shelf of personalised daily-mix tiles; tapping plays the whole mix from the top. */
+/** Shelf of personalised daily-mix tiles; tapping opens the full playlist. */
 @Composable
-private fun DailyMixShelf(mixes: List<DailyMix>, onPlay: (DailyMix) -> Unit) {
+private fun DailyMixShelf(mixes: List<DailyMix>, onOpen: (DailyMix) -> Unit) {
     if (mixes.isEmpty()) return
     LazyRow(
         modifier = Modifier.height(210.dp),
@@ -597,7 +597,7 @@ private fun DailyMixShelf(mixes: List<DailyMix>, onPlay: (DailyMix) -> Unit) {
         items(mixes.size, key = { mixes[it].id }) { i ->
             val mix = mixes[i]
             StaggeredEntrance(index = i) {
-                PressableScale(onTap = { onPlay(mix) }, pressedScale = 0.95f) {
+                PressableScale(onTap = { onOpen(mix) }, pressedScale = 0.95f) {
                     Column(Modifier.width(140.dp)) {
                         CoverImage(url = mix.coverUrl, modifier = Modifier.size(140.dp), radius = AppRadius.sm)
                         Spacer(Modifier.height(AppSpacing.xs))

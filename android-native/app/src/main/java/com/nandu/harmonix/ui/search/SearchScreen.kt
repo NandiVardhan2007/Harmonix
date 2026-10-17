@@ -79,7 +79,7 @@ fun SearchScreen(
     onOpenCollection: (String) -> Unit,
     onOpenAlbum: (MovieAlbum) -> Unit,
     onOpenOnlinePlaylist: (String) -> Unit = {},
-    onOpenPodcastShow: (String) -> Unit = {},
+    onOpenPodcastShow: (String, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
     viewModel: SearchViewModel = hiltViewModel(),
     player: PlayerViewModel = hiltViewModel(),
@@ -154,7 +154,7 @@ fun SearchScreen(
                     onOpenAlbum = onOpenAlbum,
                     onSuggestionTap = { viewModel.commitSearch(it) },
                     onPlayPlaylist = { pl -> onOpenOnlinePlaylist(pl.id) },
-                    onPlayPodcast = { pod -> onOpenPodcastShow(pod.title) },
+                    onPlayPodcast = { pod -> onOpenPodcastShow(pod.id, pod.title) },
                 )
             }
         }

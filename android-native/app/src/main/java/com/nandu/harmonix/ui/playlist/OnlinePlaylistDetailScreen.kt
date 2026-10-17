@@ -30,26 +30,23 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.nandu.harmonix.data.model.OnlinePlaylistDetails
-import com.nandu.harmonix.data.model.Track
-import com.nandu.harmonix.data.source.SaavnSource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nandu.harmonix.ui.components.CoverImage
 import com.nandu.harmonix.ui.components.LocalSnackbar
 import com.nandu.harmonix.ui.components.PressableScale
@@ -66,232 +63,296 @@ import com.nandu.harmonix.ui.theme.HarmonixColors
  */
 @Composable
 fun OnlinePlaylistDetailScreen(
-    playlistId: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    saavn: SaavnSource,
+    viewModel: OnlinePlaylistViewModel = hiltViewModel(),
     player: PlayerViewModel = hiltViewModel(),
 ) {
-    var details by remember { mutableStateOf<OnlinePlaylistDetails?>(null) }
-    var loading by remember { mutableStateOf(true) }
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var searchQuery by remember { mutableStateOf("") }
     var isLiked by remember { mutableStateOf(false) }
     val snackbar = LocalSnackbar.current
 
-    LaunchedEffect(playlistId) {
-        loading = true
-        details = saavn.getPlaylistDetails(playlistId)
-        loading = false
-    }
-
     Box(modifier = modifier.fillMaxSize().background(HarmonixColors.Background)) {
-        if (loading) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = HarmonixColors.SpotifyGreen)
-            }
-            return@Box
-        }
-
-        val d = details
-        if (d == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Playlist could not be loaded", color = HarmonixColors.Subtle)
-            }
-            return@Box
-        }
-
-        val allTracks = d.tracks
-        val filteredTracks = remember(allTracks, searchQuery) {
-            if (searchQuery.isBlank()) allTracks
-            else allTracks.filter {
-                it.title.contains(searchQuery, ignoreCase = true) ||
-                    it.artist.contains(searchQuery, ignoreCase = true)
-            }
-        }
-
-        // Ambient blurred artwork tint
-        val artTint = com.nandu.harmonix.ui.components.rememberArtworkTint(d.imageUrl)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(340.dp)
-                .background(
-                    Brush.verticalGradient(
-                        0f to artTint.copy(alpha = 0.5f),
-                        0.7f to artTint.copy(alpha = 0.15f),
-                        1f to Color.Transparent,
-                    ),
-                ),
-        )
-
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 100.dp),
-        ) {
-            // Top App Bar
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PressableScale(onTap = onBack, haptic = false) {
-                        Box(Modifier.padding(8.dp)) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Back",
-                                tint = HarmonixColors.White,
-                                modifier = Modifier.size(24.dp),
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Playlist Header Hero
-            item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = AppSpacing.md),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    CoverImage(
-                        url = d.imageUrl,
-                        modifier = Modifier.size(170.dp),
-                        radius = 8.dp,
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Text(
-                        text = d.title,
-                        color = HarmonixColors.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 22.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = d.subtitle ?: "Curated by JioSaavn • Harmonix",
-                        color = HarmonixColors.Gray70,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "${allTracks.size} songs" + if (!d.fanCount.isNullOrBlank()) " • ${d.fanCount} saves" else "",
-                        color = HarmonixColors.Gray70,
-                        fontSize = 12.sp,
-                    )
-                }
-            }
-
-            // Action Row: Like | Filter | Shuffle | Play (56dp Green)
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = AppSpacing.md, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        PressableScale(onTap = {
-                            isLiked = !isLiked
-                            snackbar(if (isLiked) "Saved to your library" else "Removed from your library")
-                        }) {
-                            Icon(
-                                imageVector = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                                contentDescription = "Save playlist",
-                                tint = if (isLiked) HarmonixColors.SpotifyGreen else HarmonixColors.Gray70,
-                                modifier = Modifier.size(28.dp),
-                            )
-                        }
-
-                        PressableScale(onTap = {
-                            if (allTracks.isNotEmpty()) {
-                                player.playQueue(allTracks.shuffled(), 0)
-                            }
-                        }) {
-                            Icon(
-                                imageVector = Icons.Rounded.Shuffle,
-                                contentDescription = "Shuffle",
-                                tint = HarmonixColors.Gray70,
-                                modifier = Modifier.size(26.dp),
-                            )
-                        }
-                    }
-
-                    // Green 56dp Circular Play Button
-                    PressableScale(
-                        onTap = {
-                            if (allTracks.isNotEmpty()) player.playQueue(allTracks, 0)
-                        },
-                        pressedScale = 0.92f,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(56.dp)
-                                .clip(CircleShape)
-                                .background(HarmonixColors.SpotifyGreen),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.PlayArrow,
-                                contentDescription = "Play all",
-                                tint = Color.Black,
-                                modifier = Modifier.size(34.dp),
-                            )
-                        }
-                    }
-                }
-            }
-
-            // In-Playlist Filter Bar
-            if (allTracks.size > 8) {
-                item {
+        when (val state = uiState) {
+            is PlaylistDetailUiState.Loading -> {
+                Column(Modifier.fillMaxSize()) {
+                    // Top Bar with Back Button
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = AppSpacing.md, vertical = 4.dp)
-                            .clip(RoundedCornerShape(AppRadius.sm))
-                            .background(HarmonixColors.Gray15)
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .statusBarsPadding()
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Rounded.Search, null, tint = HarmonixColors.Gray70, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        BasicTextField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            singleLine = true,
-                            cursorBrush = SolidColor(HarmonixColors.SpotifyGreen),
-                            textStyle = androidx.compose.material3.MaterialTheme.typography.bodyMedium.copy(color = HarmonixColors.White),
-                            modifier = Modifier.fillMaxWidth(),
-                            decorationBox = { innerTextField ->
-                                if (searchQuery.isEmpty()) {
-                                    Text("Find in playlist", color = HarmonixColors.Gray70, fontSize = 13.sp)
-                                }
-                                innerTextField()
-                            },
-                        )
+                        PressableScale(onTap = onBack, haptic = false) {
+                            Box(Modifier.padding(8.dp)) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = "Back",
+                                    tint = HarmonixColors.White,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+                        }
+                    }
+                    Box(Modifier.fillMaxSize().weight(1f), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            CircularProgressIndicator(color = HarmonixColors.SpotifyGreen)
+                            Spacer(Modifier.height(16.dp))
+                            Text("Loading playlist...", color = HarmonixColors.Subtle, fontSize = 14.sp)
+                        }
                     }
                 }
             }
 
-            // Tracklist Items
-            itemsIndexed(filteredTracks, key = { i, it -> "${it.source}:${it.id}:$i" }) { index, track ->
-                TrackTile(
-                    track = track,
-                    queue = filteredTracks,
-                    index = index,
-                    showIndex = true,
+            is PlaylistDetailUiState.Error -> {
+                Column(Modifier.fillMaxSize()) {
+                    // Top Bar with Back Button
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PressableScale(onTap = onBack, haptic = false) {
+                            Box(Modifier.padding(8.dp)) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = "Back",
+                                    tint = HarmonixColors.White,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+                        }
+                    }
+                    Box(Modifier.fillMaxSize().weight(1f), contentAlignment = Alignment.Center) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(horizontal = 32.dp),
+                        ) {
+                            Text(
+                                text = state.message,
+                                color = HarmonixColors.Subtle,
+                                fontSize = 14.sp,
+                                textAlign = TextAlign.Center,
+                            )
+                            Spacer(Modifier.height(16.dp))
+                            PressableScale(onTap = { viewModel.load() }) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(AppRadius.full))
+                                        .background(HarmonixColors.SurfaceHi)
+                                        .padding(horizontal = 24.dp, vertical = 10.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text("Retry", color = HarmonixColors.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            is PlaylistDetailUiState.Success -> {
+                val d = state.details
+                val allTracks = d.tracks
+                val filteredTracks = remember(allTracks, searchQuery) {
+                    if (searchQuery.isBlank()) allTracks
+                    else allTracks.filter {
+                        it.title.contains(searchQuery, ignoreCase = true) ||
+                            it.artist.contains(searchQuery, ignoreCase = true)
+                    }
+                }
+
+                // Ambient blurred artwork tint
+                val artTint = com.nandu.harmonix.ui.components.rememberArtworkTint(d.imageUrl)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(340.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                0f to artTint.copy(alpha = 0.5f),
+                                0.7f to artTint.copy(alpha = 0.15f),
+                                1f to Color.Transparent,
+                            ),
+                        ),
                 )
+
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = 100.dp),
+                ) {
+                    // Top App Bar
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .statusBarsPadding()
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            PressableScale(onTap = onBack, haptic = false) {
+                                Box(Modifier.padding(8.dp)) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                        contentDescription = "Back",
+                                        tint = HarmonixColors.White,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Playlist Header Hero
+                    item {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = AppSpacing.md),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            CoverImage(
+                                url = d.imageUrl,
+                                modifier = Modifier.size(170.dp),
+                                radius = 8.dp,
+                            )
+                            Spacer(Modifier.height(16.dp))
+                            Text(
+                                text = d.title,
+                                color = HarmonixColors.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 22.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = d.subtitle ?: "Curated by JioSaavn • Harmonix",
+                                color = HarmonixColors.Gray70,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                textAlign = TextAlign.Center,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = "${allTracks.size} songs" + if (!d.fanCount.isNullOrBlank()) " • ${d.fanCount} saves" else "",
+                                color = HarmonixColors.Gray70,
+                                fontSize = 12.sp,
+                            )
+                        }
+                    }
+
+                    // Action Row: Like | Filter | Shuffle | Play (56dp Green)
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = AppSpacing.md, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            ) {
+                                PressableScale(onTap = {
+                                    isLiked = !isLiked
+                                    snackbar(if (isLiked) "Saved to your library" else "Removed from your library")
+                                }) {
+                                    Icon(
+                                        imageVector = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                        contentDescription = "Save playlist",
+                                        tint = if (isLiked) HarmonixColors.SpotifyGreen else HarmonixColors.Gray70,
+                                        modifier = Modifier.size(28.dp),
+                                    )
+                                }
+
+                                PressableScale(onTap = {
+                                    if (allTracks.isNotEmpty()) {
+                                        player.playQueue(allTracks.shuffled(), 0)
+                                    }
+                                }) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Shuffle,
+                                        contentDescription = "Shuffle",
+                                        tint = HarmonixColors.Gray70,
+                                        modifier = Modifier.size(26.dp),
+                                    )
+                                }
+                            }
+
+                            // Green 56dp Circular Play Button
+                            PressableScale(
+                                onTap = {
+                                    if (allTracks.isNotEmpty()) player.playQueue(allTracks, 0)
+                                },
+                                pressedScale = 0.92f,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(56.dp)
+                                        .clip(CircleShape)
+                                        .background(HarmonixColors.SpotifyGreen),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.PlayArrow,
+                                        contentDescription = "Play all",
+                                        tint = Color.Black,
+                                        modifier = Modifier.size(34.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // In-Playlist Filter Bar
+                    if (allTracks.size > 8) {
+                        item {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = AppSpacing.md, vertical = 4.dp)
+                                    .clip(RoundedCornerShape(AppRadius.sm))
+                                    .background(HarmonixColors.Gray15)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(Icons.Rounded.Search, null, tint = HarmonixColors.Gray70, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                BasicTextField(
+                                    value = searchQuery,
+                                    onValueChange = { searchQuery = it },
+                                    singleLine = true,
+                                    cursorBrush = SolidColor(HarmonixColors.SpotifyGreen),
+                                    textStyle = androidx.compose.material3.MaterialTheme.typography.bodyMedium.copy(color = HarmonixColors.White),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    decorationBox = { innerTextField ->
+                                        if (searchQuery.isEmpty()) {
+                                            Text("Find in playlist", color = HarmonixColors.Gray70, fontSize = 13.sp)
+                                        }
+                                        innerTextField()
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    // Tracklist Items
+                    itemsIndexed(filteredTracks, key = { i, it -> "${it.source}:${it.id}:$i" }) { index, track ->
+                        TrackTile(
+                            track = track,
+                            queue = filteredTracks,
+                            index = index,
+                            showIndex = true,
+                        )
+                    }
+                }
             }
         }
     }

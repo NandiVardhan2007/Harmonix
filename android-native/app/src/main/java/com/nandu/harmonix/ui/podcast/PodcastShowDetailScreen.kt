@@ -1,7 +1,6 @@
 package com.nandu.harmonix.ui.podcast
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,7 +28,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,12 +38,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nandu.harmonix.data.model.Track
-import com.nandu.harmonix.data.source.SaavnSource
 import com.nandu.harmonix.ui.components.CoverImage
 import com.nandu.harmonix.ui.components.LocalSnackbar
 import com.nandu.harmonix.ui.components.PressableScale
@@ -61,220 +60,308 @@ import com.nandu.harmonix.ui.theme.HarmonixColors
  */
 @Composable
 fun PodcastShowDetailScreen(
-    showTitle: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    saavn: SaavnSource,
+    viewModel: PodcastShowViewModel = hiltViewModel(),
     player: PlayerViewModel = hiltViewModel(),
 ) {
-    var episodes by remember { mutableStateOf<List<Track>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var isFollowed by remember { mutableStateOf(false) }
     var expandedAbout by remember { mutableStateOf(false) }
     val snackbar = LocalSnackbar.current
 
-    LaunchedEffect(showTitle) {
-        loading = true
-        // Fetch up to 25 episodes/tracks for this podcast show
-        val raw = saavn.search(showTitle, 25)
-        // Ensure album tag indicates Podcast for the dedicated player mode
-        episodes = raw.map { if (it.album.isNullOrBlank()) it.copy(album = "Podcast") else it }
-        loading = false
-    }
-
     Box(modifier = modifier.fillMaxSize().background(HarmonixColors.Background)) {
-        if (loading) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = HarmonixColors.SpotifyGreen)
-            }
-            return@Box
-        }
-
-        val topArt = episodes.firstOrNull()?.imageUrl
-        val artTint = com.nandu.harmonix.ui.components.rememberArtworkTint(topArt)
-
-        // Ambient top backdrop wash
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(340.dp)
-                .background(
-                    Brush.verticalGradient(
-                        0f to artTint.copy(alpha = 0.5f),
-                        0.7f to artTint.copy(alpha = 0.15f),
-                        1f to Color.Transparent,
-                    ),
-                ),
-        )
-
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 100.dp),
-        ) {
-            // Top App Bar
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PressableScale(onTap = onBack, haptic = false) {
-                        Box(Modifier.padding(8.dp)) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Back",
-                                tint = HarmonixColors.White,
-                                modifier = Modifier.size(24.dp),
-                            )
+        when (val state = uiState) {
+            is PodcastShowUiState.Loading -> {
+                Column(Modifier.fillMaxSize()) {
+                    // Top Bar with Back Button
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PressableScale(onTap = onBack, haptic = false) {
+                            Box(Modifier.padding(8.dp)) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = "Back",
+                                    tint = HarmonixColors.White,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+                        }
+                    }
+                    Box(Modifier.fillMaxSize().weight(1f), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            CircularProgressIndicator(color = HarmonixColors.SpotifyGreen)
+                            Spacer(Modifier.height(16.dp))
+                            Text("Loading podcast episodes...", color = HarmonixColors.Subtle, fontSize = 14.sp)
                         }
                     }
                 }
             }
 
-            // Show Header Hero
-            item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = AppSpacing.md),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    CoverImage(
-                        url = topArt,
-                        modifier = Modifier.size(170.dp),
-                        radius = 12.dp,
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Text(
-                        text = showTitle,
-                        color = HarmonixColors.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 22.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "Show • Podcasts & Talk",
-                        color = HarmonixColors.SpotifyGreen,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "${episodes.size} episodes available",
-                        color = HarmonixColors.Gray70,
-                        fontSize = 12.sp,
-                    )
-                }
-            }
-
-            // Action Row: Follow Pill | Play All (56dp Green)
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = AppSpacing.md, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    // Follow pill
-                    PressableScale(onTap = {
-                        isFollowed = !isFollowed
-                        snackbar(if (isFollowed) "Following $showTitle" else "Unfollowed")
-                    }) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(AppRadius.full))
-                                .background(if (isFollowed) HarmonixColors.Gray20 else HarmonixColors.SpotifyGreen)
-                                .padding(horizontal = 18.dp, vertical = 8.dp),
-                            contentAlignment = Alignment.Center,
+            is PodcastShowUiState.Error -> {
+                Column(Modifier.fillMaxSize()) {
+                    // Top Bar with Back Button
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PressableScale(onTap = onBack, haptic = false) {
+                            Box(Modifier.padding(8.dp)) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = "Back",
+                                    tint = HarmonixColors.White,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+                        }
+                    }
+                    Box(Modifier.fillMaxSize().weight(1f), contentAlignment = Alignment.Center) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(horizontal = 32.dp),
                         ) {
                             Text(
-                                text = if (isFollowed) "Following" else "Follow",
-                                color = if (isFollowed) HarmonixColors.White else Color.Black,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
+                                text = state.message,
+                                color = HarmonixColors.Subtle,
+                                fontSize = 14.sp,
+                                textAlign = TextAlign.Center,
                             )
-                        }
-                    }
-
-                    // Green 56dp Circular Play Button
-                    PressableScale(
-                        onTap = {
-                            if (episodes.isNotEmpty()) player.playQueue(episodes, 0)
-                        },
-                        pressedScale = 0.92f,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(56.dp)
-                                .clip(CircleShape)
-                                .background(HarmonixColors.SpotifyGreen),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.PlayArrow,
-                                contentDescription = "Play latest",
-                                tint = Color.Black,
-                                modifier = Modifier.size(34.dp),
-                            )
+                            Spacer(Modifier.height(16.dp))
+                            PressableScale(onTap = { viewModel.load() }) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(AppRadius.full))
+                                        .background(HarmonixColors.SurfaceHi)
+                                        .padding(horizontal = 24.dp, vertical = 10.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text("Retry", color = HarmonixColors.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                }
+                            }
                         }
                     }
                 }
             }
 
-            // About Section Preview
-            item {
+            is PodcastShowUiState.Success -> {
+                val episodes = state.episodes
+                val topArt = state.showArt
+                val artTint = com.nandu.harmonix.ui.components.rememberArtworkTint(topArt)
+
+                // Ambient top backdrop wash
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = AppSpacing.md, vertical = 6.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(HarmonixColors.Gray15)
-                        .clickable { expandedAbout = !expandedAbout }
-                        .padding(14.dp),
+                        .height(340.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                0f to artTint.copy(alpha = 0.5f),
+                                0.7f to artTint.copy(alpha = 0.15f),
+                                1f to Color.Transparent,
+                            ),
+                        ),
+                )
+
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = 100.dp),
                 ) {
-                    Column {
+                    // Top App Bar
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .statusBarsPadding()
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            PressableScale(onTap = onBack, haptic = false) {
+                                Box(Modifier.padding(8.dp)) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                        contentDescription = "Back",
+                                        tint = HarmonixColors.White,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Show Header Hero
+                    item {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = AppSpacing.md),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            CoverImage(
+                                url = topArt,
+                                modifier = Modifier.size(170.dp),
+                                radius = 12.dp,
+                            )
+                            Spacer(Modifier.height(16.dp))
+                            Text(
+                                text = state.showTitle,
+                                color = HarmonixColors.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 22.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = "Harmonix Podcasts • Talk Shows",
+                                color = HarmonixColors.Gray70,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            // Category Badge
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(AppRadius.full))
+                                    .background(HarmonixColors.Gray20)
+                                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Podcasts,
+                                    contentDescription = null,
+                                    tint = HarmonixColors.SpotifyGreen,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "Talk • Shows",
+                                    color = HarmonixColors.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                    }
+
+                    // Action Row: Follow Toggle | Green Play Button
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = AppSpacing.md, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            PressableScale(onTap = {
+                                isFollowed = !isFollowed
+                                snackbar(if (isFollowed) "Following show" else "Unfollowed show")
+                            }) {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(AppRadius.full))
+                                        .background(if (isFollowed) HarmonixColors.SurfaceHi else Color.Transparent)
+                                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        imageVector = if (isFollowed) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                                        contentDescription = "Follow show",
+                                        tint = if (isFollowed) HarmonixColors.SpotifyGreen else HarmonixColors.White,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = if (isFollowed) "Following" else "Follow",
+                                        color = HarmonixColors.White,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
+
+                            // Green Circular Play Button
+                            PressableScale(
+                                onTap = {
+                                    if (episodes.isNotEmpty()) player.playQueue(episodes, 0)
+                                },
+                                pressedScale = 0.92f,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(56.dp)
+                                        .clip(CircleShape)
+                                        .background(HarmonixColors.SpotifyGreen),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.PlayArrow,
+                                        contentDescription = "Play latest",
+                                        tint = Color.Black,
+                                        modifier = Modifier.size(34.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // About Show Section
+                    item {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = AppSpacing.md, vertical = 8.dp)
+                                .clip(RoundedCornerShape(AppRadius.md))
+                                .background(HarmonixColors.Gray15)
+                                .padding(14.dp),
+                        ) {
+                            Text(
+                                text = "About this show",
+                                color = HarmonixColors.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = "${episodes.size} episodes available. Dedicated podcast player mode with 15s skip controls and variable speed playback.",
+                                color = HarmonixColors.Gray70,
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                                maxLines = if (expandedAbout) 10 else 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+
+                    // Episodes Section Header
+                    item {
                         Text(
-                            text = "About this show",
+                            text = "All Episodes",
                             color = HarmonixColors.White,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
+                            fontSize = 18.sp,
+                            modifier = Modifier.padding(start = AppSpacing.md, top = 16.dp, bottom = 8.dp),
                         )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = "Welcome to $showTitle. Listen to insightful talk discussions, stories, interviews, and deep dives on Harmonix.",
-                            color = HarmonixColors.Gray70,
-                            fontSize = 12.sp,
-                            lineHeight = 17.sp,
-                            maxLines = if (expandedAbout) 10 else 2,
-                            overflow = TextOverflow.Ellipsis,
+                    }
+
+                    // Episode List Items
+                    itemsIndexed(episodes, key = { i, it -> "${it.source}:${it.id}:$i" }) { index, episode ->
+                        EpisodeRow(
+                            episode = episode,
+                            index = index + 1,
+                            onPlay = { player.playQueue(episodes, index) },
                         )
                     }
                 }
-            }
-
-            // Episodes Section Header
-            item {
-                Text(
-                    text = "All Episodes",
-                    color = HarmonixColors.White,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
-                    modifier = Modifier.padding(start = AppSpacing.md, top = 16.dp, bottom = 8.dp),
-                )
-            }
-
-            // Episode List Items
-            itemsIndexed(episodes, key = { i, it -> "${it.source}:${it.id}:$i" }) { index, episode ->
-                EpisodeRow(
-                    episode = episode,
-                    index = index + 1,
-                    onPlay = { player.playQueue(episodes, index) },
-                )
             }
         }
     }
@@ -309,8 +396,14 @@ private fun EpisodeRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(4.dp))
+                val durFormatted = episode.durationMs?.let { ms ->
+                    val totalSec = ms / 1000
+                    val min = totalSec / 60
+                    val sec = totalSec % 60
+                    "${min}m ${sec}s"
+                } ?: "Podcast Episode"
                 Text(
-                    text = "Episode $index • ${episode.artist}",
+                    text = "Episode $index • $durFormatted",
                     color = HarmonixColors.Subtle,
                     fontSize = 12.sp,
                     maxLines = 1,

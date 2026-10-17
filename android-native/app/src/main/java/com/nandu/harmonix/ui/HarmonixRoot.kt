@@ -82,7 +82,7 @@ private object Routes {
     const val ALBUM = "album/{albumJson}"
     const val PLAYLIST = "playlist/{playlistId}"
     const val ONLINE_PLAYLIST = "online_playlist/{playlistId}"
-    const val PODCAST_SHOW = "podcast_show/{showTitle}"
+    const val PODCAST_SHOW = "podcast_show/{showId}/{showTitle}"
     const val ARTIST = "artist/{artistName}"
     const val PRIVACY = "info/privacy"
     const val TERMS = "info/terms"
@@ -90,8 +90,8 @@ private object Routes {
     fun collection(id: String) = "collection/$id"
     fun album(albumJson: String) = "album/$albumJson"
     fun playlist(id: String) = "playlist/$id"
-    fun onlinePlaylist(id: String) = "online_playlist/$id"
-    fun podcastShow(title: String) = "podcast_show/${java.net.URLEncoder.encode(title, "UTF-8")}"
+    fun onlinePlaylist(id: String) = "online_playlist/${java.net.URLEncoder.encode(id, "UTF-8")}"
+    fun podcastShow(id: String, title: String) = "podcast_show/${java.net.URLEncoder.encode(id, "UTF-8")}/${java.net.URLEncoder.encode(title, "UTF-8")}"
     fun artist(name: String) = "artist/${encodeArtistArg(name)}"
 }
 
@@ -211,7 +211,7 @@ fun HarmonixRoot(openNowPlayingSignal: StateFlow<Int> = MutableStateFlow(0)) {
                     HomeScreen(
                         onOpenCollection = { navController.navigate(Routes.collection(it)) },
                         onOpenOnlinePlaylist = { navController.navigate(Routes.onlinePlaylist(it)) },
-                        onOpenPodcastShow = { navController.navigate(Routes.podcastShow(it)) },
+                        onOpenPodcastShow = { id, title -> navController.navigate(Routes.podcastShow(id, title)) },
                     )
                 }
                 composable(TopLevelDestination.Search.route) {
@@ -219,7 +219,7 @@ fun HarmonixRoot(openNowPlayingSignal: StateFlow<Int> = MutableStateFlow(0)) {
                         onOpenCollection = { navController.navigate(Routes.collection(it)) },
                         onOpenAlbum = { navController.navigate(Routes.album(encodeAlbumArg(it))) },
                         onOpenOnlinePlaylist = { navController.navigate(Routes.onlinePlaylist(it)) },
-                        onOpenPodcastShow = { navController.navigate(Routes.podcastShow(it)) },
+                        onOpenPodcastShow = { id, title -> navController.navigate(Routes.podcastShow(id, title)) },
                     )
                 }
                 composable(TopLevelDestination.Library.route) {
@@ -268,12 +268,9 @@ fun HarmonixRoot(openNowPlayingSignal: StateFlow<Int> = MutableStateFlow(0)) {
                     enterTransition = { slideInVertically(tween(AppMotion.page)) { it } },
                     exitTransition = { fadeOut(tween(AppMotion.fast)) },
                     popExitTransition = { slideOutVertically(tween(AppMotion.page)) { it } },
-                ) { entry ->
-                    val playlistId = entry.arguments?.getString("playlistId").orEmpty()
+                ) {
                     com.nandu.harmonix.ui.playlist.OnlinePlaylistDetailScreen(
-                        playlistId = playlistId,
                         onBack = { navController.popBackStack() },
-                        saavn = hiltViewModel<com.nandu.harmonix.ui.home.HomeViewModel>().repository.saavn,
                     )
                 }
                 composable(
@@ -281,13 +278,9 @@ fun HarmonixRoot(openNowPlayingSignal: StateFlow<Int> = MutableStateFlow(0)) {
                     enterTransition = { slideInVertically(tween(AppMotion.page)) { it } },
                     exitTransition = { fadeOut(tween(AppMotion.fast)) },
                     popExitTransition = { slideOutVertically(tween(AppMotion.page)) { it } },
-                ) { entry ->
-                    val encodedTitle = entry.arguments?.getString("showTitle").orEmpty()
-                    val showTitle = runCatching { java.net.URLDecoder.decode(encodedTitle, "UTF-8") }.getOrDefault(encodedTitle)
+                ) {
                     com.nandu.harmonix.ui.podcast.PodcastShowDetailScreen(
-                        showTitle = showTitle,
                         onBack = { navController.popBackStack() },
-                        saavn = hiltViewModel<com.nandu.harmonix.ui.home.HomeViewModel>().repository.saavn,
                     )
                 }
                 composable(
