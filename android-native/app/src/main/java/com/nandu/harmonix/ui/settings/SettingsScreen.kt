@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -23,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.AutoMode
 import androidx.compose.material.icons.rounded.Vibration
@@ -99,6 +102,7 @@ import com.nandu.harmonix.ui.importer.UnifiedImportSheet
 import com.nandu.harmonix.ui.library.LibraryViewModel
 import com.nandu.harmonix.ui.local.LocalMusicViewModel
 import com.nandu.harmonix.ui.player.PlayerViewModel
+import com.nandu.harmonix.ui.theme.AppRadius
 import com.nandu.harmonix.ui.theme.HarmonixColors
 import com.nandu.harmonix.ui.update.UpdateDialog
 import com.nandu.harmonix.ui.update.UpdateViewModel
@@ -140,6 +144,7 @@ fun SettingsScreen(
     val snackbar = LocalSnackbar.current
 
     var showImport by remember { mutableStateOf(false) }
+    var showFontDialog by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var showBackup by remember { mutableStateOf(false) }
     var showSignOut by remember { mutableStateOf(false) }
@@ -289,12 +294,15 @@ fun SettingsScreen(
         item { SectionHeader("Appearance & Customization") }
         item {
             SettingsCard {
-                MenuRow(
-                    Icons.Rounded.TextFormat, "Font Style",
-                    fontLabel(settings.fontStyle),
-                    options = FONT_OPTIONS,
-                    selected = settings.fontStyle,
-                ) { settingsVm.setFontStyle(it) }
+                RowScaffold(
+                    icon = Icons.Rounded.TextFormat,
+                    title = "Font Style",
+                    subtitle = fontLabel(settings.fontStyle),
+                    trailing = {
+                        Icon(Icons.Rounded.ChevronRight, null, tint = HarmonixColors.Subtle, modifier = Modifier.size(22.dp))
+                    },
+                    onClick = { showFontDialog = true },
+                )
                 RowDivider()
                 MenuRow(
                     Icons.Rounded.Palette, "Accent Theme Color",
@@ -626,6 +634,122 @@ fun SettingsScreen(
             },
         )
     }
+
+    if (showFontDialog) {
+        FontSelectorDialog(
+            current = settings.fontStyle,
+            onSelect = {
+                settingsVm.setFontStyle(it)
+                showFontDialog = false
+            },
+            onDismiss = { showFontDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun FontSelectorDialog(
+    current: String,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = HarmonixColors.SurfaceAlt,
+        titleContentColor = HarmonixColors.White,
+        title = {
+            Column {
+                Text(
+                    text = "Font Style",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                    color = HarmonixColors.White,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Preview and choose your typography style",
+                    color = HarmonixColors.Subtle,
+                    fontSize = 13.sp,
+                )
+            }
+        },
+        text = {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 440.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(FONT_OPTIONS.size) { i ->
+                    val (key, label) = FONT_OPTIONS[i]
+                    val isSelected = key.equals(current, ignoreCase = true)
+                    val fontFam = com.nandu.harmonix.ui.theme.getFontFamilyPreview(key)
+
+                    com.nandu.harmonix.ui.components.PressableScale(onTap = { onSelect(key) }, pressedScale = 0.98f) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(AppRadius.sm))
+                                .background(
+                                    if (isSelected) HarmonixColors.Accent.copy(alpha = 0.15f)
+                                    else HarmonixColors.SurfaceHi.copy(alpha = 0.6f)
+                                )
+                                .border(
+                                    width = if (isSelected) 1.5.dp else 0.5.dp,
+                                    color = if (isSelected) HarmonixColors.Accent else HarmonixColors.Gray30,
+                                    shape = RoundedCornerShape(AppRadius.sm),
+                                )
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = label,
+                                    fontFamily = fontFam,
+                                    color = if (isSelected) HarmonixColors.Accent else HarmonixColors.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = "Harmonix • Premium Audio Experience",
+                                    fontFamily = fontFam,
+                                    color = if (isSelected) HarmonixColors.Accent.copy(alpha = 0.85f) else HarmonixColors.Subtle,
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            if (isSelected) {
+                                Spacer(Modifier.width(8.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .clip(CircleShape)
+                                        .background(HarmonixColors.Accent),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = Color.Black,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = HarmonixColors.Subtle, fontWeight = FontWeight.SemiBold)
+            }
+        },
+    )
 }
 
 /* ── Backup & Restore sheet ─────────────────────────────────────────── */

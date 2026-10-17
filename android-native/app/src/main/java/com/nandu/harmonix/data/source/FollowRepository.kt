@@ -20,9 +20,19 @@ import javax.inject.Singleton
 @Serializable
 data class FollowedArtist(val name: String, val imageUrl: String? = null)
 
+/** A followed podcast show. Identified by its show ID. */
+@Serializable
+data class FollowedPodcastShow(
+    val id: String,
+    val title: String,
+    val publisher: String,
+    val imageUrl: String? = null,
+    val episodeCount: Int = 0,
+)
+
 /**
- * Followed artists + saved albums — the two library collections premium apps have that
- * Harmonix was missing. Persisted locally as JSON arrays (same pattern as
+ * Followed artists + saved albums + followed podcasts — the library collections premium
+ * apps have that Harmonix was missing. Persisted locally as JSON arrays (same pattern as
  * [LibraryRepository]); most-recent-first. Deliberately independent of the sync document
  * for now (local-only), matching the conservative sync stance.
  */
@@ -40,6 +50,9 @@ class FollowRepository @Inject constructor(
     private val _albums = MutableStateFlow<List<MovieAlbum>>(emptyList())
     val albums: StateFlow<List<MovieAlbum>> = _albums.asStateFlow()
 
+    private val _podcasts = MutableStateFlow<List<FollowedPodcastShow>>(emptyList())
+    val podcasts: StateFlow<List<FollowedPodcastShow>> = _podcasts.asStateFlow()
+
     init {
         runCatching {
             prefs.getString(KEY_ARTISTS, null)?.let {
@@ -49,6 +62,11 @@ class FollowRepository @Inject constructor(
         runCatching {
             prefs.getString(KEY_ALBUMS, null)?.let {
                 _albums.value = json.decodeFromString(ListSerializer(MovieAlbum.serializer()), it)
+            }
+        }
+        runCatching {
+            prefs.getString(KEY_PODCASTS, null)?.let {
+                _podcasts.value = json.decodeFromString(ListSerializer(FollowedPodcastShow.serializer()), it)
             }
         }
     }
@@ -84,6 +102,23 @@ class FollowRepository @Inject constructor(
         save(KEY_ALBUMS, ListSerializer(MovieAlbum.serializer()), _albums.value)
     }
 
+    // ---- Podcasts ------------------------------------------------------------------
+
+    fun isFollowingPodcast(showId: String): Boolean =
+        _podcasts.value.any { it.id == showId }
+
+    /** Follow (prepend) or unfollow a podcast show by id. Returns true if newly followed. */
+    fun toggleFollowPodcast(show: FollowedPodcastShow): Boolean {
+        val exists = isFollowingPodcast(show.id)
+        _podcasts.value = if (exists) {
+            _podcasts.value.filterNot { it.id == show.id }
+        } else {
+            listOf(show) + _podcasts.value
+        }
+        save(KEY_PODCASTS, ListSerializer(FollowedPodcastShow.serializer()), _podcasts.value)
+        return !exists
+    }
+
     private fun <T> save(key: String, serializer: kotlinx.serialization.KSerializer<List<T>>, value: List<T>) {
         scope.launch {
             runCatching { prefs.edit().putString(key, json.encodeToString(serializer, value)).apply() }
@@ -93,5 +128,6 @@ class FollowRepository @Inject constructor(
     private companion object {
         const val KEY_ARTISTS = "followed_artists_v1"
         const val KEY_ALBUMS = "saved_albums_v1"
+        const val KEY_PODCASTS = "followed_podcasts_v1"
     }
 }

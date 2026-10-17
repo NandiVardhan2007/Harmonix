@@ -181,6 +181,63 @@ class LibraryRepository @Inject constructor(
         savePlaylists()
     }
 
+    /** True if an online or custom playlist with [playlistId] is saved in library. */
+    fun isPlaylistSaved(playlistId: String): Boolean =
+        _playlists.value.any { it.id == playlistId }
+
+    /** Save or update an online playlist into the library. */
+    fun saveOnlinePlaylist(
+        id: String,
+        name: String,
+        tracks: List<Track>,
+        coverUrl: String?,
+        description: String = "",
+    ) {
+        val trimmed = name.trim()
+        val custom = CustomPlaylist(
+            id = id,
+            name = if (trimmed.isEmpty()) "Online Playlist" else trimmed,
+            tracks = tracks,
+            createdAt = System.currentTimeMillis(),
+            description = description.trim(),
+            coverUrl = coverUrl,
+            isOnline = true,
+        )
+        _playlists.value = listOf(custom) + _playlists.value.filterNot { it.id == id }
+        savePlaylists()
+    }
+
+    /**
+     * Toggles whether an online playlist is saved in the user's library.
+     * Returns true if newly saved, false if removed.
+     */
+    fun toggleSaveOnlinePlaylist(
+        id: String,
+        name: String,
+        tracks: List<Track>,
+        coverUrl: String?,
+        description: String = "",
+    ): Boolean {
+        val exists = isPlaylistSaved(id)
+        if (exists) {
+            _playlists.value = _playlists.value.filterNot { it.id == id }
+        } else {
+            val trimmed = name.trim()
+            val custom = CustomPlaylist(
+                id = id,
+                name = if (trimmed.isEmpty()) "Online Playlist" else trimmed,
+                tracks = tracks,
+                createdAt = System.currentTimeMillis(),
+                description = description.trim(),
+                coverUrl = coverUrl,
+                isOnline = true,
+            )
+            _playlists.value = listOf(custom) + _playlists.value
+        }
+        savePlaylists()
+        return !exists
+    }
+
     /** Ports `addTrackToPlaylist`: dedup on **id only**, no-op if already present. */
     fun addTrackToPlaylist(playlistId: String, track: Track) {
         _playlists.value = _playlists.value.map { p ->

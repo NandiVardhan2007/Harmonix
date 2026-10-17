@@ -33,6 +33,15 @@ class LibraryViewModel @Inject constructor(
 
     fun clearHistory() = history.clear()
 
+    fun isPlaylistSaved(playlistId: String): Boolean = library.isPlaylistSaved(playlistId)
+    fun toggleSaveOnlinePlaylist(
+        id: String,
+        name: String,
+        tracks: List<Track>,
+        coverUrl: String?,
+        description: String = "",
+    ): Boolean = library.toggleSaveOnlinePlaylist(id, name, tracks, coverUrl, description)
+
     fun createPlaylist(name: String) = library.createPlaylist(name)
     fun createPlaylistWithTracks(name: String, tracks: List<Track>) =
         library.createPlaylistWithTracks(name, tracks)

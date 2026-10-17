@@ -53,6 +53,14 @@ import com.nandu.harmonix.ui.theme.AppRadius
 import com.nandu.harmonix.ui.theme.AppSpacing
 import com.nandu.harmonix.ui.theme.HarmonixColors
 
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material3.IconButton
+import com.nandu.harmonix.data.source.FollowedPodcastShow
+import com.nandu.harmonix.ui.downloads.DownloadViewModel
+import com.nandu.harmonix.ui.library.FollowViewModel
+
 /**
  * Dedicated Podcast Show Detail Screen.
  * Spotify show layout: show banner hero, publisher and category badge,
@@ -64,11 +72,16 @@ fun PodcastShowDetailScreen(
     modifier: Modifier = Modifier,
     viewModel: PodcastShowViewModel = hiltViewModel(),
     player: PlayerViewModel = hiltViewModel(),
+    follow: FollowViewModel = hiltViewModel(),
+    downloadVm: DownloadViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var isFollowed by remember { mutableStateOf(false) }
+    val followedPodcasts by follow.podcasts.collectAsStateWithLifecycle()
+    val downloads by downloadVm.downloads.collectAsStateWithLifecycle()
     var expandedAbout by remember { mutableStateOf(false) }
     val snackbar = LocalSnackbar.current
+
+    val isFollowed = followedPodcasts.any { it.id == viewModel.showId }
 
     Box(modifier = modifier.fillMaxSize().background(HarmonixColors.Background)) {
         when (val state = uiState) {
@@ -263,13 +276,26 @@ fun PodcastShowDetailScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             PressableScale(onTap = {
-                                isFollowed = !isFollowed
-                                snackbar(if (isFollowed) "Following show" else "Unfollowed show")
+                                val newFollowed = follow.toggleFollowPodcast(
+                                    FollowedPodcastShow(
+                                        id = viewModel.showId,
+                                        title = state.showTitle,
+                                        publisher = "Podcast",
+                                        imageUrl = topArt,
+                                        episodeCount = episodes.size,
+                                    )
+                                )
+                                snackbar(if (newFollowed) "Following ${state.showTitle}" else "Unfollowed ${state.showTitle}")
                             }) {
                                 Row(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(AppRadius.full))
                                         .background(if (isFollowed) HarmonixColors.SurfaceHi else Color.Transparent)
+                                        .border(
+                                            width = 1.dp,
+                                            color = if (isFollowed) HarmonixColors.Accent else HarmonixColors.Gray30,
+                                            shape = RoundedCornerShape(AppRadius.full),
+                                        )
                                         .padding(horizontal = 14.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
@@ -282,7 +308,7 @@ fun PodcastShowDetailScreen(
                                     Spacer(Modifier.width(6.dp))
                                     Text(
                                         text = if (isFollowed) "Following" else "Follow",
-                                        color = HarmonixColors.White,
+                                        color = if (isFollowed) HarmonixColors.Accent else HarmonixColors.White,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.SemiBold,
                                     )
@@ -355,10 +381,18 @@ fun PodcastShowDetailScreen(
 
                     // Episode List Items
                     itemsIndexed(episodes, key = { i, it -> "${it.source}:${it.id}:$i" }) { index, episode ->
+                        val isDownloaded = downloads.containsKey(episode.id)
                         EpisodeRow(
                             episode = episode,
                             index = index + 1,
+                            isDownloaded = isDownloaded,
                             onPlay = { player.playQueue(episodes, index) },
+                            onDownload = {
+                                if (!isDownloaded) {
+                                    downloadVm.download(episode)
+                                    snackbar("Downloading \"${episode.title}\"")
+                                }
+                            },
                         )
                     }
                 }
@@ -371,7 +405,9 @@ fun PodcastShowDetailScreen(
 private fun EpisodeRow(
     episode: Track,
     index: Int,
+    isDownloaded: Boolean,
     onPlay: () -> Unit,
+    onDownload: () -> Unit,
 ) {
     PressableScale(onTap = onPlay, pressedScale = 0.96f) {
         Row(
@@ -411,6 +447,15 @@ private fun EpisodeRow(
                 )
             }
             Spacer(Modifier.width(8.dp))
+            IconButton(onClick = onDownload, modifier = Modifier.size(36.dp)) {
+                Icon(
+                    imageVector = if (isDownloaded) Icons.Rounded.Check else Icons.Rounded.Download,
+                    contentDescription = if (isDownloaded) "Downloaded" else "Download episode",
+                    tint = if (isDownloaded) HarmonixColors.Accent else HarmonixColors.Subtle,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Spacer(Modifier.width(4.dp))
             Box(
                 modifier = Modifier
                     .size(36.dp)

@@ -145,6 +145,21 @@ fun getHarmonixTypography(fontStyle: String): Typography {
 
 val HarmonixTypography = getHarmonixTypography("default")
 
+fun getFontFamilyPreview(fontStyle: String): FontFamily = when (fontStyle.lowercase().trim()) {
+    "ubuntu" -> UbuntuFamily
+    "dynapuff" -> DynaPuffFamily
+    "righteous" -> RighteousFamily
+    "comfortaa" -> ComfortaaFamily
+    "fredoka" -> FredokaFamily
+    "orbitron" -> OrbitronFamily
+    "cinzel" -> CinzelFamily
+    "pacifico" -> PacificoFamily
+    "black_ops_one", "black ops one" -> BlackOpsOneFamily
+    "creepster" -> CreepsterFamily
+    "henny_penny", "henny penny" -> HennyPennyFamily
+    else -> Display
+}
+
 /**
  * Spotify Circular Type Scale (Section 3.1 of UI/UX Design System Specification).
  * Dynamically resolves against the active MaterialTheme font family.

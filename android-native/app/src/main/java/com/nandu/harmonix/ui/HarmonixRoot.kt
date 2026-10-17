@@ -221,10 +221,19 @@ fun HarmonixRoot(openNowPlayingSignal: StateFlow<Int> = MutableStateFlow(0)) {
                     )
                 }
                 composable(TopLevelDestination.Library.route) {
+                    val libVm: com.nandu.harmonix.ui.library.LibraryViewModel = hiltViewModel()
                     LibraryScreen(
-                        onOpenPlaylist = { navController.navigate(Routes.playlist(it)) },
+                        onOpenPlaylist = { playlistId ->
+                            val pl = libVm.playlists.value.firstOrNull { it.id == playlistId }
+                            if (pl?.isOnline == true) {
+                                navController.navigate(Routes.onlinePlaylist(playlistId))
+                            } else {
+                                navController.navigate(Routes.playlist(playlistId))
+                            }
+                        },
                         onOpenArtist = { navController.navigate(Routes.artist(it)) { launchSingleTop = true } },
                         onOpenAlbum = { navController.navigate(Routes.album(encodeAlbumArg(it))) },
+                        onOpenPodcastShow = { id, title -> navController.navigate(Routes.podcastShow(id, title)) },
                     )
                 }
                 composable(TopLevelDestination.Settings.route) {

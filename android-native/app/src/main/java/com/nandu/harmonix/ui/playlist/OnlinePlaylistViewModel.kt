@@ -14,6 +14,8 @@ import kotlinx.coroutines.launch
 import java.net.URLDecoder
 import javax.inject.Inject
 
+import com.nandu.harmonix.data.source.LibraryRepository
+
 sealed interface PlaylistDetailUiState {
     data object Loading : PlaylistDetailUiState
     data class Success(val details: OnlinePlaylistDetails) : PlaylistDetailUiState
@@ -28,6 +30,7 @@ sealed interface PlaylistDetailUiState {
 class OnlinePlaylistViewModel @Inject constructor(
     private val saavn: SaavnSource,
     private val recommendations: RecommendationRepository,
+    private val library: LibraryRepository,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
@@ -47,7 +50,25 @@ class OnlinePlaylistViewModel @Inject constructor(
             return
         }
 
-        _uiState.value = PlaylistDetailUiState.Loading
+        // Instant cache-hit from library if already saved
+        val saved = library.playlists.value.firstOrNull { it.id == playlistId }
+        if (saved != null && saved.tracks.isNotEmpty()) {
+            _uiState.value = PlaylistDetailUiState.Success(
+                OnlinePlaylistDetails(
+                    id = saved.id,
+                    title = saved.name,
+                    subtitle = saved.description.ifBlank { "${saved.tracks.size} songs" },
+                    description = saved.description,
+                    imageUrl = saved.coverUrl ?: saved.tracks.firstOrNull()?.imageUrl,
+                    tracks = saved.tracks,
+                    fanCount = null,
+                    source = "saved",
+                )
+            )
+        } else {
+            _uiState.value = PlaylistDetailUiState.Loading
+        }
+
         viewModelScope.launch {
             try {
                 // 1. If this is a local / personalized Daily Mix
@@ -74,13 +95,23 @@ class OnlinePlaylistViewModel @Inject constructor(
                 val details = saavn.getPlaylistDetails(playlistId)
                 if (details != null && details.tracks.isNotEmpty()) {
                     _uiState.value = PlaylistDetailUiState.Success(details)
-                } else if (details != null) {
-                    _uiState.value = PlaylistDetailUiState.Success(details)
-                } else {
+                    // If this playlist is in user's library, refresh the tracks silently
+                    if (library.isPlaylistSaved(playlistId)) {
+                        library.saveOnlinePlaylist(
+                            id = details.id,
+                            name = details.title,
+                            tracks = details.tracks,
+                            coverUrl = details.imageUrl,
+                            description = details.subtitle ?: "",
+                        )
+                    }
+                } else if (_uiState.value !is PlaylistDetailUiState.Success) {
                     _uiState.value = PlaylistDetailUiState.Error("Playlist could not be loaded. Please check your network connection.")
                 }
             } catch (e: Exception) {
-                _uiState.value = PlaylistDetailUiState.Error(e.message ?: "Failed to load playlist")
+                if (_uiState.value !is PlaylistDetailUiState.Success) {
+                    _uiState.value = PlaylistDetailUiState.Error(e.message ?: "Failed to load playlist")
+                }
             }
         }
     }

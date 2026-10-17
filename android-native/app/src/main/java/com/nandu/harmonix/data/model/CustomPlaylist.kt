@@ -24,6 +24,8 @@ data class CustomPlaylist(
     val coverUrl: String? = null,
     /** Optional parent [PlaylistFolder] id; null means the playlist sits at the library root. */
     val folderId: String? = null,
+    /** True when this playlist was imported/saved from an online curated source (e.g. JioSaavn). */
+    val isOnline: Boolean = false,
 )
 
 /**

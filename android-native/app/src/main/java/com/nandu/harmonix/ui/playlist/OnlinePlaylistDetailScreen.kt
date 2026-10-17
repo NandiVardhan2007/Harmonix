@@ -56,6 +56,10 @@ import com.nandu.harmonix.ui.theme.AppRadius
 import com.nandu.harmonix.ui.theme.AppSpacing
 import com.nandu.harmonix.ui.theme.HarmonixColors
 
+import androidx.compose.material.icons.rounded.Download
+import com.nandu.harmonix.ui.downloads.DownloadViewModel
+import com.nandu.harmonix.ui.library.LibraryViewModel
+
 /**
  * Dedicated Online Playlist Detail Screen.
  * Spotify-standard collapsible header, fluid artwork tint gradient backdrop,
@@ -67,11 +71,18 @@ fun OnlinePlaylistDetailScreen(
     modifier: Modifier = Modifier,
     viewModel: OnlinePlaylistViewModel = hiltViewModel(),
     player: PlayerViewModel = hiltViewModel(),
+    library: LibraryViewModel = hiltViewModel(),
+    downloadVm: DownloadViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val savedPlaylists by library.playlists.collectAsStateWithLifecycle()
     var searchQuery by remember { mutableStateOf("") }
-    var isLiked by remember { mutableStateOf(false) }
     val snackbar = LocalSnackbar.current
+
+    val isSaved = savedPlaylists.any {
+        it.id == viewModel.playlistId ||
+            (uiState is PlaylistDetailUiState.Success && it.id == (uiState as PlaylistDetailUiState.Success).details.id)
+    }
 
     Box(modifier = modifier.fillMaxSize().background(HarmonixColors.Background)) {
         when (val state = uiState) {
@@ -261,14 +272,34 @@ fun OnlinePlaylistDetailScreen(
                                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                             ) {
                                 PressableScale(onTap = {
-                                    isLiked = !isLiked
-                                    snackbar(if (isLiked) "Saved to your library" else "Removed from your library")
+                                    val newSaved = library.toggleSaveOnlinePlaylist(
+                                        id = d.id,
+                                        name = d.title,
+                                        tracks = allTracks,
+                                        coverUrl = d.imageUrl,
+                                        description = d.subtitle ?: "Online Playlist",
+                                    )
+                                    snackbar(if (newSaved) "Saved to your library" else "Removed from your library")
                                 }) {
                                     Icon(
-                                        imageVector = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                                        contentDescription = "Save playlist",
-                                        tint = if (isLiked) HarmonixColors.Accent else HarmonixColors.Gray70,
+                                        imageVector = if (isSaved) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                        contentDescription = if (isSaved) "Remove from library" else "Save to library",
+                                        tint = if (isSaved) HarmonixColors.Accent else HarmonixColors.Gray70,
                                         modifier = Modifier.size(28.dp),
+                                    )
+                                }
+
+                                PressableScale(onTap = {
+                                    if (allTracks.isNotEmpty()) {
+                                        downloadVm.downloadPlaylist(allTracks)
+                                        snackbar("Downloading ${allTracks.size} songs from \"${d.title}\"")
+                                    }
+                                }) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Download,
+                                        contentDescription = "Download all",
+                                        tint = HarmonixColors.Gray70,
+                                        modifier = Modifier.size(26.dp),
                                     )
                                 }
 

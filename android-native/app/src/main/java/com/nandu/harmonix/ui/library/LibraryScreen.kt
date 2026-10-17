@@ -39,10 +39,12 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Podcasts
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SortByAlpha
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
+import com.nandu.harmonix.data.source.FollowedPodcastShow
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -85,22 +87,23 @@ import com.nandu.harmonix.ui.theme.AppSpacing
 import com.nandu.harmonix.ui.theme.HarmonixColors
 
 private enum class LibraryTab(val label: String) {
-    Playlists("Playlists"), Songs("Songs"), Artists("Artists"), Albums("Albums"), Downloads("Downloads"), History("History")
+    Playlists("Playlists"), Songs("Songs"), Artists("Artists"), Albums("Albums"), Podcasts("Podcasts"), Downloads("Downloads"), History("History")
 }
 
 private enum class SortMode { Recent, Alpha }
 
 /**
- * Library. Reworked into four filter tabs — Playlists, Songs (liked), Downloads, History —
- * each backed by data that already exists ([LibraryViewModel.playlists]/`liked`/`recentlyPlayed`,
- * [DownloadViewModel.downloads]/`progress`). Adds a sort toggle (Recent / A–Z) on Playlists +
- * Songs and a Create-playlist action. Empty states are per-tab.
+ * Library. Reworked into filter tabs — Playlists, Songs (liked), Artists, Albums,
+ * Podcasts, Downloads, History — each backed by data that already exists.
+ * Adds a sort toggle (Recent / A–Z) on Playlists + Songs and a Create-playlist action.
+ * Empty states are per-tab.
  */
 @Composable
 fun LibraryScreen(
     onOpenPlaylist: (String) -> Unit,
     onOpenArtist: (String) -> Unit = {},
     onOpenAlbum: (com.nandu.harmonix.data.model.MovieAlbum) -> Unit = {},
+    onOpenPodcastShow: (String, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
     library: LibraryViewModel = hiltViewModel(),
     player: PlayerViewModel = hiltViewModel(),
@@ -114,6 +117,7 @@ fun LibraryScreen(
     val downloads by downloadVm.downloads.collectAsStateWithLifecycle()
     val followedArtists by follow.artists.collectAsStateWithLifecycle()
     val savedAlbums by follow.albums.collectAsStateWithLifecycle()
+    val followedPodcasts by follow.podcasts.collectAsStateWithLifecycle()
 
     var tab by rememberSaveable { mutableStateOf(LibraryTab.Playlists) }
     var sort by rememberSaveable { mutableStateOf(SortMode.Recent) }
@@ -223,6 +227,7 @@ fun LibraryScreen(
                     LibraryTab.Songs -> SongsTab(liked, sort, player)
                     LibraryTab.Artists -> ArtistsTab(followedArtists, onOpenArtist)
                     LibraryTab.Albums -> AlbumsTab(savedAlbums, onOpenAlbum)
+                    LibraryTab.Podcasts -> PodcastsTab(followedPodcasts, onOpenPodcastShow)
                     LibraryTab.Downloads -> DownloadsTab(downloads.values.map { it.track }, downloadVm)
                     LibraryTab.History -> HistoryTab(history, player) { library.clearHistory() }
                 }
@@ -598,6 +603,38 @@ private fun AlbumsTab(albums: List<com.nandu.harmonix.data.model.MovieAlbum>, on
                             Spacer(Modifier.size(2.dp))
                             Text(al.subtitle, color = HarmonixColors.Subtle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
                         }
+                    }
+                    Icon(Icons.Rounded.ChevronRight, null, tint = HarmonixColors.Faint, modifier = Modifier.size(22.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PodcastsTab(
+    podcasts: List<FollowedPodcastShow>,
+    onOpen: (String, String) -> Unit,
+) {
+    if (podcasts.isEmpty()) {
+        EmptyTab(Icons.Rounded.Podcasts, "No followed podcasts", "Follow podcast shows to keep up with new episodes.")
+        return
+    }
+    LazyColumn(modifier = Modifier.topFadingEdge(), contentPadding = PaddingValues(bottom = 120.dp)) {
+        items(podcasts.size, key = { "pod:${podcasts[it].id}" }) { i ->
+            val show = podcasts[i]
+            PressableScale(onTap = { onOpen(show.id, show.title) }, pressedScale = 0.98f, modifier = Modifier.animateItem()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = AppSpacing.md, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CoverImage(url = show.imageUrl, modifier = Modifier.size(56.dp), radius = AppRadius.sm)
+                    Spacer(Modifier.width(AppSpacing.md))
+                    Column(Modifier.weight(1f)) {
+                        Text(show.title, color = HarmonixColors.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, style = androidx.compose.material3.MaterialTheme.typography.titleSmall)
+                        Spacer(Modifier.size(2.dp))
+                        val subtitle = if (show.episodeCount > 0) "${show.publisher} • ${show.episodeCount} eps" else show.publisher
+                        Text(subtitle, color = HarmonixColors.Subtle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
                     }
                     Icon(Icons.Rounded.ChevronRight, null, tint = HarmonixColors.Faint, modifier = Modifier.size(22.dp))
                 }
