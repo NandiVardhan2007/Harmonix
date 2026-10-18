@@ -27,16 +27,20 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -80,11 +84,13 @@ fun SearchScreen(
     onOpenAlbum: (MovieAlbum) -> Unit,
     onOpenOnlinePlaylist: (String) -> Unit = {},
     onOpenPodcastShow: (String, String) -> Unit = { _, _ -> },
+    deepLinkManager: com.nandu.harmonix.ui.navigation.DeepLinkManager? = null,
     modifier: Modifier = Modifier,
     viewModel: SearchViewModel = hiltViewModel(),
     player: PlayerViewModel = hiltViewModel(),
 ) {
     val query by viewModel.query.collectAsStateWithLifecycle()
+    val isUrlQuery by viewModel.isUrlQuery.collectAsStateWithLifecycle()
     val results by viewModel.results.collectAsStateWithLifecycle()
     val albums by viewModel.albums.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
@@ -124,9 +130,22 @@ fun SearchScreen(
             value = query,
             onValueChange = viewModel::setQuery,
             onClear = { viewModel.setQuery("") },
-            onSubmit = { viewModel.commitSearch(query) },
+            onSubmit = {
+                if (isUrlQuery) {
+                    deepLinkManager?.handleUrl(query)
+                } else {
+                    viewModel.commitSearch(query)
+                }
+            },
             onVoice = onVoice,
         )
+
+        if (isUrlQuery) {
+            LinkDetectionCard(
+                url = query,
+                onResolve = { deepLinkManager?.handleUrl(query) },
+            )
+        }
 
         val q = query.trim()
         when {
@@ -190,6 +209,66 @@ private fun SearchFilterChips(selected: SearchFilter, onSelect: (SearchFilter) -
                     maxLines = 1,
                     softWrap = false,
                     style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LinkDetectionCard(
+    url: String,
+    onResolve: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = AppSpacing.md, vertical = AppSpacing.xs)
+            .clip(RoundedCornerShape(AppRadius.md))
+            .background(
+                Brush.horizontalGradient(
+                    listOf(
+                        HarmonixColors.Accent.copy(alpha = 0.22f),
+                        HarmonixColors.Gray20,
+                    )
+                )
+            )
+            .border(1.dp, HarmonixColors.Accent.copy(alpha = 0.45f), RoundedCornerShape(AppRadius.md))
+            .clickable(onClick = onResolve)
+            .padding(AppSpacing.md),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(HarmonixColors.Accent),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    tint = HarmonixColors.White,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Shared Music Link Detected",
+                    color = HarmonixColors.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "Tap to resolve & stream in studio 320kbps audio",
+                    color = HarmonixColors.Subtle,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

@@ -57,17 +57,22 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_OPEN_NOW_PLAYING = "com.nandu.harmonix.OPEN_NOW_PLAYING"
     }
 
+    @javax.inject.Inject
+    lateinit var deepLinkManager: com.nandu.harmonix.ui.navigation.DeepLinkManager
+
     private var controllerFuture: ListenableFuture<MediaController>? = null
 
     // Bumped each time an intent asks to open Now Playing (notification / widget tap).
     // HarmonixRoot observes it and navigates. Starts at 0 (no navigation on cold launch).
     private val openNowPlaying = MutableStateFlow(0)
 
-    /** If the launching/new intent carries the deep-link flag, signal a Now Playing open. */
+    /** If the launching/new intent carries the deep-link flag or url, signal resolution. */
     private fun handleOpenIntent(intent: Intent?) {
-        if (intent?.getBooleanExtra(EXTRA_OPEN_NOW_PLAYING, false) == true) {
+        if (intent == null) return
+        if (intent.getBooleanExtra(EXTRA_OPEN_NOW_PLAYING, false)) {
             openNowPlaying.value += 1
         }
+        deepLinkManager.handleIntent(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -114,7 +119,7 @@ class MainActivity : ComponentActivity() {
                         transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(200)) },
                         label = "authGate",
                     ) { signedIn ->
-                        if (signedIn) HarmonixRoot(openNowPlaying.asStateFlow()) else AuthScreen(vm = authVm)
+                        if (signedIn) HarmonixRoot(openNowPlaying.asStateFlow(), deepLinkManager) else AuthScreen(vm = authVm)
                     }
                     // Animated intro overlays everything on first launch, then reveals it.
                     if (showIntro) {

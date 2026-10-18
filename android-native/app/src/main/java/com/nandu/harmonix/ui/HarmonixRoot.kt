@@ -69,7 +69,7 @@ import com.nandu.harmonix.ui.update.UpdateViewModel
 import kotlinx.coroutines.launch
 
 /** Detail (non-tab) routes layered over the four top-level tabs. */
-private object Routes {
+internal object Routes {
     const val NOW_PLAYING = "nowplaying"
     const val AMBIENT = "ambient"
     const val LYRICS = "lyrics"
@@ -105,7 +105,10 @@ private object Routes {
  * app did via `ScaffoldMessenger` + `TrackTile.showTrackOptionsSheet`).
  */
 @Composable
-fun HarmonixRoot(openNowPlayingSignal: StateFlow<Int> = MutableStateFlow(0)) {
+fun HarmonixRoot(
+    openNowPlayingSignal: StateFlow<Int> = MutableStateFlow(0),
+    deepLinkManager: com.nandu.harmonix.ui.navigation.DeepLinkManager? = null,
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -150,6 +153,25 @@ fun HarmonixRoot(openNowPlayingSignal: StateFlow<Int> = MutableStateFlow(0)) {
         scope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
             snackbarHostState.showSnackbar(message)
+        }
+    }
+
+    // Collect global deep-link and shared-music events (Spotify/YouTube/JioSaavn/Harmonix)
+    LaunchedEffect(deepLinkManager) {
+        deepLinkManager?.events?.collect { event ->
+            when (event) {
+                is com.nandu.harmonix.ui.navigation.DeepLinkEvent.OpenNowPlaying -> {
+                    openNowPlaying()
+                }
+                is com.nandu.harmonix.ui.navigation.DeepLinkEvent.NavigateTo -> {
+                    navController.navigate(event.route) {
+                        launchSingleTop = true
+                    }
+                }
+                is com.nandu.harmonix.ui.navigation.DeepLinkEvent.ShowMessage -> {
+                    showSnackbar(event.message)
+                }
+            }
         }
     }
 
@@ -218,6 +240,7 @@ fun HarmonixRoot(openNowPlayingSignal: StateFlow<Int> = MutableStateFlow(0)) {
                         onOpenAlbum = { navController.navigate(Routes.album(encodeAlbumArg(it))) },
                         onOpenOnlinePlaylist = { navController.navigate(Routes.onlinePlaylist(it)) },
                         onOpenPodcastShow = { id, title -> navController.navigate(Routes.podcastShow(id, title)) },
+                        deepLinkManager = deepLinkManager,
                     )
                 }
                 composable(TopLevelDestination.Library.route) {

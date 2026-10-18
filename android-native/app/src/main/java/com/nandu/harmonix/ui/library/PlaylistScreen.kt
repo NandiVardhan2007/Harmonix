@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.AlertDialog
@@ -238,6 +239,12 @@ fun PlaylistScreen(
                                 snackbar("Downloading ${tracks.size} songs from \"${playlist.name}\"")
                             }) {
                                 Icon(Icons.Rounded.Download, "Download all", tint = HarmonixColors.Subtle, modifier = Modifier.size(26.dp))
+                            }
+                            val context = androidx.compose.ui.platform.LocalContext.current
+                            IconButton(onClick = {
+                                com.nandu.harmonix.util.Share.playlist(context, playlist.id, playlist.name)
+                            }) {
+                                Icon(Icons.Rounded.Share, "Share playlist", tint = HarmonixColors.Subtle, modifier = Modifier.size(24.dp))
                             }
                             if (!isLikedPlaylist) {
                                 IconButton(onClick = { showEdit = true }) {

@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -212,6 +213,23 @@ fun OnlinePlaylistDetailScreen(
                                         contentDescription = "Back",
                                         tint = HarmonixColors.White,
                                         modifier = Modifier.size(24.dp),
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.weight(1f))
+                            val context = androidx.compose.ui.platform.LocalContext.current
+                            PressableScale(
+                                onTap = {
+                                    com.nandu.harmonix.util.Share.playlist(context, d.id, d.title)
+                                },
+                                haptic = false,
+                            ) {
+                                Box(Modifier.padding(8.dp)) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Share,
+                                        contentDescription = "Share Playlist",
+                                        tint = HarmonixColors.White,
+                                        modifier = Modifier.size(22.dp),
                                     )
                                 }
                             }

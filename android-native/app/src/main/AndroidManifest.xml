@@ -39,6 +39,46 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+
+            <!-- Custom URI Scheme: harmonix://track, harmonix://playlist, etc. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="harmonix"/>
+            </intent-filter>
+
+            <!-- Harmonix Universal HTTPS Web Links & Share Landing Pages -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="harmonix.app"/>
+                <data android:scheme="https" android:host="harmonix-music.web.app"/>
+                <data android:scheme="https" android:host="harmonix-backend-uvh9.onrender.com"/>
+            </intent-filter>
+
+            <!-- External Music Links Interception (Spotify, YouTube, JioSaavn) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="open.spotify.com"/>
+                <data android:scheme="https" android:host="spotify.link"/>
+                <data android:scheme="https" android:host="music.youtube.com"/>
+                <data android:scheme="https" android:host="youtu.be"/>
+                <data android:scheme="https" android:host="www.youtube.com" android:pathPrefix="/watch"/>
+                <data android:scheme="https" android:host="youtube.com" android:pathPrefix="/watch"/>
+                <data android:scheme="https" android:host="www.jiosaavn.com"/>
+                <data android:scheme="https" android:host="jiosaavn.com"/>
+            </intent-filter>
+
+            <!-- Android System Share Target: Users sharing links or song titles to Harmonix -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/plain"/>
+            </intent-filter>
         </activity>
 
         <!-- Media3 foreground playback service (replaces Flutter audio_service).

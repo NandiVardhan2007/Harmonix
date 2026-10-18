@@ -7,6 +7,7 @@ import { requireAuth } from './middleware/auth.js';
 import { rateLimit } from './middleware/rateLimit.js';
 import { meRouter } from './routes/me.js';
 import { libraryRouter } from './routes/library.js';
+import { shareRouter } from './routes/share.js';
 
 /**
  * Builds the Express app. Kept separate from server.js so it can be imported
@@ -19,7 +20,8 @@ export function createApp() {
   // real client address rather than the proxy's.
   app.set('trust proxy', 1);
 
-  app.use(helmet());
+  // Content security policy is disabled so dynamic music previews and remote cover CDN images render.
+  app.use(helmet({ contentSecurityPolicy: false }));
   app.use(
     cors({
       origin: config.corsOrigins.length ? config.corsOrigins : false,
@@ -44,6 +46,25 @@ export function createApp() {
     } catch {
       res.status(503).json({ ok: false, error: 'db_unavailable' });
     }
+  });
+
+  // Public deep-linking and OpenGraph preview landing pages.
+  app.use('/share', shareRouter);
+  app.use('/track', (req, res, next) => {
+    req.url = '/track' + req.url;
+    shareRouter(req, res, next);
+  });
+  app.use('/playlist', (req, res, next) => {
+    req.url = '/playlist' + req.url;
+    shareRouter(req, res, next);
+  });
+  app.use('/album', (req, res, next) => {
+    req.url = '/album' + req.url;
+    shareRouter(req, res, next);
+  });
+  app.use('/artist', (req, res, next) => {
+    req.url = '/artist' + req.url;
+    shareRouter(req, res, next);
   });
 
   // Everything below requires a valid Firebase ID token.

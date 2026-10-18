@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -141,6 +142,22 @@ fun AlbumScreen(
                                 contentDescription = "Add to playlist",
                                 tint = if (tracks.isNotEmpty()) HarmonixColors.Gray70 else HarmonixColors.Gray50,
                                 modifier = Modifier.size(28.dp),
+                            )
+                        }
+
+                        // Share Album
+                        val context = androidx.compose.ui.platform.LocalContext.current
+                        PressableScale(
+                            onTap = {
+                                com.nandu.harmonix.util.Share.album(context, stub)
+                            },
+                            pressedScale = 0.85f,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Share,
+                                contentDescription = "Share Album",
+                                tint = HarmonixColors.Gray70,
+                                modifier = Modifier.size(24.dp),
                             )
                         }
                     }

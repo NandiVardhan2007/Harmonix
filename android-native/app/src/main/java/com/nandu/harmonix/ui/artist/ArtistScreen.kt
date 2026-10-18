@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBackIos
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Icon
@@ -175,6 +176,12 @@ fun ArtistScreen(
                                 if (isFollowing) "Following" else "Follow",
                                 filled = isFollowing,
                             ) { follow.toggleFollow(catalog.name, heroArt) }
+                        }
+                        item {
+                            val context = androidx.compose.ui.platform.LocalContext.current
+                            ActionPill(Icons.Rounded.Share, "Share") {
+                                com.nandu.harmonix.util.Share.artist(context, catalog.name)
+                            }
                         }
                     }
                 }

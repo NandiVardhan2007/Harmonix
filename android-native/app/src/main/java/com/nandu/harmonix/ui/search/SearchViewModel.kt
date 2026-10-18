@@ -68,6 +68,21 @@ class SearchViewModel @Inject constructor(
         _query.value = value
     }
 
+    /** True when query contains a music streaming or deep URL. */
+    val isUrlQuery: StateFlow<Boolean> = _query
+        .map { isMusicUrl(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    companion object {
+        fun isMusicUrl(input: String): Boolean {
+            val t = input.trim().lowercase()
+            return t.startsWith("http://") || t.startsWith("https://") || t.startsWith("harmonix://") ||
+                t.contains("spotify.com") || t.contains("spotify.link") ||
+                t.contains("youtube.com") || t.contains("youtu.be") ||
+                t.contains("jiosaavn.com")
+        }
+    }
+
     /** Persist a query to recents — call when the user commits (submits / taps a suggestion). */
     fun commitSearch(value: String) {
         val q = value.trim()
