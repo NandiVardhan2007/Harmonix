@@ -85,12 +85,16 @@ val PRIVACY_SECTIONS = listOf(
         "If you sign in, your email and a Firebase user ID are used only to authenticate you and, when sync is enabled, to store your library document so it can follow you across devices. You can delete your account and all associated server data at any time from Account settings.",
     ),
     InfoSection(
-        "Streaming providers",
-        "Audio and artwork are streamed directly from public music sources. Requests to those services are subject to their own privacy practices; Harmonix does not add identifying information to them.",
+        "Streaming & AI services",
+        "Audio and artwork are streamed directly from public music sources. AI features (phonetics & playlist curation) process only the requested text without retaining personal identifiers.",
+    ),
+    InfoSection(
+        "Feedback & diagnostics",
+        "Feedback is submitted only upon explicit user action via secure SMTP to harmonixapp24@gmail.com. Diagnostics, screenshots, and screen recordings are never collected automatically.",
     ),
     InfoSection(
         "Contact",
-        "Questions about privacy? Reach out from the Contact option in Settings.",
+        "Questions about privacy? Reach out through the Feedback option in Settings or email harmonixapp24@gmail.com.",
     ),
 )
 

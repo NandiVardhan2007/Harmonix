@@ -1,74 +1,72 @@
 # 🛡️ Harmonix Privacy Policy
 
-**Last Updated**: October 11, 2026
-**App Version**: 1.9.3
+**Last Updated**: October 18, 2026  
+**App Version**: 2.1.1  
 
 ---
 
-## 1. 🌐 Analytics & Telemetry
-Harmonix includes **no third-party analytics or telemetry SDKs** — no Google
-Analytics, Mixpanel, Sentry, or crash/behaviour trackers. What you search,
-stream, download, and like is never sent to an analytics service.
+## 1. 🌐 Zero Analytics & Zero Telemetry
+Harmonix contains **zero third-party analytics or telemetry SDKs** — no Google Analytics, Firebase Analytics, Mixpanel, Sentry, or behavioural tracking libraries. What you search, stream, download, like, or create is strictly private and is never harvested, profiled, or sold.
 
 ---
 
 ## 2. 🔑 Account & Authentication (Firebase)
-Harmonix offers an **optional** account so your library can sync across devices.
-Accounts are provided by **Firebase Authentication** (Google Sign-In and
-email/password). When you sign in:
-* Firebase processes your email address and a Firebase user ID (UID) to
-  authenticate you. This is handled by Google under its own privacy terms.
-* You can use most of the app **without signing in** — sign-in is required only
-  for cross-device cloud sync and the "delete account" flow.
+Harmonix uses **Firebase Authentication** (Google Sign-In and email/password) to manage your user identity:
+* When you sign in, Firebase securely processes your email address and issues an authenticated Firebase user ID (UID). This authentication is handled directly by Google under standard Google Cloud security terms.
+* Your account is used exclusively to authenticate access to your personal cloud library synchronization and account settings.
 
 ---
 
 ## 3. ☁️ Cloud Sync & Server Storage
-If you sign in and enable sync, your library document (liked songs, playlists,
-and recent history) is stored on the Harmonix sync backend
-(`https://harmonix-backend-uvh9.onrender.com`) in a **MongoDB** database, keyed
-to your Firebase UID:
-* The backend verifies your Firebase ID token on every request, so your data is
-  only ever accessible to your own account.
-* The stored library is treated as an opaque JSON blob plus a timestamp; it is
-  not mined, profiled, or sold.
-* **Account & data deletion**: deleting your account from Settings removes your
-  profile and library documents from the server and deletes your Firebase auth
-  record.
-
-If you do not sign in, no data ever leaves your device through this backend.
+When signed in, your personal library (playlists, liked songs, recent history, and custom presets) synchronizes with the official Harmonix sync backend (`https://harmonix-backend-uvh9.onrender.com`) hosted in a secure MongoDB database:
+* **Strict UID Authorization**: The server validates your Firebase ID token cryptographically on every request. Your library is only readable and writable by your own authenticated Firebase UID.
+* **Security & Rate Limiting**: All backend traffic is protected by strict HTTP security headers (HSTS, strict frameguards, MIME sniffing protection), progressive lockout rate limiting, and tight payload bounds to prevent abuse.
+* **Data Ownership & Deletion**: Your library document is stored as an opaque JSON backup. You can delete your account and all associated cloud data at any time from **Settings → Account → Delete Account**, which permanently purges your records from both the MongoDB database and Firebase Authentication.
 
 ---
 
-## 4. 📱 Local Device Storage
-Application state is saved locally on your device:
-* **Liked Songs, Playlists & History**: stored locally via DataStore /
-  SharedPreferences (and synced to the backend only if you enable sync).
-* **Offline Audio & Lyrics**: saved to the app's storage directory.
-* **Custom API keys & credentials** (e.g. AI translation keys, Spotify import
-  client credentials): stored only in local device storage and used solely to
-  communicate directly with the respective provider.
+## 4. 📱 Local Device Storage & Offline Media
+Harmonix operates on a **local-first** architecture:
+* **Library & Cache**: Playlists, favorites, and settings are saved locally in private Android DataStore storage.
+* **Offline Downloads**: Audio tracks and LRC lyrics downloaded for offline listening are stored exclusively in your device storage and never shared.
+* **AI API Keys**: If you choose to configure custom AI providers (Groq, OpenRouter, NVIDIA NIM), your API keys are stored locally on your device in secure local preferences and are never transmitted to our sync server.
 
 ---
 
-## 5. 🔍 Network Requests & Public APIs
-Harmonix contacts these endpoints on demand to fetch audio, metadata, and lyrics:
-* **JioSaavn, Audius & YouTube Music**: public streaming/metadata endpoints used
-  to search and stream the songs you request.
-* **LRCLib, KuGou, Paxsenix**: lyrics APIs queried for synchronized lyrics.
-* **iTunes / Deezer / JioSaavn search**: queried to enrich missing album artwork.
-* **GitHub Releases API**: queried when checking for app updates; update APKs are
-  downloaded from GitHub and verified (size, checksum, and signing certificate)
-  before installation.
-* **Harmonix sync backend**: contacted only when you are signed in and sync is
-  enabled (see §3).
+## 5. 🤖 AI Sing-Along & Playlist Curation
+Harmonix includes privacy-respecting AI features:
+* **Multilingual Phonetic Sing-Along**: Transliterates lyrics phonetically into native scripts (Telugu, Hindi, Tamil, Kannada, Malayalam, etc.) using client-side mappings, Google Input Tools, and AI models. Only the lyrics line being played is processed; no personal identity is attached.
+* **AI Playlist Generator**: When you ask Harmonix to curate a playlist from natural language prompts, only your query (e.g., "90s nostalgic acoustic songs") is sent to the selected AI model API to generate the tracklist.
+* Prompts and transliteration queries are ephemeral and are never retained for training or profiling.
 
 ---
 
-## 6. 📄 License
-Harmonix is **proprietary software** — Copyright © 2026 Nandi Vardhan Reddy
-Kovvuri. All rights reserved. See [LICENSE](LICENSE). It uses the third-party
-[NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) library
-(GPLv3) for YouTube extraction.
+## 6. ✉️ User Feedback & Bug Reporting
+When you submit an issue or suggestion through **Settings → Feedback**:
+* Reports are transmitted securely via Brevo SMTP to our official support inbox (`harmonixapp24@gmail.com`).
+* **Explicit User Consent**: Harmonix **never** automatically uploads crash dumps or diagnostic logs in the background. Diagnostics, device metadata (Android OS version, app version, device model), and any optional screenshots or screen recordings are attached **only when you explicitly tap Submit**.
+* Attachments are used solely to debug reported animations, rendering issues, or audio playback errors, and are never shared with third parties.
 
-If you have questions regarding this Privacy Policy, please open an issue on GitHub.
+---
+
+## 7. 🔒 Device Security & Anti-Tamper Verification
+To safeguard the application from unauthorized tampering, memory manipulation, and malicious reverse engineering, Harmonix performs local runtime environment integrity checks (such as verifying debugger attachment, checking `/proc/self/status` for ptrace tracers, and detecting dynamic memory hooking frameworks like Frida or Xposed). These checks run 100% locally on-device, generate zero outbound network telemetry, and collect no device identifiers.
+
+---
+
+## 8. 🔍 Third-Party Music & Lyrics Services
+Harmonix contacts public streaming, metadata, and lyrics endpoints on demand:
+* **Audio Sources**: JioSaavn, Audius, and YouTube (via NewPipeExtractor) are queried directly to stream audio and fetch song metadata.
+* **Lyrics**: LRCLib, JioSaavn, and KuGou are queried to fetch synchronized LRC lyrics.
+* **Album Art**: Public CDNs (iTunes, Deezer, JioSaavn) are queried to display cover art.
+* **GitHub Releases**: Queried on startup to check for new app releases. Downloads are verified for SHA-256 integrity and certificate signatures before installation.
+
+Requests to these external services are subject to their respective terms and privacy policies. Harmonix does not add any identifying tokens or personal information to external requests.
+
+---
+
+## 9. 📄 License & Contact
+Harmonix is **proprietary software** — Copyright © 2026 Nandi Vardhan Reddy Kovvuri. All rights reserved. See [LICENSE](LICENSE). YouTube extraction is powered by the open-source [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) library (GPLv3).
+
+If you have questions or concerns regarding this Privacy Policy, please contact us at:  
+**Harmonix Support**: `harmonixapp24@gmail.com`

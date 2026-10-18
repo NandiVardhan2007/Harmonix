@@ -3,7 +3,7 @@
 This document describes how a signed Harmonix release is cut and published. Releases
 are **fully automated through GitHub Actions** — you do not build or upload APKs by hand.
 
-- **Current version**: `versionName 1.9.0` / `versionCode 11` ([android-native/app/build.gradle.kts](android-native/app/build.gradle.kts))
+- **Current version**: `versionName 2.1.1` / `versionCode 32` ([android-native/app/build.gradle.kts](android-native/app/build.gradle.kts))
 - **Application ID**: `com.nandu.harmonix`
 - **Source repo**: `NandiVardhan2007/Harmonix`
 - **Public download repo (mirror)**: `NandiVardhan2007/Harmonix-Releases`
@@ -50,17 +50,17 @@ keystore or `keystore.b64`** — both are covered by `.gitignore`.
 1. **Bump the version** in [android-native/app/build.gradle.kts](android-native/app/build.gradle.kts):
    - `versionCode` → +1 (must strictly increase for every release; Android rejects a
      lower/equal code on update).
-   - `versionName` → the human version, e.g. `1.9.1`.
+   - `versionName` → the human version, e.g. `2.1.2`.
 2. Update `PRIVACY_POLICY.md`'s **App Version** line if it changed.
 3. Commit the bump:
    ```bash
-   git add -A && git commit -m "chore: release v1.9.1"
+   git add -A && git commit -m "chore: release v2.1.2"
    git push origin main
    ```
 4. **Tag and push** — this is what triggers the release workflow:
    ```bash
-   git tag v1.9.1
-   git push origin v1.9.1
+   git tag v2.1.2
+   git push origin v2.1.2
    ```
    (The tag name is what the workflow publishes under. It does not have to equal
    `versionName`, but keeping them in sync is strongly recommended.)
