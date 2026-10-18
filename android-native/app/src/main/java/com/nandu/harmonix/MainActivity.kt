@@ -55,6 +55,8 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** Intent extra: tapping the media notification / widget opens the Now Playing screen. */
         const val EXTRA_OPEN_NOW_PLAYING = "com.nandu.harmonix.OPEN_NOW_PLAYING"
+        /** Intent extra: tapping the widget live lyrics wing opens the full-screen Lyrics screen. */
+        const val EXTRA_OPEN_LYRICS = "com.nandu.harmonix.OPEN_LYRICS"
     }
 
     @javax.inject.Inject
@@ -65,11 +67,15 @@ class MainActivity : ComponentActivity() {
     // Bumped each time an intent asks to open Now Playing (notification / widget tap).
     // HarmonixRoot observes it and navigates. Starts at 0 (no navigation on cold launch).
     private val openNowPlaying = MutableStateFlow(0)
+    // Bumped each time an intent asks to open Lyrics directly (widget lyrics tap).
+    private val openLyrics = MutableStateFlow(0)
 
     /** If the launching/new intent carries the deep-link flag or url, signal resolution. */
     private fun handleOpenIntent(intent: Intent?) {
         if (intent == null) return
-        if (intent.getBooleanExtra(EXTRA_OPEN_NOW_PLAYING, false)) {
+        if (intent.getBooleanExtra(EXTRA_OPEN_LYRICS, false)) {
+            openLyrics.value += 1
+        } else if (intent.getBooleanExtra(EXTRA_OPEN_NOW_PLAYING, false)) {
             openNowPlaying.value += 1
         }
         deepLinkManager.handleIntent(intent)
@@ -119,7 +125,15 @@ class MainActivity : ComponentActivity() {
                         transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(200)) },
                         label = "authGate",
                     ) { signedIn ->
-                        if (signedIn) HarmonixRoot(openNowPlaying.asStateFlow(), deepLinkManager) else AuthScreen(vm = authVm)
+                        if (signedIn) {
+                            HarmonixRoot(
+                                openNowPlayingSignal = openNowPlaying.asStateFlow(),
+                                openLyricsSignal = openLyrics.asStateFlow(),
+                                deepLinkManager = deepLinkManager,
+                            )
+                        } else {
+                            AuthScreen(vm = authVm)
+                        }
                     }
                     // Animated intro overlays everything on first launch, then reveals it.
                     if (showIntro) {

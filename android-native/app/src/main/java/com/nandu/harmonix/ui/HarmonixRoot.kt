@@ -109,6 +109,7 @@ internal object Routes {
 @Composable
 fun HarmonixRoot(
     openNowPlayingSignal: StateFlow<Int> = MutableStateFlow(0),
+    openLyricsSignal: StateFlow<Int> = MutableStateFlow(0),
     deepLinkManager: com.nandu.harmonix.ui.navigation.DeepLinkManager? = null,
 ) {
     val navController = rememberNavController()
@@ -147,10 +148,20 @@ fun HarmonixRoot(
         navController.navigate(Routes.NOW_PLAYING) { launchSingleTop = true }
     }
 
+    val openLyrics: () -> Unit = {
+        navController.navigate(Routes.LYRICS) { launchSingleTop = true }
+    }
+
     // Deep-link: notification / widget tap bumps the signal → open Now Playing.
     val openNowPlayingTick by openNowPlayingSignal.collectAsStateWithLifecycle()
     LaunchedEffect(openNowPlayingTick) {
         if (openNowPlayingTick > 0) openNowPlaying()
+    }
+
+    // Deep-link: widget live lyrics card tap bumps the signal → open Lyrics directly.
+    val openLyricsTick by openLyricsSignal.collectAsStateWithLifecycle()
+    LaunchedEffect(openLyricsTick) {
+        if (openLyricsTick > 0) openLyrics()
     }
 
     val showSnackbar: (String) -> Unit = { message ->

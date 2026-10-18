@@ -12,6 +12,7 @@ import com.nandu.harmonix.HarmonixApp
 import com.nandu.harmonix.MainActivity
 import com.nandu.harmonix.R
 import com.nandu.harmonix.widget.HarmonixWidget
+import com.nandu.harmonix.data.source.LyricsService
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +37,7 @@ import javax.inject.Inject
 class PlaybackService : MediaSessionService() {
 
     @Inject lateinit var playbackManager: PlaybackManager
+    @Inject lateinit var lyricsService: LyricsService
 
     private var mediaSession: MediaSession? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -57,13 +59,44 @@ class PlaybackService : MediaSessionService() {
             .setSessionActivity(contentPendingIntent())
             .build()
 
-        // Keep the home-screen widget in lock-step with playback. Only track/play-state
-        // changes matter for the widget, so distinct on that projection to avoid churn.
+        // 1. Keep widget lyrics & metadata updated when track changes
         serviceScope.launch {
             playbackManager.state
-                .map { it.current?.id to it.isPlaying }
+                .map { it.current }
+                .distinctUntilChanged { old, new -> old?.id == new?.id }
+                .collect { track ->
+                    if (track != null) {
+                        launch(Dispatchers.IO) {
+                            val lyrics = runCatching {
+                                lyricsService.fetch(track.artist, track.title, track.album)
+                            }.getOrNull()
+                            HarmonixWidget.setTrackLyrics(track.id, lyrics)
+                            HarmonixWidget.requestUpdate(applicationContext)
+                        }
+                    } else {
+                        HarmonixWidget.setTrackLyrics(null, null)
+                        HarmonixWidget.requestUpdate(applicationContext)
+                    }
+                }
+        }
+
+        // 2. Keep widget playback controls state (play/pause) in sync
+        serviceScope.launch {
+            playbackManager.state
+                .map { it.isPlaying }
                 .distinctUntilChanged()
-                .collect { HarmonixWidget.requestUpdate(applicationContext) }
+                .collect {
+                    HarmonixWidget.requestUpdate(applicationContext)
+                }
+        }
+
+        // 3. Real-time Live Lyrics: updates widget when the synced lyric line changes
+        serviceScope.launch {
+            playbackManager.positionMs.collect { pos ->
+                if (playbackManager.state.value.isPlaying) {
+                    HarmonixWidget.onPlaybackPosition(applicationContext, pos)
+                }
+            }
         }
     }
 
