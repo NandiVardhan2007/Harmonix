@@ -29,8 +29,8 @@ data class FeedbackUiState(
     val title: String = "",
     val description: String = "",
     val userEmail: String = "",
-    val screenshotUri: Uri? = null,
-    val screenshotBase64: String? = null,
+    val screenshotUris: List<Uri> = emptyList(),
+    val screenshotsBase64: List<String> = emptyList(),
     val isSubmitting: Boolean = false,
     val diagnostics: DiagnosticsInfo? = null,
 )
@@ -70,40 +70,58 @@ class FeedbackViewModel @Inject constructor(
         _state.value = _state.value.copy(userEmail = email)
     }
 
-    fun setScreenshot(uri: Uri?) {
-        if (uri == null) {
-            _state.value = _state.value.copy(screenshotUri = null, screenshotBase64 = null)
+    fun addScreenshots(newUris: List<Uri>) {
+        if (newUris.isEmpty()) return
+        val currentUris = _state.value.screenshotUris
+        val currentB64 = _state.value.screenshotsBase64
+        val availableSlots = (5 - currentUris.size).coerceAtLeast(0)
+        if (availableSlots == 0) {
+            viewModelScope.launch { _events.emit("Maximum 5 screenshots allowed.") }
             return
         }
-        viewModelScope.launch {
-            val b64 = withContext(Dispatchers.IO) {
-                runCatching {
-                    context.contentResolver.openInputStream(uri)?.use { stream ->
-                        val original = BitmapFactory.decodeStream(stream)
-                        // Downscale to max 1280px to keep payload size lightweight and fast over network
-                        val maxDim = 1280
-                        val scaled = if (original.width > maxDim || original.height > maxDim) {
-                            val ratio = original.width.toFloat() / original.height.toFloat()
-                            val (targetW, targetH) = if (ratio > 1f) {
-                                maxDim to (maxDim / ratio).toInt()
-                            } else {
-                                (maxDim * ratio).toInt() to maxDim
-                            }
-                            Bitmap.createScaledBitmap(original, targetW, targetH, true)
-                        } else original
+        val toProcess = newUris.filter { it !in currentUris }.take(availableSlots)
+        if (toProcess.isEmpty()) return
 
-                        val byteStream = ByteArrayOutputStream()
-                        scaled.compress(Bitmap.CompressFormat.JPEG, 80, byteStream)
-                        Base64.encodeToString(byteStream.toByteArray(), Base64.NO_WRAP)
-                    }
-                }.getOrNull()
+        viewModelScope.launch {
+            val processed = withContext(Dispatchers.IO) {
+                toProcess.mapNotNull { uri ->
+                    val b64 = runCatching {
+                        context.contentResolver.openInputStream(uri)?.use { stream ->
+                            val original = BitmapFactory.decodeStream(stream) ?: return@use null
+                            val maxDim = 1280
+                            val scaled = if (original.width > maxDim || original.height > maxDim) {
+                                val ratio = original.width.toFloat() / original.height.toFloat()
+                                val (targetW, targetH) = if (ratio > 1f) {
+                                    maxDim to (maxDim / ratio).toInt()
+                                } else {
+                                    (maxDim * ratio).toInt() to maxDim
+                                }
+                                Bitmap.createScaledBitmap(original, targetW, targetH, true)
+                            } else original
+
+                            val byteStream = ByteArrayOutputStream()
+                            scaled.compress(Bitmap.CompressFormat.JPEG, 80, byteStream)
+                            Base64.encodeToString(byteStream.toByteArray(), Base64.NO_WRAP)
+                        }
+                    }.getOrNull()
+                    if (b64 != null) uri to b64 else null
+                }
             }
-            _state.value = _state.value.copy(screenshotUri = uri, screenshotBase64 = b64)
+            _state.value = _state.value.copy(
+                screenshotUris = (currentUris + processed.map { it.first }).take(5),
+                screenshotsBase64 = (currentB64 + processed.map { it.second }).take(5),
+            )
         }
     }
 
-    fun removeScreenshot() {
-        _state.value = _state.value.copy(screenshotUri = null, screenshotBase64 = null)
+    fun removeScreenshot(index: Int) {
+        val curUris = _state.value.screenshotUris.toMutableList()
+        val curB64 = _state.value.screenshotsBase64.toMutableList()
+        if (index in curUris.indices) {
+            curUris.removeAt(index)
+            if (index in curB64.indices) curB64.removeAt(index)
+            _state.value = _state.value.copy(screenshotUris = curUris, screenshotsBase64 = curB64)
+        }
     }
 
     fun submit(onSuccess: () -> Unit) {
@@ -124,7 +142,7 @@ class FeedbackViewModel @Inject constructor(
                 title = cur.title.trim(),
                 description = cur.description.trim(),
                 userEmail = cur.userEmail.trim().ifBlank { null },
-                screenshotBase64 = cur.screenshotBase64,
+                screenshotsBase64 = cur.screenshotsBase64,
             )
             val result = repo.sendFeedback(submission)
             _state.value = _state.value.copy(isSubmitting = false)

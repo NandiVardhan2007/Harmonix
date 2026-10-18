@@ -209,7 +209,10 @@ fun AiSettingsScreen(
                     Spacer(Modifier.height(6.dp))
                     OutlinedTextField(
                         value = settings.groqKey,
-                        onValueChange = { settingsVm.setGroqKey(it) },
+                        onValueChange = {
+                            settingsVm.setGroqKey(it)
+                            settingsVm.setAiProvider("groq")
+                        },
                         placeholder = { Text("gsk_...", color = HarmonixColors.Gray70) },
                         leadingIcon = { Icon(Icons.Rounded.Key, null, tint = HarmonixColors.Accent) },
                         singleLine = true,
@@ -230,9 +233,31 @@ fun AiSettingsScreen(
                         shape = RoundedCornerShape(12.dp),
                         colors = aiTextFieldColors(),
                     )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
+                    // Preset chips for Groq
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        listOf("llama-3.3-70b-versatile", "llama-3.1-8b-instant", "mixtral-8x7b-32768", "gemma2-9b-it").forEach { m ->
+                            val isChosen = settings.groqModel == m || (settings.groqModel.isBlank() && m == "llama-3.3-70b-versatile")
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (isChosen) HarmonixColors.Accent.copy(alpha = 0.25f) else HarmonixColors.Surface)
+                                    .border(1.dp, if (isChosen) HarmonixColors.Accent else HarmonixColors.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
+                                    .clickable { settingsVm.setGroqModel(m) }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                            ) {
+                                Text(m, color = if (isChosen) HarmonixColors.Accent else Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
                     Text(
-                        "Default: llama-3.3-70b-versatile. Extremely fast response times with free tiers available at console.groq.com",
+                        "Default: llama-3.3-70b-versatile. Lightning-fast response times. Keys available at console.groq.com",
                         color = HarmonixColors.Gray70,
                         fontSize = 11.sp,
                     )
@@ -243,7 +268,10 @@ fun AiSettingsScreen(
                     Spacer(Modifier.height(6.dp))
                     OutlinedTextField(
                         value = settings.openRouterKey,
-                        onValueChange = { settingsVm.setOpenRouterKey(it) },
+                        onValueChange = {
+                            settingsVm.setOpenRouterKey(it)
+                            settingsVm.setAiProvider("openrouter")
+                        },
                         placeholder = { Text("sk-or-v1-...", color = HarmonixColors.Gray70) },
                         leadingIcon = { Icon(Icons.Rounded.Key, null, tint = HarmonixColors.Accent) },
                         singleLine = true,
@@ -264,9 +292,36 @@ fun AiSettingsScreen(
                         shape = RoundedCornerShape(12.dp),
                         colors = aiTextFieldColors(),
                     )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
+                    // Preset chips for OpenRouter
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        listOf(
+                            "meta-llama/llama-3.3-70b-instruct",
+                            "deepseek/deepseek-chat",
+                            "google/gemini-2.0-flash-exp:free",
+                            "anthropic/claude-3.5-haiku",
+                        ).forEach { m ->
+                            val isChosen = settings.openRouterModel == m || (settings.openRouterModel.isBlank() && m.startsWith("meta-llama/llama-3.3"))
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (isChosen) HarmonixColors.Accent.copy(alpha = 0.25f) else HarmonixColors.Surface)
+                                    .border(1.dp, if (isChosen) HarmonixColors.Accent else HarmonixColors.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
+                                    .clickable { settingsVm.setOpenRouterModel(m) }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                            ) {
+                                Text(m.substringAfter("/"), color = if (isChosen) HarmonixColors.Accent else Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
                     Text(
-                        "Access Claude, GPT-4o, Mistral, and Llama models via openrouter.ai",
+                        "Unified access to 200+ top LLMs. Keys available at openrouter.ai/keys",
                         color = HarmonixColors.Gray70,
                         fontSize = 11.sp,
                     )
@@ -277,7 +332,10 @@ fun AiSettingsScreen(
                     Spacer(Modifier.height(6.dp))
                     OutlinedTextField(
                         value = settings.nimKey,
-                        onValueChange = { settingsVm.setNimKey(it) },
+                        onValueChange = {
+                            settingsVm.setNimKey(it)
+                            settingsVm.setAiProvider("nvidia")
+                        },
                         placeholder = { Text("nvapi-...", color = HarmonixColors.Gray70) },
                         leadingIcon = { Icon(Icons.Rounded.Key, null, tint = HarmonixColors.Accent) },
                         singleLine = true,
@@ -298,9 +356,36 @@ fun AiSettingsScreen(
                         shape = RoundedCornerShape(12.dp),
                         colors = aiTextFieldColors(),
                     )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
+                    // Preset chips for NVIDIA
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        listOf(
+                            "meta/llama-3.3-70b-instruct",
+                            "meta/llama-3.1-70b-instruct",
+                            "meta/llama-3.1-8b-instruct",
+                            "mistralai/mixtral-8x7b-instruct-v0.1",
+                        ).forEach { m ->
+                            val isChosen = settings.nimModel == m || (settings.nimModel.isBlank() && m.startsWith("meta/llama-3.3"))
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (isChosen) HarmonixColors.Accent.copy(alpha = 0.25f) else HarmonixColors.Surface)
+                                    .border(1.dp, if (isChosen) HarmonixColors.Accent else HarmonixColors.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
+                                    .clickable { settingsVm.setNimModel(m) }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                            ) {
+                                Text(m.substringAfter("/"), color = if (isChosen) HarmonixColors.Accent else Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
                     Text(
-                        "Enterprise-grade inference via build.nvidia.com/explore/discover",
+                        "Enterprise-grade inference. Note: Requires 'Public API Endpoints' access on build.nvidia.com. If you see HTTP 410, verify your account access or use OpenRouter / Groq.",
                         color = HarmonixColors.Gray70,
                         fontSize = 11.sp,
                     )
@@ -311,7 +396,10 @@ fun AiSettingsScreen(
                     Spacer(Modifier.height(6.dp))
                     OutlinedTextField(
                         value = settings.customAiEndpoint,
-                        onValueChange = { settingsVm.setCustomAiEndpoint(it) },
+                        onValueChange = {
+                            settingsVm.setCustomAiEndpoint(it)
+                            settingsVm.setAiProvider("custom")
+                        },
                         placeholder = { Text("http://192.168.1.5:11434/v1", color = HarmonixColors.Gray70) },
                         leadingIcon = { Icon(Icons.Rounded.Language, null, tint = HarmonixColors.Accent) },
                         singleLine = true,
@@ -324,7 +412,10 @@ fun AiSettingsScreen(
                     Spacer(Modifier.height(6.dp))
                     OutlinedTextField(
                         value = settings.customAiKey,
-                        onValueChange = { settingsVm.setCustomAiKey(it) },
+                        onValueChange = {
+                            settingsVm.setCustomAiKey(it)
+                            settingsVm.setAiProvider("custom")
+                        },
                         placeholder = { Text("Optional authorization token", color = HarmonixColors.Gray70) },
                         leadingIcon = { Icon(Icons.Rounded.Key, null, tint = HarmonixColors.Gray70) },
                         singleLine = true,

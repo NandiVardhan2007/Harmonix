@@ -46,6 +46,49 @@ class AiRepository @Inject constructor(
         isLenient = true
     }
 
+    fun resolveActiveProvider(
+        providerSetting: String,
+        groqKey: String,
+        openRouterKey: String,
+        nimKey: String,
+        customKey: String,
+        customEndpoint: String,
+        overrideProvider: String? = null,
+    ): Pair<String, String> {
+        val requested = overrideProvider?.lowercase()?.trim()
+        if (!requested.isNullOrBlank()) {
+            val key = when (requested) {
+                "groq" -> groqKey
+                "openrouter" -> openRouterKey
+                "nvidia" -> nimKey
+                "custom" -> customKey
+                else -> groqKey
+            }.trim()
+            return requested to key
+        }
+
+        val current = providerSetting.lowercase().trim()
+        val currentKey = when (current) {
+            "groq" -> groqKey
+            "openrouter" -> openRouterKey
+            "nvidia" -> nimKey
+            "custom" -> customKey
+            else -> ""
+        }.trim()
+
+        if (currentKey.isNotBlank() || (current == "custom" && customEndpoint.isNotBlank())) {
+            return current to currentKey
+        }
+
+        // Auto-fallback: use whichever provider the user actually entered credentials for
+        if (openRouterKey.isNotBlank()) return "openrouter" to openRouterKey.trim()
+        if (groqKey.isNotBlank()) return "groq" to groqKey.trim()
+        if (nimKey.isNotBlank()) return "nvidia" to nimKey.trim()
+        if (customEndpoint.isNotBlank()) return "custom" to customKey.trim()
+
+        return current to ""
+    }
+
     suspend fun chatCompletion(
         systemPrompt: String,
         userPrompt: String,
@@ -56,14 +99,17 @@ class AiRepository @Inject constructor(
     ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             val settings = settingsRepo.settings.first()
-            val provider = (overrideProvider ?: settings.aiProvider).lowercase()
-            val apiKey = overrideKey ?: when (provider) {
-                "groq" -> settings.groqKey
-                "openrouter" -> settings.openRouterKey
-                "nvidia" -> settings.nimKey
-                "custom" -> settings.customAiKey
-                else -> settings.groqKey
-            }
+            val (resolvedProvider, resolvedKey) = resolveActiveProvider(
+                providerSetting = settings.aiProvider,
+                groqKey = settings.groqKey,
+                openRouterKey = settings.openRouterKey,
+                nimKey = settings.nimKey,
+                customKey = settings.customAiKey,
+                customEndpoint = settings.customAiEndpoint,
+                overrideProvider = overrideProvider,
+            )
+            val provider = resolvedProvider
+            val apiKey = (overrideKey ?: resolvedKey).trim()
 
             val defaultModel = when (provider) {
                 "groq" -> "llama-3.3-70b-versatile"
@@ -72,13 +118,13 @@ class AiRepository @Inject constructor(
                 else -> "llama-3.3-70b-versatile"
             }
 
-            val model = (overrideModel?.ifBlank { null } ?: when (provider) {
-                "groq" -> settings.groqModel.ifBlank { defaultModel }
-                "openrouter" -> settings.openRouterModel.ifBlank { defaultModel }
-                "nvidia" -> settings.nimModel.ifBlank { defaultModel }
-                "custom" -> settings.customAiModel.ifBlank { "default" }
+            val model = (overrideModel?.trim()?.ifBlank { null } ?: when (provider) {
+                "groq" -> settings.groqModel.trim().ifBlank { defaultModel }
+                "openrouter" -> settings.openRouterModel.trim().ifBlank { defaultModel }
+                "nvidia" -> settings.nimModel.trim().ifBlank { defaultModel }
+                "custom" -> settings.customAiModel.trim().ifBlank { "default" }
                 else -> defaultModel
-            })
+            }).trim()
 
             val url = when (provider) {
                 "groq" -> "https://api.groq.com/openai/v1/chat/completions"
@@ -92,7 +138,7 @@ class AiRepository @Inject constructor(
             }
 
             if (apiKey.isBlank() && provider != "custom") {
-                error("No API key configured for ${provider.uppercase()}. Please configure it in AI Settings.")
+                error("No API key configured for ${provider.uppercase()}. Please enter your API key in Settings > AI Features & Providers.")
             }
 
             val headers = mutableMapOf<String, String>()

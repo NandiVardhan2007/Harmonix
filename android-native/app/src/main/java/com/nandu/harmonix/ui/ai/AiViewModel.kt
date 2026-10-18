@@ -28,6 +28,8 @@ data class AiPlaylistUiState(
     val recommendedSongs: List<AiSongRecommendation> = emptyList(),
     val matchedTracks: List<Track> = emptyList(),
     val error: String? = null,
+    val activeProvider: String = "groq",
+    val isConfigured: Boolean = false,
 )
 
 data class AiSongInsightUiState(
@@ -43,6 +45,7 @@ class AiViewModel @Inject constructor(
     private val musicRepo: MusicRepository,
     private val libraryRepo: LibraryRepository,
     private val playbackManager: PlaybackManager,
+    private val settingsRepo: com.nandu.harmonix.data.settings.SettingsRepository,
 ) : ViewModel() {
 
     private val _playlistState = MutableStateFlow(AiPlaylistUiState())
@@ -53,6 +56,26 @@ class AiViewModel @Inject constructor(
 
     private val _events = MutableSharedFlow<String>()
     val events: SharedFlow<String> = _events.asSharedFlow()
+
+    init {
+        viewModelScope.launch {
+            settingsRepo.settings.collect { s ->
+                val (provider, key) = aiRepo.resolveActiveProvider(
+                    providerSetting = s.aiProvider,
+                    groqKey = s.groqKey,
+                    openRouterKey = s.openRouterKey,
+                    nimKey = s.nimKey,
+                    customKey = s.customAiKey,
+                    customEndpoint = s.customAiEndpoint,
+                )
+                val configured = key.isNotBlank() || (provider == "custom" && s.customAiEndpoint.isNotBlank())
+                _playlistState.value = _playlistState.value.copy(
+                    activeProvider = provider,
+                    isConfigured = configured,
+                )
+            }
+        }
+    }
 
     fun setPrompt(prompt: String) {
         _playlistState.value = _playlistState.value.copy(prompt = prompt, error = null)

@@ -80,10 +80,10 @@ fun FeedbackScreen(
     }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia(),
-    ) { uri ->
-        if (uri != null) {
-            vm.setScreenshot(uri)
+        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 5),
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            vm.addScreenshots(uris)
         }
     }
 
@@ -248,34 +248,86 @@ fun FeedbackScreen(
 
             Spacer(Modifier.height(18.dp))
 
-            // Screenshot Section
-            Text("Attach Screenshot (Optional)", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            // Screenshot Section (Up to 5)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Attach Screenshots (Optional)", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("${state.screenshotUris.size}/5", color = HarmonixColors.Gray70, fontSize = 12.sp)
+            }
             Spacer(Modifier.height(8.dp))
 
-            if (state.screenshotUri != null) {
-                Box(
+            if (state.screenshotUris.isNotEmpty()) {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(200.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(HarmonixColors.Surface),
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    AsyncImage(
-                        model = state.screenshotUri,
-                        contentDescription = "Attached screenshot",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    IconButton(
-                        onClick = { vm.removeScreenshot() },
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(8.dp)
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.7f)),
-                    ) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Remove", tint = Color.White, modifier = Modifier.size(18.dp))
+                    state.screenshotUris.forEachIndexed { index, uri ->
+                        Box(
+                            modifier = Modifier
+                                .size(width = 110.dp, height = 150.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(HarmonixColors.Surface)
+                                .border(1.dp, HarmonixColors.White.copy(alpha = 0.1f), RoundedCornerShape(12.dp)),
+                        ) {
+                            AsyncImage(
+                                model = uri,
+                                contentDescription = "Attached screenshot ${index + 1}",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                            IconButton(
+                                onClick = { vm.removeScreenshot(index) },
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(4.dp)
+                                    .size(26.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.Black.copy(alpha = 0.75f)),
+                            ) {
+                                Icon(Icons.Rounded.Close, contentDescription = "Remove", tint = Color.White, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+
+                    if (state.screenshotUris.size < 5) {
+                        Box(
+                            modifier = Modifier
+                                .size(width = 110.dp, height = 150.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(HarmonixColors.Surface)
+                                .border(1.dp, HarmonixColors.Accent.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                                .clickable {
+                                    photoPickerLauncher.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                    )
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                                modifier = Modifier.padding(8.dp),
+                            ) {
+                                Icon(
+                                    Icons.Rounded.AddPhotoAlternate,
+                                    contentDescription = null,
+                                    tint = HarmonixColors.Accent,
+                                    modifier = Modifier.size(28.dp),
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    "+ Add More",
+                                    color = HarmonixColors.Accent,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
                     }
                 }
             } else {
@@ -301,8 +353,8 @@ fun FeedbackScreen(
                     )
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Add a screenshot of the issue", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                        Text("Helps us fix visual glitches and errors faster", color = HarmonixColors.Gray70, fontSize = 12.sp)
+                        Text("Add up to 5 screenshots", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text("Attach images of errors or glitches to help us fix them fast", color = HarmonixColors.Gray70, fontSize = 12.sp)
                     }
                 }
             }

@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
@@ -122,6 +123,32 @@ fun AiPlaylistSheet(
                         fontSize = 12.sp,
                     )
                 }
+                Spacer(Modifier.width(8.dp))
+                val providerLabel = when (state.activeProvider) {
+                    "openrouter" -> "🌐 OpenRouter"
+                    "groq" -> "⚡ Groq"
+                    "nvidia" -> "🚀 NVIDIA"
+                    "custom" -> "🛠️ Custom"
+                    else -> "⚡ Groq"
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (state.isConfigured) HarmonixColors.Accent.copy(alpha = 0.15f) else Color(0xFF3B1822))
+                        .border(
+                            1.dp,
+                            if (state.isConfigured) HarmonixColors.Accent.copy(alpha = 0.3f) else Color(0xFFEF4444).copy(alpha = 0.4f),
+                            RoundedCornerShape(12.dp),
+                        )
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        if (state.isConfigured) providerLabel else "⚠️ No Key",
+                        color = if (state.isConfigured) HarmonixColors.Accent else Color(0xFFFCA5A5),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
 
             Spacer(Modifier.height(14.dp))
@@ -166,6 +193,30 @@ fun AiPlaylistSheet(
                     } else {
                         Icon(Icons.Rounded.AutoAwesome, contentDescription = "Generate", modifier = Modifier.size(18.dp))
                     }
+                }
+            }
+
+            // Error banner if any
+            state.error?.let { err ->
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF3B1822))
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Rounded.Error, null, tint = Color(0xFFEF4444), modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        err,
+                        color = Color(0xFFFCA5A5),
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
 

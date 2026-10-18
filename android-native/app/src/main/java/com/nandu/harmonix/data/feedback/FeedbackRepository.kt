@@ -21,7 +21,7 @@ data class FeedbackSubmission(
     val title: String,
     val description: String,
     val userEmail: String? = null,
-    val screenshotBase64: String? = null,
+    val screenshotsBase64: List<String> = emptyList(),
 )
 
 data class DiagnosticsInfo(
@@ -44,7 +44,7 @@ class FeedbackRepository @Inject constructor(
         // Brevo API key provided by user for bug reporting & user feedback
         private const val BREVO_KEY =
             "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"
-        private const val TARGET_EMAIL = "nandivardhan.dev@gmail.com"
+        private const val TARGET_EMAIL = "harmonixapp24@gmail.com"
         private const val SENDER_EMAIL = "harmonixapp24@gmail.com"
         private const val SENDER_NAME = "Harmonix"
     }
@@ -69,8 +69,8 @@ class FeedbackRepository @Inject constructor(
         runCatching {
             val diag = getDiagnostics()
 
-            val replyEmail = submission.userEmail?.trim()?.ifBlank { null } ?: TARGET_EMAIL
-            val replyName = submission.userEmail?.substringBefore("@") ?: "Harmonix User"
+            val rawEmail = submission.userEmail?.trim()?.ifBlank { null }
+            val isValidEmail = rawEmail != null && android.util.Patterns.EMAIL_ADDRESS.matcher(rawEmail).matches()
 
             val htmlBody = """
                 <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #111; max-width: 600px; padding: 20px;">
@@ -89,7 +89,7 @@ class FeedbackRepository @Inject constructor(
                             <li><strong>Device:</strong> ${diag.deviceModel}</li>
                             <li><strong>OS:</strong> Android ${diag.androidVersion} (API ${diag.sdkInt})</li>
                             <li><strong>Active Audio Route:</strong> ${diag.audioOutput}</li>
-                            <li><strong>User Contact Email:</strong> ${submission.userEmail ?: "Not provided"}</li>
+                            <li><strong>User Contact:</strong> ${rawEmail ?: "Not provided"}</li>
                         </ul>
                     </div>
                 </div>
@@ -103,22 +103,31 @@ class FeedbackRepository @Inject constructor(
                 put("to", buildJsonArray {
                     add(buildJsonObject {
                         put("email", TARGET_EMAIL)
-                        put("name", "Harmonix Developer")
+                        put("name", "Harmonix Team")
                     })
                 })
-                put("replyTo", buildJsonObject {
-                    put("email", replyEmail)
-                    put("name", replyName)
-                })
-                put("subject", "[Harmonix ${submission.category}] ${submission.title}")
+                if (isValidEmail) {
+                    put("replyTo", buildJsonObject {
+                        put("email", rawEmail!!)
+                        put("name", rawEmail.substringBefore("@").ifBlank { "Harmonix User" })
+                    })
+                }
+                put("subject", "[Harmonix ${submission.category}] ${submission.title.replace('\n', ' ')}")
                 put("htmlContent", htmlBody)
 
-                if (!submission.screenshotBase64.isNullOrBlank()) {
+                val validAttachments = submission.screenshotsBase64.take(5).mapIndexedNotNull { idx, b64 ->
+                    val clean = b64.replace("\n", "").replace("\r", "").trim()
+                    if (clean.isNotEmpty()) {
+                        buildJsonObject {
+                            put("name", "screenshot_${idx + 1}.jpg")
+                            put("content", clean)
+                        }
+                    } else null
+                }
+
+                if (validAttachments.isNotEmpty()) {
                     put("attachment", buildJsonArray {
-                        add(buildJsonObject {
-                            put("name", "screenshot.jpg")
-                            put("content", submission.screenshotBase64)
-                        })
+                        validAttachments.forEach { add(it) }
                     })
                 }
             }.toString()

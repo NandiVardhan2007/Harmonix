@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -208,6 +209,25 @@ class AppHttp @Inject constructor() {
         }
     }
 
+    private fun extractErrorMessage(res: okhttp3.Response, url: String): String {
+        val errBody = runCatching { res.body?.string() }.getOrNull().orEmpty()
+        val detailedMsg = try {
+            val errJson = json.parseToJsonElement(errBody).jsonObject
+            val errObj = errJson["error"]
+            when {
+                errObj is JsonObject -> errObj["message"]?.jsonPrimitive?.content
+                errObj != null -> errObj.jsonPrimitive.content
+                errJson["message"] != null -> errJson["message"]?.jsonPrimitive?.content
+                errJson["detail"] != null -> errJson["detail"]?.jsonPrimitive?.content
+                else -> errBody.take(200)
+            }
+        } catch (_: Exception) {
+            errBody.take(200)
+        }
+        val suffix = if (!detailedMsg.isNullOrBlank()) ": $detailedMsg" else " for $url"
+        return "HTTP ${res.code}$suffix"
+    }
+
     /**
      * POST a JSON body and return the parsed response as a [JsonObject]. Uncached.
      * Used by the NVIDIA NIM chat-completions call in the lyric transliterator.
@@ -229,7 +249,7 @@ class AppHttp @Inject constructor() {
             .build()
             .newCall(builder.post(reqBody).build())
         call.execute().use { res ->
-            if (!res.isSuccessful) throw IllegalStateException("HTTP ${res.code} for $url")
+            if (!res.isSuccessful) throw IllegalStateException(extractErrorMessage(res, url))
             val respBody = res.body?.string() ?: throw IllegalStateException("Empty body for $url")
             json.parseToJsonElement(respBody).jsonObject
         }
