@@ -63,6 +63,10 @@ fun DevicePickerSheet(
     val snackbar = LocalSnackbar.current
     val volume = playerState.volume
 
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        cast.refresh()
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),

@@ -38,4 +38,8 @@ class CastViewModel @Inject constructor(
         }
         viewModelScope.launch { controller.connectToDevice(device) }
     }
+
+    fun refresh() {
+        controller.refreshDevices()
+    }
 }

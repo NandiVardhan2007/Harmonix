@@ -82,7 +82,7 @@ class CastController @Inject constructor(
             audioManager.registerAudioDeviceCallback(deviceCallback, Handler(Looper.getMainLooper()))
         }
 
-        // Register broadcast receivers for Bluetooth connection transitions
+        // Register broadcast receivers for Bluetooth connection transitions with Android 14+ compatibility
         runCatching {
             val filter = IntentFilter().apply {
                 addAction(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
@@ -90,7 +90,12 @@ class CastController @Inject constructor(
                 addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
                 addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
             }
-            context.registerReceiver(bluetoothReceiver, filter)
+            androidx.core.content.ContextCompat.registerReceiver(
+                context,
+                bluetoothReceiver,
+                filter,
+                androidx.core.content.ContextCompat.RECEIVER_EXPORTED,
+            )
         }
 
         refreshDevices()
@@ -110,16 +115,19 @@ class CastController @Inject constructor(
             var speakerDevice: AudioDeviceInfo? = null
 
             for (d in outputs) {
+                if (!d.isSink) continue
                 when (d.type) {
                     AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
                     AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
                     AudioDeviceInfo.TYPE_BLE_HEADSET,
-                    AudioDeviceInfo.TYPE_BLE_SPEAKER -> bluetoothDevices.add(d)
+                    AudioDeviceInfo.TYPE_BLE_SPEAKER,
+                    23, // AudioDeviceInfo.TYPE_HEARING_AID
+                    28, // AudioDeviceInfo.TYPE_BLE_BROADCAST
+                    -> bluetoothDevices.add(d)
 
                     AudioDeviceInfo.TYPE_WIRED_HEADSET,
                     AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
-                    AudioDeviceInfo.TYPE_USB_HEADSET,
-                    AudioDeviceInfo.TYPE_USB_DEVICE -> wiredDevices.add(d)
+                    AudioDeviceInfo.TYPE_USB_HEADSET -> wiredDevices.add(d)
 
                     AudioDeviceInfo.TYPE_BUILTIN_SPEAKER,
                     AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> {
@@ -128,10 +136,13 @@ class CastController @Inject constructor(
                 }
             }
 
-            // Android routing hierarchy: Bluetooth > Wired > Speaker
-            @Suppress("DEPRECATION")
-            val isBluetoothActive = bluetoothDevices.isNotEmpty() &&
-                (audioManager.isBluetoothA2dpOn || audioManager.isBluetoothScoOn || wiredDevices.isEmpty())
+            val isBtProfileConnected = runCatching {
+                @Suppress("DEPRECATION")
+                val adapter = android.bluetooth.BluetoothAdapter.getDefaultAdapter()
+                adapter?.getProfileConnectionState(android.bluetooth.BluetoothProfile.A2DP) == android.bluetooth.BluetoothProfile.STATE_CONNECTED
+            }.getOrDefault(false)
+
+            val isBluetoothActive = bluetoothDevices.isNotEmpty() || isBtProfileConnected
             val isWiredActive = !isBluetoothActive && wiredDevices.isNotEmpty()
             val isSpeakerActive = !isBluetoothActive && !isWiredActive
 
@@ -142,18 +153,28 @@ class CastController @Inject constructor(
             if (bluetoothDevices.isNotEmpty()) {
                 for (bt in bluetoothDevices) {
                     val rawName = bt.productName?.toString()?.trim()
-                    val cleanName = if (!rawName.isNullOrBlank()) rawName else "Bluetooth Audio Device"
-                    val isCur = isBluetoothActive && (current == null)
+                    val cleanName = if (!rawName.isNullOrBlank()) rawName else "Bluetooth Audio Output"
+                    val isCur = current == null
                     val dev = CastDevice(
                         id = "bt_${bt.id}_${bt.type}",
                         name = cleanName,
-                        description = if (isCur) "Active • Bluetooth Audio Output" else "Paired Bluetooth Device",
+                        description = if (isCur) "Active • Bluetooth Audio Output" else "Connected Bluetooth Device",
                         type = CastDeviceType.BLUETOOTH,
                         isCurrent = isCur,
                     )
                     available.add(dev)
                     if (isCur) current = dev
                 }
+            } else if (isBtProfileConnected) {
+                val dev = CastDevice(
+                    id = "bt_active_connected",
+                    name = "Bluetooth Audio Output",
+                    description = "Active • Bluetooth Audio Output",
+                    type = CastDeviceType.BLUETOOTH,
+                    isCurrent = true,
+                )
+                available.add(dev)
+                current = dev
             }
 
             // 2. Wired headsets

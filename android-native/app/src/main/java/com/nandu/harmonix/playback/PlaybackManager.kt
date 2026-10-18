@@ -5,6 +5,7 @@ import android.media.AudioManager
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -178,6 +179,31 @@ class PlaybackManager @Inject constructor(
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             _state.value = _state.value.copy(isPlaying = isPlaying)
+        }
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
+                val s = _state.value
+                val nextIndex = when {
+                    s.index < s.queue.lastIndex -> s.index + 1
+                    s.repeat == RepeatMode.ALL && s.queue.isNotEmpty() -> 0
+                    else -> s.index
+                }
+                val nextTrack = s.queue.getOrNull(nextIndex)
+                if (nextTrack != null) {
+                    _trackCompletions.tryEmit(Unit)
+                    history.push(nextTrack)
+                    stats.record(nextTrack)
+                    _state.value = s.copy(
+                        current = nextTrack,
+                        index = nextIndex,
+                        isLoading = false,
+                        errorMessage = null,
+                    )
+                    preloadNext()
+                    prefetchUpcomingArtwork()
+                }
+            }
         }
 
         override fun onPlayerError(error: PlaybackException) {
@@ -790,7 +816,7 @@ class PlaybackManager @Inject constructor(
         }
     }
 
-    /** Warm the next track's stream URL so playback is gapless-ish. Ports `_preloadNextTrack`. */
+    /** Warm the next track's stream URL and pre-buffer into ExoPlayer for true 0ms gapless playback. */
     private fun preloadNext() {
         // Honour the "Gapless Preloading" setting — skip warming the next stream when off.
         if (!settings.gaplessPlayback) return
@@ -801,9 +827,19 @@ class PlaybackManager @Inject constructor(
             else -> return
         }
         val next = s.queue.getOrNull(nextIndex) ?: return
-        val key = "${next.source}:${next.id}"
-        if (cachedUrl(key) != null) return
-        scope.launch { runCatching { resolveStreamUrl(next) } }
+        scope.launch {
+            val url = runCatching { resolveStreamUrl(next) }.getOrNull()
+            if (url != null && _state.value.index == s.index) {
+                // Pre-buffer next song in ExoPlayer's playlist for instantaneous gapless transition
+                withContext(Dispatchers.Main.immediate) {
+                    val nextItem = MediaItemMapper.toMediaItem(next, url)
+                    while (player.mediaItemCount > 1) {
+                        player.removeMediaItem(1)
+                    }
+                    player.addMediaItem(nextItem)
+                }
+            }
+        }
     }
 
     // ---- Completion / position ------------------------------------------------------

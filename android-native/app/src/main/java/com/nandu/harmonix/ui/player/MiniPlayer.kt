@@ -14,7 +14,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -105,10 +105,24 @@ fun MiniPlayer(
         label = "miniProgress",
     )
 
-    // Swipe left -> next, swipe right -> previous (Spotify parity)
+    // Swipe left -> next, swipe right -> previous, swipe up -> expand
     val reducedMotion = LocalReducedMotion.current
-    var dragX by remember { mutableStateOf(0f) }
-    val thresholdPx = with(LocalDensity.current) { 68.dp.toPx() }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    var dragX by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    var dragY by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val thresholdPx = with(LocalDensity.current) { 56.dp.toPx() }
+    val upThresholdPx = with(LocalDensity.current) { 36.dp.toPx() }
+
+    val animDragX by animateFloatAsState(
+        targetValue = dragX,
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium),
+        label = "miniDragX",
+    )
+    val animDragY by animateFloatAsState(
+        targetValue = dragY,
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium),
+        label = "miniDragY",
+    )
 
     Box(
         modifier = modifier
@@ -130,24 +144,41 @@ fun MiniPlayer(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(AppSpacing.miniPlayerHeight)
-                    .graphicsLayer { translationX = if (reducedMotion) 0f else dragX }
+                    .graphicsLayer {
+                        translationX = if (reducedMotion) 0f else animDragX
+                        translationY = if (reducedMotion) 0f else animDragY.coerceAtMost(0f) * 0.4f
+                    }
                     .pointerInput(state.hasNext, state.hasPrev) {
-                        detectHorizontalDragGestures(
+                        detectDragGestures(
                             onDragEnd = {
                                 when {
-                                    dragX <= -thresholdPx && state.hasNext -> viewModel.next()
-                                    dragX >= thresholdPx && state.hasPrev -> viewModel.previous()
+                                    dragY <= -upThresholdPx -> {
+                                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                        onExpand()
+                                    }
+                                    dragX <= -thresholdPx && state.hasNext -> {
+                                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                        viewModel.next()
+                                    }
+                                    dragX >= thresholdPx && state.hasPrev -> {
+                                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                        viewModel.previous()
+                                    }
                                 }
                                 dragX = 0f
+                                dragY = 0f
                             },
-                            onDragCancel = { dragX = 0f },
-                        ) { change, delta ->
+                            onDragCancel = {
+                                dragX = 0f
+                                dragY = 0f
+                            },
+                        ) { change, dragAmount ->
                             change.consume()
-                            val next = (dragX + delta * 0.5f)
-                            dragX = next.coerceIn(
-                                if (state.hasNext) -thresholdPx else 0f,
-                                if (state.hasPrev) thresholdPx else 0f,
+                            dragX = (dragX + dragAmount.x * 0.6f).coerceIn(
+                                if (state.hasNext) -thresholdPx * 1.3f else 0f,
+                                if (state.hasPrev) thresholdPx * 1.3f else 0f,
                             )
+                            dragY = (dragY + dragAmount.y).coerceAtMost(0f)
                         }
                     }
                     .padding(horizontal = 8.dp),

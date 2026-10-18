@@ -18,6 +18,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -257,9 +258,19 @@ fun NowPlayingScreen(
                 ),
         )
 
+        val animTopDragY by animateFloatAsState(
+            targetValue = topDragY,
+            animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium),
+            label = "topDragAnim",
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .graphicsLayer {
+                    translationY = animTopDragY.coerceAtLeast(0f)
+                    alpha = (1f - (animTopDragY / 2200f)).coerceIn(0.4f, 1f)
+                }
                 .padding(top = 16.dp, bottom = 20.dp),
         ) {
             // Grab-handle / Top bar with drag-down to collapse gesture
@@ -363,17 +374,14 @@ fun NowPlayingScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp)
                     .pointerInput(track.id) {
-                        detectHorizontalDragGestures(
-                            onHorizontalDrag = { change, dragAmount ->
-                                change.consume()
-                                coroutineScope.launch {
-                                    artworkOffsetX.snapTo(artworkOffsetX.value + dragAmount)
-                                }
-                            },
+                        detectDragGestures(
                             onDragEnd = {
                                 coroutineScope.launch {
                                     val currentOffset = artworkOffsetX.value
-                                    if (currentOffset < -swipeThresholdPx) {
+                                    if (topDragY > dragThresholdPx) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        onBack()
+                                    } else if (currentOffset < -swipeThresholdPx) {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                         player.next()
                                     } else if (currentOffset > swipeThresholdPx) {
@@ -384,14 +392,25 @@ fun NowPlayingScreen(
                                         0f,
                                         spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMedium),
                                     )
+                                    topDragY = 0f
                                 }
                             },
                             onDragCancel = {
                                 coroutineScope.launch {
                                     artworkOffsetX.animateTo(0f)
+                                    topDragY = 0f
                                 }
                             },
-                        )
+                        ) { change, dragAmount ->
+                            change.consume()
+                            if (kotlin.math.abs(dragAmount.y) > kotlin.math.abs(dragAmount.x) && (dragAmount.y > 0 || topDragY > 0)) {
+                                topDragY = (topDragY + dragAmount.y).coerceAtLeast(0f)
+                            } else {
+                                coroutineScope.launch {
+                                    artworkOffsetX.snapTo(artworkOffsetX.value + dragAmount.x)
+                                }
+                            }
+                        }
                     },
                 contentAlignment = Alignment.Center,
             ) {
@@ -873,6 +892,7 @@ fun NowPlayingScreen(
                     cardTint = artTint,
                     track = track,
                     onOpenLyrics = onOpenLyrics,
+                    onShare = { showShareSheet = true },
                 )
             }
         }
@@ -1181,6 +1201,7 @@ private fun SpotifyLyricsPeekCard(
     track: Track,
     onOpenLyrics: () -> Unit,
     modifier: Modifier = Modifier,
+    onShare: () -> Unit = {},
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val effectiveTint = remember(cardTint) {
@@ -1227,17 +1248,7 @@ private fun SpotifyLyricsPeekCard(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             PressableScale(
-                                onTap = {
-                                    val sendIntent = android.content.Intent().apply {
-                                        action = android.content.Intent.ACTION_SEND
-                                        putExtra(
-                                            android.content.Intent.EXTRA_TEXT,
-                                            "Listening to \"${track.title}\" by ${track.artist} on Harmonix",
-                                        )
-                                        type = "text/plain"
-                                    }
-                                    context.startActivity(android.content.Intent.createChooser(sendIntent, null))
-                                },
+                                onTap = onShare,
                                 pressedScale = 0.85f,
                                 haptic = false,
                             ) {
