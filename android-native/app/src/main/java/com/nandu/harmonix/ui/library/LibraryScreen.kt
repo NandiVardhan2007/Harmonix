@@ -37,7 +37,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Downloading
-import androidx.compose.material.icons.rounded.DriveFileMove
+import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Folder
@@ -901,7 +901,7 @@ private fun PlaylistRow(
             }
             if (onMove != null) {
                 Icon(
-                    Icons.Rounded.DriveFileMove, "Move to folder", tint = HarmonixColors.Faint,
+                    Icons.AutoMirrored.Rounded.DriveFileMove, "Move to folder", tint = HarmonixColors.Faint,
                     modifier = Modifier
                         .clip(RoundedCornerShape(AppRadius.full))
                         .clickable(onClick = onMove)

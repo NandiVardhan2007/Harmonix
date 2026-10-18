@@ -151,9 +151,10 @@ class MainActivity : ComponentActivity() {
      */
     private fun requestHighestRefreshRate() {
         runCatching {
-            val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display else windowManager.defaultDisplay
-            val modes = display?.supportedModes ?: return
-            val current = display.mode ?: return
+            @Suppress("DEPRECATION")
+            val targetDisplay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display else windowManager.defaultDisplay
+            val modes = targetDisplay?.supportedModes ?: return
+            val current = targetDisplay.mode ?: return
             // Same physical resolution, highest refresh rate available.
             val best = modes
                 .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }

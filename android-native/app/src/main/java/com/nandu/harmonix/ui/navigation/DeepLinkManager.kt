@@ -179,28 +179,42 @@ class DeepLinkManager @Inject constructor(
 
         when (hostOrPath) {
             "track" -> {
-                val id = uri.getQueryParameter("id") ?: "track_${System.currentTimeMillis()}"
+                val id = uri.getQueryParameter("id") ?: uri.pathSegments.getOrNull(1) ?: ""
                 val title = uri.getQueryParameter("title")
                 val artist = uri.getQueryParameter("artist") ?: "Harmonix"
                 val album = uri.getQueryParameter("album") ?: "Single"
                 val source = uri.getQueryParameter("source") ?: Track.SOURCE_SAAVN
                 val img = uri.getQueryParameter("img") ?: uri.getQueryParameter("art") ?: ""
 
-                if (!title.isNullOrBlank()) {
-                    val track = Track(
-                        id = id,
-                        title = title,
+                _events.emit(DeepLinkEvent.ShowMessage("Loading song..."))
+
+                val resolvedTrack = withContext(Dispatchers.IO) {
+                    if (source == Track.SOURCE_SAAVN && id.isNotBlank() && !id.startsWith("http")) {
+                        musicRepository.saavn.getSongById(id)
+                    } else null
+                } ?: withContext(Dispatchers.IO) {
+                    if (!title.isNullOrBlank()) {
+                        musicRepository.search("$title $artist", filter = source).firstOrNull()
+                    } else if (id.isNotBlank()) {
+                        musicRepository.search(id, filter = source).firstOrNull()
+                    } else null
+                } ?: if (!title.isNullOrBlank() || id.isNotBlank()) {
+                    Track(
+                        id = id.ifBlank { "track_${System.currentTimeMillis()}" },
+                        title = title ?: "Playing track",
                         artist = artist,
                         album = album,
                         imageUrl = img,
                         source = source,
                     )
-                    playbackManager.playTrack(track)
+                } else null
+
+                if (resolvedTrack != null) {
+                    playbackManager.playTrack(resolvedTrack)
                     _events.emit(DeepLinkEvent.OpenNowPlaying)
-                    _events.emit(DeepLinkEvent.ShowMessage("Playing $title"))
-                } else if (id.isNotBlank()) {
-                    // Search by ID or query
-                    resolveAndPlaySearchQuery(id)
+                    _events.emit(DeepLinkEvent.ShowMessage("Playing ${resolvedTrack.title}"))
+                } else {
+                    _events.emit(DeepLinkEvent.ShowMessage("Could not load track"))
                 }
             }
 
@@ -241,28 +255,47 @@ class DeepLinkManager @Inject constructor(
     private suspend fun handleHarmonixWebLink(uri: Uri) {
         val path = uri.path ?: ""
         when {
-            path.contains("/track") || path.contains("/share/track") -> {
-                val id = uri.getQueryParameter("id") ?: uri.lastPathSegment ?: ""
+            path.contains("/track") || path.contains("/share/track") || path.startsWith("/t/") -> {
+                val lastSeg = uri.lastPathSegment.orEmpty()
+                val idFromQuery = uri.getQueryParameter("id").orEmpty()
+                val id = idFromQuery.ifBlank {
+                    if (lastSeg != "track" && lastSeg != "share" && lastSeg != "t") lastSeg else ""
+                }
                 val title = uri.getQueryParameter("title")
                 val artist = uri.getQueryParameter("artist") ?: "Harmonix"
                 val album = uri.getQueryParameter("album") ?: "Single"
                 val source = uri.getQueryParameter("source") ?: Track.SOURCE_SAAVN
                 val img = uri.getQueryParameter("img") ?: ""
 
-                if (!title.isNullOrBlank()) {
-                    val track = Track(
+                _events.emit(DeepLinkEvent.ShowMessage("Loading song..."))
+
+                val resolvedTrack = withContext(Dispatchers.IO) {
+                    if (source == Track.SOURCE_SAAVN && id.isNotBlank() && !id.startsWith("http")) {
+                        musicRepository.saavn.getSongById(id)
+                    } else null
+                } ?: withContext(Dispatchers.IO) {
+                    if (!title.isNullOrBlank()) {
+                        musicRepository.search("$title $artist", filter = source).firstOrNull()
+                    } else if (id.isNotBlank()) {
+                        musicRepository.search(id, filter = source).firstOrNull()
+                    } else null
+                } ?: if (!title.isNullOrBlank() || id.isNotBlank()) {
+                    Track(
                         id = id.ifBlank { "track_${System.currentTimeMillis()}" },
-                        title = title,
+                        title = title ?: "Playing track",
                         artist = artist,
                         album = album,
                         imageUrl = img,
                         source = source,
                     )
-                    playbackManager.playTrack(track)
+                } else null
+
+                if (resolvedTrack != null) {
+                    playbackManager.playTrack(resolvedTrack)
                     _events.emit(DeepLinkEvent.OpenNowPlaying)
-                    _events.emit(DeepLinkEvent.ShowMessage("Playing $title"))
-                } else if (id.isNotBlank()) {
-                    resolveAndPlaySearchQuery(id)
+                    _events.emit(DeepLinkEvent.ShowMessage("Playing ${resolvedTrack.title}"))
+                } else {
+                    _events.emit(DeepLinkEvent.ShowMessage("Could not load track"))
                 }
             }
 

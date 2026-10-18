@@ -159,6 +159,7 @@ class CanvasRepository @Inject constructor(
         return results.firstOrNull()?.id?.takeIf { it.isNotEmpty() }
     }
 
+    @Suppress("DEPRECATION")
     private fun resolutionHeight(s: VideoStream): Int =
         s.resolution?.removeSuffix("p")?.substringBefore("60")?.trim()?.toIntOrNull()
             ?: s.resolution?.filter { it.isDigit() }?.toIntOrNull()

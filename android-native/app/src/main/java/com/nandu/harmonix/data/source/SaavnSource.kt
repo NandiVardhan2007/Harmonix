@@ -225,6 +225,40 @@ class SaavnSource @Inject constructor(
         val bitrate = if (dataSaver) "96" else "320"
         val encUrl = track.streamUrl ?: ""
 
+        // 0. If track has no streamUrl (e.g. from deep link/share link), resolve full metadata
+        // and encrypted media URL from JioSaavn by ID or exact title+artist search.
+        if (encUrl.isEmpty()) {
+            if (track.id.isNotBlank() && !track.id.startsWith("yt_") && !track.id.startsWith("track_")) {
+                getSongById(track.id)?.let { song ->
+                    val resolved = resolve(song, dataSaver)
+                    if (!resolved.streamUrl.isNullOrEmpty()) {
+                        resolvedUrlCache[track.id] = resolved.streamUrl
+                        return track.copy(
+                            streamUrl = resolved.streamUrl,
+                            imageUrl = if (track.imageUrl.isNullOrBlank()) song.imageUrl else track.imageUrl,
+                            album = if (track.album.isNullOrBlank()) song.album else track.album,
+                            durationMs = song.durationMs,
+                        )
+                    }
+                }
+            }
+            if (track.title.isNotBlank()) {
+                val q = "${track.title} ${track.artist}".trim()
+                search(q, limit = 3).firstOrNull()?.let { match ->
+                    val resolved = resolve(match, dataSaver)
+                    if (!resolved.streamUrl.isNullOrEmpty()) {
+                        resolvedUrlCache[track.id] = resolved.streamUrl
+                        return track.copy(
+                            streamUrl = resolved.streamUrl,
+                            imageUrl = if (track.imageUrl.isNullOrBlank()) match.imageUrl else track.imageUrl,
+                            album = if (track.album.isNullOrBlank()) match.album else track.album,
+                            durationMs = match.durationMs,
+                        )
+                    }
+                }
+            }
+        }
+
         // 1. Instant on-device DES decryption (no network).
         if (encUrl.isNotEmpty() && !encUrl.startsWith("http")) {
             SaavnDes.decrypt(encUrl, bitrate)?.takeIf { it.startsWith("http") }?.let {
@@ -316,6 +350,21 @@ class SaavnSource @Inject constructor(
             durationMs = durMs,
             year = r.str("year"),
         )
+    }
+
+    /** Fetch complete track details for a JioSaavn song ID / PID. */
+    suspend fun getSongById(id: String): Track? {
+        val cleanId = id.trim()
+        if (cleanId.isEmpty()) return null
+        return try {
+            val url = "https://www.jiosaavn.com/api.php?__call=song.getDetails&pids=${enc(cleanId)}&api_version=4&_format=json&ctx=web6dot0"
+            val data = http.getJson(url, ttlMs = MusicCache.TTL_24H, timeoutMs = 8_000)
+            val songs = data.arr("songs")
+            val songObj = songs?.firstOrNull()?.asObj() ?: data.obj(cleanId)
+            if (songObj != null) toTrack(songObj) else null
+        } catch (_: Exception) {
+            null
+        }
     }
 
     // ---- Albums (movie soundtracks) ----------------------------------------

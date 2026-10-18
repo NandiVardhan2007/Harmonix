@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package com.nandu.harmonix.playback
 
 import android.content.Context

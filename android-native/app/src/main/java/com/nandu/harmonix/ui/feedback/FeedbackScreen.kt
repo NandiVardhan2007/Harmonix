@@ -32,8 +32,8 @@ import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Send
-import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -132,7 +132,7 @@ fun FeedbackScreen(
                 "Bug / Glitch" to Icons.Rounded.BugReport,
                 "Feature Idea" to Icons.Rounded.Lightbulb,
                 "UI / Design" to Icons.Rounded.Palette,
-                "Audio Issue" to Icons.Rounded.VolumeUp,
+                "Audio Issue" to Icons.AutoMirrored.Rounded.VolumeUp,
                 "Other" to Icons.Rounded.CheckCircle,
             )
             Row(
@@ -365,7 +365,7 @@ fun FeedbackScreen(
                     Spacer(Modifier.width(10.dp))
                     Text("Submitting Report...", fontWeight = FontWeight.Bold)
                 } else {
-                    Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Send Feedback", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 }

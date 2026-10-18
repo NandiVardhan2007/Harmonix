@@ -286,9 +286,34 @@ shareRouter.get('/track', (req, res) => {
 });
 
 // Direct path alias /track/:id
-shareRouter.get('/track/:id', (req, res) => {
+shareRouter.get('/track/:id', async (req, res) => {
   const { id } = req.params;
-  const { title = 'Track', artist = '', album = '', source = 'Saavn', img = '' } = req.query;
+  let { title = '', artist = '', album = '', source = 'Saavn', img = '' } = req.query;
+
+  // Auto-enrich metadata from JioSaavn if not provided in query
+  if ((!title || !img || !artist) && id) {
+    try {
+      const response = await fetch(
+        `https://www.jiosaavn.com/api.php?__call=song.getDetails&pids=${encodeURIComponent(id)}&api_version=4&_format=json&ctx=web6dot0`,
+        { signal: AbortSignal.timeout(3000) }
+      );
+      if (response.ok) {
+        const data = await response.json();
+        const song = data.songs?.[0] || data[id];
+        if (song) {
+          title = title || song.title || 'Harmonix Track';
+          artist = artist || song.subtitle || song.more_info?.artistMap?.primary_artists?.map(a => a.name).join(', ') || 'Harmonix';
+          album = album || song.more_info?.album || '';
+          img = img || (song.image ? song.image.replace('150x150', '500x500').replace('50x50', '500x500') : '');
+        }
+      }
+    } catch (_e) {
+      // Best effort fallback
+    }
+  }
+
+  title = title || 'Harmonix Track';
+  artist = artist || 'Harmonix';
 
   if (req.headers.accept?.includes('application/json') || req.query.format === 'json') {
     return res.json({ id, title, artist, album, source, img });
@@ -307,7 +332,7 @@ shareRouter.get('/track/:id', (req, res) => {
 
   const html = renderLandingPage({
     title,
-    subtitle: artist,
+    subtitle: artist + (album ? ` • ${album}` : ''),
     coverUrl: img,
     deepLink,
     type: 'Song',

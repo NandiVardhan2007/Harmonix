@@ -129,6 +129,7 @@ class CastController @Inject constructor(
             }
 
             // Android routing hierarchy: Bluetooth > Wired > Speaker
+            @Suppress("DEPRECATION")
             val isBluetoothActive = bluetoothDevices.isNotEmpty() &&
                 (audioManager.isBluetoothA2dpOn || audioManager.isBluetoothScoOn || wiredDevices.isEmpty())
             val isWiredActive = !isBluetoothActive && wiredDevices.isNotEmpty()

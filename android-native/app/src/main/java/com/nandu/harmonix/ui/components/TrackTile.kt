@@ -23,7 +23,7 @@ import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -293,9 +293,9 @@ private fun SwipeBackground(direction: SwipeToDismissBoxValue, canRemove: Boolea
             SwipeReveal(HarmonixColors.Accent, Icons.AutoMirrored.Rounded.PlaylistPlay, "Play next", Alignment.CenterStart)
         SwipeToDismissBoxValue.EndToStart ->
             if (canRemove) SwipeReveal(HarmonixColors.Accent, Icons.Rounded.DeleteSweep, "Remove", Alignment.CenterEnd)
-            else SwipeReveal(HarmonixColors.SurfaceHi, Icons.Rounded.QueueMusic, "Add to queue", Alignment.CenterEnd)
+            else SwipeReveal(HarmonixColors.SurfaceHi, Icons.AutoMirrored.Rounded.QueueMusic, "Add to queue", Alignment.CenterEnd)
         SwipeToDismissBoxValue.Settled ->
-            SwipeReveal(HarmonixColors.Background, Icons.Rounded.QueueMusic, "", Alignment.CenterStart)
+            SwipeReveal(HarmonixColors.Background, Icons.AutoMirrored.Rounded.QueueMusic, "", Alignment.CenterStart)
     }
     Box(
         modifier = Modifier

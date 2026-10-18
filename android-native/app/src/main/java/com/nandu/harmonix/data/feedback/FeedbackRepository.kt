@@ -45,7 +45,8 @@ class FeedbackRepository @Inject constructor(
         private const val BREVO_KEY =
             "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"
         private const val TARGET_EMAIL = "nandivardhan.dev@gmail.com"
-        private const val SENDER_EMAIL = "nandivardhan.dev@gmail.com"
+        private const val SENDER_EMAIL = "harmonixapp24@gmail.com"
+        private const val SENDER_NAME = "Harmonix"
     }
 
     suspend fun getDiagnostics(): DiagnosticsInfo = withContext(Dispatchers.IO) {
@@ -96,7 +97,7 @@ class FeedbackRepository @Inject constructor(
 
             val payload = buildJsonObject {
                 put("sender", buildJsonObject {
-                    put("name", "Harmonix App")
+                    put("name", SENDER_NAME)
                     put("email", SENDER_EMAIL)
                 })
                 put("to", buildJsonArray {
