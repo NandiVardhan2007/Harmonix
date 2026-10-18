@@ -169,12 +169,28 @@ class AiRepository @Inject constructor(
             val resp = http.postJson(url, body, headers, timeoutMs = 25_000L)
             val choices = resp["choices"]?.jsonArray
                 ?: error("Invalid response format from AI provider: missing choices")
-            val message = choices.firstOrNull()?.jsonObject?.get("message")?.jsonObject
-                ?: error("Invalid response format: missing message object")
-            val content = message["content"]?.jsonPrimitive?.content
-                ?: error("Empty response received from AI model")
+            val firstChoice = choices.firstOrNull()?.jsonObject
+                ?: error("Invalid response format: empty choices array")
+            val message = firstChoice["message"]?.jsonObject
 
-            content.trim()
+            val content = when {
+                message != null && message["content"] != null -> {
+                    message["content"].asStringOrNull()
+                }
+                message != null && message["reasoning_content"] != null -> {
+                    message["reasoning_content"].asStringOrNull()
+                }
+                firstChoice["text"] != null -> {
+                    firstChoice["text"].asStringOrNull()
+                }
+                else -> null
+            }?.trim()
+
+            if (content.isNullOrBlank() || content.equals("null", ignoreCase = true)) {
+                error("Empty response received from AI model. Please verify your selected model or API key in Settings.")
+            }
+
+            content
         }
     }
 
@@ -194,16 +210,7 @@ class AiRepository @Inject constructor(
 
         val rawResult = chatCompletion(systemPrompt, prompt)
         rawResult.mapCatching { rawText ->
-            val clean = cleanJson(rawText)
-            val jsonArray = jsonParser.parseToJsonElement(clean).jsonArray
-            jsonArray.mapNotNull { element ->
-                val obj = element.jsonObject
-                val title = obj["title"]?.jsonPrimitive?.content?.trim()
-                val artist = obj["artist"]?.jsonPrimitive?.content?.trim()
-                if (!title.isNullOrBlank() && !artist.isNullOrBlank()) {
-                    AiSongRecommendation(title, artist)
-                } else null
-            }
+            extractJsonArray(rawText)
         }
     }
 
@@ -226,19 +233,88 @@ class AiRepository @Inject constructor(
         val rawResult = chatCompletion(systemPrompt, userPrompt)
 
         rawResult.mapCatching { rawText ->
-            val clean = cleanJson(rawText)
-            val obj = jsonParser.parseToJsonElement(clean).jsonObject
+            val obj = runCatching { extractJsonObject(rawText) }.getOrNull()
             AiSongInsight(
-                meaning = obj["meaning"]?.jsonPrimitive?.content ?: "A poignant track exploring deep emotion and connection.",
-                culturalContext = obj["culturalContext"]?.jsonPrimitive?.content ?: "A standout release connecting with audiences worldwide.",
-                musicalStyle = obj["musicalStyle"]?.jsonPrimitive?.content ?: "Melodic production with expressive vocals and rhythm.",
-                keyLyrics = obj["keyLyrics"]?.jsonPrimitive?.content ?: "A defining musical piece in modern listening.",
+                meaning = obj?.get("meaning").asStringOrNull() ?: "A poignant track exploring deep emotion and connection.",
+                culturalContext = obj?.get("culturalContext").asStringOrNull() ?: "A standout release connecting with audiences worldwide.",
+                musicalStyle = obj?.get("musicalStyle").asStringOrNull() ?: "Melodic production with expressive vocals and rhythm.",
+                keyLyrics = obj?.get("keyLyrics").asStringOrNull() ?: "A defining musical piece in modern listening.",
             )
         }
     }
 
+    private fun extractJsonArray(rawText: String): List<AiSongRecommendation> {
+        val clean = cleanJson(rawText)
+
+        // 1. Try JSON array bounded by brackets [ ... ]
+        val startBracket = clean.indexOf('[')
+        val endBracket = clean.lastIndexOf(']')
+        val candidate = if (startBracket in 0 until endBracket) {
+            clean.substring(startBracket, endBracket + 1)
+        } else clean
+
+        val parsedElement = runCatching { jsonParser.parseToJsonElement(candidate) }.getOrNull()
+
+        if (parsedElement is kotlinx.serialization.json.JsonArray) {
+            val list = parsedElement.mapNotNull { element ->
+                if (element !is kotlinx.serialization.json.JsonObject) return@mapNotNull null
+                val title = element["title"].asStringOrNull()?.trim()
+                val artist = element["artist"].asStringOrNull()?.trim()
+                if (!title.isNullOrBlank() && !artist.isNullOrBlank()) {
+                    AiSongRecommendation(title, artist)
+                } else null
+            }
+            if (list.isNotEmpty()) return list
+        } else if (parsedElement is kotlinx.serialization.json.JsonObject) {
+            for (key in listOf("songs", "tracks", "playlist", "recommendations", "items", "data", "result")) {
+                val arr = parsedElement[key] as? kotlinx.serialization.json.JsonArray ?: continue
+                val list = arr.mapNotNull { element ->
+                    if (element !is kotlinx.serialization.json.JsonObject) return@mapNotNull null
+                    val title = element["title"].asStringOrNull()?.trim()
+                    val artist = element["artist"].asStringOrNull()?.trim()
+                    if (!title.isNullOrBlank() && !artist.isNullOrBlank()) {
+                        AiSongRecommendation(title, artist)
+                    } else null
+                }
+                if (list.isNotEmpty()) return list
+            }
+        }
+
+        // 2. Fallback: Parse line-by-line bullet points / text lines (e.g. "1. Title - Artist")
+        val lineRegex = Regex("""^\s*(?:\d+[\.\)]|\-|\*)\s*"?([^"\-–—]+?)"?\s*(?:\-|–|—|by)\s*"?([^"\n\r]+?)"?$""", RegexOption.MULTILINE)
+        val parsedLines = lineRegex.findAll(rawText).mapNotNull { match ->
+            val p1 = match.groupValues[1].trim()
+            val p2 = match.groupValues[2].trim()
+            if (p1.isNotBlank() && p2.isNotBlank()) {
+                AiSongRecommendation(p1, p2)
+            } else null
+        }.toList()
+
+        if (parsedLines.isNotEmpty()) return parsedLines
+
+        error("Could not parse song recommendations from AI response. Please try rephrasing your mood or prompt.")
+    }
+
+    private fun extractJsonObject(rawText: String): kotlinx.serialization.json.JsonObject {
+        val clean = cleanJson(rawText)
+        val startBrace = clean.indexOf('{')
+        val endBrace = clean.lastIndexOf('}')
+        val candidate = if (startBrace in 0 until endBrace) {
+            clean.substring(startBrace, endBrace + 1)
+        } else clean
+
+        val parsed = runCatching { jsonParser.parseToJsonElement(candidate) }.getOrNull()
+        if (parsed is kotlinx.serialization.json.JsonObject) return parsed
+        error("Could not parse JSON object from AI response.")
+    }
+
     private fun cleanJson(raw: String): String {
         var s = raw.trim()
+        val jsonBlockRegex = Regex("""```(?:json)?\s*([\s\S]*?)\s*```""", RegexOption.IGNORE_CASE)
+        val match = jsonBlockRegex.find(s)
+        if (match != null) {
+            s = match.groupValues[1].trim()
+        }
         if (s.startsWith("```json", ignoreCase = true)) {
             s = s.substring(7)
         } else if (s.startsWith("```")) {
@@ -330,9 +406,14 @@ class AiRepository @Inject constructor(
             val jsonEl = jsonParser.parseToJsonElement(raw)
             val dataArray = jsonEl.jsonObject["data"]?.jsonArray
             val modelList: List<String> = dataArray?.mapNotNull { el ->
-                runCatching { el.jsonObject["id"]?.jsonPrimitive?.content }.getOrNull()
+                el.jsonObject["id"].asStringOrNull()
             } ?: emptyList()
             modelList
         }
     }
+}
+
+private fun kotlinx.serialization.json.JsonElement?.asStringOrNull(): String? {
+    if (this == null || this is kotlinx.serialization.json.JsonNull) return null
+    return runCatching { this.jsonPrimitive.content }.getOrNull()?.takeIf { it != "null" }
 }

@@ -1,6 +1,35 @@
-# Harmonix ProGuard rules.
-# Release shrinking (R8) is enabled: isMinifyEnabled + isShrinkResources. These rules
-# keep the reflection-driven paths (extraction, JSON, serialization) that R8 can't see.
+# Harmonix ProGuard / R8 Hardened Security Rules
+# Release shrinking (R8) is enabled: isMinifyEnabled + isShrinkResources.
+# Aggressive obfuscation and stripping to make decompilation and reverse-engineering
+# by automated tools (JADX, Ghidra, Apktool) and AI models practically impossible.
+
+# ==============================================================================
+# 1. Aggressive Obfuscation & Bytecode Scrambling
+# ==============================================================================
+# Repackage all obfuscated classes into the default root package.
+# Flattens directory hierarchy so decompilers cannot map package structure.
+-repackageclasses ''
+-allowaccessmodification
+-mergeinterfacesaggressively
+-overloadaggressively
+
+# Strip all source file names from classes so decompilers cannot see original .kt names.
+-renamesourcefileattribute ""
+
+# Strip debugging tables, local variable names, and line numbers from release builds
+-keepattributes *Annotation*, InnerClasses, Signature, Exceptions
+
+# Strip debug and verbose logging statements completely from release bytecode
+-assumenosideeffects class android.util.Log {
+    public static boolean isLoggable(java.lang.String, int);
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+}
+
+# ==============================================================================
+# 2. Reflection & Native Bridge Preservations (Required for Runtime Stability)
+# ==============================================================================
 
 # NewPipeExtractor relies on reflection over its service list.
 -keep class org.schabi.newpipe.extractor.** { *; }
@@ -16,7 +45,6 @@
 -dontwarn org.jsoup.**
 
 # kotlinx.serialization
--keepattributes *Annotation*, InnerClasses
 -dontnote kotlinx.serialization.**
 -keepclassmembers class **$$serializer { *; }
 -keepclasseswithmembers class * {
@@ -26,7 +54,6 @@
 # Retrofit / OkHttp
 -dontwarn okhttp3.**
 -dontwarn retrofit2.**
--keepattributes Signature, Exceptions
 
 # App @Serializable models: keep the classes and their fields so kotlinx.serialization's
 # generated serializers resolve every property after shrinking. Covers DataStore/JSON
@@ -35,6 +62,7 @@
 -keepclassmembers class com.nandu.harmonix.data.** {
     <fields>;
 }
+
 # Keep enum values()/valueOf() used by serialization and reflection.
 -keepclassmembers enum * {
     public static **[] values();

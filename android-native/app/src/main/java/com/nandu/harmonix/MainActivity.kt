@@ -139,6 +139,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        com.nandu.harmonix.data.security.SecurityGuard.verifyEnvironment(this)
         requestHighestRefreshRate()
     }
 

@@ -833,37 +833,40 @@ private fun SingAlongControl(
             Icon(Icons.Rounded.Translate, null, tint = if (aiOn) Color.Black else Color.White, modifier = Modifier.size(15.dp))
             Spacer(Modifier.width(4.dp))
             Text(
-                if (aiOn) (HybridTranslator.LANG_NAMES[targetLang] ?: targetLang) else "Translate",
+                if (aiOn) (HybridTranslator.LANG_NAMES[targetLang] ?: targetLang) else "Sing Along",
                 color = if (aiOn) Color.Black else Color.White,
                 fontWeight = FontWeight.Bold,
                 fontSize = 11.sp,
             )
         }
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            DropdownMenuItem(
-                text = { Text("Phonetic (sing-along)") },
-                trailingIcon = { if (phonetic) Icon(Icons.Rounded.Check, null, tint = HarmonixColors.Accent) },
-                onClick = { menuOpen = false; onSetPhonetic(true); if (!aiOn) onToggleAi() },
-            )
-            DropdownMenuItem(
-                text = { Text("Translate meaning") },
-                trailingIcon = { if (!phonetic) Icon(Icons.Rounded.Check, null, tint = HarmonixColors.Accent) },
-                onClick = { menuOpen = false; onSetPhonetic(false); if (!aiOn) onToggleAi() },
+            Text(
+                text = "SING-ALONG PHONETICS",
+                color = HarmonixColors.Accent,
+                fontWeight = FontWeight.Bold,
+                fontSize = 10.sp,
+                letterSpacing = 1.sp,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
             )
             HorizontalDivider()
             SING_ALONG_LANGS.forEach { (code, label) ->
                 DropdownMenuItem(
                     text = { Text(label) },
                     trailingIcon = {
-                        if (code == targetLang) Icon(Icons.Rounded.Check, null, tint = HarmonixColors.Accent)
+                        if (aiOn && code == targetLang) Icon(Icons.Rounded.Check, null, tint = HarmonixColors.Accent)
                     },
-                    onClick = { menuOpen = false; onPickLang(code); if (!aiOn) onToggleAi() },
+                    onClick = {
+                        menuOpen = false
+                        onSetPhonetic(true)
+                        onPickLang(code)
+                        if (!aiOn) onToggleAi()
+                    },
                 )
             }
             if (aiOn) {
                 HorizontalDivider()
                 DropdownMenuItem(
-                    text = { Text("Turn off") },
+                    text = { Text("Turn off sing-along") },
                     onClick = { menuOpen = false; onToggleAi() },
                 )
             }

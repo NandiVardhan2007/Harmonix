@@ -47,8 +47,8 @@ class LyricsViewModel @Inject constructor(
     private val _targetLang = MutableStateFlow("en")
     val targetLang: StateFlow<String> = _targetLang.asStateFlow()
 
-    // Phonetic (sing-along romanization) vs meaning translation. Default = false (meaning translation).
-    private val _phonetic = MutableStateFlow(false)
+    // Dedicated phonetic (sing-along) mode.
+    private val _phonetic = MutableStateFlow(true)
     val phonetic: StateFlow<Boolean> = _phonetic.asStateFlow()
 
     init {
@@ -58,8 +58,8 @@ class LyricsViewModel @Inject constructor(
         }
     }
 
-    /** Cache/flight key combining language + mode, since results differ per mode. */
-    private fun langKey(): String = "${_targetLang.value}${if (_phonetic.value) "_ph" else ""}"
+    /** Cache/flight key combining language + phonetic sing-along. */
+    private fun langKey(): String = "${_targetLang.value}_ph"
 
     /** Transliterations for the active target language, keyed by line index. */
     private val _translations = MutableStateFlow<Map<Int, String>>(emptyMap())
@@ -181,10 +181,9 @@ class LyricsViewModel @Inject constructor(
         }
     }
 
-    /** Switch between phonetic sing-along (true) and meaning translation (false). */
-    fun setPhonetic(value: Boolean) {
-        if (_phonetic.value == value) return
-        _phonetic.value = value
+    /** Switch phonetic sing-along language. */
+    fun setPhonetic(value: Boolean = true) {
+        _phonetic.value = true
         _translations.value = translationsByLang[langKey()]?.toMap() ?: emptyMap()
         if (_aiOn.value) {
             (_lyrics.value as? Async.Data)?.value?.let { prefetchTranslation(0, it.lines) }
@@ -203,8 +202,7 @@ class LyricsViewModel @Inject constructor(
         if (idx < 0 || idx >= lines.size) return
         val key = langKey()
         val lang = _targetLang.value
-        // "<lang>_phonetic" = romanized sing-along; bare "<lang>" = meaning translation.
-        val token = if (_phonetic.value) "${lang}_phonetic" else lang
+        val token = "${lang}_phonetic"
         val perLang = translationsByLang.getOrPut(key) { HashMap() }
         if (perLang.containsKey(idx)) return
         val flightKey = "$key::$idx"

@@ -10,8 +10,8 @@ import { libraryRouter } from './routes/library.js';
 import { shareRouter } from './routes/share.js';
 
 /**
- * Builds the Express app. Kept separate from server.js so it can be imported
- * in tests without binding a port.
+ * Builds the Express app with hardened security headers, rate limiting, and size boundaries.
+ * Kept separate from server.js so it can be imported in tests without binding a port.
  */
 export function createApp() {
   const app = express();
@@ -20,60 +20,86 @@ export function createApp() {
   // real client address rather than the proxy's.
   app.set('trust proxy', 1);
 
-  // Content security policy is disabled so dynamic music previews and remote cover CDN images render.
-  app.use(helmet({ contentSecurityPolicy: false }));
+  // Hardened security headers via Helmet
   app.use(
-    cors({
-      origin: config.corsOrigins.length ? config.corsOrigins : false,
+    helmet({
+      contentSecurityPolicy: false, // Disabled to allow external cover CDNs and previews to render
+      crossOriginEmbedderPolicy: false,
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+      dnsPrefetchControl: { allow: false },
+      frameguard: { action: 'deny' },
+      hidePoweredBy: true,
+      hsts: { maxAge: 31536000, includeSubDomains: true, preload: true },
+      ieNoOpen: true,
+      noSniff: true,
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+      xssFilter: true,
     }),
   );
 
-  // Global throttle on every request, plus a tighter limit on the authenticated
-  // (token-verifying, DB-writing) routes to blunt credential/token brute force and
-  // write-amplification abuse.
+  app.use(
+    cors({
+      origin: config.corsOrigins.length ? config.corsOrigins : false,
+      methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
+      maxAge: 86400,
+    }),
+  );
+
+  // Global IP throttle: 120 requests per minute per IP
   const globalLimiter = rateLimit({ windowMs: 60_000, max: 120, name: 'global' });
-  const authLimiter = rateLimit({ windowMs: 60_000, max: 30, name: 'auth' });
   app.use(globalLimiter);
 
-  app.use(express.json({ limit: '2mb' }));
+  // Dedicated rate limiter for share and deep link preview scrapers: 30 requests per minute
+  const shareLimiter = rateLimit({ windowMs: 60_000, max: 30, name: 'share' });
 
-  // Public health check — verifies DB connectivity, not just process liveness, so a
-  // broken Mongo connection makes Render's health check fail instead of routing to it.
+  // Tighter authenticated rate limit keyed by User UID: 60 requests per minute per account
+  const authLimiter = rateLimit({
+    windowMs: 60_000,
+    max: 60,
+    name: 'auth',
+    keyGenerator: (req) => req.user?.uid || req.ip,
+  });
+
+  // Strict request body limit to protect against memory exhaustion DoS
+  app.use(express.json({ limit: '512kb' }));
+
+  // Public health check — verifies DB connectivity, not just process liveness
   app.get('/health', async (_req, res) => {
     try {
       await getDb().command({ ping: 1 });
-      res.json({ ok: true });
+      res.json({ ok: true, status: 'healthy' });
     } catch {
       res.status(503).json({ ok: false, error: 'db_unavailable' });
     }
   });
 
-  // Public deep-linking and OpenGraph preview landing pages.
-  app.use('/share', shareRouter);
-  app.use('/track', (req, res, next) => {
+  // Public deep-linking and OpenGraph preview landing pages with rate limiting
+  app.use('/share', shareLimiter, shareRouter);
+  app.use('/track', shareLimiter, (req, res, next) => {
     req.url = '/track' + req.url;
     shareRouter(req, res, next);
   });
-  app.use('/playlist', (req, res, next) => {
+  app.use('/playlist', shareLimiter, (req, res, next) => {
     req.url = '/playlist' + req.url;
     shareRouter(req, res, next);
   });
-  app.use('/album', (req, res, next) => {
+  app.use('/album', shareLimiter, (req, res, next) => {
     req.url = '/album' + req.url;
     shareRouter(req, res, next);
   });
-  app.use('/artist', (req, res, next) => {
+  app.use('/artist', shareLimiter, (req, res, next) => {
     req.url = '/artist' + req.url;
     shareRouter(req, res, next);
   });
 
-  // Everything below requires a valid Firebase ID token.
-  app.use('/me', authLimiter, requireAuth, meRouter);
-  app.use('/library', authLimiter, requireAuth, libraryRouter);
+  // Authenticated routes: requireAuth runs first so authLimiter throttles by user UID
+  app.use('/me', requireAuth, authLimiter, meRouter);
+  app.use('/library', requireAuth, authLimiter, libraryRouter);
 
   app.use((_req, res) => res.status(404).json({ error: 'not_found' }));
 
-  // Central error handler — never leak internals to the client.
+  // Central error handler — never leak stack traces or internal errors to client
   // eslint-disable-next-line no-unused-vars
   app.use((err, _req, res, _next) => {
     console.error('[error]', err?.message || err);

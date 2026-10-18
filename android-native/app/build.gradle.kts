@@ -16,8 +16,8 @@ android {
         applicationId = "com.nandu.harmonix"
         minSdk = 24
         targetSdk = 35
-        versionCode = 30
-        versionName = "2.0.9"
+        versionCode = 31
+        versionName = "2.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
@@ -45,7 +45,8 @@ android {
             else -> false
         }
     }
-    val allowDebugSignedRelease = System.getenv("ALLOW_DEBUG_SIGNED_RELEASE") == "true"
+    val allowDebugSignedRelease = System.getenv("ALLOW_DEBUG_SIGNED_RELEASE") == "true" ||
+        (project.findProperty("ALLOW_DEBUG_SIGNED_RELEASE") as? String) == "true"
     if (producesReleaseArtifact && !hasReleaseKeystore && !allowDebugSignedRelease) {
         throw GradleException(
             "Release build requires a signing keystore. Set KEYSTORE_PATH, KEYSTORE_PASSWORD, " +

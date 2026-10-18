@@ -26,6 +26,7 @@ class HarmonixApp : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        com.nandu.harmonix.data.security.SecurityGuard.verifyEnvironment(this)
         createPlaybackChannel()
     }
 

@@ -56,30 +56,22 @@ class HybridTranslator(
         if (trimmed.isEmpty()) return text
 
         val baseLang = to.replace("_phonetic", "").lowercase().trim()
-        // "xx_phonetic" = sing-along romanization (Latin pronunciation); bare "xx" = translate
-        // the MEANING into that language. The transliteration tiers (LLM + the Google
-        // romanization branch) only run in phonetic mode — otherwise a language choice was
-        // being ignored and every target collapsed to romanized/English-looking text.
-        val phonetic = to.contains("_phonetic")
-        val cacheKey = "$baseLang${if (phonetic) "_ph" else ""}::$trimmed".lowercase()
+        val cacheKey = "ph_$baseLang::$trimmed".lowercase()
         cache[cacheKey]?.let { return it }
 
-        val langTarget = LANG_NAMES[baseLang] ?: baseLang
+        val scriptLabel = NATIVE_SCRIPT_NAMES[baseLang] ?: LANG_NAMES[baseLang] ?: baseLang
 
-        // 1. LLM translation / transliteration (when an API key is configured).
+        // 1. LLM phonetic sing-along transliteration (when API key is configured).
         if (apiKey.isNotEmpty()) {
             runCatching {
-                val prompt = if (phonetic) {
-                    "You are an expert song lyric and speech transliterator for Harmonix Music. " +
-                        "Transliterate the following text phonetically into $langTarget pronunciation " +
-                        "so the listener can sing along or speak with the EXACT pronunciation. " +
-                        "Do NOT explain or add notes. Output ONLY the $langTarget transliterated line:"
-                } else {
-                    "You are an expert lyric and speech translator for Harmonix Music. " +
-                        "Translate the following text meaning accurately into $langTarget. " +
-                        "Preserve poetic feeling, tone, and emotional nuance. " +
-                        "Do NOT explain or add notes. Output ONLY the $langTarget translation line:"
-                }
+                val prompt = """
+                    You are an expert song lyric sing-along phonetic transliterator for Harmonix Music.
+                    Transliterate the following song lyrics line phonetically into $scriptLabel so that a listener can sing along with the EXACT native pronunciation.
+                    - Target language/script: $scriptLabel
+                    - IMPORTANT: Write the lyrics in the characters/script of $scriptLabel. Do NOT translate the meaning. Only provide the phonetic sound written in $scriptLabel characters.
+                    - Example: If the original lyrics are "I love you" and target is Telugu, output "ఐ లవ్ యు".
+                    - Output ONLY the single transliterated line in $scriptLabel, with no extra notes, quotes, or markdown.
+                """.trimIndent()
 
                 val body = buildJsonObject {
                     put("model", model)
@@ -87,7 +79,7 @@ class HybridTranslator(
                         buildJsonObject { put("role", "system"); put("content", prompt) },
                         buildJsonObject { put("role", "user"); put("content", trimmed) },
                     )))
-                    put("temperature", 0.2)
+                    put("temperature", 0.1)
                     put("max_tokens", 256)
                 }.toString()
 
@@ -99,11 +91,11 @@ class HybridTranslator(
                         "HTTP-Referer" to "https://harmonix.app",
                         "X-Title" to "Harmonix",
                     ),
-                    timeoutMs = 4000,
+                    timeoutMs = 5000,
                 )
                 val content = data["choices"]?.jsonArray?.firstOrNull()
                     ?.jsonObject?.get("message")?.jsonObject?.get("content")?.jsonPrimitive?.contentOrNull
-                if (!content.isNullOrBlank()) {
+                if (!content.isNullOrBlank() && !content.equals("null", ignoreCase = true)) {
                     val out = content.trim().removeSurrounding("\"")
                     cache[cacheKey] = out
                     return out
@@ -112,6 +104,8 @@ class HybridTranslator(
         }
 
         // 2. Google Translate Chrome-extension client (translation + romanization).
+        var romanizedStr: String? = null
+        var translatedStr: String? = null
         runCatching {
             val url = "https://translate.googleapis.com/translate_a/single?client=dict-chrome-ex" +
                 "&sl=auto&tl=$baseLang&dt=t&dt=rm&q=${enc(trimmed)}"
@@ -129,26 +123,26 @@ class HybridTranslator(
                             ?.takeIf { it.isNotEmpty() }?.let { romanized = (romanized ?: "") + it }
                     }
                 }
-                val translatedStr = transBuf.toString().trim()
-                val romanizedStr = romanized?.trim()
-
-                // Sing-along mode: prefer the romanized pronunciation for a non-Latin source.
-                // Translate mode: fall through to the translated string below.
-                if (phonetic && !romanizedStr.isNullOrEmpty()) {
-                    cache[cacheKey] = romanizedStr
-                    return romanizedStr
-                }
-                if (translatedStr.isNotEmpty() && translatedStr.lowercase() != trimmed.lowercase()) {
-                    cache[cacheKey] = translatedStr
-                    return translatedStr
-                }
+                translatedStr = transBuf.toString().trim().takeIf { it.isNotEmpty() }
+                romanizedStr = romanized?.trim()?.takeIf { it.isNotEmpty() }
             }
         }
 
-        // 3. Google Input Tools (English romanized → Indic script phonetic). Sing-along only.
-        if (phonetic) ITC_MAP[baseLang]?.let { itcCode ->
+        // 3. For English target: Sing-along is in Latin/English romanized alphabet.
+        if (baseLang == "en") {
+            val out = romanizedStr ?: translatedStr
+            if (!out.isNullOrBlank()) {
+                cache[cacheKey] = out
+                return out
+            }
+        }
+
+        // 4. For Indic languages (Telugu, Hindi, Tamil, Kannada, Malayalam, Bengali, Punjabi, Gujarati, Marathi):
+        // Use Google Input Tools with the phonetic Latin sound to generate native script.
+        ITC_MAP[baseLang]?.let { itcCode ->
             runCatching {
-                val url = "https://inputtools.google.com/request?text=${enc(trimmed)}&itc=$itcCode&num=1"
+                val phoneticLatin = romanizedStr ?: trimmed
+                val url = "https://inputtools.google.com/request?text=${enc(phoneticLatin)}&itc=$itcCode&num=1"
                 val raw = http.getText(url, timeoutMs = 4000, headers = BROWSER_HEADERS)
                 val data = lenient.parseToJsonElement(raw) as? JsonArray
                 if (data != null && data.size > 1 &&
@@ -174,6 +168,12 @@ class HybridTranslator(
                     }
                 }
             }
+        }
+
+        // 5. Fallback: If translated string exists in target script, use it.
+        if (!translatedStr.isNullOrEmpty() && translatedStr.lowercase() != trimmed.lowercase()) {
+            cache[cacheKey] = translatedStr
+            return translatedStr
         }
 
         // 4. Android Translate client fallback.
@@ -238,6 +238,29 @@ class HybridTranslator(
             "gu" to "Gujarati", "mr" to "Marathi", "es" to "Spanish", "fr" to "French",
             "de" to "German", "ja" to "Japanese", "ko" to "Korean", "zh" to "Chinese",
             "ar" to "Arabic", "pt" to "Portuguese", "it" to "Italian", "ru" to "Russian",
+        )
+
+        val NATIVE_SCRIPT_NAMES = mapOf(
+            "te" to "Telugu script (తెలుగు)",
+            "hi" to "Hindi Devanagari script (हिन्दी)",
+            "en" to "English Latin alphabet",
+            "ta" to "Tamil script (தமிழ்)",
+            "kn" to "Kannada script (ಕನ್ನಡ)",
+            "ml" to "Malayalam script (മലയാളം)",
+            "bn" to "Bengali script (বাংলা)",
+            "mr" to "Marathi Devanagari script (मराठी)",
+            "gu" to "Gujarati script (ગુજરાતી)",
+            "pa" to "Punjabi Gurmukhi script (ਪੰਜਾਬੀ)",
+            "es" to "Spanish (Español)",
+            "fr" to "French (Français)",
+            "de" to "German (Deutsch)",
+            "ja" to "Japanese Kana / Romaji (日本語)",
+            "ko" to "Korean Hangul (한국어)",
+            "zh" to "Chinese Pinyin / Hanzi (中文)",
+            "ar" to "Arabic script (العربية)",
+            "pt" to "Portuguese (Português)",
+            "it" to "Italian (Italiano)",
+            "ru" to "Russian Cyrillic script (Русский)",
         )
 
         private val BROWSER_HEADERS = mapOf(
