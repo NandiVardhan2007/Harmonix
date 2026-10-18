@@ -66,16 +66,16 @@ object SecurityGuard {
 
     /** Known hooking and instrumentation libraries mapped into memory */
     private val HOOK_LIBRARIES = arrayOf(
-        "frida",
-        "gadget",
-        "gum-js",
-        "xposed",
+        "frida-agent",
+        "frida-gadget",
+        "libfrida",
+        "libgum-js",
+        "libxposed",
         "edxposed",
         "lsposed",
-        "substrate",
         "cydiasubstrate",
-        "sandhook",
-        "pine"
+        "libsandhook",
+        "libpine.so"
     )
 
     /** Known hooking Java bridge classes */
@@ -96,11 +96,11 @@ object SecurityGuard {
         val isDebuggable = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
 
         // 1. Native C++ Shield verification (kernel syscalls, direct memory & port probes)
+        var nativeThreats = 0
         if (nativeLoaded) {
-            val nativeThreats = runCatching { nativeVerifyEnvironment(isDebuggable) }.getOrDefault(0)
-            if (nativeThreats != 0 && !BuildConfig.DEBUG && !isDebuggable) {
-                Process.killProcess(Process.myPid())
-                exitProcess(1)
+            nativeThreats = runCatching { nativeVerifyEnvironment(isDebuggable) }.getOrDefault(0)
+            if (nativeThreats != 0) {
+                Log.w(TAG, "Native C++ shield detected threats: bitmask=$nativeThreats")
             }
         }
 
@@ -116,14 +116,14 @@ object SecurityGuard {
         // 4. Root & System Tampering Check
         val isRooted = isRootPresent()
 
-        val isThreatDetected = isDebuggerAttached || isTraced || isFridaMemoryDetected ||
-            isFridaPortOpen || isHookClassLoaded
+        val isThreatDetected = (nativeThreats != 0) || isDebuggerAttached || isTraced ||
+            isFridaMemoryDetected || isFridaPortOpen || isHookClassLoaded
 
         if (isThreatDetected) {
             Log.w(
                 TAG,
-                "Security violation detected: debugger=$isDebuggerAttached, traced=$isTraced, " +
-                    "hookMem=$isFridaMemoryDetected, hookPort=$isFridaPortOpen, hookClass=$isHookClassLoaded"
+                "Security violation detected: nativeThreats=$nativeThreats, debugger=$isDebuggerAttached, " +
+                    "traced=$isTraced, hookMem=$isFridaMemoryDetected, hookPort=$isFridaPortOpen, hookClass=$isHookClassLoaded"
             )
 
             // In production/release builds, block execution if instrumentation or debugging is detected

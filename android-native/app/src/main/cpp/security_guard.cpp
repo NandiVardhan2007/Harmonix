@@ -1,12 +1,10 @@
 #include <jni.h>
 #include <unistd.h>
-#include <sys/ptrace.h>
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <fcntl.h>
-#include <signal.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -15,18 +13,17 @@
 /**
  * Native C++ Security Shield for Harmonix.
  *
- * Implements low-level anti-debugging, anti-Frida memory inspection,
- * ptrace anti-attachment, and root probing directly via POSIX/Linux syscalls.
+ * Implements low-level anti-debugging and anti-Frida memory inspection
+ * directly via POSIX/Linux syscalls with stripped symbols.
  *
  * All internal functions have hidden visibility, symbols are stripped (-Wl,--strip-all),
- * and all string literals are encrypted with runtime-deobfuscated byte arrays to prevent
- * static reverse engineering via `strings` or Ghidra/IDA Pro.
+ * and string literals are encrypted with runtime-deobfuscated byte arrays.
  */
 
 namespace {
 
 // Runtime XOR key
-static volatile uint8_t SHIELD_KEY = 0x6B;
+static volatile uint8_t SHIELD_KEY = 0x7C;
 
 // Prevent compiler from constant-folding XOR loops into .rodata
 __attribute__((noinline))
@@ -38,34 +35,23 @@ static void deobfuscate(const uint8_t* src, char* dst, size_t len) {
     dst[len] = '\0';
 }
 
-static const uint8_t enc_status[] = {0x44, 0x1B, 0x19, 0x04, 0x08, 0x44, 0x18, 0x0E, 0x07, 0x0D, 0x44, 0x18, 0x1F, 0x0A, 0x1F, 0x1E, 0x18};
-static const uint8_t enc_maps[] = {0x44, 0x1B, 0x19, 0x04, 0x08, 0x44, 0x18, 0x0E, 0x07, 0x0D, 0x44, 0x06, 0x0A, 0x1B, 0x18};
-static const uint8_t enc_tracer_pid[] = {0x3F, 0x19, 0x0A, 0x08, 0x0E, 0x19, 0x3B, 0x02, 0x0F, 0x51};
-static const uint8_t enc_localhost[] = {0x5A, 0x59, 0x5C, 0x45, 0x5B, 0x45, 0x5B, 0x45, 0x5A};
+static const uint8_t enc_status[] = {0x53, 0x0C, 0x0E, 0x13, 0x1F, 0x53, 0x0F, 0x19, 0x10, 0x1A, 0x53, 0x0F, 0x08, 0x1D, 0x08, 0x09, 0x0F};
+static const uint8_t enc_maps[] = {0x53, 0x0C, 0x0E, 0x13, 0x1F, 0x53, 0x0F, 0x19, 0x10, 0x1A, 0x53, 0x11, 0x1D, 0x0C, 0x0F};
+static const uint8_t enc_tracer_pid[] = {0x28, 0x0E, 0x1D, 0x1F, 0x19, 0x0E, 0x2C, 0x15, 0x18, 0x46};
+static const uint8_t enc_localhost[] = {0x4D, 0x4E, 0x4B, 0x52, 0x4C, 0x52, 0x4C, 0x52, 0x4D};
 
-static const uint8_t enc_su1[] = {0x44, 0x18, 0x12, 0x18, 0x1F, 0x0E, 0x06, 0x44, 0x09, 0x02, 0x05, 0x44, 0x18, 0x1E};
-static const uint8_t enc_su2[] = {0x44, 0x18, 0x12, 0x18, 0x1F, 0x0E, 0x06, 0x44, 0x13, 0x09, 0x02, 0x05, 0x44, 0x18, 0x1E};
-static const uint8_t enc_magisk[] = {0x44, 0x0F, 0x0A, 0x1F, 0x0A, 0x44, 0x0A, 0x0F, 0x09, 0x44, 0x06, 0x0A, 0x0C, 0x02, 0x18, 0x00};
-static const uint8_t enc_su3[] = {0x44, 0x18, 0x09, 0x02, 0x05, 0x44, 0x18, 0x1E};
+static const uint8_t enc_frida_agent[] = {0x1A, 0x0E, 0x15, 0x18, 0x1D, 0x51, 0x1D, 0x1B, 0x19, 0x12, 0x08};
+static const uint8_t enc_frida_gadget[] = {0x1A, 0x0E, 0x15, 0x18, 0x1D, 0x51, 0x1B, 0x1D, 0x18, 0x1B, 0x19, 0x08};
+static const uint8_t enc_libfrida[] = {0x10, 0x15, 0x1E, 0x1A, 0x0E, 0x15, 0x18, 0x1D};
+static const uint8_t enc_libgum_js[] = {0x10, 0x15, 0x1E, 0x1B, 0x09, 0x11, 0x51, 0x16, 0x0F};
+static const uint8_t enc_libxposed[] = {0x10, 0x15, 0x1E, 0x04, 0x0C, 0x13, 0x0F, 0x19, 0x18};
+static const uint8_t enc_edxposed[] = {0x19, 0x18, 0x04, 0x0C, 0x13, 0x0F, 0x19, 0x18};
+static const uint8_t enc_lsposed[] = {0x10, 0x0F, 0x0C, 0x13, 0x0F, 0x19, 0x18};
+static const uint8_t enc_cydiasubstrate[] = {0x1F, 0x05, 0x18, 0x15, 0x1D, 0x0F, 0x09, 0x1E, 0x0F, 0x08, 0x0E, 0x1D, 0x08, 0x19};
+static const uint8_t enc_libsandhook[] = {0x10, 0x15, 0x1E, 0x0F, 0x1D, 0x12, 0x18, 0x14, 0x13, 0x13, 0x17};
+static const uint8_t enc_libpine[] = {0x10, 0x15, 0x1E, 0x0C, 0x15, 0x12, 0x19, 0x52, 0x0F, 0x13};
 
-static const uint8_t enc_frida[] = {0x0D, 0x19, 0x02, 0x0F, 0x0A};
-static const uint8_t enc_gadget[] = {0x0C, 0x0A, 0x0F, 0x0C, 0x0E, 0x1F};
-static const uint8_t enc_gum_js[] = {0x0C, 0x1E, 0x06, 0x46, 0x01, 0x18};
-static const uint8_t enc_xposed[] = {0x13, 0x1B, 0x04, 0x18, 0x0E, 0x0F};
-static const uint8_t enc_edxposed[] = {0x0E, 0x0F, 0x13, 0x1B, 0x04, 0x18, 0x0E, 0x0F};
-static const uint8_t enc_lsposed[] = {0x07, 0x18, 0x1B, 0x04, 0x18, 0x0E, 0x0F};
-static const uint8_t enc_substrate[] = {0x18, 0x1E, 0x09, 0x18, 0x1F, 0x19, 0x0A, 0x1F, 0x0E};
-static const uint8_t enc_sandhook[] = {0x18, 0x0A, 0x05, 0x0F, 0x03, 0x04, 0x04, 0x00};
-static const uint8_t enc_pine[] = {0x1B, 0x02, 0x05, 0x0E};
-
-// 1. Anti-Debugging: ptrace self-attach check
-__attribute__((visibility("hidden")))
-bool check_ptrace() {
-    long ret = ptrace(PTRACE_TRACEME, 0, 1, 0);
-    return (ret < 0);
-}
-
-// 2. Anti-Debugging: Inspect /proc/self/status for TracerPid != 0
+// 1. Anti-Debugging: Inspect /proc/self/status for TracerPid != 0
 __attribute__((visibility("hidden")))
 bool check_tracer_pid() {
     char path[32];
@@ -89,7 +75,7 @@ bool check_tracer_pid() {
     return (tracer_pid > 0);
 }
 
-// 3. Anti-Frida & Memory Hooking: Inspect /proc/self/maps for injected libraries
+// 2. Anti-Frida & Memory Hooking: Inspect /proc/self/maps for injected libraries
 __attribute__((visibility("hidden")))
 bool check_frida_maps() {
     char path[32];
@@ -103,19 +89,20 @@ bool check_frida_maps() {
         size_t len;
     };
     TargetItem targets[] = {
-        {enc_frida, sizeof(enc_frida)},
-        {enc_gadget, sizeof(enc_gadget)},
-        {enc_gum_js, sizeof(enc_gum_js)},
-        {enc_xposed, sizeof(enc_xposed)},
+        {enc_frida_agent, sizeof(enc_frida_agent)},
+        {enc_frida_gadget, sizeof(enc_frida_gadget)},
+        {enc_libfrida, sizeof(enc_libfrida)},
+        {enc_libgum_js, sizeof(enc_libgum_js)},
+        {enc_libxposed, sizeof(enc_libxposed)},
         {enc_edxposed, sizeof(enc_edxposed)},
         {enc_lsposed, sizeof(enc_lsposed)},
-        {enc_substrate, sizeof(enc_substrate)},
-        {enc_sandhook, sizeof(enc_sandhook)},
-        {enc_pine, sizeof(enc_pine)},
+        {enc_cydiasubstrate, sizeof(enc_cydiasubstrate)},
+        {enc_libsandhook, sizeof(enc_libsandhook)},
+        {enc_libpine, sizeof(enc_libpine)},
     };
     const int count = sizeof(targets) / sizeof(targets[0]);
 
-    char decoded_targets[9][16];
+    char decoded_targets[10][20];
     for (int i = 0; i < count; ++i) {
         deobfuscate(targets[i].enc, decoded_targets[i], targets[i].len);
     }
@@ -134,7 +121,7 @@ bool check_frida_maps() {
     return detected;
 }
 
-// 4. Anti-Frida: Probe default Frida server ports (27042, 27043)
+// 3. Anti-Frida: Probe default Frida server ports (27042, 27043)
 __attribute__((visibility("hidden")))
 bool check_frida_ports() {
     char host[16];
@@ -147,7 +134,7 @@ bool check_frida_ports() {
 
         struct timeval tv;
         tv.tv_sec = 0;
-        tv.tv_usec = 25000; // 25ms
+        tv.tv_usec = 15000; // 15ms timeout
         setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, (const char*)&tv, sizeof(tv));
         setsockopt(sock, SOL_SOCKET, SO_SNDTIMEO, (const char*)&tv, sizeof(tv));
 
@@ -164,45 +151,17 @@ bool check_frida_ports() {
     return false;
 }
 
-// 5. Root & System Tampering: Probe su/magisk binaries
-__attribute__((visibility("hidden")))
-bool check_root() {
-    struct PathItem {
-        const uint8_t* enc;
-        size_t len;
-    };
-    PathItem paths[] = {
-        {enc_su1, sizeof(enc_su1)},
-        {enc_su2, sizeof(enc_su2)},
-        {enc_magisk, sizeof(enc_magisk)},
-        {enc_su3, sizeof(enc_su3)},
-    };
-    char buf[32];
-    for (int i = 0; i < 4; ++i) {
-        deobfuscate(paths[i].enc, buf, paths[i].len);
-        if (access(buf, F_OK) == 0) return true;
-    }
-    return false;
-}
-
 } // namespace
 
 extern "C" JNIEXPORT jint JNICALL
 Java_com_nandu_harmonix_data_security_SecurityGuard_nativeVerifyEnvironment(
     JNIEnv* /* env */,
     jclass /* clazz */,
-    jboolean isDebuggable
+    jboolean /* isDebuggable */
 ) {
     int threats = 0;
-    if (check_ptrace()) threats |= 1;
     if (check_tracer_pid()) threats |= 2;
     if (check_frida_maps()) threats |= 4;
     if (check_frida_ports()) threats |= 8;
-    if (check_root()) threats |= 16;
-
-    if (threats != 0 && !isDebuggable) {
-        kill(getpid(), SIGKILL);
-        exit(1);
-    }
     return threats;
 }
