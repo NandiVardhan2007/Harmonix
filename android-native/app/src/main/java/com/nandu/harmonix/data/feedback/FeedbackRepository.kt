@@ -22,6 +22,8 @@ data class FeedbackSubmission(
     val description: String,
     val userEmail: String? = null,
     val screenshotsBase64: List<String> = emptyList(),
+    val videoBase64: String? = null,
+    val videoFileName: String? = null,
 )
 
 data class DiagnosticsInfo(
@@ -123,6 +125,16 @@ class FeedbackRepository @Inject constructor(
                             put("content", clean)
                         }
                     } else null
+                }.toMutableList()
+
+                submission.videoBase64?.let { vidB64 ->
+                    val cleanVid = vidB64.replace("\n", "").replace("\r", "").trim()
+                    if (cleanVid.isNotEmpty()) {
+                        validAttachments.add(buildJsonObject {
+                            put("name", submission.videoFileName?.ifBlank { null } ?: "screen_recording.mp4")
+                            put("content", cleanVid)
+                        })
+                    }
                 }
 
                 if (validAttachments.isNotEmpty()) {

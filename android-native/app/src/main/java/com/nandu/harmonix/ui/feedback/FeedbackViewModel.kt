@@ -31,6 +31,10 @@ data class FeedbackUiState(
     val userEmail: String = "",
     val screenshotUris: List<Uri> = emptyList(),
     val screenshotsBase64: List<String> = emptyList(),
+    val videoUri: Uri? = null,
+    val videoName: String? = null,
+    val videoSizeBytes: Long = 0L,
+    val videoBase64: String? = null,
     val isSubmitting: Boolean = false,
     val diagnostics: DiagnosticsInfo? = null,
 )
@@ -124,6 +128,60 @@ class FeedbackViewModel @Inject constructor(
         }
     }
 
+    fun setScreenRecording(uri: Uri?) {
+        if (uri == null) return
+        viewModelScope.launch {
+            val (name, size, b64) = withContext(Dispatchers.IO) {
+                runCatching {
+                    var fileName = "screen_recording.mp4"
+                    var fileSize = 0L
+                    context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                        val nameIndex = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                        val sizeIndex = cursor.getColumnIndex(android.provider.OpenableColumns.SIZE)
+                        if (cursor.moveToFirst()) {
+                            if (nameIndex != -1) fileName = cursor.getString(nameIndex) ?: fileName
+                            if (sizeIndex != -1) fileSize = cursor.getLong(sizeIndex)
+                        }
+                    }
+                    val maxBytes = 8 * 1024 * 1024L // 8 MB limit for email attachment
+                    if (fileSize > maxBytes) {
+                        return@runCatching Triple(fileName, fileSize, null)
+                    }
+
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    if (bytes != null && bytes.size <= maxBytes) {
+                        val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                        Triple(fileName, bytes.size.toLong(), encoded)
+                    } else {
+                        Triple(fileName, fileSize, null)
+                    }
+                }.getOrNull() ?: Triple("screen_recording.mp4", 0L, null)
+            }
+
+            if (b64 == null && size > 8 * 1024 * 1024L) {
+                _events.emit("Video exceeds 8MB limit for email attachments. Please choose a shorter clip or compress it.")
+                return@launch
+            }
+            if (b64 != null) {
+                _state.value = _state.value.copy(
+                    videoUri = uri,
+                    videoName = name,
+                    videoSizeBytes = size,
+                    videoBase64 = b64,
+                )
+            }
+        }
+    }
+
+    fun removeScreenRecording() {
+        _state.value = _state.value.copy(
+            videoUri = null,
+            videoName = null,
+            videoSizeBytes = 0L,
+            videoBase64 = null,
+        )
+    }
+
     fun submit(onSuccess: () -> Unit) {
         val cur = _state.value
         if (cur.title.isBlank()) {
@@ -143,6 +201,8 @@ class FeedbackViewModel @Inject constructor(
                 description = cur.description.trim(),
                 userEmail = cur.userEmail.trim().ifBlank { null },
                 screenshotsBase64 = cur.screenshotsBase64,
+                videoBase64 = cur.videoBase64,
+                videoFileName = cur.videoName,
             )
             val result = repo.sendFeedback(submission)
             _state.value = _state.value.copy(isSubmitting = false)

@@ -136,11 +136,26 @@ class CastController @Inject constructor(
                 }
             }
 
-            val isBtProfileConnected = runCatching {
-                @Suppress("DEPRECATION")
-                val adapter = android.bluetooth.BluetoothAdapter.getDefaultAdapter()
-                adapter?.getProfileConnectionState(android.bluetooth.BluetoothProfile.A2DP) == android.bluetooth.BluetoothProfile.STATE_CONNECTED
-            }.getOrDefault(false)
+            val hasBtPermission = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                androidx.core.content.ContextCompat.checkSelfPermission(
+                    context,
+                    android.Manifest.permission.BLUETOOTH_CONNECT,
+                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            } else {
+                androidx.core.content.ContextCompat.checkSelfPermission(
+                    context,
+                    android.Manifest.permission.BLUETOOTH,
+                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            }
+
+            @android.annotation.SuppressLint("MissingPermission", "WrongConstant")
+            val isBtProfileConnected = if (hasBtPermission) {
+                runCatching {
+                    @Suppress("DEPRECATION")
+                    val adapter = android.bluetooth.BluetoothAdapter.getDefaultAdapter()
+                    adapter?.getProfileConnectionState(android.bluetooth.BluetoothProfile.A2DP) == android.bluetooth.BluetoothAdapter.STATE_CONNECTED
+                }.getOrDefault(false)
+            } else false
 
             val isBluetoothActive = bluetoothDevices.isNotEmpty() || isBtProfileConnected
             val isWiredActive = !isBluetoothActive && wiredDevices.isNotEmpty()

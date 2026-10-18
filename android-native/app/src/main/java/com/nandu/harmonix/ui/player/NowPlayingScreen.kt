@@ -822,11 +822,24 @@ fun NowPlayingScreen(
 
             var expandedNotes by remember { mutableStateOf(false) }
             if (isPodcast) {
+                // Spotify Live Transcript Peek Card for Podcasts
+                SpotifyLyricsPeekCard(
+                    lyricsAsync = lyricsAsync,
+                    positionMs = positionMs,
+                    cardTint = artTint,
+                    track = track,
+                    onOpenLyrics = onOpenLyrics,
+                    onShare = { showShareSheet = true },
+                    isPodcast = true,
+                )
+
+                Spacer(Modifier.height(4.dp))
+
                 // Episode Show Notes Peek Card
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
                 ) {
                     Box(
                         modifier = Modifier
@@ -893,6 +906,7 @@ fun NowPlayingScreen(
                     track = track,
                     onOpenLyrics = onOpenLyrics,
                     onShare = { showShareSheet = true },
+                    isPodcast = false,
                 )
             }
         }
@@ -1202,6 +1216,7 @@ private fun SpotifyLyricsPeekCard(
     onOpenLyrics: () -> Unit,
     modifier: Modifier = Modifier,
     onShare: () -> Unit = {},
+    isPodcast: Boolean = false,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val effectiveTint = remember(cardTint) {
@@ -1229,19 +1244,38 @@ private fun SpotifyLyricsPeekCard(
                     .padding(horizontal = 20.dp, vertical = 18.dp),
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    // Header Row: Lyrics Title + Share & Fullscreen Icons
+                    // Header Row: Lyrics/Transcript Title + Share & Fullscreen Icons
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = "Lyrics",
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp,
-                            letterSpacing = (-0.2).sp,
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = if (isPodcast) "Live Transcript" else "Lyrics",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 17.sp,
+                                letterSpacing = (-0.2).sp,
+                            )
+                            if (isPodcast) {
+                                Spacer(Modifier.width(8.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(HarmonixColors.Accent.copy(alpha = 0.25f))
+                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                ) {
+                                    Text(
+                                        text = "LIVE",
+                                        color = HarmonixColors.Accent,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 10.sp,
+                                        letterSpacing = 0.5.sp,
+                                    )
+                                }
+                            }
+                        }
 
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -1335,7 +1369,7 @@ private fun SpotifyLyricsPeekCard(
                                 }
                             } else {
                                 Text(
-                                    text = "Tap to view lyrics",
+                                    text = if (isPodcast) "Tap to view live transcript" else "Tap to view lyrics",
                                     color = Color.White.copy(alpha = 0.6f),
                                     fontWeight = FontWeight.Medium,
                                     fontSize = 15.sp,
@@ -1344,7 +1378,7 @@ private fun SpotifyLyricsPeekCard(
                         }
                         is com.nandu.harmonix.ui.home.Async.Loading -> {
                             Text(
-                                text = "Loading lyrics…",
+                                text = if (isPodcast) "Transcribing episode live…" else "Loading lyrics…",
                                 color = Color.White.copy(alpha = 0.6f),
                                 fontWeight = FontWeight.Medium,
                                 fontSize = 15.sp,
@@ -1352,7 +1386,7 @@ private fun SpotifyLyricsPeekCard(
                         }
                         is com.nandu.harmonix.ui.home.Async.Error -> {
                             Text(
-                                text = "Tap to open lyrics",
+                                text = if (isPodcast) "Tap to open live transcript" else "Tap to open lyrics",
                                 color = Color.White.copy(alpha = 0.6f),
                                 fontWeight = FontWeight.Medium,
                                 fontSize = 15.sp,

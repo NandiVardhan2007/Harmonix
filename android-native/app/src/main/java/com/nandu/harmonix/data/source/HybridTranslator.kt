@@ -20,7 +20,7 @@ import java.util.concurrent.ConcurrentHashMap
  * LLM tier is skipped and the keyless Google/InputTools/MyMemory fallbacks handle everything.
  */
 object NerConfig {
-    const val DEFAULT_MODEL = "meta/llama-3.1-8b-instruct"
+    const val DEFAULT_MODEL = "meta/llama-3.2-11b-vision-instruct"
     const val BASE_URL = "https://integrate.api.nvidia.com/v1"
     // No hardcoded key in source — mirrors the empty effective default in Flutter.
     const val BUILD_API_KEY = ""
@@ -66,13 +66,20 @@ class HybridTranslator(
 
         val langTarget = LANG_NAMES[baseLang] ?: baseLang
 
-        // 1. LLM transliteration (only when a key is configured AND sing-along mode is on).
-        if (apiKey.isNotEmpty() && phonetic) {
+        // 1. LLM translation / transliteration (when an API key is configured).
+        if (apiKey.isNotEmpty()) {
             runCatching {
-                val prompt = "You are an expert song lyric transliterator for Harmonix Music. " +
-                    "Transliterate the following song lyrics phonetically into $langTarget pronunciation " +
-                    "so the listener can sing along with the EXACT pronunciation. " +
-                    "Do NOT explain or add notes. Output ONLY the $langTarget sing-along line:"
+                val prompt = if (phonetic) {
+                    "You are an expert song lyric and speech transliterator for Harmonix Music. " +
+                        "Transliterate the following text phonetically into $langTarget pronunciation " +
+                        "so the listener can sing along or speak with the EXACT pronunciation. " +
+                        "Do NOT explain or add notes. Output ONLY the $langTarget transliterated line:"
+                } else {
+                    "You are an expert lyric and speech translator for Harmonix Music. " +
+                        "Translate the following text meaning accurately into $langTarget. " +
+                        "Preserve poetic feeling, tone, and emotional nuance. " +
+                        "Do NOT explain or add notes. Output ONLY the $langTarget translation line:"
+                }
 
                 val body = buildJsonObject {
                     put("model", model)
@@ -87,13 +94,17 @@ class HybridTranslator(
                 val data = http.postJson(
                     "$baseUrl/chat/completions",
                     body,
-                    headers = mapOf("Authorization" to "Bearer $apiKey"),
+                    headers = mapOf(
+                        "Authorization" to "Bearer $apiKey",
+                        "HTTP-Referer" to "https://harmonix.app",
+                        "X-Title" to "Harmonix",
+                    ),
                     timeoutMs = 4000,
                 )
                 val content = data["choices"]?.jsonArray?.firstOrNull()
                     ?.jsonObject?.get("message")?.jsonObject?.get("content")?.jsonPrimitive?.contentOrNull
                 if (!content.isNullOrBlank()) {
-                    val out = content.trim()
+                    val out = content.trim().removeSurrounding("\"")
                     cache[cacheKey] = out
                     return out
                 }
@@ -225,7 +236,8 @@ class HybridTranslator(
             "en" to "English", "te" to "Telugu", "hi" to "Hindi", "ta" to "Tamil",
             "kn" to "Kannada", "ml" to "Malayalam", "bn" to "Bengali", "pa" to "Punjabi",
             "gu" to "Gujarati", "mr" to "Marathi", "es" to "Spanish", "fr" to "French",
-            "ja" to "Japanese", "ko" to "Korean",
+            "de" to "German", "ja" to "Japanese", "ko" to "Korean", "zh" to "Chinese",
+            "ar" to "Arabic", "pt" to "Portuguese", "it" to "Italian", "ru" to "Russian",
         )
 
         private val BROWSER_HEADERS = mapOf(

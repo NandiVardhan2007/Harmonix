@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -55,6 +56,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -84,6 +86,14 @@ fun FeedbackScreen(
     ) { uris ->
         if (uris.isNotEmpty()) {
             vm.addScreenshots(uris)
+        }
+    }
+
+    val videoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) {
+            vm.setScreenRecording(uri)
         }
     }
 
@@ -355,6 +365,105 @@ fun FeedbackScreen(
                     Column(Modifier.weight(1f)) {
                         Text("Add up to 5 screenshots", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                         Text("Attach images of errors or glitches to help us fix them fast", color = HarmonixColors.Gray70, fontSize = 12.sp)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(18.dp))
+
+            // Screen Recording Section (for animations/glitches)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Screen Recording (Optional)", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                if (state.videoUri != null) {
+                    Text("1 Attached", color = HarmonixColors.Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                } else {
+                    Text("Max 8MB", color = HarmonixColors.Gray70, fontSize = 12.sp)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+
+            if (state.videoUri != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(HarmonixColors.Surface)
+                        .border(1.dp, HarmonixColors.Accent.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(CircleShape)
+                            .background(HarmonixColors.Accent.copy(alpha = 0.2f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Rounded.Videocam,
+                            contentDescription = null,
+                            tint = HarmonixColors.Accent,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = state.videoName ?: "screen_recording.mp4",
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        val mb = state.videoSizeBytes / (1024f * 1024f)
+                        Text(
+                            text = String.format(java.util.Locale.US, "%.1f MB • Attached recording", mb),
+                            color = HarmonixColors.Gray70,
+                            fontSize = 11.sp,
+                        )
+                    }
+                    IconButton(
+                        onClick = { vm.removeScreenRecording() },
+                        modifier = Modifier.size(28.dp),
+                    ) {
+                        Icon(
+                            Icons.Rounded.Close,
+                            contentDescription = "Remove video",
+                            tint = HarmonixColors.Gray70,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(HarmonixColors.Surface)
+                        .border(1.dp, HarmonixColors.White.copy(alpha = 0.1f), RoundedCornerShape(12.dp))
+                        .clickable {
+                            videoPickerLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
+                            )
+                        }
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        Icons.Rounded.Videocam,
+                        contentDescription = null,
+                        tint = HarmonixColors.Accent,
+                        modifier = Modifier.size(24.dp),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Add screen recording", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text("Record animated glitches or stuttering (MP4 / MKV, up to 8MB)", color = HarmonixColors.Gray70, fontSize = 12.sp)
                     }
                 }
             }

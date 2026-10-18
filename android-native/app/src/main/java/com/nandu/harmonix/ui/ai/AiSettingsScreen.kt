@@ -226,7 +226,7 @@ fun AiSettingsScreen(
                     OutlinedTextField(
                         value = settings.groqModel,
                         onValueChange = { settingsVm.setGroqModel(it) },
-                        placeholder = { Text("llama-3.3-70b-versatile", color = HarmonixColors.Gray70) },
+                        placeholder = { Text("openai/gpt-oss-20b", color = HarmonixColors.Gray70) },
                         leadingIcon = { Icon(Icons.Rounded.Speed, null, tint = HarmonixColors.Gray70) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
@@ -241,8 +241,8 @@ fun AiSettingsScreen(
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        listOf("llama-3.3-70b-versatile", "llama-3.1-8b-instant", "mixtral-8x7b-32768", "gemma2-9b-it").forEach { m ->
-                            val isChosen = settings.groqModel == m || (settings.groqModel.isBlank() && m == "llama-3.3-70b-versatile")
+                        listOf("openai/gpt-oss-20b", "openai/gpt-oss-120b", "qwen/qwen3.8-27b", "allam-2-7b").forEach { m ->
+                            val isChosen = settings.groqModel == m || (settings.groqModel.isBlank() && m == "openai/gpt-oss-20b")
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(14.dp))
@@ -251,13 +251,13 @@ fun AiSettingsScreen(
                                     .clickable { settingsVm.setGroqModel(m) }
                                     .padding(horizontal = 10.dp, vertical = 6.dp),
                             ) {
-                                Text(m, color = if (isChosen) HarmonixColors.Accent else Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                Text(m.substringAfter("/"), color = if (isChosen) HarmonixColors.Accent else Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                             }
                         }
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Default: llama-3.3-70b-versatile. Lightning-fast response times. Keys available at console.groq.com",
+                        "Default: openai/gpt-oss-20b. Sub-second response times. Keys available at console.groq.com",
                         color = HarmonixColors.Gray70,
                         fontSize = 11.sp,
                     )
@@ -285,7 +285,7 @@ fun AiSettingsScreen(
                     OutlinedTextField(
                         value = settings.openRouterModel,
                         onValueChange = { settingsVm.setOpenRouterModel(it) },
-                        placeholder = { Text("meta-llama/llama-3.3-70b-instruct", color = HarmonixColors.Gray70) },
+                        placeholder = { Text("nvidia/nemotron-3.5-lightning:free", color = HarmonixColors.Gray70) },
                         leadingIcon = { Icon(Icons.Rounded.Speed, null, tint = HarmonixColors.Gray70) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
@@ -301,12 +301,13 @@ fun AiSettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         listOf(
+                            "nvidia/nemotron-3.5-lightning:free",
+                            "liquid/lfm-2.5-2.6b:free",
+                            "google/gemma-4-31b-it:free",
                             "meta-llama/llama-3.3-70b-instruct",
                             "deepseek/deepseek-chat",
-                            "google/gemini-2.0-flash-exp:free",
-                            "anthropic/claude-3.5-haiku",
                         ).forEach { m ->
-                            val isChosen = settings.openRouterModel == m || (settings.openRouterModel.isBlank() && m.startsWith("meta-llama/llama-3.3"))
+                            val isChosen = settings.openRouterModel == m || (settings.openRouterModel.isBlank() && m.startsWith("nvidia/nemotron-3.5-lightning"))
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(14.dp))
@@ -315,7 +316,7 @@ fun AiSettingsScreen(
                                     .clickable { settingsVm.setOpenRouterModel(m) }
                                     .padding(horizontal = 10.dp, vertical = 6.dp),
                             ) {
-                                Text(m.substringAfter("/"), color = if (isChosen) HarmonixColors.Accent else Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                Text(m.substringAfter("/").removeSuffix(":free"), color = if (isChosen) HarmonixColors.Accent else Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                             }
                         }
                     }
@@ -349,7 +350,7 @@ fun AiSettingsScreen(
                     OutlinedTextField(
                         value = settings.nimModel,
                         onValueChange = { settingsVm.setNimModel(it) },
-                        placeholder = { Text("meta/llama-3.3-70b-instruct", color = HarmonixColors.Gray70) },
+                        placeholder = { Text("meta/llama-3.2-11b-vision-instruct", color = HarmonixColors.Gray70) },
                         leadingIcon = { Icon(Icons.Rounded.Speed, null, tint = HarmonixColors.Gray70) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
@@ -365,12 +366,13 @@ fun AiSettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         listOf(
-                            "meta/llama-3.3-70b-instruct",
-                            "meta/llama-3.1-70b-instruct",
-                            "meta/llama-3.1-8b-instruct",
-                            "mistralai/mixtral-8x7b-instruct-v0.1",
+                            "meta/llama-3.2-11b-vision-instruct",
+                            "nvidia/llama-3.1-nemotron-70b-instruct",
+                            "deepseek-ai/deepseek-v4.1-flash",
+                            "mistralai/mistral-7b-instruct-v0.3",
+                            "openai/gpt-oss-20b",
                         ).forEach { m ->
-                            val isChosen = settings.nimModel == m || (settings.nimModel.isBlank() && m.startsWith("meta/llama-3.3"))
+                            val isChosen = settings.nimModel == m || (settings.nimModel.isBlank() && m.startsWith("meta/llama-3.2"))
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(14.dp))
@@ -385,7 +387,7 @@ fun AiSettingsScreen(
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Enterprise-grade inference. Note: Requires 'Public API Endpoints' access on build.nvidia.com. If you see HTTP 410, verify your account access or use OpenRouter / Groq.",
+                        "Enterprise-grade inference. Active models: Llama 3.2 11B Vision, Nemotron 70B, DeepSeek v4.1.",
                         color = HarmonixColors.Gray70,
                         fontSize = 11.sp,
                     )

@@ -112,10 +112,10 @@ class AiRepository @Inject constructor(
             val apiKey = (overrideKey ?: resolvedKey).trim()
 
             val defaultModel = when (provider) {
-                "groq" -> "llama-3.3-70b-versatile"
-                "openrouter" -> "meta-llama/llama-3.3-70b-instruct"
-                "nvidia" -> "meta/llama-3.3-70b-instruct"
-                else -> "llama-3.3-70b-versatile"
+                "groq" -> "openai/gpt-oss-20b"
+                "openrouter" -> "nvidia/nemotron-3.5-lightning:free"
+                "nvidia" -> "meta/llama-3.2-11b-vision-instruct"
+                else -> "openai/gpt-oss-20b"
             }
 
             val model = (overrideModel?.trim()?.ifBlank { null } ?: when (provider) {
@@ -178,31 +178,6 @@ class AiRepository @Inject constructor(
         }
     }
 
-    /**
-     * Test connection to the selected AI provider and measure latency in milliseconds.
-     */
-    suspend fun testConnection(
-        provider: String,
-        apiKey: String,
-        model: String,
-        endpoint: String,
-    ): Result<Long> = withContext(Dispatchers.IO) {
-        val start = System.currentTimeMillis()
-        val result = chatCompletion(
-            systemPrompt = "You are a test ping agent. Answer strictly with the words: Harmonix AI Ready",
-            userPrompt = "ping",
-            overrideProvider = provider,
-            overrideKey = apiKey,
-            overrideModel = model,
-            overrideEndpoint = endpoint,
-        )
-        val elapsed = System.currentTimeMillis() - start
-        if (result.isSuccess) {
-            Result.success(elapsed)
-        } else {
-            Result.failure(result.exceptionOrNull() ?: Exception("Unknown error testing AI connection"))
-        }
-    }
 
     /**
      * Generate an AI playlist tracklist of 10-15 matching songs given a natural language prompt.
@@ -273,5 +248,91 @@ class AiRepository @Inject constructor(
             s = s.substring(0, s.length - 3)
         }
         return s.trim()
+    }
+
+    suspend fun testConnection(
+        provider: String,
+        apiKey: String,
+        model: String,
+        endpoint: String? = null,
+    ): Result<Long> = withContext(Dispatchers.IO) {
+        runCatching {
+            val trimmedKey = apiKey.trim()
+            val trimmedModel = model.trim().ifBlank {
+                when (provider.lowercase()) {
+                    "groq" -> "openai/gpt-oss-20b"
+                    "openrouter" -> "nvidia/nemotron-3.5-lightning:free"
+                    "nvidia" -> "meta/llama-3.2-11b-vision-instruct"
+                    else -> "default"
+                }
+            }
+
+            val url = when (provider.lowercase()) {
+                "groq" -> "https://api.groq.com/openai/v1/chat/completions"
+                "openrouter" -> "https://openrouter.ai/api/v1/chat/completions"
+                "nvidia" -> "https://integrate.api.nvidia.com/v1/chat/completions"
+                "custom" -> {
+                    val raw = (endpoint ?: "").trim().trimEnd('/')
+                    if (raw.endsWith("/chat/completions")) raw else "$raw/chat/completions"
+                }
+                else -> "https://api.groq.com/openai/v1/chat/completions"
+            }
+
+            if (trimmedKey.isBlank() && provider.lowercase() != "custom") {
+                error("Please enter an API key first.")
+            }
+
+            val headers = mutableMapOf<String, String>()
+            if (trimmedKey.isNotBlank()) {
+                headers["Authorization"] = "Bearer $trimmedKey"
+            }
+            if (provider.lowercase() == "openrouter") {
+                headers["HTTP-Referer"] = "https://harmonix.app"
+                headers["X-Title"] = "Harmonix"
+            }
+
+            val body = buildJsonObject {
+                put("model", trimmedModel)
+                put("messages", buildJsonArray {
+                    add(buildJsonObject {
+                        put("role", "user")
+                        put("content", "Reply with OK.")
+                    })
+                })
+                put("max_tokens", 8)
+            }.toString()
+
+            val start = System.currentTimeMillis()
+            http.postJson(url, body, headers = headers, timeoutMs = 12_000L)
+            System.currentTimeMillis() - start
+        }
+    }
+
+    suspend fun fetchAvailableModels(
+        provider: String,
+        apiKey: String,
+    ): Result<List<String>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val key = apiKey.trim()
+            val url = when (provider.lowercase()) {
+                "groq" -> "https://api.groq.com/openai/v1/models"
+                "openrouter" -> "https://openrouter.ai/api/v1/models"
+                "nvidia" -> "https://integrate.api.nvidia.com/v1/models"
+                else -> return@runCatching emptyList()
+            }
+            val headers = mutableMapOf<String, String>()
+            if (key.isNotBlank()) headers["Authorization"] = "Bearer $key"
+            if (provider.lowercase() == "openrouter") {
+                headers["HTTP-Referer"] = "https://harmonix.app"
+                headers["X-Title"] = "Harmonix"
+            }
+            val raw = http.getText(url, timeoutMs = 10_000L, headers = headers)
+            val jsonEl = jsonParser.parseToJsonElement(raw)
+            val dataArray = jsonEl.jsonObject["data"]?.jsonArray
+            val modelList: List<String> = dataArray?.mapNotNull { el ->
+                runCatching { el.jsonObject["id"]?.jsonPrimitive?.content }.getOrNull()
+            } ?: emptyList()
+            modelList
+        }
     }
 }

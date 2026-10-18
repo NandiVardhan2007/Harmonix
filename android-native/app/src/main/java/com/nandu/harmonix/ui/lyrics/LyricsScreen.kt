@@ -114,12 +114,26 @@ import kotlinx.coroutines.delay
  * - Spotify Fullscreen Footer: Track seekbar scrubber, elapsed/total time, Previous, circular Play/Pause disc, Next.
  */
 private val SING_ALONG_LANGS = listOf(
-    "en" to "English (Romanized)",
-    "te" to "Telugu",
-    "hi" to "Hindi",
-    "ta" to "Tamil",
-    "kn" to "Kannada",
-    "ml" to "Malayalam",
+    "te" to "Telugu (తెలుగు)",
+    "hi" to "Hindi (हिन्दी)",
+    "en" to "English",
+    "ta" to "Tamil (தமிழ்)",
+    "kn" to "Kannada (ಕನ್ನಡ)",
+    "ml" to "Malayalam (മലയാളം)",
+    "es" to "Spanish (Español)",
+    "fr" to "French (Français)",
+    "de" to "German (Deutsch)",
+    "ja" to "Japanese (日本語)",
+    "ko" to "Korean (한국어)",
+    "zh" to "Chinese (中文)",
+    "bn" to "Bengali (বাংলা)",
+    "mr" to "Marathi (मराठी)",
+    "gu" to "Gujarati (ગુજરાતી)",
+    "pa" to "Punjabi (ਪੰਜਾਬੀ)",
+    "ar" to "Arabic (العربية)",
+    "pt" to "Portuguese (Português)",
+    "it" to "Italian (Italiano)",
+    "ru" to "Russian (Русский)",
 )
 
 @Composable
@@ -812,19 +826,14 @@ private fun SingAlongControl(
                     if (aiOn) HarmonixColors.Accent.copy(alpha = 0.9f)
                     else Color.White.copy(alpha = 0.14f),
                 )
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onTap = { onToggleAi() },
-                        onLongPress = { menuOpen = true },
-                    )
-                }
+                .clickable { menuOpen = true }
                 .padding(horizontal = 10.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Icons.Rounded.Translate, null, tint = if (aiOn) Color.Black else Color.White, modifier = Modifier.size(15.dp))
             Spacer(Modifier.width(4.dp))
             Text(
-                if (aiOn) (HybridTranslator.LANG_NAMES[targetLang] ?: targetLang) else "AI",
+                if (aiOn) (HybridTranslator.LANG_NAMES[targetLang] ?: targetLang) else "Translate",
                 color = if (aiOn) Color.Black else Color.White,
                 fontWeight = FontWeight.Bold,
                 fontSize = 11.sp,

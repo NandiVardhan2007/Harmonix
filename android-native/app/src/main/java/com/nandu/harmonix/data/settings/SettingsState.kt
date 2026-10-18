@@ -11,7 +11,7 @@ package com.nandu.harmonix.data.settings
  */
 data class SettingsState(
     val nimKey: String = "",
-    val nimModel: String = "meta/llama-3.1-8b-instruct",
+    val nimModel: String = "meta/llama-3.2-11b-vision-instruct",
     val spotifyClientId: String = "",
     val spotifyClientSecret: String = "",
     val canvasOn: Boolean = true,
@@ -53,9 +53,9 @@ data class SettingsState(
     // AI BYOK Configuration (Groq, OpenRouter, NVIDIA NIM, Custom OpenAI-compatible)
     val aiProvider: String = "groq", // "groq" | "openrouter" | "nvidia" | "custom"
     val openRouterKey: String = "",
-    val openRouterModel: String = "meta-llama/llama-3.3-70b-instruct",
+    val openRouterModel: String = "nvidia/nemotron-3.5-lightning:free",
     val groqKey: String = "",
-    val groqModel: String = "llama-3.3-70b-versatile",
+    val groqModel: String = "openai/gpt-oss-20b",
     val customAiEndpoint: String = "",
     val customAiKey: String = "",
     val customAiModel: String = "",
