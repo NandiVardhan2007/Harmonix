@@ -25,6 +25,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.AutoMode
@@ -123,6 +125,8 @@ fun SettingsScreen(
     onOpenPrivacy: () -> Unit = {},
     onOpenTerms: () -> Unit = {},
     onOpenLicenses: () -> Unit = {},
+    onOpenFeedback: () -> Unit = {},
+    onOpenAiSettings: () -> Unit = {},
     settingsVm: SettingsViewModel = hiltViewModel(),
     playerVm: PlayerViewModel = hiltViewModel(),
     libraryVm: LibraryViewModel = hiltViewModel(),
@@ -378,6 +382,21 @@ fun SettingsScreen(
         }
 
         }
+        // AI Intelligence & BYOK
+        if (settingsSectionVisible(searchQuery, "AI Intelligence & BYOK", "ai", "groq", "openrouter", "nvidia", "nim", "key", "model", "playlist")) {
+        item { SectionHeader("AI Intelligence & BYOK") }
+        item {
+            SettingsCard {
+                NavRow(
+                    Icons.Rounded.AutoAwesome,
+                    "AI Providers & API Keys",
+                    "Configure Groq, OpenRouter, NVIDIA NIM, or Custom endpoints for AI Playlists & Song Insights",
+                    onClick = onOpenAiSettings,
+                )
+            }
+            Spacer(Modifier.size(20.dp))
+        }
+        }
         // Downloads & Offline Storage.
         if (settingsSectionVisible(searchQuery, "Downloads & Offline Storage", "download", "offline", "storage", "wifi", "cache", "scan", "location")) {
         item { SectionHeader("Downloads & Offline Storage") }
@@ -489,15 +508,12 @@ fun SettingsScreen(
                 RowDivider()
                 NavRow(Icons.Rounded.Code, "Open-Source Licenses", "The libraries that power Harmonix", onClick = onOpenLicenses)
                 RowDivider()
-                NavRow(Icons.Rounded.MailOutline, "Contact & Feedback", "Report a bug or share an idea over email") {
-                    val intent = android.content.Intent(android.content.Intent.ACTION_SENDTO).apply {
-                        data = Uri.parse("mailto:")
-                        putExtra(android.content.Intent.EXTRA_EMAIL, arrayOf("harmonix.app.feedback@gmail.com"))
-                        putExtra(android.content.Intent.EXTRA_SUBJECT, "Harmonix v${BuildConfig.VERSION_NAME} feedback")
-                    }
-                    runCatching { context.startActivity(intent) }
-                        .onFailure { snackbar("No email app found") }
-                }
+                NavRow(
+                    Icons.Rounded.BugReport,
+                    "Help, Feedback & Bug Report",
+                    "Send bug reports or improvement ideas with screenshot directly via Brevo",
+                    onClick = onOpenFeedback,
+                )
             }
             Spacer(Modifier.size(20.dp))
         }

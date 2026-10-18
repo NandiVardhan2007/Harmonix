@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +29,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.AutoAwesome
+import com.nandu.harmonix.ui.ai.AiPlaylistSheet
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -125,6 +128,7 @@ fun LibraryScreen(
     var sort by rememberSaveable { mutableStateOf(SortMode.Recent) }
     var showCreate by remember { mutableStateOf(false) }
     var showCreateFolder by remember { mutableStateOf(false) }
+    var showAiPlaylist by remember { mutableStateOf(false) }
     var moveTarget by remember { mutableStateOf<CustomPlaylist?>(null) }
     var renameTarget by remember { mutableStateOf<PlaylistFolder?>(null) }
     var deleteTarget by remember { mutableStateOf<PlaylistFolder?>(null) }
@@ -149,17 +153,34 @@ fun LibraryScreen(
                 fontWeight = FontWeight.Black,
                 style = androidx.compose.material3.MaterialTheme.typography.headlineMedium,
             )
-            PressableScale(onTap = { showCreate = true }, pressedScale = 0.9f) {
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(AppRadius.full))
-                        .background(HarmonixColors.SurfaceHi)
-                        .padding(horizontal = AppSpacing.sm, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Rounded.Add, null, tint = HarmonixColors.White, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("New", color = HarmonixColors.White, fontWeight = FontWeight.Bold, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PressableScale(onTap = { showAiPlaylist = true }, pressedScale = 0.9f) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(AppRadius.full))
+                            .background(HarmonixColors.Accent.copy(alpha = 0.2f))
+                            .border(1.dp, HarmonixColors.Accent.copy(alpha = 0.4f), RoundedCornerShape(AppRadius.full))
+                            .padding(horizontal = AppSpacing.sm, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.AutoAwesome, null, tint = HarmonixColors.Accent, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("AI Mix", color = HarmonixColors.Accent, fontWeight = FontWeight.Bold, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+                PressableScale(onTap = { showCreate = true }, pressedScale = 0.9f) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(AppRadius.full))
+                            .background(HarmonixColors.SurfaceHi)
+                            .padding(horizontal = AppSpacing.sm, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.Add, null, tint = HarmonixColors.White, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("New", color = HarmonixColors.White, fontWeight = FontWeight.Bold, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+                    }
                 }
             }
         }
@@ -234,6 +255,10 @@ fun LibraryScreen(
                 }
             }
         }
+    }
+
+    if (showAiPlaylist) {
+        AiPlaylistSheet(onDismiss = { showAiPlaylist = false })
     }
 
     if (showCreate) {

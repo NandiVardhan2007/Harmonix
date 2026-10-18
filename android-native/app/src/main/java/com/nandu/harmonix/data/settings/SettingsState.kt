@@ -50,4 +50,13 @@ data class SettingsState(
     // (a public endpoint, not a secret — the app only reaches it with a Firebase token).
     // Empty would disable sync (app still works fully offline).
     val syncBaseUrl: String = "https://harmonix-backend-uvh9.onrender.com",
+    // AI BYOK Configuration (Groq, OpenRouter, NVIDIA NIM, Custom OpenAI-compatible)
+    val aiProvider: String = "groq", // "groq" | "openrouter" | "nvidia" | "custom"
+    val openRouterKey: String = "",
+    val openRouterModel: String = "meta-llama/llama-3.3-70b-instruct",
+    val groqKey: String = "",
+    val groqModel: String = "llama-3.3-70b-versatile",
+    val customAiEndpoint: String = "",
+    val customAiKey: String = "",
+    val customAiModel: String = "",
 )

@@ -77,6 +77,14 @@ class SettingsViewModel @Inject constructor(
     fun setHideVideoSongs(v: Boolean) = viewModelScope.launch { repo.setHideVideoSongs(v) }
     fun setHighRefreshRate(v: Boolean) = viewModelScope.launch { repo.setHighRefreshRate(v) }
     fun setSyncBaseUrl(v: String) = viewModelScope.launch { repo.setSyncBaseUrl(v) }
+    fun setAiProvider(v: String) = viewModelScope.launch { repo.setAiProvider(v) }
+    fun setOpenRouterKey(v: String) = viewModelScope.launch { repo.setOpenRouterKey(v) }
+    fun setOpenRouterModel(v: String) = viewModelScope.launch { repo.setOpenRouterModel(v) }
+    fun setGroqKey(v: String) = viewModelScope.launch { repo.setGroqKey(v) }
+    fun setGroqModel(v: String) = viewModelScope.launch { repo.setGroqModel(v) }
+    fun setCustomAiEndpoint(v: String) = viewModelScope.launch { repo.setCustomAiEndpoint(v) }
+    fun setCustomAiKey(v: String) = viewModelScope.launch { repo.setCustomAiKey(v) }
+    fun setCustomAiModel(v: String) = viewModelScope.launch { repo.setCustomAiModel(v) }
 
     /**
      * Clear the app's transient caches: the track-list cache ([MusicCache]) and Coil's

@@ -1,16 +1,32 @@
 package com.nandu.harmonix.data.source
 
-import kotlinx.coroutines.delay
+import android.bluetooth.BluetoothA2dp
+import android.bluetooth.BluetoothDevice
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Kind of output device shown in the cast/output picker. Ports `CastDeviceType`. */
-enum class CastDeviceType { PHONE, BLUETOOTH, SMART_TV, JAM_SURROUND }
+/** Kind of output device shown in the cast/output picker. */
+enum class CastDeviceType { PHONE, BLUETOOTH, WIRED, SMART_TV, JAM_SURROUND }
 
-/** One selectable audio-output device. Ports `CastDevice`. */
+/** One selectable audio-output device. */
 data class CastDevice(
     val id: String,
     val name: String,
@@ -19,7 +35,7 @@ data class CastDevice(
     val isCurrent: Boolean = false,
 )
 
-/** Output-picker state. Ports `CastState`. */
+/** Output-picker state. */
 data class CastState(
     val currentDevice: CastDevice,
     val availableDevices: List<CastDevice>,
@@ -27,56 +43,212 @@ data class CastState(
 )
 
 /**
- * Simulated audio-output / cast switcher. Direct port of `CastService`
- * (`cast_service.dart`) — the Flutter app never wired real Cast SDK/route discovery,
- * it presented a static device list and swapped the "current" flag on selection. This
- * keeps that exact simulated behaviour so the output-picker sheet behaves identically;
- * real system-audio routing is still handled by the OS (Bluetooth/system output).
+ * Real-time audio-output device manager.
+ *
+ * Automatically inspects Android [AudioManager] and listens for hardware routing changes
+ * (Bluetooth A2DP connect/disconnect, wired 3.5mm/USB-C headsets, internal stereo speakers).
+ * Surfaces the real device name (e.g. "AirPods Pro", "OnePlus Bullets Wireless", "Galaxy Buds")
+ * so the user knows exactly where audio is currently streaming.
  */
 @Singleton
-class CastController @Inject constructor() {
+class CastController @Inject constructor(
+    @ApplicationContext private val context: Context,
+) {
+    private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
+    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
-    private val _state = MutableStateFlow(
-        CastState(
-            currentDevice = LOCAL_DEVICE,
-            availableDevices = listOf(
-                LOCAL_DEVICE,
+    private val _state = MutableStateFlow(buildInitialState())
+    val state: StateFlow<CastState> = _state.asStateFlow()
+
+    private val deviceCallback = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) {
+            refreshDevices()
+        }
+
+        override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
+            refreshDevices()
+        }
+    }
+
+    private val bluetoothReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context?, intent: Intent?) {
+            refreshDevices()
+        }
+    }
+
+    init {
+        // Register native AudioDeviceCallback for real-time peripheral detection
+        runCatching {
+            audioManager.registerAudioDeviceCallback(deviceCallback, Handler(Looper.getMainLooper()))
+        }
+
+        // Register broadcast receivers for Bluetooth connection transitions
+        runCatching {
+            val filter = IntentFilter().apply {
+                addAction(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
+                addAction(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
+                addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
+                addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
+            }
+            context.registerReceiver(bluetoothReceiver, filter)
+        }
+
+        refreshDevices()
+    }
+
+    /**
+     * Re-query the system AudioManager and update the state flow.
+     */
+    fun refreshDevices() {
+        scope.launch {
+            val outputs = runCatching {
+                audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            }.getOrDefault(emptyArray())
+
+            val bluetoothDevices = mutableListOf<AudioDeviceInfo>()
+            val wiredDevices = mutableListOf<AudioDeviceInfo>()
+            var speakerDevice: AudioDeviceInfo? = null
+
+            for (d in outputs) {
+                when (d.type) {
+                    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+                    AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+                    AudioDeviceInfo.TYPE_BLE_HEADSET,
+                    AudioDeviceInfo.TYPE_BLE_SPEAKER -> bluetoothDevices.add(d)
+
+                    AudioDeviceInfo.TYPE_WIRED_HEADSET,
+                    AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+                    AudioDeviceInfo.TYPE_USB_HEADSET,
+                    AudioDeviceInfo.TYPE_USB_DEVICE -> wiredDevices.add(d)
+
+                    AudioDeviceInfo.TYPE_BUILTIN_SPEAKER,
+                    AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> {
+                        if (speakerDevice == null) speakerDevice = d
+                    }
+                }
+            }
+
+            // Android routing hierarchy: Bluetooth > Wired > Speaker
+            val isBluetoothActive = bluetoothDevices.isNotEmpty() &&
+                (audioManager.isBluetoothA2dpOn || audioManager.isBluetoothScoOn || wiredDevices.isEmpty())
+            val isWiredActive = !isBluetoothActive && wiredDevices.isNotEmpty()
+            val isSpeakerActive = !isBluetoothActive && !isWiredActive
+
+            val available = mutableListOf<CastDevice>()
+            var current: CastDevice? = null
+
+            // 1. Bluetooth devices
+            if (bluetoothDevices.isNotEmpty()) {
+                for (bt in bluetoothDevices) {
+                    val rawName = bt.productName?.toString()?.trim()
+                    val cleanName = if (!rawName.isNullOrBlank()) rawName else "Bluetooth Audio Device"
+                    val isCur = isBluetoothActive && (current == null)
+                    val dev = CastDevice(
+                        id = "bt_${bt.id}_${bt.type}",
+                        name = cleanName,
+                        description = if (isCur) "Active • Bluetooth Audio Output" else "Paired Bluetooth Device",
+                        type = CastDeviceType.BLUETOOTH,
+                        isCurrent = isCur,
+                    )
+                    available.add(dev)
+                    if (isCur) current = dev
+                }
+            }
+
+            // 2. Wired headsets
+            if (wiredDevices.isNotEmpty()) {
+                for (w in wiredDevices) {
+                    val rawName = w.productName?.toString()?.trim()
+                    val cleanName = if (!rawName.isNullOrBlank()) rawName else "Wired Headphones (3.5mm/USB-C)"
+                    val isCur = isWiredActive && (current == null)
+                    val dev = CastDevice(
+                        id = "wired_${w.id}",
+                        name = cleanName,
+                        description = if (isCur) "Active • Analogue / USB Audio Output" else "Connected Headphones",
+                        type = CastDeviceType.WIRED,
+                        isCurrent = isCur,
+                    )
+                    available.add(dev)
+                    if (isCur) current = dev
+                }
+            }
+
+            // 3. Built-in Speaker
+            val speakerName = getPhoneModelName()
+            val isSpkCur = isSpeakerActive || current == null
+            val speaker = CastDevice(
+                id = "builtin_speaker",
+                name = speakerName,
+                description = if (isSpkCur) "Active • Internal Stereo Speakers" else "Device Built-in Speaker",
+                type = CastDeviceType.PHONE,
+                isCurrent = isSpkCur,
+            )
+            available.add(speaker)
+            if (isSpkCur) current = speaker
+
+            // 4. Connect Bluetooth Helper
+            available.add(
+                CastDevice(
+                    id = "connect_bluetooth",
+                    name = "Pair / Connect Bluetooth Device...",
+                    description = "Open Android Bluetooth settings to pair earbuds or speakers",
+                    type = CastDeviceType.BLUETOOTH,
+                    isCurrent = false,
+                ),
+            )
+
+            // 5. Harmonix Jam Surround virtual room
+            available.add(
                 CastDevice(
                     id = "jam_surround",
                     name = "Harmonix Jam Surround",
-                    description = "Multi-phone synchronized audio stream",
+                    description = "Multi-device synchronized low-latency audio stream",
                     type = CastDeviceType.JAM_SURROUND,
+                    isCurrent = false,
                 ),
-                CastDevice(
-                    id = "system_bluetooth",
-                    name = "Bluetooth & External Audio Devices",
-                    description = "Pair or switch to headphones, earbuds, car or speakers",
-                    type = CastDeviceType.BLUETOOTH,
-                ),
-            ),
-        ),
-    )
-    val state: StateFlow<CastState> = _state.asStateFlow()
+            )
 
-    /** Switch the "current" device. Ports `connectToDevice` (200ms simulated handshake). */
+            _state.value = CastState(
+                currentDevice = current ?: speaker,
+                availableDevices = available,
+                isConnecting = false,
+            )
+        }
+    }
+
+    private fun getPhoneModelName(): String {
+        val model = Build.MODEL
+        val manufacturer = Build.MANUFACTURER
+        return if (model.startsWith(manufacturer, ignoreCase = true)) {
+            model
+        } else {
+            "$manufacturer $model".trim()
+        }.ifBlank { "This Device (Phone Speaker)" }
+    }
+
+    private fun buildInitialState(): CastState {
+        val defaultDevice = CastDevice(
+            id = "initial_device",
+            name = "This Device (Phone Speaker)",
+            description = "Hardware stereo audio output",
+            type = CastDeviceType.PHONE,
+            isCurrent = true,
+        )
+        return CastState(
+            currentDevice = defaultDevice,
+            availableDevices = listOf(defaultDevice),
+        )
+    }
+
+    /**
+     * Switch device selection or request Bluetooth settings.
+     */
     suspend fun connectToDevice(target: CastDevice) {
-        _state.value = _state.value.copy(isConnecting = true)
-        delay(200)
+        if (target.id == "connect_bluetooth") return
         val updated = _state.value.availableDevices.map { it.copy(isCurrent = it.id == target.id) }
         _state.value = _state.value.copy(
             currentDevice = target.copy(isCurrent = true),
             availableDevices = updated,
-            isConnecting = false,
-        )
-    }
-
-    private companion object {
-        val LOCAL_DEVICE = CastDevice(
-            id = "local_device",
-            name = "This Device (System Audio)",
-            description = "Direct lossless hardware output",
-            type = CastDeviceType.PHONE,
-            isCurrent = true,
         )
     }
 }

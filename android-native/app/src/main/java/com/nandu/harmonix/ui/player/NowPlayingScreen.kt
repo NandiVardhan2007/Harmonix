@@ -2,6 +2,7 @@ package com.nandu.harmonix.ui.player
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -18,6 +19,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -34,14 +36,20 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.BluetoothAudio
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.SpeakerGroup
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Favorite
@@ -76,10 +84,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
+import com.nandu.harmonix.data.source.CastDeviceType
+import com.nandu.harmonix.ui.components.HarmonixShareSheet
+import com.nandu.harmonix.ui.ai.AiSongInsightsSheet
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -143,6 +157,7 @@ fun NowPlayingScreen(
     library: LibraryViewModel = hiltViewModel(),
     downloadVm: com.nandu.harmonix.ui.downloads.DownloadViewModel = hiltViewModel(),
     lyricsVm: com.nandu.harmonix.ui.lyrics.LyricsViewModel = hiltViewModel(),
+    castVm: CastViewModel = hiltViewModel(),
 ) {
     val state by player.state.collectAsStateWithLifecycle()
     val positionMs by player.positionMs.collectAsStateWithLifecycle()
@@ -154,11 +169,22 @@ fun NowPlayingScreen(
     val liked by library.liked.collectAsStateWithLifecycle()
     val downloads by downloadVm.downloads.collectAsStateWithLifecycle()
     val activeIds by downloadVm.activeIds.collectAsStateWithLifecycle()
+    val castState by castVm.state.collectAsStateWithLifecycle()
     val sheets = LocalTrackSheets.current
     val snackbar = LocalSnackbar.current
     var showSleepSheet by remember { mutableStateOf(false) }
     var showDeviceSheet by remember { mutableStateOf(false) }
     var showSpeedSheet by remember { mutableStateOf(false) }
+    var showShareSheet by remember { mutableStateOf(false) }
+    var showAiInsightsSheet by remember { mutableStateOf(false) }
+
+    val coroutineScope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    var topDragY by remember { mutableFloatStateOf(0f) }
+    val dragThresholdPx = with(density) { 60.dp.toPx() }
+    val artworkOffsetX = remember { Animatable(0f) }
+    val swipeThresholdPx = with(density) { 90.dp.toPx() }
 
     val track = state.current
     androidx.compose.runtime.LaunchedEffect(track?.id) {
@@ -236,10 +262,31 @@ fun NowPlayingScreen(
                 .fillMaxSize()
                 .padding(top = 16.dp, bottom = 20.dp),
         ) {
-            // Grab-handle / Top bar.
+            // Grab-handle / Top bar with drag-down to collapse gesture
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pointerInput(Unit) {
+                        detectVerticalDragGestures(
+                            onVerticalDrag = { change, dragAmount ->
+                                if (dragAmount > 0 || topDragY > 0) {
+                                    change.consume()
+                                    topDragY += dragAmount
+                                }
+                            },
+                            onDragEnd = {
+                                if (topDragY > dragThresholdPx) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onBack()
+                                }
+                                topDragY = 0f
+                            },
+                            onDragCancel = {
+                                topDragY = 0f
+                            },
+                        )
+                    },
             ) {
                 Box(
                     modifier = Modifier
@@ -310,11 +357,42 @@ fun NowPlayingScreen(
 
             Spacer(Modifier.weight(0.4f))
 
-            // Main Stage: 1:1 Square Artwork with elevation shadow
+            // Main Stage: 1:1 Square Artwork with elevation shadow & swipe gestures
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp),
+                    .padding(horizontal = 24.dp)
+                    .pointerInput(track.id) {
+                        detectHorizontalDragGestures(
+                            onHorizontalDrag = { change, dragAmount ->
+                                change.consume()
+                                coroutineScope.launch {
+                                    artworkOffsetX.snapTo(artworkOffsetX.value + dragAmount)
+                                }
+                            },
+                            onDragEnd = {
+                                coroutineScope.launch {
+                                    val currentOffset = artworkOffsetX.value
+                                    if (currentOffset < -swipeThresholdPx) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        player.next()
+                                    } else if (currentOffset > swipeThresholdPx) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        player.previous()
+                                    }
+                                    artworkOffsetX.animateTo(
+                                        0f,
+                                        spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMedium),
+                                    )
+                                }
+                            },
+                            onDragCancel = {
+                                coroutineScope.launch {
+                                    artworkOffsetX.animateTo(0f)
+                                }
+                            },
+                        )
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 PressableScale(
@@ -330,6 +408,9 @@ fun NowPlayingScreen(
                             .graphicsLayer {
                                 scaleX = artScale
                                 scaleY = artScale
+                                translationX = artworkOffsetX.value
+                                rotationZ = (artworkOffsetX.value / 35f).coerceIn(-10f, 10f)
+                                alpha = (1f - (kotlin.math.abs(artworkOffsetX.value) / 1200f)).coerceIn(0.6f, 1f)
                             }
                             .clip(RoundedCornerShape(12.dp))
                             .background(HarmonixColors.Gray20),
@@ -640,23 +721,46 @@ fun NowPlayingScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(vertical = 4.dp),
                     ) {
+                        val currentDev = castState.currentDevice
+                        val devIcon = when (currentDev.type) {
+                            CastDeviceType.BLUETOOTH -> Icons.Rounded.BluetoothAudio
+                            CastDeviceType.WIRED -> Icons.AutoMirrored.Rounded.VolumeUp
+                            CastDeviceType.PHONE -> Icons.Rounded.Smartphone
+                            CastDeviceType.SMART_TV -> Icons.Rounded.Cast
+                            CastDeviceType.JAM_SURROUND -> Icons.Rounded.SpeakerGroup
+                        }
                         Icon(
-                            imageVector = Icons.Rounded.Cast,
+                            imageVector = devIcon,
                             contentDescription = "Audio output",
                             tint = HarmonixColors.Accent,
                             modifier = Modifier.size(18.dp),
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = "Phone Speaker",
+                            text = currentDev.name,
                             color = HarmonixColors.Accent,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 160.dp),
                         )
                     }
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    // AI Song Insights deep dive
+                    PressableScale(onTap = { showAiInsightsSheet = true }, haptic = false) {
+                        Box(Modifier.padding(6.dp)) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = "AI Song Insights",
+                                tint = HarmonixColors.Accent,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+
                     // Equalizer shortcut
                     PressableScale(onTap = onOpenEqualizer, haptic = false) {
                         Box(Modifier.padding(6.dp)) {
@@ -669,12 +773,11 @@ fun NowPlayingScreen(
                         }
                     }
 
-                    // Share button
-                    val ctx = androidx.compose.ui.platform.LocalContext.current
-                    PressableScale(onTap = { com.nandu.harmonix.util.Share.track(ctx, track) }, haptic = false) {
+                    // Curated Share button
+                    PressableScale(onTap = { showShareSheet = true }, haptic = false) {
                         Box(Modifier.padding(6.dp)) {
                             Icon(
-                                imageVector = androidx.compose.material.icons.Icons.Rounded.Share,
+                                imageVector = Icons.Rounded.Share,
                                 contentDescription = "Share",
                                 tint = HarmonixColors.Gray70,
                                 modifier = Modifier.size(20.dp),
@@ -785,6 +888,15 @@ fun NowPlayingScreen(
                 current = state.speed,
                 onSelect = { player.setSpeed(it) },
                 onDismiss = { showSpeedSheet = false },
+            )
+        }
+        if (showShareSheet) {
+            HarmonixShareSheet(track = track, onDismiss = { showShareSheet = false })
+        }
+        if (showAiInsightsSheet) {
+            AiSongInsightsSheet(
+                track = track,
+                onDismiss = { showAiInsightsSheet = false },
             )
         }
     }

@@ -59,6 +59,7 @@ fun DevicePickerSheet(
 ) {
     val castState by cast.state.collectAsStateWithLifecycle()
     val playerState by player.state.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
     val snackbar = LocalSnackbar.current
     val volume = playerState.volume
 
@@ -128,14 +129,24 @@ fun DevicePickerSheet(
             ) {
                 items(castState.availableDevices, key = { it.id }) { device ->
                     DeviceRow(device) {
-                        cast.connect(device)
-                        onDismiss()
-                        val msg = if (device.type == CastDeviceType.BLUETOOTH) {
-                            "Switched to Bluetooth & External Output route"
+                        if (device.id == "connect_bluetooth") {
+                            val intent = android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS).apply {
+                                flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+                            }
+                            try {
+                                context.startActivity(intent)
+                            } catch (_: Exception) {}
+                            onDismiss()
                         } else {
-                            "Switched audio output to ${device.name}"
+                            cast.connect(device)
+                            onDismiss()
+                            val msg = if (device.type == CastDeviceType.BLUETOOTH) {
+                                "Active output: ${device.name}"
+                            } else {
+                                "Switched audio output to ${device.name}"
+                            }
+                            snackbar(msg)
                         }
-                        snackbar(msg)
                     }
                 }
             }
@@ -196,6 +207,7 @@ private fun DeviceRow(device: CastDevice, onTap: () -> Unit) {
 private fun deviceIcon(type: CastDeviceType): ImageVector = when (type) {
     CastDeviceType.PHONE -> Icons.Rounded.Smartphone
     CastDeviceType.BLUETOOTH -> Icons.Rounded.BluetoothAudio
+    CastDeviceType.WIRED -> Icons.AutoMirrored.Rounded.VolumeUp
     CastDeviceType.SMART_TV -> Icons.Rounded.Cast
     CastDeviceType.JAM_SURROUND -> Icons.Rounded.SpeakerGroup
 }

@@ -60,6 +60,14 @@ class SettingsRepository @Inject constructor(
         val SPOTIFY_ID = stringPreferencesKey("spotify_client_id")
         val SPOTIFY_SECRET = stringPreferencesKey("spotify_client_secret")
         val SYNC_BASE_URL = stringPreferencesKey("sync_base_url")
+        val AI_PROVIDER = stringPreferencesKey("ai_provider")
+        val OPENROUTER_KEY = stringPreferencesKey("ai_openrouter_key")
+        val OPENROUTER_MODEL = stringPreferencesKey("ai_openrouter_model")
+        val GROQ_KEY = stringPreferencesKey("ai_groq_key")
+        val GROQ_MODEL = stringPreferencesKey("ai_groq_model")
+        val CUSTOM_AI_ENDPOINT = stringPreferencesKey("ai_custom_endpoint")
+        val CUSTOM_AI_KEY = stringPreferencesKey("ai_custom_key")
+        val CUSTOM_AI_MODEL = stringPreferencesKey("ai_custom_model")
     }
 
     val settings: Flow<SettingsState> = context.dataStore.data.map { p ->
@@ -99,6 +107,14 @@ class SettingsRepository @Inject constructor(
             autoDownloadLikedOnWifi = p[Keys.AUTO_DOWNLOAD_LIKED] ?: d.autoDownloadLikedOnWifi,
             offlineMode = p[Keys.OFFLINE_MODE] ?: d.offlineMode,
             syncBaseUrl = p[Keys.SYNC_BASE_URL] ?: d.syncBaseUrl,
+            aiProvider = p[Keys.AI_PROVIDER] ?: d.aiProvider,
+            openRouterKey = p[Keys.OPENROUTER_KEY] ?: d.openRouterKey,
+            openRouterModel = p[Keys.OPENROUTER_MODEL] ?: d.openRouterModel,
+            groqKey = p[Keys.GROQ_KEY] ?: d.groqKey,
+            groqModel = p[Keys.GROQ_MODEL] ?: d.groqModel,
+            customAiEndpoint = p[Keys.CUSTOM_AI_ENDPOINT] ?: d.customAiEndpoint,
+            customAiKey = p[Keys.CUSTOM_AI_KEY] ?: d.customAiKey,
+            customAiModel = p[Keys.CUSTOM_AI_MODEL] ?: d.customAiModel,
         )
     }
 
@@ -154,4 +170,14 @@ class SettingsRepository @Inject constructor(
     suspend fun setAutoDownloadLikedOnWifi(v: Boolean) = setBool(Keys.AUTO_DOWNLOAD_LIKED, v)
     suspend fun setOfflineMode(v: Boolean) = setBool(Keys.OFFLINE_MODE, v)
     suspend fun setSyncBaseUrl(v: String) = setString(Keys.SYNC_BASE_URL, v)
+
+    // AI BYOK Setters
+    suspend fun setAiProvider(v: String) = setString(Keys.AI_PROVIDER, v)
+    suspend fun setOpenRouterKey(v: String) = setString(Keys.OPENROUTER_KEY, v)
+    suspend fun setOpenRouterModel(v: String) = setString(Keys.OPENROUTER_MODEL, v)
+    suspend fun setGroqKey(v: String) = setString(Keys.GROQ_KEY, v)
+    suspend fun setGroqModel(v: String) = setString(Keys.GROQ_MODEL, v)
+    suspend fun setCustomAiEndpoint(v: String) = setString(Keys.CUSTOM_AI_ENDPOINT, v)
+    suspend fun setCustomAiKey(v: String) = setString(Keys.CUSTOM_AI_KEY, v)
+    suspend fun setCustomAiModel(v: String) = setString(Keys.CUSTOM_AI_MODEL, v)
 }

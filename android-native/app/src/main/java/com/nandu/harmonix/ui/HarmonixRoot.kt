@@ -86,6 +86,8 @@ internal object Routes {
     const val PRIVACY = "info/privacy"
     const val TERMS = "info/terms"
     const val LICENSES = "info/licenses"
+    const val FEEDBACK = "feedback"
+    const val AI_SETTINGS = "ai_settings"
     fun collection(id: String) = "collection/$id"
     fun album(albumJson: String) = "album/$albumJson"
     fun playlist(id: String) = "playlist/$id"
@@ -129,7 +131,9 @@ fun HarmonixRoot(
         currentRoute == Routes.LYRICS ||
         currentRoute == Routes.EQUALIZER ||
         currentRoute == Routes.ONLINE_PLAYLIST ||
-        currentRoute == Routes.PODCAST_SHOW
+        currentRoute == Routes.PODCAST_SHOW ||
+        currentRoute == Routes.FEEDBACK ||
+        currentRoute == Routes.AI_SETTINGS
     // Tab bar only on top-level tabs; mini-player everywhere except the full-screen
     // Now Playing / Ambient surfaces.
     val showNavBar = !isNowPlaying && !isAmbient && !isDetail
@@ -267,6 +271,8 @@ fun HarmonixRoot(
                         onOpenPrivacy = { navController.navigate(Routes.PRIVACY) { launchSingleTop = true } },
                         onOpenTerms = { navController.navigate(Routes.TERMS) { launchSingleTop = true } },
                         onOpenLicenses = { navController.navigate(Routes.LICENSES) { launchSingleTop = true } },
+                        onOpenFeedback = { navController.navigate(Routes.FEEDBACK) { launchSingleTop = true } },
+                        onOpenAiSettings = { navController.navigate(Routes.AI_SETTINGS) { launchSingleTop = true } },
                     )
                 }
 
@@ -387,6 +393,22 @@ fun HarmonixRoot(
                 }
                 composable(Routes.LICENSES) {
                     InfoTextScreen("Open-Source Licenses", LICENSES_SECTIONS, onBack = { navController.popBackStack() })
+                }
+                composable(
+                    route = Routes.FEEDBACK,
+                    enterTransition = { slideInVertically(tween(AppMotion.page)) { it } },
+                    exitTransition = { fadeOut(tween(AppMotion.fast)) },
+                    popExitTransition = { slideOutVertically(tween(AppMotion.page)) { it } },
+                ) {
+                    com.nandu.harmonix.ui.feedback.FeedbackScreen(onBack = { navController.popBackStack() })
+                }
+                composable(
+                    route = Routes.AI_SETTINGS,
+                    enterTransition = { slideInVertically(tween(AppMotion.page)) { it } },
+                    exitTransition = { fadeOut(tween(AppMotion.fast)) },
+                    popExitTransition = { slideOutVertically(tween(AppMotion.page)) { it } },
+                ) {
+                    com.nandu.harmonix.ui.ai.AiSettingsScreen(onBack = { navController.popBackStack() })
                 }
             }
             }

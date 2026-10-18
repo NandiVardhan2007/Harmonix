@@ -1,0 +1,231 @@
+package com.nandu.harmonix.data.ai
+
+import com.nandu.harmonix.data.model.Track
+import com.nandu.harmonix.data.remote.AppHttp
+import com.nandu.harmonix.data.settings.SettingsRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import javax.inject.Inject
+import javax.inject.Singleton
+
+data class AiSongRecommendation(
+    val title: String,
+    val artist: String,
+)
+
+data class AiSongInsight(
+    val meaning: String,
+    val culturalContext: String,
+    val musicalStyle: String,
+    val keyLyrics: String,
+)
+
+/**
+ * Repository for AI features supporting Bring-Your-Own-Key (BYOK) across:
+ * - Groq (https://api.groq.com/openai/v1)
+ * - OpenRouter (https://openrouter.ai/api/v1)
+ * - NVIDIA NIM (https://integrate.api.nvidia.com/v1)
+ * - Custom OpenAI-compatible endpoints (Ollama, vLLM, LMStudio, etc.)
+ */
+@Singleton
+class AiRepository @Inject constructor(
+    private val http: AppHttp,
+    private val settingsRepo: SettingsRepository,
+) {
+    private val jsonParser = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+    }
+
+    suspend fun chatCompletion(
+        systemPrompt: String,
+        userPrompt: String,
+        overrideProvider: String? = null,
+        overrideKey: String? = null,
+        overrideModel: String? = null,
+        overrideEndpoint: String? = null,
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val settings = settingsRepo.settings.first()
+            val provider = (overrideProvider ?: settings.aiProvider).lowercase()
+            val apiKey = overrideKey ?: when (provider) {
+                "groq" -> settings.groqKey
+                "openrouter" -> settings.openRouterKey
+                "nvidia" -> settings.nimKey
+                "custom" -> settings.customAiKey
+                else -> settings.groqKey
+            }
+
+            val defaultModel = when (provider) {
+                "groq" -> "llama-3.3-70b-versatile"
+                "openrouter" -> "meta-llama/llama-3.3-70b-instruct"
+                "nvidia" -> "meta/llama-3.3-70b-instruct"
+                else -> "llama-3.3-70b-versatile"
+            }
+
+            val model = (overrideModel?.ifBlank { null } ?: when (provider) {
+                "groq" -> settings.groqModel.ifBlank { defaultModel }
+                "openrouter" -> settings.openRouterModel.ifBlank { defaultModel }
+                "nvidia" -> settings.nimModel.ifBlank { defaultModel }
+                "custom" -> settings.customAiModel.ifBlank { "default" }
+                else -> defaultModel
+            })
+
+            val url = when (provider) {
+                "groq" -> "https://api.groq.com/openai/v1/chat/completions"
+                "openrouter" -> "https://openrouter.ai/api/v1/chat/completions"
+                "nvidia" -> "https://integrate.api.nvidia.com/v1/chat/completions"
+                "custom" -> {
+                    val raw = (overrideEndpoint ?: settings.customAiEndpoint).trim().trimEnd('/')
+                    if (raw.endsWith("/chat/completions")) raw else "$raw/chat/completions"
+                }
+                else -> "https://api.groq.com/openai/v1/chat/completions"
+            }
+
+            if (apiKey.isBlank() && provider != "custom") {
+                error("No API key configured for ${provider.uppercase()}. Please configure it in AI Settings.")
+            }
+
+            val headers = mutableMapOf<String, String>()
+            if (apiKey.isNotBlank()) {
+                headers["Authorization"] = "Bearer $apiKey"
+            }
+            if (provider == "openrouter") {
+                headers["HTTP-Referer"] = "https://harmonix.app"
+                headers["X-Title"] = "Harmonix"
+            }
+
+            val body = buildJsonObject {
+                put("model", model)
+                put("messages", buildJsonArray {
+                    add(buildJsonObject {
+                        put("role", "system")
+                        put("content", systemPrompt)
+                    })
+                    add(buildJsonObject {
+                        put("role", "user")
+                        put("content", userPrompt)
+                    })
+                })
+                put("temperature", 0.7)
+                put("max_tokens", 1024)
+            }.toString()
+
+            val resp = http.postJson(url, body, headers, timeoutMs = 25_000L)
+            val choices = resp["choices"]?.jsonArray
+                ?: error("Invalid response format from AI provider: missing choices")
+            val message = choices.firstOrNull()?.jsonObject?.get("message")?.jsonObject
+                ?: error("Invalid response format: missing message object")
+            val content = message["content"]?.jsonPrimitive?.content
+                ?: error("Empty response received from AI model")
+
+            content.trim()
+        }
+    }
+
+    /**
+     * Test connection to the selected AI provider and measure latency in milliseconds.
+     */
+    suspend fun testConnection(
+        provider: String,
+        apiKey: String,
+        model: String,
+        endpoint: String,
+    ): Result<Long> = withContext(Dispatchers.IO) {
+        val start = System.currentTimeMillis()
+        val result = chatCompletion(
+            systemPrompt = "You are a test ping agent. Answer strictly with the words: Harmonix AI Ready",
+            userPrompt = "ping",
+            overrideProvider = provider,
+            overrideKey = apiKey,
+            overrideModel = model,
+            overrideEndpoint = endpoint,
+        )
+        val elapsed = System.currentTimeMillis() - start
+        if (result.isSuccess) {
+            Result.success(elapsed)
+        } else {
+            Result.failure(result.exceptionOrNull() ?: Exception("Unknown error testing AI connection"))
+        }
+    }
+
+    /**
+     * Generate an AI playlist tracklist of 10-15 matching songs given a natural language prompt.
+     */
+    suspend fun generatePlaylist(prompt: String): Result<List<AiSongRecommendation>> = withContext(Dispatchers.IO) {
+        val systemPrompt = """
+            You are an expert music curator and DJ for Harmonix music streaming.
+            Based on the user's prompt, create a cohesive and engaging playlist of 10 to 15 songs.
+            You MUST return ONLY a valid, raw JSON array of objects with keys "title" and "artist".
+            Do not include any Markdown ticks (no ```json or ```), commentary, or notes.
+            Example:
+            [{"title": "Starboy", "artist": "The Weeknd"}, {"title": "After Dark", "artist": "Mr. Kitty"}]
+        """.trimIndent()
+
+        val rawResult = chatCompletion(systemPrompt, prompt)
+        rawResult.mapCatching { rawText ->
+            val clean = cleanJson(rawText)
+            val jsonArray = jsonParser.parseToJsonElement(clean).jsonArray
+            jsonArray.mapNotNull { element ->
+                val obj = element.jsonObject
+                val title = obj["title"]?.jsonPrimitive?.content?.trim()
+                val artist = obj["artist"]?.jsonPrimitive?.content?.trim()
+                if (!title.isNullOrBlank() && !artist.isNullOrBlank()) {
+                    AiSongRecommendation(title, artist)
+                } else null
+            }
+        }
+    }
+
+    /**
+     * Generate deep-dive AI insights into a song (theme, cultural context, musical style, lyric breakdown).
+     */
+    suspend fun getSongInsights(track: Track): Result<AiSongInsight> = withContext(Dispatchers.IO) {
+        val systemPrompt = """
+            You are a world-class music critic and musicologist.
+            Analyze the requested song and return deep insights in JSON format.
+            You MUST return ONLY a valid raw JSON object with exactly the following 4 keys:
+            "meaning": A 2-3 sentence overview of the song's meaning and central emotional theme.
+            "culturalContext": 2-3 sentences regarding the song's background, creation story, or impact.
+            "musicalStyle": 1-2 sentences on the genre, instrumentation, tempo, and vibe.
+            "keyLyrics": A memorable lyric or line from this song with a brief 1-sentence interpretation.
+            Do not include markdown ticks, intros, or outros.
+        """.trimIndent()
+
+        val userPrompt = "Song: \"${track.title}\" by artist: \"${track.artist}\", album: \"${track.album.orEmpty()}\""
+        val rawResult = chatCompletion(systemPrompt, userPrompt)
+
+        rawResult.mapCatching { rawText ->
+            val clean = cleanJson(rawText)
+            val obj = jsonParser.parseToJsonElement(clean).jsonObject
+            AiSongInsight(
+                meaning = obj["meaning"]?.jsonPrimitive?.content ?: "A poignant track exploring deep emotion and connection.",
+                culturalContext = obj["culturalContext"]?.jsonPrimitive?.content ?: "A standout release connecting with audiences worldwide.",
+                musicalStyle = obj["musicalStyle"]?.jsonPrimitive?.content ?: "Melodic production with expressive vocals and rhythm.",
+                keyLyrics = obj["keyLyrics"]?.jsonPrimitive?.content ?: "A defining musical piece in modern listening.",
+            )
+        }
+    }
+
+    private fun cleanJson(raw: String): String {
+        var s = raw.trim()
+        if (s.startsWith("```json", ignoreCase = true)) {
+            s = s.substring(7)
+        } else if (s.startsWith("```")) {
+            s = s.substring(3)
+        }
+        if (s.endsWith("```")) {
+            s = s.substring(0, s.length - 3)
+        }
+        return s.trim()
+    }
+}
