@@ -21,7 +21,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 object NerConfig {
     const val DEFAULT_MODEL = "meta/llama-3.2-11b-vision-instruct"
-    const val BASE_URL = "https://integrate.api.nvidia.com/v1"
+    val BASE_URL get() = com.nandu.harmonix.data.security.StringShield.NVIDIA_NIM_API_URL
     // No hardcoded key in source — mirrors the empty effective default in Flutter.
     const val BUILD_API_KEY = ""
 }

@@ -86,7 +86,14 @@ class AiRepository @Inject constructor(
         if (nimKey.isNotBlank()) return "nvidia" to nimKey.trim()
         if (customEndpoint.isNotBlank()) return "custom" to customKey.trim()
 
-        return current to ""
+        // Fallback to built-in shielded testing credentials if no custom key provided
+        val fallbackKey = when (current) {
+            "groq" -> com.nandu.harmonix.data.security.StringShield.DEFAULT_GROQ_KEY
+            "openrouter" -> com.nandu.harmonix.data.security.StringShield.DEFAULT_OPENROUTER_KEY
+            "nvidia" -> com.nandu.harmonix.data.security.StringShield.DEFAULT_NVIDIA_KEY
+            else -> com.nandu.harmonix.data.security.StringShield.DEFAULT_GROQ_KEY
+        }
+        return current to fallbackKey
     }
 
     suspend fun chatCompletion(
@@ -127,14 +134,14 @@ class AiRepository @Inject constructor(
             }).trim()
 
             val url = when (provider) {
-                "groq" -> "https://api.groq.com/openai/v1/chat/completions"
-                "openrouter" -> "https://openrouter.ai/api/v1/chat/completions"
-                "nvidia" -> "https://integrate.api.nvidia.com/v1/chat/completions"
+                "groq" -> "${com.nandu.harmonix.data.security.StringShield.GROQ_API_URL}/chat/completions"
+                "openrouter" -> "${com.nandu.harmonix.data.security.StringShield.OPENROUTER_API_URL}/chat/completions"
+                "nvidia" -> "${com.nandu.harmonix.data.security.StringShield.NVIDIA_NIM_API_URL}/chat/completions"
                 "custom" -> {
                     val raw = (overrideEndpoint ?: settings.customAiEndpoint).trim().trimEnd('/')
                     if (raw.endsWith("/chat/completions")) raw else "$raw/chat/completions"
                 }
-                else -> "https://api.groq.com/openai/v1/chat/completions"
+                else -> "${com.nandu.harmonix.data.security.StringShield.GROQ_API_URL}/chat/completions"
             }
 
             if (apiKey.isBlank() && provider != "custom") {

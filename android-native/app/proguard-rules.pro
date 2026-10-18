@@ -40,6 +40,7 @@
 -keep class org.mozilla.javascript.** { *; }
 -keep class org.mozilla.classfile.** { *; }
 -dontwarn org.mozilla.**
+-dontwarn javax.script.**
 -keep class com.grack.nanojson.** { *; }
 -keep class org.jsoup.** { *; }
 -dontwarn org.jsoup.**
@@ -68,3 +69,12 @@
     public static **[] values();
     public static ** valueOf(java.lang.String);
 }
+
+# Preserve native JNI method bindings
+-keepclasseswithmembernames class * {
+    native <methods>;
+}
+-keep class com.nandu.harmonix.data.security.SecurityGuard {
+    private static native int nativeVerifyEnvironment(boolean);
+}
+

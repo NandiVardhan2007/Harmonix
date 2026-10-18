@@ -21,7 +21,8 @@ import java.net.URLEncoder
  */
 object Share {
 
-    private const val BASE_SHARE_URL = "https://harmonix-backend-uvh9.onrender.com/share"
+    private val BASE_SHARE_URL get() = com.nandu.harmonix.data.security.StringShield.BASE_SHARE_URL
+    private val BACKEND_URL get() = com.nandu.harmonix.data.security.StringShield.BACKEND_URL
 
     private val JUNK_KEYWORDS = listOf(
         "calc", "calculator", "convert", "unit", "deskclock", "clock",
@@ -36,7 +37,7 @@ object Share {
     fun getTrackShareUrl(track: Track): String {
         return if (track.source == Track.SOURCE_SAAVN && track.id.isNotBlank() && !track.id.startsWith("http")) {
             // Clean, short Spotify-style URL
-            "https://harmonix-backend-uvh9.onrender.com/track/${enc(track.id)}"
+            "$BACKEND_URL/track/${enc(track.id)}"
         } else {
             // Concise query parameters without huge encoded CDN image URLs
             val query = buildString {
@@ -45,7 +46,7 @@ object Share {
                 if (track.artist.isNotBlank()) append("&artist=").append(enc(track.artist))
                 if (track.source != Track.SOURCE_SAAVN) append("&source=").append(enc(track.source))
             }
-            "https://harmonix-backend-uvh9.onrender.com/track?$query"
+            "$BACKEND_URL/track?$query"
         }
     }
 
@@ -184,7 +185,7 @@ object Share {
     }
 
     fun playlist(context: Context, id: String, title: String) {
-        val webUrl = "https://harmonix-backend-uvh9.onrender.com/playlist/${enc(id)}"
+        val webUrl = "$BACKEND_URL/playlist/${enc(id)}"
         val shareBody = "🎶 Check out the playlist \"$title\" on Harmonix:\n$webUrl"
         openCustomChooser(context, shareBody, "Share playlist \"$title\"")
     }
@@ -194,7 +195,7 @@ object Share {
     }
 
     fun album(context: Context, id: String, title: String, artist: String = "") {
-        val webUrl = "https://harmonix-backend-uvh9.onrender.com/album/${enc(id)}?title=${enc(title)}"
+        val webUrl = "$BACKEND_URL/album/${enc(id)}?title=${enc(title)}"
         val shareBody = buildString {
             append("💿 Check out the album \"").append(title).append("\"")
             if (artist.isNotBlank()) append(" by ").append(artist)
@@ -209,7 +210,7 @@ object Share {
     }
 
     fun artist(context: Context, artistName: String) {
-        val webUrl = "https://harmonix-backend-uvh9.onrender.com/artist/${enc(artistName)}"
+        val webUrl = "$BACKEND_URL/artist/${enc(artistName)}"
         val shareBody = "🎙️ Explore music by $artistName on Harmonix:\n$webUrl"
         openCustomChooser(context, shareBody, "Share artist $artistName")
     }

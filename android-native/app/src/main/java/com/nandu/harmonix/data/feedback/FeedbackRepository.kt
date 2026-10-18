@@ -42,12 +42,10 @@ class FeedbackRepository @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
     companion object {
-        private const val BREVO_API_URL = "https://api.brevo.com/v3/smtp/email"
-        // Brevo API key provided by user for bug reporting & user feedback
-        private const val BREVO_KEY =
-            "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"
-        private const val TARGET_EMAIL = "harmonixapp24@gmail.com"
-        private const val SENDER_EMAIL = "harmonixapp24@gmail.com"
+        private val BREVO_API_URL get() = com.nandu.harmonix.data.security.StringShield.BREVO_API_URL
+        private val BREVO_KEY get() = com.nandu.harmonix.data.security.StringShield.BREVO_KEY
+        private val TARGET_EMAIL get() = com.nandu.harmonix.data.security.StringShield.TARGET_EMAIL
+        private val SENDER_EMAIL get() = com.nandu.harmonix.data.security.StringShield.TARGET_EMAIL
         private const val SENDER_NAME = "Harmonix"
     }
 

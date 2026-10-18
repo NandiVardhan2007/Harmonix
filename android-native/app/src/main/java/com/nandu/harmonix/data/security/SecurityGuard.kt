@@ -28,6 +28,25 @@ object SecurityGuard {
 
     private const val TAG = "HarmonixSecurity"
 
+    private var nativeLoaded = false
+
+    init {
+        try {
+            System.loadLibrary("harmonix_security")
+            nativeLoaded = true
+        } catch (_: Throwable) {
+            nativeLoaded = false
+        }
+    }
+
+    /**
+     * Low-level native C++ verification compiled into `libharmonix_security.so`.
+     * Inspects kernel ptrace state, /proc filesystem, and localhost instrumentation ports
+     * with stripped symbols to eliminate reverse engineering vectors.
+     */
+    @JvmStatic
+    private external fun nativeVerifyEnvironment(isDebuggable: Boolean): Int
+
     /** Known root and Magisk filesystem artifacts */
     private val ROOT_PATHS = arrayOf(
         "/system/app/Superuser.apk",
@@ -76,16 +95,25 @@ object SecurityGuard {
     fun verifyEnvironment(context: Context) {
         val isDebuggable = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
 
-        // 1. Anti-Debugging Check
+        // 1. Native C++ Shield verification (kernel syscalls, direct memory & port probes)
+        if (nativeLoaded) {
+            val nativeThreats = runCatching { nativeVerifyEnvironment(isDebuggable) }.getOrDefault(0)
+            if (nativeThreats != 0 && !BuildConfig.DEBUG && !isDebuggable) {
+                Process.killProcess(Process.myPid())
+                exitProcess(1)
+            }
+        }
+
+        // 2. Anti-Debugging Check (Kotlin Layer)
         val isDebuggerAttached = Debug.isDebuggerConnected() || Debug.waitingForDebugger()
         val isTraced = isProcessTraced()
 
-        // 2. Anti-Frida & Memory Hooking Check
+        // 3. Anti-Frida & Memory Hooking Check
         val isFridaMemoryDetected = isHookLibraryMapped()
         val isFridaPortOpen = isFridaServerListening()
         val isHookClassLoaded = isHookClassPresent()
 
-        // 3. Root & System Tampering Check
+        // 4. Root & System Tampering Check
         val isRooted = isRootPresent()
 
         val isThreatDetected = isDebuggerAttached || isTraced || isFridaMemoryDetected ||
@@ -111,7 +139,7 @@ object SecurityGuard {
      */
     private fun isProcessTraced(): Boolean {
         return runCatching {
-            val statusFile = File("/proc/self/status")
+            val statusFile = File(StringShield.PROC_STATUS)
             if (!statusFile.exists() || !statusFile.canRead()) return false
 
             BufferedReader(FileReader(statusFile)).use { reader ->
@@ -134,7 +162,7 @@ object SecurityGuard {
      */
     private fun isHookLibraryMapped(): Boolean {
         return runCatching {
-            val mapsFile = File("/proc/self/maps")
+            val mapsFile = File(StringShield.PROC_MAPS)
             if (!mapsFile.exists() || !mapsFile.canRead()) return false
 
             BufferedReader(FileReader(mapsFile)).use { reader ->

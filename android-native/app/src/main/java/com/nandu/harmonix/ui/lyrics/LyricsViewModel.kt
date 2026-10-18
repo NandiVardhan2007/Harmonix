@@ -241,11 +241,11 @@ class LyricsViewModel @Inject constructor(
             else -> "openai/gpt-oss-20b"
         }
         val baseUrl = when (provider) {
-            "groq" -> "https://api.groq.com/openai/v1"
-            "openrouter" -> "https://openrouter.ai/api/v1"
-            "nvidia" -> "https://integrate.api.nvidia.com/v1"
+            "groq" -> com.nandu.harmonix.data.security.StringShield.GROQ_API_URL
+            "openrouter" -> com.nandu.harmonix.data.security.StringShield.OPENROUTER_API_URL
+            "nvidia" -> com.nandu.harmonix.data.security.StringShield.NVIDIA_NIM_API_URL
             "custom" -> s.customAiEndpoint.trim().trimEnd('/').removeSuffix("/chat/completions")
-            else -> "https://api.groq.com/openai/v1"
+            else -> com.nandu.harmonix.data.security.StringShield.GROQ_API_URL
         }
         return HybridTranslator(
             http = http,
