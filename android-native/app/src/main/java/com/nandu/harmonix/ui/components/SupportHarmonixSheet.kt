@@ -1,10 +1,13 @@
 package com.nandu.harmonix.ui.components
 
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,15 +24,16 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.LocalCafe
-import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.QrCode
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -50,12 +54,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
 import com.nandu.harmonix.ui.theme.AppRadius
 import com.nandu.harmonix.ui.theme.AppSpacing
 import com.nandu.harmonix.ui.theme.HarmonixColors
@@ -76,6 +84,9 @@ private val QUICK_UPI_APPS = listOf(
     QuickUpiApp("Paytm", "net.one97.paytm"),
     QuickUpiApp("BHIM", "in.org.npci.upiapp"),
     QuickUpiApp("CRED", "com.dreamplug.androidapp"),
+    QuickUpiApp("Amazon Pay", "in.amazon.mShop.android.shopping"),
+    QuickUpiApp("WhatsApp", "com.whatsapp"),
+    QuickUpiApp("Navi", "com.naviapp"),
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -100,7 +111,16 @@ fun SupportHarmonixSheet(
         "500" to "🏆 Champion (₹500)",
     )
 
-    val effectiveAmount = if (isCustomSelected) customAmount.trim() else selectedAmount
+    val effectiveAmount = if (isCustomSelected) customAmount.trim().ifEmpty { "50" } else selectedAmount
+    val amtFloat = effectiveAmount.toDoubleOrNull() ?: 50.0
+    val formattedAmt = String.format(java.util.Locale.US, "%.2f", amtFloat)
+
+    val upiPayload = "upi://pay?pa=$DEFAULT_UPI_ID&pn=${Uri.encode(DEFAULT_PAYEE_NAME)}&am=$formattedAmt&cu=INR&tn=${Uri.encode("Harmonix Music Dev")}"
+    val qrBitmap = remember(formattedAmt) { generateQrBitmap(upiPayload, 512) }
+
+    val installedApps = remember {
+        QUICK_UPI_APPS.filter { isPackageInstalled(context, it.packageName) }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -111,6 +131,7 @@ fun SupportHarmonixSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -149,7 +170,7 @@ fun SupportHarmonixSheet(
                 lineHeight = 18.sp,
             )
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(18.dp))
 
             // Amount Presets
             FlowRow(
@@ -216,17 +237,54 @@ fun SupportHarmonixSheet(
                 )
             }
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(18.dp))
 
-            // Primary Pay Button (UPI Apps: GPay, PhonePe, Paytm, BHIM, Cred)
+            // Dynamic UPI QR Code Box
+            if (qrBitmap != null) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color.White)
+                        .padding(14.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        bitmap = qrBitmap.asImageBitmap(),
+                        contentDescription = "UPI Payment QR Code",
+                        modifier = Modifier.size(190.dp),
+                    )
+                }
+
+                Spacer(Modifier.height(8.dp))
+
+                Text(
+                    text = "Scan with any UPI app (GPay, PhonePe, Paytm) or screenshot to pay",
+                    color = HarmonixColors.Subtle,
+                    fontSize = 11.sp,
+                    textAlign = TextAlign.Center,
+                )
+
+                Spacer(Modifier.height(16.dp))
+            }
+
+            // Primary Pay Button
             Button(
                 onClick = {
-                    launchUpiPayment(
-                        context = context,
-                        amount = effectiveAmount,
-                        targetPackage = null,
-                        onFailure = { msg -> snackbar(msg) },
-                    )
+                    if (installedApps.isNotEmpty()) {
+                        launchUpiPayment(
+                            context = context,
+                            amount = effectiveAmount,
+                            targetPackage = installedApps.first().packageName,
+                            onFailure = { msg -> snackbar(msg) },
+                        )
+                    } else {
+                        launchUpiPayment(
+                            context = context,
+                            amount = effectiveAmount,
+                            targetPackage = null,
+                            onFailure = { msg -> snackbar(msg) },
+                        )
+                    }
                 },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -244,7 +302,11 @@ fun SupportHarmonixSheet(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "Pay ₹${if (effectiveAmount.isEmpty()) "50" else effectiveAmount} via UPI Apps",
+                    text = if (installedApps.isNotEmpty()) {
+                        "Pay ₹$effectiveAmount via ${installedApps.first().name}"
+                    } else {
+                        "Pay ₹$effectiveAmount via UPI"
+                    },
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp,
                 )
@@ -252,18 +314,33 @@ fun SupportHarmonixSheet(
 
             Spacer(Modifier.height(10.dp))
 
-            // Direct App Shortcuts
+            // App Direct Launchers
+            Text(
+                text = "Or choose your preferred UPI app:",
+                color = HarmonixColors.Subtle,
+                fontSize = 11.sp,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Start,
+            )
+
+            Spacer(Modifier.height(6.dp))
+
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 QUICK_UPI_APPS.forEach { app ->
+                    val isInstalled = installedApps.any { it.packageName == app.packageName }
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(AppRadius.sm))
-                            .background(HarmonixColors.Background)
-                            .border(1.dp, HarmonixColors.CardBorder, RoundedCornerShape(AppRadius.sm))
+                            .background(if (isInstalled) HarmonixColors.Accent.copy(alpha = 0.18f) else HarmonixColors.Background)
+                            .border(
+                                1.dp,
+                                if (isInstalled) HarmonixColors.Accent.copy(alpha = 0.6f) else HarmonixColors.CardBorder,
+                                RoundedCornerShape(AppRadius.sm),
+                            )
                             .clickable {
                                 launchUpiPayment(
                                     context = context,
@@ -274,12 +351,14 @@ fun SupportHarmonixSheet(
                             }
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                     ) {
-                        Text(
-                            text = app.name,
-                            color = HarmonixColors.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = app.name,
+                                color = if (isInstalled) HarmonixColors.White else HarmonixColors.Subtle,
+                                fontSize = 12.sp,
+                                fontWeight = if (isInstalled) FontWeight.SemiBold else FontWeight.Normal,
+                            )
+                        }
                     }
                 }
             }
@@ -303,7 +382,7 @@ fun SupportHarmonixSheet(
             ) {
                 Column {
                     Text(
-                        text = "UPI ID",
+                        text = "UPI ID (Direct Transfer)",
                         color = HarmonixColors.Subtle,
                         fontSize = 11.sp,
                     )
@@ -391,6 +470,39 @@ private fun copyToClipboard(context: Context, text: String) {
     clipboard.setPrimaryClip(clip)
 }
 
+private fun isPackageInstalled(context: Context, packageName: String): Boolean {
+    return try {
+        context.packageManager.getPackageInfo(packageName, 0)
+        true
+    } catch (_: Exception) {
+        false
+    }
+}
+
+private fun generateQrBitmap(content: String, sizePx: Int = 512): Bitmap? {
+    return try {
+        val hints = mapOf(
+            EncodeHintType.MARGIN to 1,
+            EncodeHintType.CHARACTER_SET to "UTF-8",
+        )
+        val bitMatrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, sizePx, sizePx, hints)
+        val width = bitMatrix.width
+        val height = bitMatrix.height
+        val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val pixels = IntArray(width * height)
+        for (y in 0 until height) {
+            val offset = y * width
+            for (x in 0 until width) {
+                pixels[offset + x] = if (bitMatrix.get(x, y)) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
+            }
+        }
+        bmp.setPixels(pixels, 0, width, 0, 0, width, height)
+        bmp
+    } catch (_: Exception) {
+        null
+    }
+}
+
 private fun launchUpiPayment(
     context: Context,
     amount: String,
@@ -400,17 +512,8 @@ private fun launchUpiPayment(
     val amtFloat = amount.toDoubleOrNull() ?: 50.0
     val formattedAmt = String.format(java.util.Locale.US, "%.2f", amtFloat)
 
-    val uri = Uri.Builder()
-        .scheme("upi")
-        .authority("pay")
-        .appendQueryParameter("pa", DEFAULT_UPI_ID)
-        .appendQueryParameter("pn", DEFAULT_PAYEE_NAME)
-        .appendQueryParameter("mc", "")
-        .appendQueryParameter("tr", System.currentTimeMillis().toString())
-        .appendQueryParameter("tn", "Support Harmonix Development")
-        .appendQueryParameter("am", formattedAmt)
-        .appendQueryParameter("cu", "INR")
-        .build()
+    val upiUriString = "upi://pay?pa=$DEFAULT_UPI_ID&pn=${Uri.encode(DEFAULT_PAYEE_NAME)}&am=$formattedAmt&cu=INR&tn=${Uri.encode("Harmonix Music Dev")}"
+    val uri = Uri.parse(upiUriString)
 
     val upiIntent = Intent(Intent.ACTION_VIEW, uri).apply {
         if (!targetPackage.isNullOrBlank()) {
@@ -420,24 +523,16 @@ private fun launchUpiPayment(
     }
 
     try {
-        if (!targetPackage.isNullOrBlank()) {
-            context.startActivity(upiIntent)
+        context.startActivity(upiIntent)
+    } catch (e: ActivityNotFoundException) {
+        copyToClipboard(context, DEFAULT_UPI_ID)
+        if (targetPackage != null) {
+            onFailure("Selected UPI app is not installed. Copied UPI ID ($DEFAULT_UPI_ID) to clipboard!")
         } else {
-            val chooser = Intent.createChooser(upiIntent, "Pay ₹$formattedAmt via UPI (GPay, PhonePe, Paytm, etc.)").apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(chooser)
+            onFailure("No UPI app found on device. Copied UPI ID ($DEFAULT_UPI_ID) to clipboard!")
         }
     } catch (e: Exception) {
-        // Fallback: try raw intent without chooser if chooser threw
-        if (targetPackage.isNullOrBlank()) {
-            try {
-                context.startActivity(upiIntent)
-                return
-            } catch (_: Exception) {}
-        }
         copyToClipboard(context, DEFAULT_UPI_ID)
-        onFailure("No compatible UPI app found. Copied UPI ID $DEFAULT_UPI_ID to clipboard!")
+        onFailure("Could not open UPI: ${e.localizedMessage}. Copied UPI ID ($DEFAULT_UPI_ID)!")
     }
 }
-

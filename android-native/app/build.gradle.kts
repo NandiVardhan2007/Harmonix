@@ -189,8 +189,9 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
 
-    // Images
+    // Images & QR Code
     implementation(libs.coil.compose)
+    implementation("com.google.zxing:core:3.5.3")
 
     // Storage + palette + permissions
     implementation(libs.androidx.datastore.preferences)

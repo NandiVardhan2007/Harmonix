@@ -42,6 +42,18 @@
         <package android:name="com.whatsapp" /> <!-- WhatsApp Pay -->
         <package android:name="com.myairtelapp" /> <!-- Airtel Thanks -->
         <package android:name="com.mobikwik_new" /> <!-- MobiKwik -->
+        <package android:name="com.naviapp" /> <!-- Navi -->
+        <package android:name="money.jupiter" /> <!-- Jupiter -->
+        <package android:name="co.fi.money" /> <!-- Fi -->
+        <package android:name="com.fampay.in" /> <!-- FamPay -->
+        <package android:name="com.tatadigital.tcp" /> <!-- Tata Neu -->
+        <package android:name="com.freecharge.android" /> <!-- Freecharge -->
+        <package android:name="com.sbi.lotusintouch" /> <!-- YONO SBI -->
+        <package android:name="com.csam.icici.bank.imobile" /> <!-- iMobile Pay -->
+        <package android:name="com.axis.mobile" /> <!-- Axis Mobile -->
+        <package android:name="com.msf.kbank.mobile" /> <!-- Kotak -->
+        <package android:name="com.snapwork.hdfc" /> <!-- HDFC Bank -->
+        <package android:name="com.enStage.wibmo.hdfc" /> <!-- PayZapp -->
     </queries>
 
     <application
