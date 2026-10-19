@@ -73,8 +73,14 @@ class MusicRepository @Inject constructor(
             "audius" -> rankAndMerge(runCatching { audius.search(q, 30) }.getOrDefault(emptyList()), q)
             else -> {
                 val batch = coroutineScope {
-                    sources.map { s -> async { runCatching { s.search(q, 20) }.getOrDefault(emptyList()) } }
-                        .map { it.await() }
+                    sources.map { s ->
+                        async {
+                            val timeout = if (s is SaavnSource) 4000L else 2200L
+                            withTimeoutOrNull(timeout) {
+                                runCatching { s.search(q, 20) }.getOrDefault(emptyList())
+                            } ?: emptyList()
+                        }
+                    }.map { it.await() }
                 }
                 rankAndMerge(batch.flatten(), q)
             }
@@ -87,12 +93,24 @@ class MusicRepository @Inject constructor(
 
     suspend fun trending(forceRefresh: Boolean = false, enrich: Boolean = true): List<Track> {
         val results = coroutineScope {
-            sources.map { s -> async { runCatching { s.trending(forceRefresh = forceRefresh) }.getOrDefault(emptyList()) } }
-                .map { it.await() }
+            sources.map { s ->
+                async {
+                    val timeout = if (s is SaavnSource) 4500L else 2500L
+                    withTimeoutOrNull(timeout) {
+                        runCatching { s.trending(forceRefresh = forceRefresh) }.getOrDefault(emptyList())
+                    } ?: emptyList()
+                }
+            }.map { it.await() }
         }
         val merged = rankAndMerge(results.flatten(), "")
         if (merged.isNotEmpty()) return if (enrich) enrichYouTubeArt(merged) else merged
         return runCatching { saavn.search("top hits telugu tamil global") }.getOrDefault(emptyList())
+    }
+
+    suspend fun newReleases(forceRefresh: Boolean = false, enrich: Boolean = true): List<Track> {
+        val tracks = runCatching { saavn.newReleases(limit = 30, forceRefresh = forceRefresh) }.getOrDefault(emptyList())
+        if (tracks.isNotEmpty()) return if (enrich) enrichYouTubeArt(tracks) else tracks
+        return emptyList()
     }
 
     /**

@@ -87,6 +87,7 @@ fun HomeScreen(
 ) {
     val userName by viewModel.userName.collectAsStateWithLifecycle()
     val trending by viewModel.trending.collectAsStateWithLifecycle()
+    val newReleases by viewModel.newReleases.collectAsStateWithLifecycle()
     val recentlyPlayed by viewModel.recentlyPlayed.collectAsStateWithLifecycle()
     val onRepeat by viewModel.onRepeat.collectAsStateWithLifecycle()
     val dailyMixes by viewModel.dailyMixes.collectAsStateWithLifecycle()
@@ -99,9 +100,33 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
 
     // Spotify 6-item Shortcuts Grid (HomeShortcutsSectionView from decompiled app)
-    val shortcutTracks = remember(recentlyPlayed, trending) {
-        if (recentlyPlayed.isNotEmpty()) recentlyPlayed.take(6)
-        else (trending as? Async.Data)?.value?.take(6).orEmpty()
+    val shortcutTracks = remember(recentlyPlayed, newReleases, trending) {
+        if (recentlyPlayed.isNotEmpty()) {
+            recentlyPlayed.take(6)
+        } else {
+            val nr = (newReleases as? Async.Data)?.value.orEmpty()
+            val tr = (trending as? Async.Data)?.value.orEmpty()
+            if (nr.isNotEmpty() && tr.isNotEmpty()) {
+                (nr.take(3) + tr.take(3))
+            } else {
+                nr.take(6).ifEmpty { tr.take(6) }
+            }
+        }
+    }
+
+    // Quick picks: dynamic diverse mix curated from new releases and trending, non-identical to Trending Now
+    val quickPickTracks = remember(newReleases, trending) {
+        val nr = (newReleases as? Async.Data)?.value.orEmpty()
+        val tr = (trending as? Async.Data)?.value.orEmpty()
+        val list = ArrayList<Track>()
+        val seen = HashSet<String>()
+        val trOffset = tr.drop(6)
+        val maxLen = maxOf(nr.size, trOffset.size)
+        for (i in 0 until maxLen) {
+            if (i < nr.size && seen.add(nr[i].id)) list.add(nr[i])
+            if (i < trOffset.size && seen.add(trOffset[i].id)) list.add(trOffset[i])
+        }
+        if (list.size >= 6) list.take(12) else (nr + tr).distinctBy { it.id }.take(12)
     }
 
     PullToRefreshBox(
@@ -151,6 +176,9 @@ fun HomeScreen(
         if (tabFilter == HomeTabFilter.PODCASTS) {
             item { Spacer(Modifier.height(AppSpacing.sm)) }
             if (featuredPodcasts.isNotEmpty()) {
+                val firstShelf = if (featuredPodcasts.size > 8) featuredPodcasts.take(8) else featuredPodcasts
+                val secondShelf = if (featuredPodcasts.size > 8) featuredPodcasts.drop(8) else emptyList()
+
                 item { ShelfHeader("Popular podcasts & talk shows") }
                 item { Spacer(Modifier.height(AppSpacing.md)) }
                 item {
@@ -158,26 +186,29 @@ fun HomeScreen(
                         contentPadding = PaddingValues(horizontal = AppSpacing.md),
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        items(featuredPodcasts, key = { it.id }) { pod ->
+                        items(firstShelf, key = { it.id }) { pod ->
                             PodcastCard(show = pod) { onOpenPodcastShow(pod.id, pod.title) }
                         }
                     }
                 }
                 item { Spacer(Modifier.height(AppSpacing.xl)) }
-            }
-            item { ShelfHeader("Stories & Investigations") }
-            item { Spacer(Modifier.height(AppSpacing.md)) }
-            item {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = AppSpacing.md),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    items(featuredPodcasts.reversed(), key = { "rev_${it.id}" }) { pod ->
-                        PodcastCard(show = pod) { onOpenPodcastShow(pod.id, pod.title) }
+
+                if (secondShelf.isNotEmpty()) {
+                    item { ShelfHeader("Stories & Audio Shows") }
+                    item { Spacer(Modifier.height(AppSpacing.md)) }
+                    item {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = AppSpacing.md),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            items(secondShelf, key = { it.id }) { pod ->
+                                PodcastCard(show = pod) { onOpenPodcastShow(pod.id, pod.title) }
+                            }
+                        }
                     }
+                    item { Spacer(Modifier.height(AppSpacing.xl)) }
                 }
             }
-            item { Spacer(Modifier.height(AppSpacing.xl)) }
         } else {
             // Mood / genre chips (Music & All).
             item {
@@ -206,7 +237,7 @@ fun HomeScreen(
 
             // Featured playlists shelf.
             if (featuredPlaylists.isNotEmpty()) {
-                item { ShelfHeader("Featured playlists") }
+                item { ShelfHeader("Featured playlists & charts") }
                 item { Spacer(Modifier.height(AppSpacing.md)) }
                 item {
                     LazyRow(
@@ -278,23 +309,47 @@ fun HomeScreen(
             item { Spacer(Modifier.height(AppSpacing.xl)) }
         }
 
-        // Quick picks.
+        // Quick picks: diverse dynamic mixed tracks.
         item { ShelfHeader("Quick picks") }
         item { Spacer(Modifier.height(AppSpacing.sm)) }
         item {
-            when (val t = trending) {
-                is Async.Data -> QuickPicksPager(
-                    tracks = t.value.take(12),
+            if (quickPickTracks.isNotEmpty()) {
+                QuickPicksPager(
+                    tracks = quickPickTracks,
                     onPlay = { list, i -> player.playQueue(list, i) },
                 )
+            } else when (trending) {
                 is Async.Loading -> QuickPicksSkeleton()
-                is Async.Error -> ShelfError(message = t.message, onRetry = { viewModel.loadTrending() })
+                is Async.Error -> ShelfError(message = (trending as Async.Error).message, onRetry = { viewModel.loadTrending() })
+                else -> QuickPicksSkeleton()
             }
         }
 
         item { Spacer(Modifier.height(AppSpacing.xl)) }
 
-        // Trending now shelf.
+        // Fresh hits & new releases shelf (live from JioSaavn newest releases).
+        when (val nr = newReleases) {
+            is Async.Data -> if (nr.value.isNotEmpty()) {
+                item { ShelfHeader("Fresh hits & new releases") }
+                item { Spacer(Modifier.height(AppSpacing.md)) }
+                item {
+                    TrackArtShelf(
+                        tracks = nr.value.take(12),
+                        onPlay = { list, i -> player.playQueue(list, i) },
+                    )
+                }
+                item { Spacer(Modifier.height(AppSpacing.xl)) }
+            }
+            is Async.Loading -> {
+                item { ShelfHeader("Fresh hits & new releases") }
+                item { Spacer(Modifier.height(AppSpacing.md)) }
+                item { ShelfSkeleton() }
+                item { Spacer(Modifier.height(AppSpacing.xl)) }
+            }
+            is Async.Error -> {}
+        }
+
+        // Trending now shelf (Official Superhits & Top Charts).
         item { ShelfHeader("Trending now") }
         item { Spacer(Modifier.height(AppSpacing.md)) }
         item {

@@ -11,6 +11,7 @@ interface MusicSource {
     val name: String
     suspend fun search(query: String, limit: Int = 20): List<Track>
     suspend fun trending(limit: Int = 20, forceRefresh: Boolean = false): List<Track>
+    suspend fun newReleases(limit: Int = 20, forceRefresh: Boolean = false): List<Track> = emptyList()
     suspend fun resolve(track: Track, dataSaver: Boolean = false): Track = track
 }
 

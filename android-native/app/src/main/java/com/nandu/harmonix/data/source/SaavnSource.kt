@@ -15,6 +15,7 @@ import com.nandu.harmonix.data.remote.obj
 import com.nandu.harmonix.data.remote.str
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import java.net.URLEncoder
@@ -116,92 +117,118 @@ class SaavnSource @Inject constructor(
 
     override suspend fun trending(limit: Int, forceRefresh: Boolean): List<Track> {
         val cal = Calendar.getInstance()
+        val currentYear = cal.get(Calendar.YEAR)
         val hour = cal.get(Calendar.HOUR_OF_DAY)
-        val timeBlock = hour / 3
-        val cacheKey = "trending_${cal.get(Calendar.YEAR)}_${cal.get(Calendar.MONTH) + 1}_" +
-            "${cal.get(Calendar.DAY_OF_MONTH)}_b$timeBlock"
+        val cacheKey = "trending_v3_${currentYear}_${cal.get(Calendar.DAY_OF_YEAR)}_h$hour"
 
         if (!forceRefresh) {
             cache.getTracks(cacheKey)?.takeIf { it.isNotEmpty() }?.let { return it }
         }
 
         try {
-            val queries = seedQueries(cal, hour).toMutableList()
-            val results = coroutineScope {
-                queries.map { q -> async { search(q, limit = 14) } }.map { it.await() }
+            // Fetch live official chart playlists in parallel + dynamic current-year trending searches
+            val (teluguChart, indiaChart, dynamicSearch) = coroutineScope {
+                val tc = async {
+                    runCatching { getPlaylistDetails("1134643225")?.tracks.orEmpty() }.getOrDefault(emptyList())
+                }
+                val ic = async {
+                    runCatching { getPlaylistDetails("1134548194")?.tracks.orEmpty() }.getOrDefault(emptyList())
+                }
+                val ds = async {
+                    val q = "telugu latest superhit songs $currentYear"
+                    runCatching { search(q, limit = 20) }.getOrDefault(emptyList())
+                }
+                Triple(tc.await(), ic.await(), ds.await())
             }
 
-            // Interleave then dedup by "title|artist".
             val merged = ArrayList<Track>()
             val seen = HashSet<String>()
-            val maxLen = results.maxOfOrNull { it.size } ?: 0
+
+            // If forceRefresh, apply rotation so consecutive pull-to-refreshes present different songs
+            val offset = if (forceRefresh) (1..5).random() else 0
+
+            val sources = listOf(teluguChart, indiaChart, dynamicSearch)
+            val maxLen = sources.maxOfOrNull { it.size } ?: 0
             for (i in 0 until maxLen) {
-                for (list in results) {
-                    if (i < list.size) {
-                        val t = list[i]
+                for (src in sources) {
+                    if (src.isNotEmpty()) {
+                        val idx = (i + offset) % src.size
+                        val t = src[idx]
                         val key = "${t.title.lowercase()}|${t.artist.lowercase()}"
                         if (seen.add(key)) merged.add(t)
                     }
                 }
             }
+
             if (merged.isNotEmpty()) {
-                // Telugu-forward home feed: stable-sort Telugu tracks to the front while
-                // preserving the interleave order within each group (user request).
-                val ordered = merged.sortedByDescending { looksTelugu(it) }
-                cache.putTracks(cacheKey, ordered, ttlMs = MusicCache.TTL_3H)
+                val ordered = merged.sortedByDescending { looksTelugu(it) }.take(limit)
+                cache.putTracks(cacheKey, ordered, ttlMs = 45 * 60 * 1000L)
                 return ordered
             }
         } catch (_: Exception) {
         }
 
-        return search("telugu tamil south top trending hits", limit)
+        return search("telugu superhit songs $currentYear", limit)
     }
 
-    /** Day-of-week + time-of-day rotating seed queries (Dart `trending` L753-820). */
-    private fun seedQueries(cal: Calendar, hour: Int): List<String> {
-        // Calendar.MONDAY=2 .. SUNDAY=1; map to the Dart weekday buckets.
-        val south = when (cal.get(Calendar.DAY_OF_WEEK)) {
-            Calendar.MONDAY -> listOf(
-                "telugu latest chartbusters", "tamil viral hits 2025",
-                "malayalam fresh melodies", "sid sriram romantic hits",
-                "kannada top trending songs",
-            )
-            Calendar.TUESDAY -> listOf(
-                "telugu mass dance hits", "anirudh blockbuster songs",
-                "dsp energetic numbers", "tamil top 50 viral", "kannada mass beats",
-            )
-            Calendar.WEDNESDAY -> listOf(
-                "telugu soul melodies", "santhosh narayanan hits",
-                "malayalam indie chill", "tamil acoustic unplugged",
-                "ar rahman classics modern",
-            )
-            Calendar.THURSDAY -> listOf(
-                "hesham abdul wahab melodies", "telugu trending reels songs",
-                "tamil love tracklist", "kannada romantic hits", "thaman s party songs",
-            )
-            Calendar.FRIDAY -> listOf(
-                "weekend party south hits", "anirudh dance bangers",
-                "telugu club dance beats", "tamil hype tracks",
-                "sushin shyam electronic beats",
-            )
-            Calendar.SATURDAY -> listOf(
-                "south indian superhit songs", "telugu dance chartbusters",
-                "tamil high energy hits", "harris jayaraj evergreen",
-                "yuvan shankar raja vibes",
-            )
-            else -> listOf(
-                "sunday chill south melodies", "telugu soothing acoustic",
-                "tamil feel good hits", "malayalam golden melodies", "indie south acoustic",
-            )
-        }.toMutableList()
+    /**
+     * Real-time new releases and fresh songs from JioSaavn's official `content.getAlbums`.
+     * Pre-decrypts each track into 320kbps Studio Quality audio.
+     */
+    override suspend fun newReleases(limit: Int, forceRefresh: Boolean): List<Track> {
+        val cacheKey = "saavn_new_releases_v2"
+        if (!forceRefresh) {
+            cache.getTracks(cacheKey)?.takeIf { it.isNotEmpty() }?.let { return it }
+        }
 
-        if (hour >= 21 || hour < 5) south.add("slowed reverb south midnight")
-        else if (hour in 5..10) south.add("morning coffee south acoustic")
-        // Telugu-forward home feed (user request): always lead with two evergreen Telugu
-        // seeds so the merged/interleaved result skews Telugu regardless of weekday.
-        south.add(0, "telugu superhit songs 2025")
-        south.add(1, "telugu melody hits")
-        return south
+        try {
+            val (globalResp, teluguResp) = coroutineScope {
+                val g = async {
+                    val url = "https://www.jiosaavn.com/api.php?__call=content.getAlbums&languages=telugu,tamil,hindi,english" +
+                        "&_format=json&_marker=0&api_version=4&ctx=web6dot0&p=1&n=30"
+                    runCatching { http.getJson(url, ttlMs = 15 * 60 * 1000L, timeoutMs = 6000) }.getOrNull()
+                }
+                val t = async {
+                    val url = "https://www.jiosaavn.com/api.php?__call=content.getAlbums&languages=telugu" +
+                        "&_format=json&_marker=0&api_version=4&ctx=web6dot0&p=1&n=20"
+                    runCatching { http.getJson(url, ttlMs = 15 * 60 * 1000L, timeoutMs = 6000) }.getOrNull()
+                }
+                g.await() to t.await()
+            }
+
+            val extracted = ArrayList<Track>()
+            val seen = HashSet<String>()
+
+            fun ingest(data: JsonObject?) {
+                if (data == null) return
+                val items = extractResults(data)
+                for (item in items) {
+                    val isSong = item.str("type") == "song" || !item.obj("more_info")?.str("encrypted_media_url").isNullOrEmpty()
+                    if (isSong) {
+                        runCatching { toTrack(item) }.getOrNull()?.let { track ->
+                            val key = "${track.title.lowercase()}|${track.artist.lowercase()}"
+                            if (seen.add(key)) {
+                                extracted.add(track)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Ingest Telugu releases first for Telugu priority, then global/multi-language releases
+            ingest(teluguResp)
+            ingest(globalResp)
+
+            if (extracted.isNotEmpty()) {
+                val ordered = extracted.sortedByDescending { looksTelugu(it) }.take(limit)
+                cache.putTracks(cacheKey, ordered, ttlMs = 30 * 60 * 1000L)
+                return ordered
+            }
+        } catch (_: Exception) {
+        }
+
+        val currentYear = Calendar.getInstance().get(Calendar.YEAR)
+        return search("latest telugu songs $currentYear", limit)
     }
 
     /**
@@ -216,13 +243,18 @@ class SaavnSource @Inject constructor(
     }
 
     override suspend fun resolve(track: Track, dataSaver: Boolean): Track {
+        val bitrate = if (dataSaver) "96" else "320"
         val stream = track.streamUrl
         if (stream != null && stream.startsWith("http") && !stream.contains("jiotunepreview")) {
-            return track
+            val adjusted = SaavnDes.rewriteBitrate(stream, bitrate)
+            resolvedUrlCache[track.id] = adjusted
+            return track.copy(streamUrl = adjusted)
         }
-        resolvedUrlCache[track.id]?.let { return track.copy(streamUrl = it) }
+        resolvedUrlCache[track.id]?.let {
+            val adjusted = SaavnDes.rewriteBitrate(it, bitrate)
+            return track.copy(streamUrl = adjusted)
+        }
 
-        val bitrate = if (dataSaver) "96" else "320"
         val encUrl = track.streamUrl ?: ""
 
         // 0. If track has no streamUrl (e.g. from deep link/share link), resolve full metadata
@@ -259,7 +291,7 @@ class SaavnSource @Inject constructor(
             }
         }
 
-        // 1. Instant on-device DES decryption (no network).
+        // 1. Instant on-device DES decryption (0ms, no network).
         if (encUrl.isNotEmpty() && !encUrl.startsWith("http")) {
             SaavnDes.decrypt(encUrl, bitrate)?.takeIf { it.startsWith("http") }?.let {
                 resolvedUrlCache[track.id] = it
@@ -270,16 +302,13 @@ class SaavnSource @Inject constructor(
         // 2. JioSaavn auth-token network fallback (short-lived; small TTL + timeout).
         try {
             if (encUrl.isNotEmpty() && !encUrl.startsWith("http")) {
-                val bitrates = if (dataSaver) listOf("96", "160", "320") else listOf("320", "160", "96")
-                for (br in bitrates) {
-                    val url = "https://www.jiosaavn.com/api.php?__call=song.generateAuthToken" +
-                        "&url=${enc(encUrl)}&bitrate=$br&api_version=4&_format=json&ctx=web6dot0&_marker=0"
-                    val data = http.getJson(url, ttlMs = 1200, timeoutMs = 1200)
-                    val link = data.str("auth_url")
-                    if (!link.isNullOrEmpty()) {
-                        resolvedUrlCache[track.id] = link
-                        return track.copy(streamUrl = link)
-                    }
+                val url = "https://www.jiosaavn.com/api.php?__call=song.generateAuthToken" +
+                    "&url=${enc(encUrl)}&bitrate=$bitrate&api_version=4&_format=json&ctx=web6dot0&_marker=0"
+                val data = http.getJson(url, ttlMs = 1200, timeoutMs = 1500)
+                val link = data.str("auth_url")
+                if (!link.isNullOrEmpty()) {
+                    resolvedUrlCache[track.id] = link
+                    return track.copy(streamUrl = link)
                 }
             }
         } catch (_: Exception) {
@@ -306,27 +335,32 @@ class SaavnSource @Inject constructor(
         return raw.asArr().mapNotNull { it.asObj() }
     }
 
-    /** JSON -> Track. Pre-decrypts the stream URL at parse time (Dart `_toTrack`). */
+    /** JSON -> Track. Pre-decrypts the stream URL at parse time for 0ms start latency. */
     private fun toTrack(r: JsonObject): Track {
         val rawTitle = (r.str("title") ?: r.str("name") ?: "Unknown")
-        var img = r.str("image")?.replace("150x150", "500x500")?.replace("50x50", "500x500")
+        val img = r.str("image")?.replace("150x150", "500x500")?.replace("50x50", "500x500")
 
         val moreInfo = r.obj("more_info")
         val encUrl = moreInfo.str("encrypted_media_url")
         var resolvedDirectUrl: String? = null
         if (!encUrl.isNullOrEmpty()) {
-            resolvedDirectUrl = SaavnDes.decrypt(encUrl, "96") ?: SaavnDes.decrypt(encUrl, "160")
+            resolvedDirectUrl = SaavnDes.decrypt(encUrl, "320")
+                ?: SaavnDes.decrypt(encUrl, "160")
+                ?: SaavnDes.decrypt(encUrl, "96")
             if (resolvedDirectUrl != null) {
                 val songId = r.str("id") ?: rawTitle
                 resolvedUrlCache[songId] = resolvedDirectUrl
             }
         }
 
-        var artistStr = "Unknown Artist"
+        val isEpisode = r.str("type") == "episode"
+        val showTitle = moreInfo.str("show_title")
+
+        var artistStr = if (isEpisode && !showTitle.isNullOrBlank()) showTitle else "Unknown Artist"
         val subtitle = r.str("subtitle")
         if (!subtitle.isNullOrEmpty()) {
             artistStr = subtitle
-        } else {
+        } else if (!isEpisode) {
             val primaryArtists = moreInfo.obj("artistMap").arr("primary_artists")
             if (primaryArtists != null) {
                 val primary = primaryArtists.mapNotNull { it.asObj().str("name") }
@@ -343,7 +377,7 @@ class SaavnSource @Inject constructor(
             id = r.str("id") ?: rawTitle,
             title = decodeHtml(rawTitle),
             artist = decodeHtml(artistStr),
-            album = decodeHtml(moreInfo.str("album") ?: ""),
+            album = if (isEpisode) "Podcast" else decodeHtml(moreInfo.str("album") ?: ""),
             imageUrl = img,
             streamUrl = resolvedDirectUrl ?: encUrl,
             source = Track.SOURCE_SAAVN,
@@ -774,49 +808,91 @@ class SaavnSource @Inject constructor(
         }
     }
 
-    /** Curated & trending playlists for the Home screen shelf. */
-    suspend fun featuredPlaylists(limit: Int = 10): List<OnlinePlaylist> {
+    /** Curated & trending playlists for the Home screen shelf from JioSaavn's live editorial APIs. */
+    suspend fun featuredPlaylists(limit: Int = 15, forceRefresh: Boolean = false): List<OnlinePlaylist> {
+        val ttl = if (forceRefresh) 0L else 30 * 60 * 1000L
+        try {
+            val (playlistsData, chartsData) = coroutineScope {
+                val p = async {
+                    val url = "https://www.jiosaavn.com/api.php?__call=content.getFeaturedPlaylists&fetch_from_serialized_files=true&languages=telugu,tamil,hindi,english&p=1&n=20&_format=json&_marker=0&api_version=4&ctx=web6dot0"
+                    runCatching { http.getJson(url, ttlMs = ttl, timeoutMs = 6000) }.getOrNull()
+                }
+                val c = async {
+                    val url = "https://www.jiosaavn.com/api.php?__call=content.getCharts&api_version=4&_format=json&ctx=web6dot0"
+                    runCatching { http.getJsonList(url, ttlMs = ttl, timeoutMs = 6000) }.getOrDefault(JsonArray(emptyList()))
+                }
+                p.await() to c.await()
+            }
+
+            val out = ArrayList<OnlinePlaylist>()
+            val seen = HashSet<String>()
+
+            // 1. Ingest charts first (official Top 50 Superhits & Trending Today)
+            for (el in chartsData) {
+                val obj = el.asObj() ?: continue
+                val id = obj.str("id") ?: continue
+                val title = obj.str("title") ?: continue
+                if (seen.add(id)) {
+                    val img = obj.str("image")?.replace("150x150", "500x500")?.replace("50x50", "500x500")
+                    val count = obj.str("count")?.toIntOrNull() ?: 50
+                    out.add(
+                        OnlinePlaylist(
+                            id = id,
+                            title = decodeHtml(title),
+                            subtitle = "Official Chart • $count songs",
+                            imageUrl = img,
+                            songCount = count,
+                            source = "saavn",
+                        )
+                    )
+                }
+            }
+
+            // 2. Ingest featured editorial playlists
+            if (playlistsData != null) {
+                val list = extractResults(playlistsData)
+                for (obj in list) {
+                    val id = obj.str("id") ?: continue
+                    val title = obj.str("title") ?: continue
+                    if (seen.add(id)) {
+                        val img = (obj.str("image") ?: obj.obj("more_info")?.str("square_image"))
+                            ?.replace("150x150", "500x500")?.replace("50x50", "500x500")
+                        val more = obj.obj("more_info")
+                        val songCount = more?.str("song_count")?.toIntOrNull()
+                            ?: obj.str("subtitle")?.filter { it.isDigit() }?.toIntOrNull()
+                            ?: 30
+                        val sub = obj.str("subtitle")?.ifBlank { null } ?: "$songCount songs"
+                        out.add(
+                            OnlinePlaylist(
+                                id = id,
+                                title = decodeHtml(title),
+                                subtitle = sub,
+                                imageUrl = img,
+                                songCount = songCount,
+                                language = more?.str("language"),
+                                source = "saavn",
+                            )
+                        )
+                    }
+                }
+            }
+
+            if (out.isNotEmpty()) {
+                // If forceRefresh, rotate so user sees fresh order
+                if (forceRefresh && out.size > 2) {
+                    val head = out.take(2)
+                    val rest = out.drop(2).shuffled()
+                    return (head + rest).take(limit)
+                }
+                return out.take(limit)
+            }
+        } catch (_: Exception) {
+        }
+
+        // Fallback to search if editorial is unavailable
         val topPicks = searchPlaylists("top viral trending hits", limit)
         if (topPicks.isNotEmpty()) return topPicks
-        val latest = searchPlaylists("latest hits", limit)
-        if (latest.isNotEmpty()) return latest
-        return listOf(
-            OnlinePlaylist(
-                id = "47599074",
-                title = "Now Trending",
-                subtitle = "Hot viral hits & chartbusters",
-                imageUrl = "https://c.saavncdn.com/editorial/NowTrending_20260423085344_500x500.jpg",
-                songCount = 37,
-            ),
-            OnlinePlaylist(
-                id = "1297282877",
-                title = "Trending Songs India",
-                subtitle = "Top streamed tracks across India",
-                imageUrl = "https://c.saavncdn.com/editorial/TrendingSongsIndia2026_20260122093831_500x500.jpg",
-                songCount = 38,
-            ),
-            OnlinePlaylist(
-                id = "1191142644",
-                title = "Arijit Singh Trending Hits",
-                subtitle = "Melodies & soulful ballads",
-                imageUrl = "https://c.saavncdn.com/editorial/ArijitSinghTrendingBollywoodHits_20260723071020_500x500.jpg",
-                songCount = 50,
-            ),
-            OnlinePlaylist(
-                id = "1261305331",
-                title = "Trending Songs",
-                subtitle = "All-time popular favorites",
-                imageUrl = "https://c.saavncdn.com/editorial/TrendingSongs_20260312113927_500x500.jpg",
-                songCount = 46,
-            ),
-            OnlinePlaylist(
-                id = "1170578801",
-                title = "Telugu Golden Hits",
-                subtitle = "Evergreen Telugu cinema classics",
-                imageUrl = "https://c.saavncdn.com/editorial/Telugu1990s_150x150.jpg",
-                songCount = 40,
-            ),
-        )
+        return emptyList()
     }
 
     /** Search podcasts & talk shows via JioSaavn. */
@@ -851,60 +927,53 @@ class SaavnSource @Inject constructor(
         return emptyList()
     }
 
-    /** Curated top podcasts for the Home / Search screen with real JioSaavn show IDs. */
-    suspend fun featuredPodcasts(): List<PodcastShow> {
-        val searched = searchPodcasts("stories talk podcast", 10)
+    /** Curated top podcasts for the Home / Search screen with live JioSaavn show API. */
+    suspend fun featuredPodcasts(limit: Int = 15, forceRefresh: Boolean = false): List<PodcastShow> {
+        val ttl = if (forceRefresh) 0L else 45 * 60 * 1000L
+        try {
+            val url = "https://www.jiosaavn.com/api.php?__call=content.getTopShows&languages=telugu,hindi,english&_format=json&_marker=0&api_version=4&ctx=web6dot0&n=25"
+            val data = http.getJson(url, ttlMs = ttl, timeoutMs = 6000)
+            val items = extractResults(data)
+            val shows = ArrayList<PodcastShow>()
+            val seen = HashSet<String>()
+            for (s in items) {
+                val id = s.str("id") ?: continue
+                val title = s.str("title") ?: continue
+                if (seen.add(id)) {
+                    val more = s.obj("more_info")
+                    val img = (more?.str("square_image") ?: s.str("image"))
+                        ?.replace("150x150", "500x500")?.replace("50x50", "500x500")
+                    val season = more?.str("season_number")?.toIntOrNull() ?: 1
+                    val publisher = s.str("secondary_subtitle")?.ifBlank { null }
+                        ?: s.str("subtitle")?.ifBlank { null }
+                        ?: "JioSaavn Original"
+                    shows.add(
+                        PodcastShow(
+                            id = id,
+                            title = decodeHtml(title),
+                            publisher = publisher,
+                            description = "Season $season",
+                            imageUrl = img,
+                            seasonNumber = season,
+                            source = "saavn",
+                        )
+                    )
+                }
+            }
+            if (shows.isNotEmpty()) {
+                if (forceRefresh && shows.size > 2) {
+                    val head = shows.take(2)
+                    val rest = shows.drop(2).shuffled()
+                    return (head + rest).take(limit)
+                }
+                return shows.take(limit)
+            }
+        } catch (_: Exception) {
+        }
+
+        val searched = searchPodcasts("stories talk podcast", limit)
         if (searched.isNotEmpty()) return searched
-        return listOf(
-            PodcastShow(
-                id = "23475",
-                title = "Mouli Talks (Telugu Podcast)",
-                publisher = "Mouli Tanuj Prasanth",
-                description = "Casual, entertaining and hilarious Telugu conversations and stories.",
-                imageUrl = "https://c.sop.saavncdn.com/Mouli-Talks-Telugu-Podcast-20200625201641-500x500.jpg",
-                totalEpisodes = 15,
-            ),
-            PodcastShow(
-                id = "62",
-                title = "Talking Music (Artist Interviews)",
-                publisher = "JioSaavn Originals",
-                description = "In-depth conversations with India's top music composers and vocalists.",
-                imageUrl = "https://c.sop.saavncdn.com/Talking-Music-20230310083848-500x500.jpg",
-                totalEpisodes = 25,
-            ),
-            PodcastShow(
-                id = "62806",
-                title = "Inspirational Stories & Business Chronicles",
-                publisher = "Dr. Chekkilla Rajendra Kumar",
-                description = "Motivational real-life success stories and journeys of visionary founders.",
-                imageUrl = "https://c.sop.saavncdn.com/Inspirational-Stories-20210323084120-500x500.jpg",
-                totalEpisodes = 20,
-            ),
-            PodcastShow(
-                id = "35704",
-                title = "Crime Thriller & Mystery Stories",
-                publisher = "Thriller Audio Studio",
-                description = "Spine-chilling crime investigations and unsolved mysteries.",
-                imageUrl = "https://c.sop.saavncdn.com/Crime-Thriller-Book-20200914171938-500x500.jpg",
-                totalEpisodes = 30,
-            ),
-            PodcastShow(
-                id = "551806",
-                title = "Mindfulness & Philosophy - Hindi Podcast",
-                publisher = "Inner Peace Studio",
-                description = "Reflections on meditation, daily mindfulness, and philosophy.",
-                imageUrl = "https://c.sop.saavncdn.com/Osho-Hindi-Podcast-20240405091121-500x500.jpg",
-                totalEpisodes = 18,
-            ),
-            PodcastShow(
-                id = "35261",
-                title = "Global Conversations & Talk",
-                publisher = "The Audio Collective",
-                description = "Engaging interviews, current events, and culture commentary.",
-                imageUrl = "https://c.sop.saavncdn.com/Podcast-20200921002221-500x500.jpg",
-                totalEpisodes = 24,
-            ),
-        )
+        return emptyList()
     }
 
     /**
@@ -913,11 +982,14 @@ class SaavnSource @Inject constructor(
      * Guaranteed to return episodes with [Track.album] == "Podcast" so NowPlaying activates podcast mode.
      */
     suspend fun getPodcastEpisodes(showId: String, showTitle: String? = null): List<Track> {
+        val cacheKey = "podcast_episodes_$showId"
+        cache.getTracks(cacheKey)?.takeIf { it.isNotEmpty() }?.let { return it }
+
         if (showId.isNotBlank() && !showId.startsWith("custom_")) {
             try {
                 val url = "https://www.jiosaavn.com/api.php?__call=show.getAllEpisodes&show_id=${enc(showId)}" +
                     "&_format=json&_marker=0&api_version=4&ctx=web6dot0"
-                val epArray = http.getJsonList(url, ttlMs = 15 * 60 * 1000L, timeoutMs = 8000)
+                val epArray = http.getJsonList(url, ttlMs = MusicCache.TTL_24H, timeoutMs = 4500)
                 val tracks = epArray.mapNotNull { it.asObj() }.mapNotNull { r ->
                     runCatching {
                         val rawTitle = r.str("title") ?: r.str("name") ?: "Episode"
@@ -925,9 +997,9 @@ class SaavnSource @Inject constructor(
                         val encUrl = moreInfo.str("encrypted_media_url")
                         var resolvedDirectUrl: String? = null
                         if (!encUrl.isNullOrEmpty()) {
-                            resolvedDirectUrl = SaavnDes.decrypt(encUrl, "96")
+                            resolvedDirectUrl = SaavnDes.decrypt(encUrl, "320")
                                 ?: SaavnDes.decrypt(encUrl, "160")
-                                ?: SaavnDes.decrypt(encUrl, "320")
+                                ?: SaavnDes.decrypt(encUrl, "96")
                             if (resolvedDirectUrl != null) {
                                 val songId = r.str("id") ?: rawTitle
                                 resolvedUrlCache[songId] = resolvedDirectUrl
@@ -953,7 +1025,10 @@ class SaavnSource @Inject constructor(
                         )
                     }.getOrNull()
                 }
-                if (tracks.isNotEmpty()) return tracks
+                if (tracks.isNotEmpty()) {
+                    cache.putTracks(cacheKey, tracks, ttlMs = MusicCache.TTL_24H)
+                    return tracks
+                }
             } catch (_: Exception) {
             }
         }

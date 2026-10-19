@@ -137,7 +137,7 @@ class LyricsService @Inject constructor(
         return try {
             val searchUrl = "https://www.jiosaavn.com/api.php?__call=search.getResults" +
                 "&q=${enc(query)}&_format=json&_marker=0&api_version=4&ctx=web6dot0&n=8&p=1"
-            val res = http.getJson(searchUrl, timeoutMs = 4000)
+            val res = http.getJson(searchUrl, ttlMs = 24 * 60 * 60 * 1000L, timeoutMs = 3500)
             val results = res.arr("results")?.mapNotNull { it.asObj() } ?: return null
             if (results.isEmpty()) return null
 
@@ -172,7 +172,7 @@ class LyricsService @Inject constructor(
             if (!songId.isNullOrEmpty()) {
                 val lyricsUrl = "https://www.jiosaavn.com/api.php?__call=lyrics.getLyrics" +
                     "&lyrics_id=$songId&_format=json&_marker=0&api_version=4&ctx=web6dot0"
-                val lyrData = http.getJson(lyricsUrl, timeoutMs = 4000)
+                val lyrData = http.getJson(lyricsUrl, ttlMs = 24 * 60 * 60 * 1000L, timeoutMs = 3500)
                 val raw = lyrData.str("lyrics")
                 if (!raw.isNullOrBlank()) {
                     val cleanRaw = raw
@@ -257,7 +257,7 @@ class LyricsService @Inject constructor(
         expectedTitle: String?,
     ): Lyrics? = try {
         val url = "$LRCLIB/search?artist_name=${enc(artist)}&track_name=${enc(title)}"
-        val list = http.getJsonList(url, timeoutMs = 4000)
+        val list = http.getJsonList(url, ttlMs = 24 * 60 * 60 * 1000L, timeoutMs = 3500)
         extractLyrics(list.mapNotNull { it.asObj() }, "LRCLib", offsetMs, targetLanguage, expectedArtist ?: artist, expectedTitle ?: title)
     } catch (_: Exception) {
         null
@@ -271,7 +271,7 @@ class LyricsService @Inject constructor(
         expectedTitle: String?,
     ): Lyrics? = try {
         val url = "$LRCLIB/search?q=${enc(query)}"
-        val list = http.getJsonList(url, timeoutMs = 4000)
+        val list = http.getJsonList(url, ttlMs = 24 * 60 * 60 * 1000L, timeoutMs = 3500)
         extractLyrics(list.mapNotNull { it.asObj() }, "LRCLib", offsetMs, targetLanguage, expectedArtist, expectedTitle)
     } catch (_: Exception) {
         null
@@ -520,9 +520,8 @@ class LyricsService @Inject constructor(
     }
 
     companion object {
-        /** Per-provider cap for the lyric races, so one slow source can't stall the batch
-         *  and (previously) cause every finished result to be discarded. */
-        private const val PROVIDER_TIMEOUT_MS = 6000L
+        /** Per-provider cap for the lyric races (3.5s for snappy UI response). */
+        private const val PROVIDER_TIMEOUT_MS = 3500L
         private const val LRCLIB = "https://lrclib.net/api"
 
         private val TELUGU = Regex("[\\u0C00-\\u0C7F]")

@@ -83,6 +83,10 @@ class HomeViewModel @Inject constructor(
     private val _trending = MutableStateFlow<Async<List<Track>>>(Async.Loading)
     val trending: StateFlow<Async<List<Track>>> = _trending.asStateFlow()
 
+    /** Freshly released hits and new albums from JioSaavn. */
+    private val _newReleases = MutableStateFlow<Async<List<Track>>>(Async.Loading)
+    val newReleases: StateFlow<Async<List<Track>>> = _newReleases.asStateFlow()
+
     /** Personalised daily mixes, generated on-device from listening history (no backend). */
     private val _dailyMixes = MutableStateFlow<List<DailyMix>>(emptyList())
     val dailyMixes: StateFlow<List<DailyMix>> = _dailyMixes.asStateFlow()
@@ -108,6 +112,7 @@ class HomeViewModel @Inject constructor(
 
     init {
         loadTrending()
+        loadNewReleases()
         loadDailyMixes()
         loadFeaturedPlaylists()
         loadFeaturedPodcasts()
@@ -127,47 +132,76 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    fun loadTrending() {
-        _trending.value = Async.Loading
+    fun loadTrending(forceRefresh: Boolean = false) {
+        if (!forceRefresh) _trending.value = Async.Loading
         viewModelScope.launch {
             // Two-phase: show trending instantly, then fill in corrected covers.
-            runCatching { repository.trending(enrich = false) }.fold(
+            runCatching { repository.trending(forceRefresh = forceRefresh, enrich = false) }.fold(
                 onSuccess = { base ->
                     _trending.value = Async.Data(base)
                     val enriched = runCatching { repository.enrichArtwork(base) }.getOrDefault(base)
                     if (enriched !== base && enriched != base) _trending.value = Async.Data(enriched)
                 },
-                onFailure = { _trending.value = Async.Error(it.message ?: "Could not load") },
+                onFailure = { if (_trending.value !is Async.Data) _trending.value = Async.Error(it.message ?: "Could not load") },
             )
         }
     }
 
-    fun loadFeaturedPlaylists() {
+    fun loadNewReleases(forceRefresh: Boolean = false) {
+        if (!forceRefresh) _newReleases.value = Async.Loading
         viewModelScope.launch {
-            runCatching { repository.saavn.featuredPlaylists() }
+            runCatching { repository.newReleases(forceRefresh = forceRefresh, enrich = false) }.fold(
+                onSuccess = { base ->
+                    _newReleases.value = Async.Data(base)
+                    val enriched = runCatching { repository.enrichArtwork(base) }.getOrDefault(base)
+                    if (enriched !== base && enriched != base) _newReleases.value = Async.Data(enriched)
+                },
+                onFailure = { if (_newReleases.value !is Async.Data) _newReleases.value = Async.Error(it.message ?: "Could not load") },
+            )
+        }
+    }
+
+    fun loadFeaturedPlaylists(forceRefresh: Boolean = false) {
+        viewModelScope.launch {
+            runCatching { repository.saavn.featuredPlaylists(forceRefresh = forceRefresh) }
                 .onSuccess { _featuredPlaylists.value = it }
         }
     }
 
-    fun loadFeaturedPodcasts() {
+    fun loadFeaturedPodcasts(forceRefresh: Boolean = false) {
         viewModelScope.launch {
-            runCatching { repository.saavn.featuredPodcasts() }
+            runCatching { repository.saavn.featuredPodcasts(forceRefresh = forceRefresh) }
                 .onSuccess { _featuredPodcasts.value = it }
         }
     }
 
-    /** Pull-to-refresh: re-fetch trending (force) without clearing the current shelf to a spinner. */
+    /** Pull-to-refresh: re-fetch fresh songs, charts, and shows without clearing the current shelf to a spinner. */
     fun refresh() {
         if (_refreshing.value) return
         _refreshing.value = true
         viewModelScope.launch {
-            val result = runCatching { repository.trending(forceRefresh = true) }
-            result.onSuccess { _trending.value = Async.Data(it) }
-                .onFailure { if (_trending.value !is Async.Data) _trending.value = Async.Error(it.message ?: "Could not load") }
+            val t = launch {
+                runCatching { repository.trending(forceRefresh = true) }
+                    .onSuccess { _trending.value = Async.Data(it) }
+            }
+            val nr = launch {
+                runCatching { repository.newReleases(forceRefresh = true) }
+                    .onSuccess { _newReleases.value = Async.Data(it) }
+            }
+            val pl = launch {
+                runCatching { repository.saavn.featuredPlaylists(forceRefresh = true) }
+                    .onSuccess { _featuredPlaylists.value = it }
+            }
+            val pod = launch {
+                runCatching { repository.saavn.featuredPodcasts(forceRefresh = true) }
+                    .onSuccess { _featuredPodcasts.value = it }
+            }
+            t.join()
+            nr.join()
+            pl.join()
+            pod.join()
             _refreshing.value = false
         }
         loadDailyMixes()
-        loadFeaturedPlaylists()
-        loadFeaturedPodcasts()
     }
 }

@@ -1,5 +1,7 @@
 package com.nandu.harmonix.data.remote
 
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -9,35 +11,69 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.Cache
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Shared HTTP client with keep-alive connection pool + in-memory response cache.
- * Ported from `lib/services/app_http.dart` (`AppHttp`).
- *
- * Cache is keyed by full URL string with a default 5-minute TTL, exactly as the
- * Flutter version — callers that need short-lived responses (e.g. Saavn
- * generateAuthToken) must pass a small [ttlMs]/short timeout, same as before.
+ * Shared HTTP client with keep-alive connection pool, tiered clients, OkHttp disk cache,
+ * and in-memory response cache for ultra-low latency API communication.
  */
 @Singleton
-class AppHttp @Inject constructor() {
+class AppHttp @Inject constructor(
+    @ApplicationContext private val context: Context,
+) {
 
-    private val connectionPool = okhttp3.ConnectionPool(32, 5, TimeUnit.MINUTES)
+    private val connectionPool = okhttp3.ConnectionPool(48, 5, TimeUnit.MINUTES)
 
-    private val client = OkHttpClient.Builder()
+    private val httpCache: Cache? = try {
+        val dir = File(context.cacheDir, "http_cache")
+        if (!dir.exists()) dir.mkdirs()
+        Cache(dir, 64L * 1024 * 1024) // 64 MB disk cache
+    } catch (_: Exception) {
+        null
+    }
+
+    private val baseBuilder: OkHttpClient.Builder = OkHttpClient.Builder()
         .connectionPool(connectionPool)
+        .retryOnConnectionFailure(true)
+        .apply { if (httpCache != null) cache(httpCache) }
+
+    val client: OkHttpClient = baseBuilder
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(5, TimeUnit.SECONDS)
         .callTimeout(5, TimeUnit.SECONDS)
-        .retryOnConnectionFailure(true)
         .build()
+
+    private val fastClient: OkHttpClient = baseBuilder
+        .connectTimeout(2500, TimeUnit.MILLISECONDS)
+        .readTimeout(2500, TimeUnit.MILLISECONDS)
+        .callTimeout(2500, TimeUnit.MILLISECONDS)
+        .build()
+
+    private val longClient: OkHttpClient = baseBuilder
+        .connectTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(10, TimeUnit.SECONDS)
+        .callTimeout(10, TimeUnit.SECONDS)
+        .build()
+
+    /** Select pre-allocated client tier sharing the same pool and cache without allocations. */
+    fun getClientForTimeout(timeoutMs: Long): OkHttpClient = when {
+        timeoutMs <= 2500 -> fastClient
+        timeoutMs == DEFAULT_TIMEOUT_MS -> client
+        timeoutMs <= 10000 -> longClient
+        else -> client.newBuilder()
+            .callTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+            .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+            .build()
+    }
 
     val json = Json {
         ignoreUnknownKeys = true
@@ -47,10 +83,7 @@ class AppHttp @Inject constructor() {
 
     private data class Entry(val data: JsonElement, val timestamp: Long)
 
-    // Shared singleton HTTP cache: concurrently read/written from many IO threads
-    // (search fans out to multiple sources, lyrics/artwork race several providers).
-    // Must be a ConcurrentHashMap — a plain HashMap can throw or corrupt its table
-    // under parallel put/get.
+    // Shared singleton HTTP cache: concurrently read/written from many IO threads.
     private val cache = ConcurrentHashMap<String, Entry>()
 
     companion object {
@@ -58,12 +91,21 @@ class AppHttp @Inject constructor() {
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
         const val DEFAULT_TTL_MS = 5 * 60 * 1000L
         const val DEFAULT_TIMEOUT_MS = 5000L
-        /** Hard cap on cached responses so the shared singleton map can't grow forever. */
-        private const val MAX_CACHE_ENTRIES = 256
+        /** Hard cap on cached responses. */
+        private const val MAX_CACHE_ENTRIES = 1024
     }
 
-    /** Keep the response cache bounded: when at capacity, drop the oldest entries. */
+    /** Keep the response cache bounded: purge expired first, then evict oldest if needed. */
     private fun evictIfNeeded() {
+        if (cache.size < MAX_CACHE_ENTRIES) return
+        val now = System.currentTimeMillis()
+        val it = cache.entries.iterator()
+        while (it.hasNext()) {
+            val entry = it.next()
+            if (now - entry.value.timestamp > DEFAULT_TTL_MS) {
+                it.remove()
+            }
+        }
         if (cache.size < MAX_CACHE_ENTRIES) return
         val overflow = cache.size - MAX_CACHE_ENTRIES + (MAX_CACHE_ENTRIES / 10)
         cache.entries.sortedBy { it.value.timestamp }.take(overflow).forEach { cache.remove(it.key) }
@@ -72,7 +114,7 @@ class AppHttp @Inject constructor() {
     private fun defaultHeaders(builder: Request.Builder): Request.Builder = builder
         .header("User-Agent", UA)
         .header("Accept", "application/json")
-        .header("Connection", "keep-alive")
+        .header("Accept-Encoding", "gzip, deflate")
 
     /** GET + parse to a [JsonObject]. Throws on non-200 or non-object body. */
     suspend fun getJson(
@@ -108,21 +150,13 @@ class AppHttp @Inject constructor() {
             if (now - ts < ttlMs && cacheableType(data)) return@withContext data
         }
 
-        val httpClient = if (timeoutMs == DEFAULT_TIMEOUT_MS) client else {
-            client.newBuilder()
-                .callTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-                .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-                .build()
-        }
+        val httpClient = getClientForTimeout(timeoutMs)
         val call = httpClient.newCall(defaultHeaders(Request.Builder().url(url)).get().build())
 
         call.execute().use { res ->
             if (!res.isSuccessful) throw IllegalStateException("HTTP ${res.code} for $url")
             val body = res.body?.string() ?: throw IllegalStateException("Empty body for $url")
             val parsed = json.parseToJsonElement(body)
-            // Only cache when the caller actually wants caching (ttlMs > 0). ttlMs = 0
-            // callers (Spotify/YouTube scrape, sync, auth-token) must never populate the
-            // map, or it leaks their one-shot responses forever.
             if (ttlMs > 0 && cacheableType(parsed)) {
                 evictIfNeeded()
                 cache[url] = Entry(parsed, now)
@@ -144,12 +178,7 @@ class AppHttp @Inject constructor() {
         val builder = Request.Builder().url(url)
         defaultHeaders(builder)
         headers.forEach { (k, v) -> builder.header(k, v) }
-        val httpClient = if (timeoutMs == DEFAULT_TIMEOUT_MS) client else {
-            client.newBuilder()
-                .callTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-                .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-                .build()
-        }
+        val httpClient = getClientForTimeout(timeoutMs)
         val call = httpClient.newCall(builder.get().build())
         call.execute().use { res ->
             if (!res.isSuccessful) throw IllegalStateException("HTTP ${res.code} for $url")
@@ -157,12 +186,6 @@ class AppHttp @Inject constructor() {
         }
     }
 
-    /**
-     * GET raw text following redirects, returning `(finalUrl, body)`. Used by the Spotify
-     * importer to resolve shortened `spotify.link` URLs to their canonical
-     * `open.spotify.com/<type>/<id>` form before entity-id extraction. OkHttp follows
-     * redirects by default, so `res.request.url` is the post-redirect URL.
-     */
     suspend fun getTextAndUrl(
         url: String,
         timeoutMs: Long = DEFAULT_TIMEOUT_MS,
@@ -171,11 +194,7 @@ class AppHttp @Inject constructor() {
         val builder = Request.Builder().url(url)
         defaultHeaders(builder)
         headers.forEach { (k, v) -> builder.header(k, v) }
-        val call = client.newBuilder()
-            .callTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-            .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-            .build()
-            .newCall(builder.get().build())
+        val call = getClientForTimeout(timeoutMs).newCall(builder.get().build())
         call.execute().use { res ->
             val finalUrl = res.request.url.toString()
             val body = res.body?.string() ?: ""
@@ -183,10 +202,6 @@ class AppHttp @Inject constructor() {
         }
     }
 
-    /**
-     * POST an `application/x-www-form-urlencoded` body, returning the parsed [JsonObject].
-     * Uncached. Used by the Spotify importer's client-credentials token exchange.
-     */
     suspend fun postForm(
         url: String,
         body: String,
@@ -197,11 +212,7 @@ class AppHttp @Inject constructor() {
             .header("User-Agent", UA)
         headers.forEach { (k, v) -> builder.header(k, v) }
         val reqBody = body.toRequestBody("application/x-www-form-urlencoded".toMediaType())
-        val call = client.newBuilder()
-            .callTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-            .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-            .build()
-            .newCall(builder.post(reqBody).build())
+        val call = getClientForTimeout(timeoutMs).newCall(builder.post(reqBody).build())
         call.execute().use { res ->
             if (!res.isSuccessful) throw IllegalStateException("HTTP ${res.code} for $url")
             val respBody = res.body?.string() ?: throw IllegalStateException("Empty body for $url")
@@ -228,10 +239,6 @@ class AppHttp @Inject constructor() {
         return "HTTP ${res.code}$suffix"
     }
 
-    /**
-     * POST a JSON body and return the parsed response as a [JsonObject]. Uncached.
-     * Used by the NVIDIA NIM chat-completions call in the lyric transliterator.
-     */
     suspend fun postJson(
         url: String,
         body: String,
@@ -243,11 +250,7 @@ class AppHttp @Inject constructor() {
             .header("Content-Type", "application/json")
         headers.forEach { (k, v) -> builder.header(k, v) }
         val reqBody = body.toRequestBody("application/json".toMediaType())
-        val call = client.newBuilder()
-            .callTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-            .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-            .build()
-            .newCall(builder.post(reqBody).build())
+        val call = getClientForTimeout(timeoutMs).newCall(builder.post(reqBody).build())
         call.execute().use { res ->
             if (!res.isSuccessful) throw IllegalStateException(extractErrorMessage(res, url))
             val respBody = res.body?.string() ?: throw IllegalStateException("Empty body for $url")
@@ -255,26 +258,18 @@ class AppHttp @Inject constructor() {
         }
     }
 
-    /**
-     * GET with a bearer token, parsed to a [JsonObject]. Uncached — the cloud-sync client
-     * must never serve a stale or other-user response from the in-memory cache.
-     */
     suspend fun getJsonAuthed(
         url: String,
         bearer: String,
         timeoutMs: Long = DEFAULT_TIMEOUT_MS,
     ): JsonObject = withContext(Dispatchers.IO) {
-        val call = client.newBuilder()
-            .callTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-            .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-            .build()
-            .newCall(
-                Request.Builder().url(url)
-                    .header("User-Agent", UA)
-                    .header("Accept", "application/json")
-                    .header("Authorization", "Bearer $bearer")
-                    .get().build(),
-            )
+        val call = getClientForTimeout(timeoutMs).newCall(
+            Request.Builder().url(url)
+                .header("User-Agent", UA)
+                .header("Accept", "application/json")
+                .header("Authorization", "Bearer $bearer")
+                .get().build(),
+        )
         call.execute().use { res ->
             if (!res.isSuccessful) throw IllegalStateException("HTTP ${res.code} for $url")
             val respBody = res.body?.string() ?: throw IllegalStateException("Empty body for $url")
@@ -282,26 +277,18 @@ class AppHttp @Inject constructor() {
         }
     }
 
-    /**
-     * DELETE with a bearer token, parsed to a [JsonObject]. Uncached. Used by delete-account
-     * to wipe the user's server-side documents + Firebase auth record via the backend.
-     */
     suspend fun deleteJsonAuthed(
         url: String,
         bearer: String,
         timeoutMs: Long = DEFAULT_TIMEOUT_MS,
     ): JsonObject = withContext(Dispatchers.IO) {
-        val call = client.newBuilder()
-            .callTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-            .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-            .build()
-            .newCall(
-                Request.Builder().url(url)
-                    .header("User-Agent", UA)
-                    .header("Accept", "application/json")
-                    .header("Authorization", "Bearer $bearer")
-                    .delete().build(),
-            )
+        val call = getClientForTimeout(timeoutMs).newCall(
+            Request.Builder().url(url)
+                .header("User-Agent", UA)
+                .header("Accept", "application/json")
+                .header("Authorization", "Bearer $bearer")
+                .delete().build(),
+        )
         call.execute().use { res ->
             if (!res.isSuccessful) throw IllegalStateException("HTTP ${res.code} for $url")
             val respBody = res.body?.string() ?: throw IllegalStateException("Empty body for $url")
@@ -309,10 +296,6 @@ class AppHttp @Inject constructor() {
         }
     }
 
-    /**
-     * PUT a JSON body, parsed to a [JsonObject]. Uncached. Used by the cloud-sync client to
-     * upsert the whole-library document.
-     */
     suspend fun putJson(
         url: String,
         body: String,
@@ -324,11 +307,7 @@ class AppHttp @Inject constructor() {
             .header("Content-Type", "application/json")
         headers.forEach { (k, v) -> builder.header(k, v) }
         val reqBody = body.toRequestBody("application/json".toMediaType())
-        val call = client.newBuilder()
-            .callTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-            .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-            .build()
-            .newCall(builder.put(reqBody).build())
+        val call = getClientForTimeout(timeoutMs).newCall(builder.put(reqBody).build())
         call.execute().use { res ->
             if (!res.isSuccessful) throw IllegalStateException("HTTP ${res.code} for $url")
             val respBody = res.body?.string() ?: throw IllegalStateException("Empty body for $url")

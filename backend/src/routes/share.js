@@ -15,6 +15,32 @@ function escapeHtml(str) {
 const DEFAULT_COVER = 'https://raw.githubusercontent.com/NandiVardhan2007/Harmonix/main/android-native/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png';
 const GITHUB_RELEASE = 'https://github.com/NandiVardhan2007/Harmonix/releases';
 
+// High-performance in-memory LRU metadata cache (1-hour TTL, max 1000 items)
+const metadataCache = new Map();
+const MAX_METADATA_CACHE = 1000;
+const METADATA_TTL_MS = 60 * 60 * 1000; // 1 hour
+
+function getCachedTrackMetadata(id) {
+  const entry = metadataCache.get(id);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    metadataCache.delete(id);
+    return null;
+  }
+  // LRU refresh
+  metadataCache.delete(id);
+  metadataCache.set(id, entry);
+  return entry.data;
+}
+
+function setCachedTrackMetadata(id, data) {
+  if (metadataCache.size >= MAX_METADATA_CACHE) {
+    const oldestKey = metadataCache.keys().next().value;
+    if (oldestKey) metadataCache.delete(oldestKey);
+  }
+  metadataCache.set(id, { data, expiresAt: Date.now() + METADATA_TTL_MS });
+}
+
 function renderLandingPage({ title, subtitle, coverUrl, deepLink, type = 'Song' }) {
   const safeTitle = escapeHtml(title);
   const safeSubtitle = escapeHtml(subtitle);
@@ -290,8 +316,14 @@ shareRouter.get('/track/:id', async (req, res) => {
   const { id } = req.params;
   let { title = '', artist = '', album = '', source = 'Saavn', img = '' } = req.query;
 
-  // Auto-enrich metadata from JioSaavn if not provided in query
-  if ((!title || !img || !artist) && id) {
+  // Fast path: Check in-memory metadata cache (<1ms latency)
+  const cached = id ? getCachedTrackMetadata(id) : null;
+  if (cached) {
+    title = title || cached.title;
+    artist = artist || cached.artist;
+    album = album || cached.album;
+    img = img || cached.img;
+  } else if ((!title || !img || !artist) && id) {
     try {
       const response = await fetch(
         `https://www.jiosaavn.com/api.php?__call=song.getDetails&pids=${encodeURIComponent(id)}&api_version=4&_format=json&ctx=web6dot0`,
@@ -305,6 +337,7 @@ shareRouter.get('/track/:id', async (req, res) => {
           artist = artist || song.subtitle || song.more_info?.artistMap?.primary_artists?.map(a => a.name).join(', ') || 'Harmonix';
           album = album || song.more_info?.album || '';
           img = img || (song.image ? song.image.replace('150x150', '500x500').replace('50x50', '500x500') : '');
+          setCachedTrackMetadata(id, { title, artist, album, img });
         }
       }
     } catch (_e) {
@@ -314,6 +347,8 @@ shareRouter.get('/track/:id', async (req, res) => {
 
   title = title || 'Harmonix Track';
   artist = artist || 'Harmonix';
+
+  res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400');
 
   if (req.headers.accept?.includes('application/json') || req.query.format === 'json') {
     return res.json({ id, title, artist, album, source, img });

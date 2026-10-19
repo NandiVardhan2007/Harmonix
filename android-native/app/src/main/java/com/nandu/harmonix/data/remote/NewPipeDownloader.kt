@@ -26,10 +26,14 @@ import javax.inject.Singleton
 @Singleton
 class NewPipeDownloader @Inject constructor() : Downloader() {
 
+    private val connectionPool = okhttp3.ConnectionPool(24, 4, TimeUnit.MINUTES)
+
     private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .callTimeout(20, TimeUnit.SECONDS)
+        .connectionPool(connectionPool)
+        .connectTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(8, TimeUnit.SECONDS)
+        .callTimeout(10, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
         .build()
 
     @Throws(IOException::class, ReCaptchaException::class)

@@ -227,10 +227,9 @@ class PlaybackManager @Inject constructor(
     }
 
     private fun buildPlayer(): ExoPlayer {
-        // Buffer config ported from `audio_handler.dart` AndroidLoadControl:
-        // minBuffer 10s / maxBuffer 30s / bufferForPlayback 250ms / afterRebuffer 600ms.
+        // Ultra-low latency buffer config: 250ms bufferForPlayback for instant start, 45s maxBuffer for steady playback
         val loadControl = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(10_000, 30_000, 250, 600)
+            .setBufferDurationsMs(10_000, 45_000, 250, 800)
             .build()
 
         val audioAttributes = AudioAttributes.Builder()
@@ -238,7 +237,12 @@ class PlaybackManager @Inject constructor(
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
 
+        val mediaSourceFactory = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
+            AudioCache.buildDataSourceFactory(context)
+        )
+
         return ExoPlayer.Builder(context)
+            .setMediaSourceFactory(mediaSourceFactory)
             .setLoadControl(loadControl)
             // handleAudioFocus=true → ExoPlayer ducks on transient-can-duck and
             // pauses/resumes on focus loss/gain, matching the Dart AudioSession handler.

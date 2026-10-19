@@ -43,21 +43,28 @@ object SaavnDes {
 
             if (!decrypted.startsWith("http")) return null
 
-            decrypted = when (bitrate) {
-                "320" -> decrypted
-                    .replace("_96.mp4", "_320.mp4").replace("_160.mp4", "_320.mp4")
-                    .replace("_96.m4a", "_320.m4a").replace("_160.m4a", "_320.m4a")
-                "160" -> decrypted
-                    .replace("_320.mp4", "_160.mp4").replace("_96.mp4", "_160.mp4")
-                    .replace("_320.m4a", "_160.m4a").replace("_96.m4a", "_160.m4a")
-                "96" -> decrypted
-                    .replace("_320.mp4", "_96.mp4").replace("_160.mp4", "_96.mp4")
-                    .replace("_320.m4a", "_96.m4a").replace("_160.m4a", "_96.m4a")
-                else -> decrypted
-            }
-            decrypted
+            rewriteBitrate(decrypted, bitrate)
         } catch (_: Exception) {
             null
+        }
+    }
+
+    /**
+     * Rewrites an existing JioSaavn CDN audio URL to the target bitrate ("320" | "160" | "96").
+     * Operates instantaneously on-device in 0ms without hitting the network.
+     */
+    fun rewriteBitrate(url: String, bitrate: String = "320"): String {
+        return when (bitrate) {
+            "320" -> url
+                .replace("_96.mp4", "_320.mp4").replace("_160.mp4", "_320.mp4")
+                .replace("_96.m4a", "_320.m4a").replace("_160.m4a", "_320.m4a")
+            "160" -> url
+                .replace("_320.mp4", "_160.mp4").replace("_96.mp4", "_160.mp4")
+                .replace("_320.m4a", "_160.m4a").replace("_96.m4a", "_160.m4a")
+            "96" -> url
+                .replace("_320.mp4", "_96.mp4").replace("_160.mp4", "_96.mp4")
+                .replace("_320.m4a", "_96.m4a").replace("_160.m4a", "_96.m4a")
+            else -> url
         }
     }
 }

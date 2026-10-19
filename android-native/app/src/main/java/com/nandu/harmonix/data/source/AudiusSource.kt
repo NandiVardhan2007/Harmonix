@@ -43,12 +43,13 @@ class AudiusSource @Inject constructor(
         val cacheKey = "audius_search_${cleanQ.lowercase()}_$limit"
         cache.getTracks(cacheKey)?.takeIf { it.isNotEmpty() }?.let { return it }
 
-        for (attempt in DISCOVERY_NODES.indices) {
+        val maxAttempts = minOf(2, DISCOVERY_NODES.size)
+        for (attempt in 0 until maxAttempts) {
             val idx = (activeNodeIndex + attempt) % DISCOVERY_NODES.size
             val node = DISCOVERY_NODES[idx]
             try {
                 val url = "$node/v1/tracks/search?query=${enc(cleanQ)}&app_name=$APP_NAME&limit=$limit"
-                val json = http.getJson(url, timeoutMs = 4000)
+                val json = http.getJson(url, timeoutMs = 1800)
                 val data = json["data"].asArr()
                 if (data.isNotEmpty()) {
                     activeNodeIndex = idx
@@ -72,12 +73,13 @@ class AudiusSource @Inject constructor(
             cache.getTracks(cacheKey)?.takeIf { it.isNotEmpty() }?.let { return it }
         }
 
-        for (attempt in DISCOVERY_NODES.indices) {
+        val maxAttempts = minOf(2, DISCOVERY_NODES.size)
+        for (attempt in 0 until maxAttempts) {
             val idx = (activeNodeIndex + attempt) % DISCOVERY_NODES.size
             val node = DISCOVERY_NODES[idx]
             try {
                 val url = "$node/v1/tracks/trending?app_name=$APP_NAME&limit=$limit"
-                val json = http.getJson(url, timeoutMs = 4000)
+                val json = http.getJson(url, timeoutMs = 1800)
                 val data = json["data"].asArr()
                 if (data.isNotEmpty()) {
                     activeNodeIndex = idx

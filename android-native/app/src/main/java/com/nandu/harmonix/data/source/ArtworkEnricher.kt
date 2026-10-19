@@ -54,8 +54,9 @@ class ArtworkEnricher @Inject constructor(
             val itunes = async { runCatching { fromItunes(q, cleanTitle, cleanArtist) }.getOrNull() }
             val deezer = async { runCatching { fromDeezer(q, cleanTitle, cleanArtist) }.getOrNull() }
             val auto = async { runCatching { fromJioAutocomplete(q, cleanTitle, cleanArtist) }.getOrNull() }
-            // Preference order — await all (they run concurrently), pick the best available.
-            jio.await() ?: itunes.await() ?: deezer.await() ?: auto.await()
+            val jioRes = jio.await()
+            if (jioRes != null) return@coroutineScope jioRes
+            itunes.await() ?: deezer.await() ?: auto.await()
         }
 
         if (result != null) cache[cacheKey] = result else misses.add(cacheKey)
@@ -65,7 +66,7 @@ class ArtworkEnricher @Inject constructor(
     private suspend fun fromJioSaavn(q: String, cleanTitle: String, cleanArtist: String): String? {
         val url = "https://www.jiosaavn.com/api.php?__call=search.getResults&q=$q" +
             "&_format=json&_marker=0&api_version=4&ctx=web6dot0&n=6&p=1"
-        val res = http.getJson(url, timeoutMs = 4000)
+        val res = http.getJson(url, ttlMs = 24 * 60 * 60 * 1000L, timeoutMs = 2500)
         for (r in res.arr("results").orEmpty()) {
             val cTitle = r.str("title") ?: r.str("name") ?: ""
             val cArtist = r.str("subtitle") ?: r.obj("more_info").str("music") ?: ""
@@ -81,7 +82,7 @@ class ArtworkEnricher @Inject constructor(
 
     private suspend fun fromItunes(q: String, cleanTitle: String, cleanArtist: String): String? {
         val url = "https://itunes.apple.com/search?term=$q&entity=song&limit=5"
-        val json = http.getJson(url, timeoutMs = 4000)
+        val json = http.getJson(url, ttlMs = 24 * 60 * 60 * 1000L, timeoutMs = 2000)
         for (item in json.arr("results").orEmpty()) {
             val cTitle = item.str("trackName") ?: ""
             val cArtist = item.str("artistName") ?: ""
@@ -95,7 +96,7 @@ class ArtworkEnricher @Inject constructor(
 
     private suspend fun fromDeezer(q: String, cleanTitle: String, cleanArtist: String): String? {
         val url = "https://api.deezer.com/search?q=$q&limit=5"
-        val json = http.getJson(url, timeoutMs = 4000)
+        val json = http.getJson(url, ttlMs = 24 * 60 * 60 * 1000L, timeoutMs = 2000)
         for (item in json.arr("data").orEmpty()) {
             val cTitle = item.str("title") ?: ""
             val cArtist = item.obj("artist").str("name") ?: ""
@@ -113,7 +114,7 @@ class ArtworkEnricher @Inject constructor(
             "&_marker=0&cc=in&includeMetaTags=1&query=$q"
         val body = http.getText(
             url,
-            timeoutMs = 4000,
+            timeoutMs = 2000,
             headers = mapOf(
                 "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
                     "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
