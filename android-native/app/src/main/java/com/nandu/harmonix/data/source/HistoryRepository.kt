@@ -39,11 +39,13 @@ class HistoryRepository @Inject constructor(
     val history: StateFlow<List<Track>> = _history.asStateFlow()
 
     init {
-        scope.launch {
-            runCatching {
-                prefs.getString(KEY, null)?.let { raw ->
-                    _history.value = json.decodeFromString(ListSerializer(Track.serializer()), raw)
-                }
+        load()
+    }
+
+    private fun load() {
+        runCatching {
+            prefs.getString(KEY, null)?.let { raw ->
+                _history.value = json.decodeFromString(ListSerializer(Track.serializer()), raw)
             }
         }
     }

@@ -110,13 +110,18 @@ class SyncRepository @Inject constructor(
             val mergedHistory = mergeTracks(history.history.value, remoteHistory).take(HISTORY_CAP)
 
             // 3. Apply locally (persists to SharedPreferences + updates live StateFlows).
-            library.restoreCollections(mergedLiked, mergedPlaylists)
+            val safePlaylists = if (mergedPlaylists.isEmpty() && library.playlists.value.isNotEmpty()) {
+                library.playlists.value
+            } else {
+                mergedPlaylists
+            }
+            library.restoreCollections(mergedLiked, safePlaylists)
             history.restore(mergedHistory)
 
             // 4. Push the union back so other devices converge.
             val doc = buildJsonObject {
                 put("likedTracks", json.encodeToJsonElement(ListSerializer(Track.serializer()), mergedLiked))
-                put("playlists", json.encodeToJsonElement(ListSerializer(CustomPlaylist.serializer()), mergedPlaylists))
+                put("playlists", json.encodeToJsonElement(ListSerializer(CustomPlaylist.serializer()), safePlaylists))
                 put("history", json.encodeToJsonElement(ListSerializer(Track.serializer()), mergedHistory))
             }
             val body = buildJsonObject {
@@ -127,30 +132,47 @@ class SyncRepository @Inject constructor(
             // it the push 401s and nothing ever reaches the database.
             http.putJson(url, body.toString(), headers = mapOf("Authorization" to "Bearer $token"), timeoutMs = 15_000)
 
-            // Push the profile document too, so the `users` collection reflects the account.
-            runCatching { pushProfile(base, token) }
+            // Restore profile if local is blank, otherwise push local profile to /me
+            val localName = settings.settings.first().userName.trim()
+            if (localName.isBlank()) {
+                val remoteName = runCatching { pullProfileName() }.getOrNull()?.trim()
+                if (!remoteName.isNullOrBlank()) {
+                    settings.setUserName(remoteName)
+                    runCatching { auth.updateDisplayName(remoteName) }
+                } else {
+                    runCatching { pushProfile(base, token) }
+                }
+            } else {
+                runCatching { pushProfile(base, token) }
+            }
 
-            SyncResult.Success(mergedLiked.size + mergedPlaylists.size + mergedHistory.size)
+            SyncResult.Success(mergedLiked.size + safePlaylists.size + mergedHistory.size)
         }.getOrElse { SyncResult.Failed(it) }
     }
 
     /**
-     * Push the user's profile (display name + preference snapshot) to the backend `users`
-     * document via `PUT /me`. Call after a name/pref change so the database reflects it.
-     * Best-effort; returns false when sync is disabled or not signed in.
+     * Push the user's profile to backend `PUT /me`.
+     * If [overrideDisplayName] is provided, it is sent; otherwise the local setting is used.
+     * Never sends an empty displayName so remote custom names are not wiped out.
      */
-    suspend fun pushProfile(): Boolean {
+    suspend fun pushProfile(overrideDisplayName: String? = null): Boolean {
         val base = settings.settings.first().syncBaseUrl.trim().trimEnd('/')
         if (base.isEmpty()) return false
         val token = runCatching { auth.getIdToken() }.getOrNull() ?: return false
-        return runCatching { pushProfile(base, token); true }.getOrDefault(false)
+        return runCatching { pushProfile(base, token, overrideDisplayName); true }.getOrDefault(false)
     }
 
-    private suspend fun pushProfile(base: String, token: String) {
+    private suspend fun pushProfile(base: String, token: String, overrideDisplayName: String? = null) {
         val s = settings.settings.first()
-        val displayName = s.userName.ifBlank { auth.currentUser?.displayName.orEmpty() }
+        val candidate = overrideDisplayName?.trim()?.takeIf { it.isNotBlank() }
+            ?: s.userName.trim().takeIf { it.isNotBlank() }
+            ?: auth.currentUser?.displayName?.trim()?.takeIf { it.isNotBlank() }
+
         val body = buildJsonObject {
-            put("displayName", displayName)
+            // Only include displayName if non-blank, preventing wiping cloud name with an empty local string
+            if (!candidate.isNullOrBlank()) {
+                put("displayName", candidate)
+            }
             put("prefs", buildJsonObject {
                 put("darkMode", s.isDarkMode)
                 put("accentIndex", s.appAccentIndex)
@@ -166,6 +188,21 @@ class SyncRepository @Inject constructor(
         )
     }
 
+    /**
+     * Pull remote profile from `GET /me` to recover displayName across devices/sessions.
+     * Returns null if sync is disabled, no token, or call fails.
+     */
+    suspend fun pullProfileName(): String? {
+        val base = settings.settings.first().syncBaseUrl.trim().trimEnd('/')
+        if (base.isEmpty()) return null
+        val token = runCatching { auth.getIdToken() }.getOrNull() ?: return null
+        return runCatching {
+            val doc = http.getJsonAuthed("$base/me", token, timeoutMs = 15_000)
+            val el = doc["displayName"]
+            if (el is JsonPrimitive) el.content.trim().takeIf { it.isNotBlank() } else null
+        }.getOrNull()
+    }
+
     /* ── merge helpers ─────────────────────────────────────────────────── */
 
     /** Union by (id, source) — the app's own liked/history dedup rule. [primary] wins order. */
@@ -178,15 +215,33 @@ class SyncRepository @Inject constructor(
         return out
     }
 
-    /** Union playlists by id; for a playlist present in both, union its tracks by id. */
+    /** Union playlists by id; guarantees existing non-empty playlists/tracks are never overwritten with empty lists. */
     private fun mergePlaylists(primary: List<CustomPlaylist>, secondary: List<CustomPlaylist>): List<CustomPlaylist> {
+        if (primary.isNotEmpty() && secondary.isEmpty()) return primary
+        if (primary.isEmpty() && secondary.isNotEmpty()) return secondary
+
         val byId = LinkedHashMap<String, CustomPlaylist>()
         for (p in primary) byId[p.id] = p
         for (p in secondary) {
             val existing = byId[p.id]
-            byId[p.id] = if (existing == null) p else existing.copy(tracks = unionTracksById(existing.tracks, p.tracks))
+            if (existing == null) {
+                byId[p.id] = p
+            } else {
+                val mergedTracks = when {
+                    existing.tracks.isNotEmpty() && p.tracks.isEmpty() -> existing.tracks
+                    existing.tracks.isEmpty() && p.tracks.isNotEmpty() -> p.tracks
+                    else -> unionTracksById(existing.tracks, p.tracks)
+                }
+                byId[p.id] = existing.copy(
+                    name = existing.name.ifBlank { p.name },
+                    description = existing.description.ifBlank { p.description },
+                    coverUrl = existing.coverUrl ?: p.coverUrl,
+                    tracks = mergedTracks,
+                )
+            }
         }
-        return byId.values.toList()
+        val result = byId.values.toList()
+        return if (result.isEmpty() && primary.isNotEmpty()) primary else result
     }
 
     /** Playlist track dedup is on id only (matches [LibraryRepository.addTrackToPlaylist]). */

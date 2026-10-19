@@ -221,7 +221,9 @@ fun SupportHarmonixSheet(
                 OutlinedTextField(
                     value = customAmount,
                     onValueChange = { input ->
-                        if (input.all { it.isDigit() }) customAmount = input
+                        if (input.all { it.isDigit() } && input.length <= 6) {
+                            customAmount = input.trimStart('0')
+                        }
                     },
                     label = { Text("Amount in INR (₹)") },
                     placeholder = { Text("e.g. 150") },
@@ -270,21 +272,12 @@ fun SupportHarmonixSheet(
             // Primary Pay Button
             Button(
                 onClick = {
-                    if (installedApps.isNotEmpty()) {
-                        launchUpiPayment(
-                            context = context,
-                            amount = effectiveAmount,
-                            targetPackage = installedApps.first().packageName,
-                            onFailure = { msg -> snackbar(msg) },
-                        )
-                    } else {
-                        launchUpiPayment(
-                            context = context,
-                            amount = effectiveAmount,
-                            targetPackage = null,
-                            onFailure = { msg -> snackbar(msg) },
-                        )
-                    }
+                    launchUpiPayment(
+                        context = context,
+                        amount = effectiveAmount,
+                        targetPackage = null,
+                        onFailure = { msg -> snackbar(msg) },
+                    )
                 },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -302,11 +295,7 @@ fun SupportHarmonixSheet(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = if (installedApps.isNotEmpty()) {
-                        "Pay ₹$effectiveAmount via ${installedApps.first().name}"
-                    } else {
-                        "Pay ₹$effectiveAmount via UPI"
-                    },
+                    text = "Pay ₹$effectiveAmount via UPI",
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp,
                 )
@@ -522,8 +511,24 @@ private fun launchUpiPayment(
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
+    if (targetPackage.isNullOrBlank()) {
+        if (context.packageManager.queryIntentActivities(upiIntent, 0).isEmpty()) {
+            copyToClipboard(context, DEFAULT_UPI_ID)
+            onFailure("No UPI app found on device. Copied UPI ID ($DEFAULT_UPI_ID) to clipboard!")
+            return
+        }
+    }
+
+    val intentToLaunch = if (targetPackage.isNullOrBlank()) {
+        Intent.createChooser(upiIntent, "Pay via UPI").apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    } else {
+        upiIntent
+    }
+
     try {
-        context.startActivity(upiIntent)
+        context.startActivity(intentToLaunch)
     } catch (e: ActivityNotFoundException) {
         copyToClipboard(context, DEFAULT_UPI_ID)
         if (targetPackage != null) {

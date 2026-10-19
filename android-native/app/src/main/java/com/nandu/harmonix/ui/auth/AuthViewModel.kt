@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -107,9 +108,16 @@ class AuthViewModel @Inject constructor(
         }
     }
 
-    /** Sign out; [session] flips to null and the app root swaps back to [AuthScreen]. */
+    /** Sign out; pushes latest library to cloud before disconnecting session. */
     fun signOut() {
-        auth.signOut()
+        viewModelScope.launch {
+            runCatching {
+                kotlinx.coroutines.withTimeoutOrNull(5_000L) {
+                    sync.sync()
+                }
+            }
+            auth.signOut()
+        }
     }
 
     /**
@@ -161,18 +169,57 @@ class AuthViewModel @Inject constructor(
     }
 
     /**
-     * On a successful sign-in: mirror the display name into local settings for the profile
-     * hero, then kick off a background library sync. The sync is fire-and-forget — it never
-     * blocks the gate, and no-ops cleanly when no backend URL is configured (offline default).
+     * On a successful sign-in: synchronize the display name into local settings and Firebase
+     * profile without clobbering an already-configured custom name with a stale email-prefix
+     * or fallback. Then kicks off background cloud library sync.
      */
     private fun syncName(user: AuthUser) {
         _ui.value = _ui.value.copy(busy = false, error = null)
-        val name = user.displayName?.takeIf { it.isNotBlank() }
-            ?: user.email?.substringBefore("@")
-        if (!name.isNullOrBlank()) {
-            viewModelScope.launch { settings.setUserName(name) }
+        viewModelScope.launch {
+            val currentConfigured = settings.settings.first().userName.trim()
+            val firebaseName = user.displayName?.trim()?.takeIf { it.isNotBlank() }
+            val emailPrefix = user.email?.substringBefore("@")?.trim().orEmpty()
+
+            val targetName = when {
+                // 1. Firebase Auth has a valid custom name distinct from the synthetic email prefix:
+                !firebaseName.isNullOrBlank() && firebaseName != emailPrefix -> firebaseName
+
+                // 2. Local settings already has a custom name configured (and not the fallback prefix):
+                currentConfigured.isNotBlank() && currentConfigured != emailPrefix -> {
+                    // Backfill to Firebase Auth if Firebase was missing it
+                    if (firebaseName.isNullOrBlank()) {
+                        runCatching { auth.updateDisplayName(currentConfigured) }
+                    }
+                    currentConfigured
+                }
+
+                // 3. Firebase Auth has a name (even if matching email prefix) and local is empty:
+                !firebaseName.isNullOrBlank() && currentConfigured.isBlank() -> firebaseName
+
+                // 4. Local has a configured name:
+                currentConfigured.isNotBlank() -> currentConfigured
+
+                // 5. Try pulling custom name from backend /me before falling back to email prefix:
+                else -> {
+                    val remoteName = runCatching { sync.pullProfileName() }
+                        .getOrNull()?.trim()?.takeIf { it.isNotBlank() }
+                    if (!remoteName.isNullOrBlank() && remoteName != emailPrefix) {
+                        runCatching { auth.updateDisplayName(remoteName) }
+                        remoteName
+                    } else if (emailPrefix.isNotBlank()) {
+                        emailPrefix
+                    } else {
+                        ""
+                    }
+                }
+            }
+
+            if (targetName.isNotBlank() && targetName != currentConfigured) {
+                settings.setUserName(targetName)
+            }
+
+            runCatching { sync.sync() }
         }
-        viewModelScope.launch { runCatching { sync.sync() } }
     }
 
     private inline fun launchBusy(crossinline block: suspend () -> Unit) {

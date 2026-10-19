@@ -64,7 +64,7 @@ class LibraryRepository @Inject constructor(
     val folders: StateFlow<List<PlaylistFolder>> = _folders.asStateFlow()
 
     init {
-        scope.launch { load() }
+        load()
     }
 
     private fun load() {

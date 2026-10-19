@@ -68,6 +68,19 @@ class AuthRepository @Inject constructor(
         (auth.currentUser ?: user).toAuthUser()
     }
 
+    /**
+     * Update the current Firebase user's display name profile.
+     * Persists to Firebase Auth cloud and reloads the current user so [authState] emits the change.
+     */
+    suspend fun updateDisplayName(name: String): Result<Unit> = runCatching {
+        val user = auth.currentUser ?: return@runCatching
+        val cleanName = name.trim()
+        if (cleanName.isEmpty()) return@runCatching
+        val update = com.google.firebase.auth.userProfileChangeRequest { displayName = cleanName }
+        user.updateProfile(update).await()
+        user.reload().await()
+    }
+
     /** Send a password-reset email. */
     suspend fun sendPasswordReset(email: String): Result<Unit> = runCatching {
         auth.sendPasswordResetEmail(email.trim()).await()

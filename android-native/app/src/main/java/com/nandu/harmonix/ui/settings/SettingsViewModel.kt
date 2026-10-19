@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import coil.imageLoader
+import com.nandu.harmonix.data.auth.AuthRepository
 import com.nandu.harmonix.data.settings.SettingsRepository
 import com.nandu.harmonix.data.settings.SettingsState
 import com.nandu.harmonix.data.source.MusicCache
@@ -26,6 +27,7 @@ import javax.inject.Inject
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val repo: SettingsRepository,
+    private val auth: AuthRepository,
     private val musicCache: MusicCache,
     private val sync: SyncRepository,
     @ApplicationContext private val context: Context,
@@ -46,9 +48,10 @@ class SettingsViewModel @Inject constructor(
     fun setHapticsEnabled(v: Boolean) = viewModelScope.launch { repo.setHapticsEnabled(v) }
     fun setShakeToShuffle(v: Boolean) = viewModelScope.launch { repo.setShakeToShuffle(v) }
     fun setUserName(v: String) = viewModelScope.launch {
-        repo.setUserName(v)
-        // Persist the profile change to the backend `users` document.
-        runCatching { sync.pushProfile() }
+        val trimmed = v.trim()
+        repo.setUserName(trimmed)
+        runCatching { auth.updateDisplayName(trimmed) }
+        runCatching { sync.pushProfile(trimmed) }
     }
 
     /** Also push the profile when other synced prefs change (theme, accent, quality). */
