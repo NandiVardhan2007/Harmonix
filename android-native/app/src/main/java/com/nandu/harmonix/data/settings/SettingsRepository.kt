@@ -68,6 +68,10 @@ class SettingsRepository @Inject constructor(
         val CUSTOM_AI_ENDPOINT = stringPreferencesKey("ai_custom_endpoint")
         val CUSTOM_AI_KEY = stringPreferencesKey("ai_custom_key")
         val CUSTOM_AI_MODEL = stringPreferencesKey("ai_custom_model")
+        val SCROBBLING_ENABLED = booleanPreferencesKey("scrobbling_enabled")
+        val LISTENBRAINZ_TOKEN = stringPreferencesKey("listenbrainz_token")
+        val LASTFM_SESSION = stringPreferencesKey("lastfm_session")
+        val LAST_SEEN_VERSION_CODE = intPreferencesKey("last_seen_version_code")
     }
 
     val settings: Flow<SettingsState> = context.dataStore.data.map { p ->
@@ -115,6 +119,9 @@ class SettingsRepository @Inject constructor(
             customAiEndpoint = p[Keys.CUSTOM_AI_ENDPOINT] ?: d.customAiEndpoint,
             customAiKey = p[Keys.CUSTOM_AI_KEY] ?: d.customAiKey,
             customAiModel = p[Keys.CUSTOM_AI_MODEL] ?: d.customAiModel,
+            scrobblingEnabled = p[Keys.SCROBBLING_ENABLED] ?: d.scrobblingEnabled,
+            listenBrainzToken = p[Keys.LISTENBRAINZ_TOKEN] ?: d.listenBrainzToken,
+            lastFmSession = p[Keys.LASTFM_SESSION] ?: d.lastFmSession,
         )
     }
 
@@ -180,4 +187,15 @@ class SettingsRepository @Inject constructor(
     suspend fun setCustomAiEndpoint(v: String) = setString(Keys.CUSTOM_AI_ENDPOINT, v)
     suspend fun setCustomAiKey(v: String) = setString(Keys.CUSTOM_AI_KEY, v)
     suspend fun setCustomAiModel(v: String) = setString(Keys.CUSTOM_AI_MODEL, v)
+
+    // Scrobbling Setters
+    suspend fun setScrobblingEnabled(v: Boolean) = setBool(Keys.SCROBBLING_ENABLED, v)
+    suspend fun setListenBrainzToken(v: String) = setString(Keys.LISTENBRAINZ_TOKEN, v)
+    suspend fun setLastFmSession(v: String) = setString(Keys.LASTFM_SESSION, v)
+
+    // Version Tracking for What's New post-update prompt
+    val lastSeenVersionCode: Flow<Int> = context.dataStore.data.map { p ->
+        p[Keys.LAST_SEEN_VERSION_CODE] ?: 0
+    }
+    suspend fun setLastSeenVersionCode(code: Int) = setInt(Keys.LAST_SEEN_VERSION_CODE, code)
 }

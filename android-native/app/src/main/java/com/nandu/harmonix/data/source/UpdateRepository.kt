@@ -157,6 +157,8 @@ class UpdateRepository @Inject constructor(
                 fileSizeBytes = fileSize,
                 sha256 = sha256,
             )
+        }.onFailure {
+            android.util.Log.w("UpdateRepository", "Failed to check for updates from $API_URL", it)
         }.getOrNull()
     }
 

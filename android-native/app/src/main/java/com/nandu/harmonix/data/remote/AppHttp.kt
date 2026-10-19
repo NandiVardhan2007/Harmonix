@@ -114,7 +114,6 @@ class AppHttp @Inject constructor(
     private fun defaultHeaders(builder: Request.Builder): Request.Builder = builder
         .header("User-Agent", UA)
         .header("Accept", "application/json")
-        .header("Accept-Encoding", "gzip, deflate")
 
     /** GET + parse to a [JsonObject]. Throws on non-200 or non-object body. */
     suspend fun getJson(

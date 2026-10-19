@@ -55,6 +55,7 @@ import androidx.compose.material.icons.rounded.MailOutline
 import androidx.compose.material.icons.rounded.MovieFilter
 import androidx.compose.material.icons.rounded.PhonelinkRing
 import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Sync
@@ -127,6 +128,9 @@ fun SettingsScreen(
     onOpenLicenses: () -> Unit = {},
     onOpenFeedback: () -> Unit = {},
     onOpenAiSettings: () -> Unit = {},
+    onOpenFmRadio: () -> Unit = {},
+    onOpenWhatsNew: () -> Unit = {},
+    onOpenDonate: () -> Unit = {},
     settingsVm: SettingsViewModel = hiltViewModel(),
     playerVm: PlayerViewModel = hiltViewModel(),
     libraryVm: LibraryViewModel = hiltViewModel(),
@@ -156,6 +160,8 @@ fun SettingsScreen(
     var showDeleteAccount by remember { mutableStateOf(false) }
     var showEditName by remember { mutableStateOf(false) }
     var deletingAccount by remember { mutableStateOf(false) }
+    var showListenBrainzDialog by remember { mutableStateOf(false) }
+    var showLastFmDialog by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
 
     // System folder picker for the download location. On pick we persist read/write access
@@ -370,6 +376,8 @@ fun SettingsScreen(
                 RowDivider()
                 NavRow(Icons.Rounded.BarChart, "Your Listening Stats", "Most-played songs & artists — counted on-device, never uploaded", onClick = onOpenStats)
                 RowDivider()
+                NavRow(Icons.Rounded.Radio, "Offline FM Radio", "Over-the-air RF broadcast receiver • 0 internet or data used", onClick = onOpenFmRadio)
+                RowDivider()
                 SwitchRow(Icons.Rounded.Sync, "Gapless Preloading", "Pre-buffers the next track for instantaneous transitions", settings.gaplessPlayback) { settingsVm.setGaplessPlayback(it) }
                 RowDivider()
                 SwitchRow(Icons.Rounded.DataSaverOn, "Data Saver", "Streams a lower bitrate to use less mobile data", settings.dataSaverMode) { settingsVm.setDataSaverMode(it) }
@@ -393,6 +401,36 @@ fun SettingsScreen(
                     "Configure Groq, OpenRouter, NVIDIA NIM, or Custom endpoints for AI Playlists & Song Insights",
                     onClick = onOpenAiSettings,
                 )
+            }
+            Spacer(Modifier.size(20.dp))
+        }
+        }
+
+        // Scrobbling & Tracking (ListenBrainz & Last.fm)
+        if (settingsSectionVisible(searchQuery, "Scrobbling & Tracking", "scrobble", "lastfm", "last.fm", "listenbrainz", "tracking")) {
+        item { SectionHeader("Scrobbling & Tracking") }
+        item {
+            SettingsCard {
+                SwitchRow(
+                    Icons.Rounded.CloudDone,
+                    "Scrobble Played Tracks",
+                    "Automatically log played songs to ListenBrainz & Last.fm",
+                    settings.scrobblingEnabled,
+                ) { settingsVm.setScrobblingEnabled(it) }
+                if (settings.scrobblingEnabled) {
+                    RowDivider()
+                    NavRow(
+                        Icons.Rounded.Edit,
+                        "ListenBrainz User Token",
+                        if (settings.listenBrainzToken.isEmpty()) "Tap to set ListenBrainz API token" else "Token configured (••••••••)",
+                    ) { showListenBrainzDialog = true }
+                    RowDivider()
+                    NavRow(
+                        Icons.Rounded.Edit,
+                        "Last.fm Session Key",
+                        if (settings.lastFmSession.isEmpty()) "Tap to set Last.fm 32-char session key" else "Session key configured (••••••••)",
+                    ) { showLastFmDialog = true }
+                }
             }
             Spacer(Modifier.size(20.dp))
         }
@@ -501,6 +539,20 @@ fun SettingsScreen(
                 }
                 RowDivider()
                 ActionRow(Icons.Rounded.Info, "Harmonix Music", "320kbps HD Audio & Real-Time Synced Lyrics Engine", actionLabel = "v${BuildConfig.VERSION_NAME}", actionColor = HarmonixColors.Faint) {}
+                RowDivider()
+                NavRow(
+                    Icons.Rounded.AutoAwesome,
+                    "What's New in this Version",
+                    "Release notes, added features & improvements in v${BuildConfig.VERSION_NAME}",
+                    onClick = onOpenWhatsNew,
+                )
+                RowDivider()
+                NavRow(
+                    Icons.Rounded.Favorite,
+                    "Buy Me a Coffee / Support via UPI",
+                    "Keep Harmonix open-source, ad-free & privacy-respecting",
+                    onClick = onOpenDonate,
+                )
                 RowDivider()
                 NavRow(Icons.Rounded.Shield, "Privacy Policy", "Zero telemetry, local storage only", onClick = onOpenPrivacy)
                 RowDivider()
@@ -684,6 +736,100 @@ fun SettingsScreen(
                 showAccentDialog = false
             },
             onDismiss = { showAccentDialog = false },
+        )
+    }
+
+    if (showListenBrainzDialog) {
+        var tokenInput by remember { mutableStateOf(settings.listenBrainzToken) }
+        AlertDialog(
+            onDismissRequest = { showListenBrainzDialog = false },
+            containerColor = HarmonixColors.SurfaceAlt,
+            title = { Text("ListenBrainz User Token", fontWeight = FontWeight.Bold, color = HarmonixColors.White) },
+            text = {
+                Column {
+                    Text(
+                        "Enter your ListenBrainz User Token to submit scrobbles. You can generate one from your ListenBrainz profile settings.",
+                        color = HarmonixColors.Subtle,
+                        fontSize = 13.sp,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = tokenInput,
+                        onValueChange = { tokenInput = it.trim() },
+                        singleLine = true,
+                        placeholder = { Text("API User Token") },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = HarmonixColors.White,
+                            unfocusedTextColor = HarmonixColors.White,
+                            focusedBorderColor = HarmonixColors.Accent,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showListenBrainzDialog = false
+                        settingsVm.setListenBrainzToken(tokenInput)
+                        snackbar(if (tokenInput.isEmpty()) "ListenBrainz token cleared" else "ListenBrainz token saved")
+                    },
+                ) {
+                    Text("Save", color = HarmonixColors.Accent, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showListenBrainzDialog = false }) {
+                    Text("Cancel", color = HarmonixColors.Subtle)
+                }
+            },
+        )
+    }
+
+    if (showLastFmDialog) {
+        var sessionInput by remember { mutableStateOf(settings.lastFmSession) }
+        AlertDialog(
+            onDismissRequest = { showLastFmDialog = false },
+            containerColor = HarmonixColors.SurfaceAlt,
+            title = { Text("Last.fm Session Key", fontWeight = FontWeight.Bold, color = HarmonixColors.White) },
+            text = {
+                Column {
+                    Text(
+                        "Enter your 32-character Last.fm session key (or username) to scrobble tracks automatically upon completion.",
+                        color = HarmonixColors.Subtle,
+                        fontSize = 13.sp,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = sessionInput,
+                        onValueChange = { sessionInput = it.trim() },
+                        singleLine = true,
+                        placeholder = { Text("Session Key / Username") },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = HarmonixColors.White,
+                            unfocusedTextColor = HarmonixColors.White,
+                            focusedBorderColor = HarmonixColors.Accent,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showLastFmDialog = false
+                        settingsVm.setLastFmSession(sessionInput)
+                        snackbar(if (sessionInput.isEmpty()) "Last.fm session cleared" else "Last.fm session saved")
+                    },
+                ) {
+                    Text("Save", color = HarmonixColors.Accent, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLastFmDialog = false }) {
+                    Text("Cancel", color = HarmonixColors.Subtle)
+                }
+            },
         )
     }
 }

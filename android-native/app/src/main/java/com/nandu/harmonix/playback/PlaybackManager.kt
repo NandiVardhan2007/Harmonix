@@ -65,6 +65,7 @@ class PlaybackManager @Inject constructor(
     private val stats: StatsRepository,
     private val downloads: DownloadRepository,
     private val connectivity: ConnectivityObserver,
+    private val scrobbler: com.nandu.harmonix.data.source.ScrobbleService,
     settingsRepository: SettingsRepository,
 ) {
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
@@ -195,6 +196,7 @@ class PlaybackManager @Inject constructor(
                 val nextTrack = s.queue.getOrNull(nextIndex)
                 if (nextTrack != null) {
                     _trackCompletions.tryEmit(Unit)
+                    s.current?.let { scrobbler.scrobble(it) }
                     history.push(nextTrack)
                     stats.record(nextTrack)
                     _state.value = s.copy(
@@ -518,26 +520,85 @@ class PlaybackManager @Inject constructor(
         player.volume = _state.value.volume.coerceIn(0f, 1f)
     }
 
-    /** Ports `toggleShuffle`: on → shuffle the rest keeping current first; off → restore order. */
+    /**
+     * Cycles shuffle through 3 states matching Spotify:
+     * OFF -> ON (Standard shuffle) -> SMART (Algorithmic recommendations woven in) -> OFF (Restores original queue).
+     */
     fun toggleShuffle() {
         val s = _state.value
         val current = s.current
-        if (!s.shuffle) {
-            // Turning ON. Keep current track first, shuffle the remainder.
-            val base = s.queue
-            val reordered = if (current != null) buildShuffled(base, base.indexOf(current).coerceAtLeast(0))
-            else base.shuffled()
+        when (s.shuffleMode) {
+            ShuffleMode.OFF -> {
+                // OFF -> Standard ON: Keep current track first, shuffle remainder.
+                val base = s.queue
+                val reordered = if (current != null) buildShuffled(base, base.indexOf(current).coerceAtLeast(0))
+                else base.shuffled()
+                _state.value = s.copy(
+                    shuffleMode = ShuffleMode.ON,
+                    originalQueue = base,
+                    queue = reordered,
+                    index = if (current != null) reordered.indexOf(current).coerceAtLeast(0) else 0,
+                    smartInjectedTrackIds = emptySet(),
+                )
+            }
+            ShuffleMode.ON -> {
+                // ON -> SMART: Switch mode and inject personalized smart recommendations.
+                _state.value = s.copy(shuffleMode = ShuffleMode.SMART)
+                if (current != null) {
+                    injectSmartRecommendations(current)
+                }
+            }
+            ShuffleMode.SMART -> {
+                // SMART -> OFF: Strip all smart-injected tracks and restore pure original order.
+                val cleanOriginal = s.originalQueue.ifEmpty {
+                    s.queue.filter { it.id !in s.smartInjectedTrackIds }
+                }
+                val newIndex = if (current != null) cleanOriginal.indexOf(current).coerceAtLeast(0) else s.index
+                _state.value = s.copy(
+                    shuffleMode = ShuffleMode.OFF,
+                    queue = cleanOriginal,
+                    index = newIndex,
+                    smartInjectedTrackIds = emptySet(),
+                )
+            }
+        }
+    }
+
+    /**
+     * Fetches dynamic recommendations based on [seed] and seamlessly interweaves them
+     * into the upcoming queue every 2 tracks.
+     */
+    private fun injectSmartRecommendations(seed: Track) {
+        scope.launch {
+            val queuedKeys = _state.value.queue.map { repository.songKey(it) }.toSet()
+            val smartTracks = withContext(Dispatchers.IO) {
+                runCatching { repository.station(seed, exclude = queuedKeys, limit = 8) }
+                    .getOrDefault(emptyList())
+            }
+            if (smartTracks.isEmpty()) return@launch
+            val s = _state.value
+            if (s.shuffleMode != ShuffleMode.SMART) return@launch
+
+            val currentIdx = s.index.coerceAtLeast(0)
+            val played = s.queue.take(currentIdx + 1)
+            val upcoming = s.queue.drop(currentIdx + 1)
+
+            val mergedUpcoming = ArrayList<Track>()
+            var uIdx = 0
+            var sIdx = 0
+            while (uIdx < upcoming.size || sIdx < smartTracks.size) {
+                if (uIdx < upcoming.size) mergedUpcoming.add(upcoming[uIdx++])
+                if (uIdx < upcoming.size) mergedUpcoming.add(upcoming[uIdx++])
+                if (sIdx < smartTracks.size) mergedUpcoming.add(smartTracks[sIdx++])
+            }
+
+            val newQueue = played + mergedUpcoming
+            val injectedIds = s.smartInjectedTrackIds + smartTracks.map { it.id }.toSet()
             _state.value = s.copy(
-                shuffle = true,
-                originalQueue = base,
-                queue = reordered,
-                index = if (current != null) reordered.indexOf(current).coerceAtLeast(0) else 0,
+                queue = newQueue,
+                smartInjectedTrackIds = injectedIds,
             )
-        } else {
-            // Turning OFF. Restore original order, keep pointing at current track.
-            val restored = s.originalQueue.ifEmpty { s.queue }
-            val newIndex = if (current != null) restored.indexOf(current).coerceAtLeast(0) else s.index
-            _state.value = s.copy(shuffle = false, queue = restored, index = newIndex)
+            preloadNext()
         }
     }
 
@@ -880,6 +941,7 @@ class PlaybackManager @Inject constructor(
         if (_state.value.isLoading) return
         // Notify the sleep timer's end-of-track mode before advancing.
         _trackCompletions.tryEmit(Unit)
+        _state.value.current?.let { scrobbler.scrobble(it) }
         if (_state.value.repeat == RepeatMode.ONE) {
             player.seekTo(0)
             player.play()

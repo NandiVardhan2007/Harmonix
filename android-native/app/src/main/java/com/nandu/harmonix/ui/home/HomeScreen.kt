@@ -1,6 +1,7 @@
 package com.nandu.harmonix.ui.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
@@ -22,10 +23,14 @@ import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -81,6 +86,9 @@ fun HomeScreen(
     onOpenCollection: (String) -> Unit,
     onOpenOnlinePlaylist: (String) -> Unit = {},
     onOpenPodcastShow: (String, String) -> Unit = { _, _ -> },
+    onOpenFmRadio: () -> Unit = {},
+    onOpenStats: () -> Unit = {},
+    onOpenDonate: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
     player: PlayerViewModel = hiltViewModel(),
@@ -150,7 +158,7 @@ fun HomeScreen(
             .topFadingEdge(),
         contentPadding = PaddingValues(top = AppSpacing.xs, bottom = 24.dp),
     ) {
-        // Greeting header.
+        // Greeting header with direct shortcuts to FM Radio, Listening Stats/Wrapped, and Support.
         item {
             Row(
                 modifier = Modifier
@@ -165,6 +173,32 @@ fun HomeScreen(
                     fontWeight = FontWeight.Bold,
                     style = androidx.compose.material3.MaterialTheme.typography.headlineSmall,
                 )
+                IconButton(onClick = onOpenFmRadio, modifier = Modifier.size(34.dp)) {
+                    Icon(
+                        imageVector = Icons.Rounded.Radio,
+                        contentDescription = "FM Radio (Offline)",
+                        tint = HarmonixColors.White,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Spacer(Modifier.width(2.dp))
+                IconButton(onClick = onOpenStats, modifier = Modifier.size(34.dp)) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = "Harmonix Wrapped & Stats",
+                        tint = HarmonixColors.Accent,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Spacer(Modifier.width(2.dp))
+                IconButton(onClick = onOpenDonate, modifier = Modifier.size(34.dp)) {
+                    Icon(
+                        imageVector = Icons.Rounded.LocalCafe,
+                        contentDescription = "Support via UPI",
+                        tint = Color(0xFFFF5252),
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
         }
 
@@ -228,6 +262,40 @@ fun HomeScreen(
                 ) {
                     items(viewModel.collections, key = { it.id }) { c ->
                         MoodChip(c.title) { onOpenCollection(c.id) }
+                    }
+                }
+            }
+
+            // Harmonix Spotlight Features (FM Radio, Wrapped 2026, Support via UPI)
+            item {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = AppSpacing.md),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
+                ) {
+                    item {
+                        SpotlightBannerCard(
+                            title = "📻 Offline FM Radio",
+                            subtitle = "0 Internet • Live RF Broadcast",
+                            accentColor = Color(0xFF2E7D32),
+                            onClick = onOpenFmRadio,
+                        )
+                    }
+                    item {
+                        SpotlightBannerCard(
+                            title = "✨ Harmonix Wrapped",
+                            subtitle = "Private On-Device Stats",
+                            accentColor = Color(0xFF7B1FA2),
+                            onClick = onOpenStats,
+                        )
+                    }
+                    item {
+                        SpotlightBannerCard(
+                            title = "☕ Buy Me a Coffee",
+                            subtitle = "Donate via UPI • Ad-Free",
+                            accentColor = Color(0xFFC2185B),
+                            onClick = onOpenDonate,
+                        )
                     }
                 }
             }
@@ -849,3 +917,36 @@ private fun PodcastCard(show: PodcastShow, onClick: () -> Unit) {
         }
     }
 }
+
+@Composable
+private fun SpotlightBannerCard(
+    title: String,
+    subtitle: String,
+    accentColor: Color,
+    onClick: () -> Unit,
+) {
+    PressableScale(onTap = onClick, pressedScale = 0.95f) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(AppRadius.md))
+                .background(accentColor.copy(alpha = 0.22f))
+                .border(1.dp, accentColor.copy(alpha = 0.5f), RoundedCornerShape(AppRadius.md))
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+        ) {
+            Column {
+                Text(
+                    text = title,
+                    color = HarmonixColors.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                )
+                Text(
+                    text = subtitle,
+                    color = HarmonixColors.Subtle,
+                    fontSize = 11.sp,
+                )
+            }
+        }
+    }
+}
+

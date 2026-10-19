@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
@@ -151,6 +152,7 @@ fun QueueScreen(
                 upNextStart = upNextStart,
                 downloads = downloads,
                 activeIds = activeIds,
+                smartInjectedTrackIds = state.smartInjectedTrackIds,
                 onJump = { player.jumpToQueueIndex(it) },
                 onRemove = { player.removeFromQueue(it) },
                 onMove = { from, to -> player.reorderQueue(from, to) },
@@ -210,6 +212,7 @@ private fun QueueList(
     upNextStart: Int,
     downloads: Map<String, com.nandu.harmonix.data.model.DownloadedTrack>,
     activeIds: Set<String>,
+    smartInjectedTrackIds: Set<String> = emptySet(),
     onJump: (Int) -> Unit,
     onRemove: (Int) -> Unit,
     onMove: (Int, Int) -> Unit,
@@ -274,6 +277,7 @@ private fun QueueList(
                         dragging = false,
                         isDownloaded = downloads.containsKey(np.id),
                         isDownloading = activeIds.contains(np.id),
+                        isSmartPick = smartInjectedTrackIds.contains(np.id),
                         onTap = {},
                         onRemove = null,
                         onDownload = { onDownload(np) },
@@ -296,6 +300,7 @@ private fun QueueList(
                 dragging = isDragging,
                 isDownloaded = downloads.containsKey(track.id),
                 isDownloading = activeIds.contains(track.id),
+                isSmartPick = smartInjectedTrackIds.contains(track.id),
                 modifier = if (isDragging) Modifier.graphicsLayer { translationY = dragOffsetY } else Modifier,
                 onTap = { onJump(qIndex) },
                 onRemove = { onRemove(qIndex) },
@@ -331,6 +336,7 @@ private fun QueueRow(
     dragging: Boolean,
     isDownloaded: Boolean = false,
     isDownloading: Boolean = false,
+    isSmartPick: Boolean = false,
     modifier: Modifier = Modifier,
     onTap: () -> Unit,
     onRemove: (() -> Unit)?,
@@ -372,6 +378,21 @@ private fun QueueRow(
                 )
                 Spacer(Modifier.size(2.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (isSmartPick) {
+                        Icon(
+                            Icons.Rounded.AutoAwesome,
+                            contentDescription = "Smart Pick",
+                            tint = HarmonixColors.Accent,
+                            modifier = Modifier.size(11.dp),
+                        )
+                        Spacer(Modifier.width(3.dp))
+                        Text(
+                            "Smart Pick • ",
+                            color = HarmonixColors.Accent,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp,
+                        )
+                    }
                     if (isDownloading) {
                         Icon(
                             Icons.Rounded.Downloading,

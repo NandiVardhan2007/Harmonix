@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BarChart
 import com.nandu.harmonix.ui.ai.AiPlaylistSheet
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CreateNewFolder
@@ -109,6 +110,8 @@ fun LibraryScreen(
     onOpenArtist: (String) -> Unit = {},
     onOpenAlbum: (com.nandu.harmonix.data.model.MovieAlbum) -> Unit = {},
     onOpenPodcastShow: (String, String) -> Unit = { _, _ -> },
+    onOpenStats: () -> Unit = {},
+    onOpenFmRadio: () -> Unit = {},
     modifier: Modifier = Modifier,
     library: LibraryViewModel = hiltViewModel(),
     player: PlayerViewModel = hiltViewModel(),
@@ -154,6 +157,20 @@ fun LibraryScreen(
                 style = androidx.compose.material3.MaterialTheme.typography.headlineMedium,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
+                PressableScale(onTap = onOpenStats, pressedScale = 0.9f) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(AppRadius.full))
+                            .background(HarmonixColors.SurfaceHi)
+                            .padding(horizontal = AppSpacing.sm, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.BarChart, null, tint = HarmonixColors.White, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Stats", color = HarmonixColors.White, fontWeight = FontWeight.Bold, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
                 PressableScale(onTap = { showAiPlaylist = true }, pressedScale = 0.9f) {
                     Row(
                         modifier = Modifier

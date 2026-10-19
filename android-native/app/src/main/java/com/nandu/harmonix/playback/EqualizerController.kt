@@ -4,11 +4,18 @@ package com.nandu.harmonix.playback
 
 import android.content.Context
 import android.media.audiofx.BassBoost
+import android.media.audiofx.DynamicsProcessing
 import android.media.audiofx.Equalizer
 import android.media.audiofx.LoudnessEnhancer
 import android.media.audiofx.Virtualizer
+import android.os.Build
 import android.util.Log
+import com.nandu.harmonix.data.settings.SettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -35,13 +42,26 @@ import javax.inject.Singleton
 class EqualizerController @Inject constructor(
     @ApplicationContext private val context: Context,
     private val playbackManager: PlaybackManager,
+    private val settingsRepository: SettingsRepository,
 ) {
+    private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
+
     private var equalizer: Equalizer? = null
     private var bassBoost: BassBoost? = null
     private var virtualizer: Virtualizer? = null
     private var loudness: LoudnessEnhancer? = null
+    private var dynamicsProcessing: DynamicsProcessing? = null
 
+    private var normalizationEnabled = false
     private var initialized = false
+
+    init {
+        scope.launch {
+            settingsRepository.settings.collect { s ->
+                setAudioNormalization(s.audioNormalization)
+            }
+        }
+    }
 
     /** Number of hardware EQ bands, or 0 if the effect couldn't be created. */
     val bandCount: Int
@@ -56,6 +76,33 @@ class EqualizerController @Inject constructor(
         bassBoost = runCatching { BassBoost(0, session).apply { enabled = false } }.getOrNull()
         virtualizer = runCatching { Virtualizer(0, session).apply { enabled = false } }.getOrNull()
         loudness = runCatching { LoudnessEnhancer(session) }.getOrNull()
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            dynamicsProcessing = runCatching {
+                val config = DynamicsProcessing.Config.Builder(
+                    DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
+                    2, // Stereo channels
+                    false, 0, // pre-eq
+                    false, 0, // mbc
+                    false, 0, // post-eq
+                    true // limiter for anti-clipping & loudness leveling
+                ).build()
+                DynamicsProcessing(0, session, config).apply {
+                    val limiter = DynamicsProcessing.Limiter(
+                        /* inUse = */ true,
+                        /* enabled = */ true,
+                        /* linkGroup = */ 0,
+                        /* attackTime = */ 2.0f,
+                        /* releaseTime = */ 80.0f,
+                        /* ratio = */ 10.0f,
+                        /* threshold = */ -14.0f, // Spotify standard -14 LUFS / dB
+                        /* postGain = */ 0.0f
+                    )
+                    setLimiterAllChannelsTo(limiter)
+                    enabled = normalizationEnabled
+                }
+            }.onFailure { Log.d(TAG, "DynamicsProcessing init failed", it) }.getOrNull()
+        }
     }
 
     /**
@@ -121,6 +168,32 @@ class EqualizerController @Inject constructor(
     }
 
     /**
+     * Toggles Loudness Normalization (Spotify standard -14 LUFS leveling & anti-clipping).
+     * On API 28+, uses DynamicsProcessing with a peak limiter. On older devices, uses
+     * a safe LoudnessEnhancer makeup gain.
+     */
+    fun setAudioNormalization(enabled: Boolean) {
+        ensureInit()
+        normalizationEnabled = enabled
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                dynamicsProcessing?.enabled = enabled
+            }
+            if (dynamicsProcessing == null) {
+                loudness?.let {
+                    if (enabled) {
+                        it.enabled = true
+                        it.setTargetGain(250) // +2.5 dB makeup gain
+                    } else {
+                        it.setTargetGain(0)
+                        it.enabled = false
+                    }
+                }
+            }
+        }.onFailure { Log.d(TAG, "setAudioNormalization failed", it) }
+    }
+
+    /**
      * Master bypass. Ports `setEqualizerBypass`: on bypass, flatten every band and disable
      * the makeup gain / boosts; off, the caller re-pushes the saved band/boost values.
      */
@@ -153,10 +226,14 @@ class EqualizerController @Inject constructor(
         runCatching { bassBoost?.release() }
         runCatching { virtualizer?.release() }
         runCatching { loudness?.release() }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            runCatching { dynamicsProcessing?.release() }
+        }
         equalizer = null
         bassBoost = null
         virtualizer = null
         loudness = null
+        dynamicsProcessing = null
         initialized = false
     }
 }

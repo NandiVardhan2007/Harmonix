@@ -59,4 +59,8 @@ data class SettingsState(
     val customAiEndpoint: String = "",
     val customAiKey: String = "",
     val customAiModel: String = "",
+    // Scrobbling
+    val scrobblingEnabled: Boolean = false,
+    val listenBrainzToken: String = "",
+    val lastFmSession: String = "",
 )

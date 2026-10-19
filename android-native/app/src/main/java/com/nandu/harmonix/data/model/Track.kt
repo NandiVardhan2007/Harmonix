@@ -23,6 +23,11 @@ data class Track(
     /** Track length in milliseconds, or null if unknown. */
     val durationMs: Long? = null,
     val year: String? = null,
+    val singers: String? = null,
+    val composers: String? = null,
+    val lyricists: String? = null,
+    val label: String? = null,
+    val copyright: String? = null,
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true

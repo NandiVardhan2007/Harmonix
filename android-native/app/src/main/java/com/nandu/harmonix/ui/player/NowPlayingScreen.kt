@@ -49,6 +49,7 @@ import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.BluetoothAudio
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Check
+import com.nandu.harmonix.playback.ShuffleMode
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.SpeakerGroup
 import androidx.compose.material.icons.rounded.Download
@@ -682,9 +683,17 @@ fun NowPlayingScreen(
                     CircleControl(
                         icon = Icons.Rounded.Shuffle,
                         active = state.shuffle,
+                        badgeIcon = if (state.shuffleMode == ShuffleMode.SMART) Icons.Rounded.AutoAwesome else null,
                         accent = HarmonixColors.Accent,
                         size = 22.dp,
-                    ) { player.toggleShuffle() }
+                    ) {
+                        player.toggleShuffle()
+                        when (state.shuffleMode) {
+                            ShuffleMode.OFF -> snackbar("Shuffle on")
+                            ShuffleMode.ON -> snackbar("✨ Smart Shuffle on: Added personalized recommendations")
+                            ShuffleMode.SMART -> snackbar("Shuffle off")
+                        }
+                    }
 
                     CircleControl(
                         icon = Icons.Rounded.SkipPrevious,
@@ -1087,15 +1096,32 @@ private fun DrawScope.drawWave(
 }
 
 @Composable
-private fun CircleControl(icon: ImageVector, accent: Color, size: androidx.compose.ui.unit.Dp, active: Boolean = false, onTap: () -> Unit) {
+private fun CircleControl(
+    icon: ImageVector,
+    accent: Color,
+    size: androidx.compose.ui.unit.Dp,
+    active: Boolean = false,
+    badgeIcon: ImageVector? = null,
+    onTap: () -> Unit
+) {
     PressableScale(onTap = onTap, pressedScale = 0.82f) {
-        Box(Modifier.padding(8.dp)) {
+        Box(Modifier.padding(8.dp), contentAlignment = Alignment.Center) {
             Icon(
                 icon,
                 null,
                 tint = if (active) accent else Color.White.copy(alpha = 0.85f),
                 modifier = Modifier.size(size),
             )
+            if (badgeIcon != null) {
+                Icon(
+                    badgeIcon,
+                    null,
+                    tint = accent,
+                    modifier = Modifier
+                        .size(10.dp)
+                        .align(Alignment.TopEnd)
+                )
+            }
         }
     }
 }

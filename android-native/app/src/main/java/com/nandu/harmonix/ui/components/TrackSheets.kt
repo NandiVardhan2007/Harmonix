@@ -84,10 +84,17 @@ class TrackSheetController {
         internal set
     var infoTarget by mutableStateOf<Track?>(null)
         internal set
+    var creditsTarget by mutableStateOf<Track?>(null)
+        internal set
 
     /** Open the options sheet for [track]; [onRemove] adds "Remove from this list". */
     fun showOptions(track: Track, onRemove: (() -> Unit)? = null) {
         optionsTarget = TrackSheetTarget(track, onRemove)
+    }
+
+    /** Open the Spotify-style credits sheet for [track]. */
+    fun showCredits(track: Track) {
+        creditsTarget = track
     }
 }
 
@@ -259,6 +266,16 @@ fun TrackSheets(
                 }
 
                 SheetItem(
+                    icon = Icons.Rounded.Person,
+                    iconTint = HarmonixColors.White,
+                    title = "Show Credits",
+                    subtitle = "Performers, songwriters, producers & label",
+                ) {
+                    controller.optionsTarget = null
+                    controller.creditsTarget = track
+                }
+
+                SheetItem(
                     icon = Icons.Outlined.Info,
                     iconTint = HarmonixColors.White,
                     title = "Song Info",
@@ -384,6 +401,87 @@ fun TrackSheets(
                 InfoRow("Offline", if (isDownloaded) "Downloaded" else "Streaming")
             }
         }
+    }
+
+    val creditsTarget = controller.creditsTarget
+    if (creditsTarget != null) {
+        ModalBottomSheet(
+            onDismissRequest = { controller.creditsTarget = null },
+            sheetState = rememberModalBottomSheetState(),
+            containerColor = HarmonixColors.SurfaceAlt,
+        ) {
+            Column(
+                Modifier
+                    .padding(horizontal = AppSpacing.lg, vertical = AppSpacing.xs)
+                    .padding(bottom = AppSpacing.xl)
+            ) {
+                Text(
+                    "Credits",
+                    color = HarmonixColors.White,
+                    fontWeight = FontWeight.Bold,
+                    style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(bottom = AppSpacing.md)
+                )
+
+                // Track Summary Header
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = AppSpacing.md),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CoverImage(url = creditsTarget.imageUrl, modifier = Modifier.size(56.dp), radius = AppRadius.sm)
+                    Spacer(Modifier.width(AppSpacing.md))
+                    Column(Modifier.weight(1f)) {
+                        Text(creditsTarget.title, color = HarmonixColors.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(creditsTarget.artist, color = HarmonixColors.Subtle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+
+                val singers = creditsTarget.singers?.takeIf { it.isNotBlank() } ?: creditsTarget.artist
+                CreditSection("Performed by", singers, "Main Artist & Vocals")
+
+                creditsTarget.lyricists?.takeIf { it.isNotBlank() }?.let {
+                    CreditSection("Written by", it, "Author & Songwriter")
+                }
+
+                creditsTarget.composers?.takeIf { it.isNotBlank() }?.let {
+                    CreditSection("Produced by", it, "Music Director & Producer")
+                }
+
+                val label = creditsTarget.label?.takeIf { it.isNotBlank() } ?: sourceLabel(creditsTarget.source)
+                val copyright = creditsTarget.copyright?.takeIf { it.isNotBlank() }
+                    ?: "Provided via ${sourceLabel(creditsTarget.source)}"
+                CreditSection("Source & Rights", label, copyright)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CreditSection(role: String, names: String, detail: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = AppSpacing.sm)
+    ) {
+        Text(
+            text = role,
+            color = HarmonixColors.White,
+            fontWeight = FontWeight.Bold,
+            style = androidx.compose.material3.MaterialTheme.typography.bodyLarge,
+        )
+        Text(
+            text = names,
+            color = HarmonixColors.Accent,
+            fontWeight = FontWeight.SemiBold,
+            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(top = 2.dp),
+        )
+        Text(
+            text = detail,
+            color = HarmonixColors.Subtle,
+            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(top = 1.dp),
+        )
     }
 }
 

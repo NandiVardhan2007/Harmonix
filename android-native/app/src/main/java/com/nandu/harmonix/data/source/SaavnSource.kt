@@ -409,6 +409,12 @@ class SaavnSource @Inject constructor(
         val durRaw = moreInfo.str("duration") ?: r.str("duration")
         val durMs = durRaw?.trim()?.toLongOrNull()?.let { it * 1000 }
 
+        val rawSingers = moreInfo.str("singers")?.takeIf { it.isNotBlank() }?.let { decodeHtml(it) }
+        val rawMusic = moreInfo.str("music")?.takeIf { it.isNotBlank() }?.let { decodeHtml(it) }
+        val rawLyrics = moreInfo.str("lyrics")?.takeIf { it.isNotBlank() }?.let { decodeHtml(it) }
+        val rawLabel = moreInfo.str("label")?.takeIf { it.isNotBlank() }?.let { decodeHtml(it) }
+        val rawCopyright = moreInfo.str("copyright_text")?.takeIf { it.isNotBlank() }?.let { decodeHtml(it) }
+
         return Track(
             id = r.str("id") ?: rawTitle,
             title = decodeHtml(rawTitle),
@@ -419,6 +425,11 @@ class SaavnSource @Inject constructor(
             source = Track.SOURCE_SAAVN,
             durationMs = durMs,
             year = r.str("year"),
+            singers = rawSingers,
+            composers = rawMusic,
+            lyricists = rawLyrics,
+            label = rawLabel,
+            copyright = rawCopyright,
         )
     }
 

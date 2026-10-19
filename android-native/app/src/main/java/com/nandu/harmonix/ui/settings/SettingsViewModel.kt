@@ -85,6 +85,16 @@ class SettingsViewModel @Inject constructor(
     fun setCustomAiEndpoint(v: String) = viewModelScope.launch { repo.setCustomAiEndpoint(v) }
     fun setCustomAiKey(v: String) = viewModelScope.launch { repo.setCustomAiKey(v) }
     fun setCustomAiModel(v: String) = viewModelScope.launch { repo.setCustomAiModel(v) }
+    fun setScrobblingEnabled(v: Boolean) = viewModelScope.launch { repo.setScrobblingEnabled(v) }
+    fun setListenBrainzToken(v: String) = viewModelScope.launch { repo.setListenBrainzToken(v) }
+    fun setLastFmSession(v: String) = viewModelScope.launch { repo.setLastFmSession(v) }
+
+    val lastSeenVersionCode: StateFlow<Int> = repo.lastSeenVersionCode.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = -1,
+    )
+    fun setLastSeenVersionCode(code: Int) = viewModelScope.launch { repo.setLastSeenVersionCode(code) }
 
     /**
      * Clear the app's transient caches: the track-list cache ([MusicCache]) and Coil's

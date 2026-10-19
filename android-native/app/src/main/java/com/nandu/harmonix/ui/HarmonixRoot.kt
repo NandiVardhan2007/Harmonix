@@ -16,6 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -88,6 +90,7 @@ internal object Routes {
     const val LICENSES = "info/licenses"
     const val FEEDBACK = "feedback"
     const val AI_SETTINGS = "ai_settings"
+    const val FM_RADIO = "fm_radio"
     fun collection(id: String) = "collection/$id"
     fun album(albumJson: String) = "album/$albumJson"
     fun playlist(id: String) = "playlist/$id"
@@ -134,7 +137,8 @@ fun HarmonixRoot(
         currentRoute == Routes.ONLINE_PLAYLIST ||
         currentRoute == Routes.PODCAST_SHOW ||
         currentRoute == Routes.FEEDBACK ||
-        currentRoute == Routes.AI_SETTINGS
+        currentRoute == Routes.AI_SETTINGS ||
+        currentRoute == Routes.FM_RADIO
     // Tab bar only on top-level tabs; mini-player everywhere except the full-screen
     // Now Playing / Ambient surfaces.
     val showNavBar = !isNowPlaying && !isAmbient && !isDetail
@@ -143,6 +147,8 @@ fun HarmonixRoot(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val sheetController = rememberTrackSheetController()
+    var showSupportSheet by remember { mutableStateOf(false) }
+    var showWhatsNewDialog by remember { mutableStateOf(false) }
 
     val openNowPlaying: () -> Unit = {
         navController.navigate(Routes.NOW_PLAYING) { launchSingleTop = true }
@@ -247,6 +253,9 @@ fun HarmonixRoot(
                         onOpenCollection = { navController.navigate(Routes.collection(it)) },
                         onOpenOnlinePlaylist = { navController.navigate(Routes.onlinePlaylist(it)) },
                         onOpenPodcastShow = { id, title -> navController.navigate(Routes.podcastShow(id, title)) },
+                        onOpenFmRadio = { navController.navigate(Routes.FM_RADIO) { launchSingleTop = true } },
+                        onOpenStats = { navController.navigate(Routes.STATS) { launchSingleTop = true } },
+                        onOpenDonate = { showSupportSheet = true },
                     )
                 }
                 composable(TopLevelDestination.Search.route) {
@@ -272,6 +281,8 @@ fun HarmonixRoot(
                         onOpenArtist = { navController.navigate(Routes.artist(it)) { launchSingleTop = true } },
                         onOpenAlbum = { navController.navigate(Routes.album(encodeAlbumArg(it))) },
                         onOpenPodcastShow = { id, title -> navController.navigate(Routes.podcastShow(id, title)) },
+                        onOpenStats = { navController.navigate(Routes.STATS) { launchSingleTop = true } },
+                        onOpenFmRadio = { navController.navigate(Routes.FM_RADIO) { launchSingleTop = true } },
                     )
                 }
                 composable(TopLevelDestination.Settings.route) {
@@ -284,6 +295,9 @@ fun HarmonixRoot(
                         onOpenLicenses = { navController.navigate(Routes.LICENSES) { launchSingleTop = true } },
                         onOpenFeedback = { navController.navigate(Routes.FEEDBACK) { launchSingleTop = true } },
                         onOpenAiSettings = { navController.navigate(Routes.AI_SETTINGS) { launchSingleTop = true } },
+                        onOpenFmRadio = { navController.navigate(Routes.FM_RADIO) { launchSingleTop = true } },
+                        onOpenWhatsNew = { showWhatsNewDialog = true },
+                        onOpenDonate = { showSupportSheet = true },
                     )
                 }
 
@@ -421,6 +435,14 @@ fun HarmonixRoot(
                 ) {
                     com.nandu.harmonix.ui.ai.AiSettingsScreen(onBack = { navController.popBackStack() })
                 }
+                composable(
+                    route = Routes.FM_RADIO,
+                    enterTransition = { slideInVertically(tween(AppMotion.page)) { it } },
+                    exitTransition = { fadeOut(tween(AppMotion.fast)) },
+                    popExitTransition = { slideOutVertically(tween(AppMotion.page)) { it } },
+                ) {
+                    com.nandu.harmonix.ui.radio.FmRadioScreen(onBack = { navController.popBackStack() })
+                }
             }
             }
         }
@@ -441,4 +463,30 @@ fun HarmonixRoot(
     val pendingUpdate by updateVm.available.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { updateVm.check(manual = false) }
     pendingUpdate?.let { UpdateDialog(info = it, vm = updateVm) }
+
+    // Version Tracking: show What's New changelog dialog once after every app update
+    val lastSeenVersion by shakeSettingsVm.lastSeenVersionCode.collectAsStateWithLifecycle(initialValue = -1)
+    LaunchedEffect(lastSeenVersion) {
+        if (lastSeenVersion in 0 until com.nandu.harmonix.BuildConfig.VERSION_CODE) {
+            showWhatsNewDialog = true
+        }
+    }
+
+    if (showWhatsNewDialog) {
+        com.nandu.harmonix.ui.update.WhatsNewDialog(
+            onDismiss = {
+                showWhatsNewDialog = false
+                shakeSettingsVm.setLastSeenVersionCode(com.nandu.harmonix.BuildConfig.VERSION_CODE)
+            },
+            onOpenDonate = {
+                showSupportSheet = true
+            },
+        )
+    }
+
+    if (showSupportSheet) {
+        com.nandu.harmonix.ui.components.SupportHarmonixSheet(
+            onDismiss = { showSupportSheet = false },
+        )
+    }
 }
