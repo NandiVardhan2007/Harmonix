@@ -61,7 +61,12 @@ class SyncRepository @Inject constructor(
     private val settings: SettingsRepository,
     private val http: AppHttp,
 ) {
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+        coerceInputValues = true
+        encodeDefaults = true
+    }
 
     /** True once a base URL is configured — cheap gate for callers before scheduling a sync. */
     suspend fun isEnabled(): Boolean = settings.settings.first().syncBaseUrl.isNotBlank()
@@ -99,6 +104,7 @@ class SyncRepository @Inject constructor(
             // 1. Pull remote document (may be empty on first ever sync).
             val remote = http.getJsonAuthed(url, token, timeoutMs = 15_000)
             val remoteDoc = remote["doc"] as? JsonObject
+            val remoteUpdatedAt = (remote["updatedAt"] as? JsonPrimitive)?.content?.toLongOrNull() ?: 0L
 
             val remoteLiked = remoteDoc.tracks("likedTracks")
             val remotePlaylists = remoteDoc.playlists()
@@ -124,9 +130,10 @@ class SyncRepository @Inject constructor(
                 put("playlists", json.encodeToJsonElement(ListSerializer(CustomPlaylist.serializer()), safePlaylists))
                 put("history", json.encodeToJsonElement(ListSerializer(Track.serializer()), mergedHistory))
             }
+            val stamp = maxOf(System.currentTimeMillis(), remoteUpdatedAt + 1000L)
             val body = buildJsonObject {
                 put("doc", doc)
-                put("updatedAt", JsonPrimitive(System.currentTimeMillis()))
+                put("updatedAt", JsonPrimitive(stamp))
             }
             // Authorization header is REQUIRED — /library sits behind requireAuth. Without
             // it the push 401s and nothing ever reaches the database.
@@ -236,6 +243,9 @@ class SyncRepository @Inject constructor(
                     name = existing.name.ifBlank { p.name },
                     description = existing.description.ifBlank { p.description },
                     coverUrl = existing.coverUrl ?: p.coverUrl,
+                    folderId = existing.folderId ?: p.folderId,
+                    createdAt = if (existing.createdAt > 0L) existing.createdAt else p.createdAt,
+                    isOnline = existing.isOnline || p.isOnline,
                     tracks = mergedTracks,
                 )
             }

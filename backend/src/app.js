@@ -62,7 +62,7 @@ export function createApp() {
   });
 
   // Strict request body limit to protect against memory exhaustion DoS
-  app.use(express.json({ limit: '512kb' }));
+  app.use(express.json({ limit: '10mb' }));
 
   // Public health check — verifies DB connectivity, not just process liveness
   app.get('/health', async (_req, res) => {

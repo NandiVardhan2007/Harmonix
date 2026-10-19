@@ -298,7 +298,7 @@ fun OnlinePlaylistDetailScreen(
                                     val newSaved = library.toggleSaveOnlinePlaylist(
                                         id = d.id,
                                         name = d.title,
-                                        tracks = allTracks,
+                                        tracks = allTracks.take(30),
                                         coverUrl = d.imageUrl,
                                         description = d.subtitle ?: "Online Playlist",
                                     )

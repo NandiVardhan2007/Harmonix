@@ -45,7 +45,12 @@ class LibraryRepository @Inject constructor(
 ) {
     private val prefs = context.getSharedPreferences("harmonix_library", Context.MODE_PRIVATE)
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+        coerceInputValues = true
+        encodeDefaults = true
+    }
 
     @Volatile
     private var settings: SettingsState = SettingsState()
@@ -87,33 +92,30 @@ class LibraryRepository @Inject constructor(
 
     private fun saveLiked() {
         val snapshot = _liked.value
-        scope.launch {
+        scope.launch(Dispatchers.IO) {
             runCatching {
-                prefs.edit()
-                    .putString(KEY_LIKED, json.encodeToString(ListSerializer(Track.serializer()), snapshot))
-                    .apply()
+                val encoded = json.encodeToString(ListSerializer(Track.serializer()), snapshot)
+                prefs.edit().putString(KEY_LIKED, encoded).commit()
             }
         }
     }
 
     private fun savePlaylists() {
         val snapshot = _playlists.value
-        scope.launch {
+        scope.launch(Dispatchers.IO) {
             runCatching {
-                prefs.edit()
-                    .putString(KEY_PLAYLISTS, json.encodeToString(ListSerializer(CustomPlaylist.serializer()), snapshot))
-                    .apply()
+                val encoded = json.encodeToString(ListSerializer(CustomPlaylist.serializer()), snapshot)
+                prefs.edit().putString(KEY_PLAYLISTS, encoded).commit()
             }
         }
     }
 
     private fun saveFolders() {
         val snapshot = _folders.value
-        scope.launch {
+        scope.launch(Dispatchers.IO) {
             runCatching {
-                prefs.edit()
-                    .putString(KEY_FOLDERS, json.encodeToString(ListSerializer(PlaylistFolder.serializer()), snapshot))
-                    .apply()
+                val encoded = json.encodeToString(ListSerializer(PlaylistFolder.serializer()), snapshot)
+                prefs.edit().putString(KEY_FOLDERS, encoded).commit()
             }
         }
     }
@@ -197,7 +199,7 @@ class LibraryRepository @Inject constructor(
         val custom = CustomPlaylist(
             id = id,
             name = if (trimmed.isEmpty()) "Online Playlist" else trimmed,
-            tracks = tracks,
+            tracks = tracks.take(30),
             createdAt = System.currentTimeMillis(),
             description = description.trim(),
             coverUrl = coverUrl,
@@ -226,7 +228,7 @@ class LibraryRepository @Inject constructor(
             val custom = CustomPlaylist(
                 id = id,
                 name = if (trimmed.isEmpty()) "Online Playlist" else trimmed,
-                tracks = tracks,
+                tracks = tracks.take(30),
                 createdAt = System.currentTimeMillis(),
                 description = description.trim(),
                 coverUrl = coverUrl,

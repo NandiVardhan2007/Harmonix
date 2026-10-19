@@ -96,7 +96,7 @@ class OnlinePlaylistViewModel @Inject constructor(
                 if (details != null && details.tracks.isNotEmpty()) {
                     _uiState.value = PlaylistDetailUiState.Success(details)
                     // If this playlist is in user's library, refresh the tracks silently
-                    if (library.isPlaylistSaved(playlistId)) {
+                    if (library.isPlaylistSaved(playlistId) || library.isPlaylistSaved(details.id)) {
                         library.saveOnlinePlaylist(
                             id = details.id,
                             name = details.title,

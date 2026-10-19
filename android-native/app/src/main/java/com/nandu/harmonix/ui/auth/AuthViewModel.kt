@@ -112,7 +112,7 @@ class AuthViewModel @Inject constructor(
     fun signOut() {
         viewModelScope.launch {
             runCatching {
-                kotlinx.coroutines.withTimeoutOrNull(5_000L) {
+                kotlinx.coroutines.withTimeoutOrNull(15_000L) {
                     sync.sync()
                 }
             }

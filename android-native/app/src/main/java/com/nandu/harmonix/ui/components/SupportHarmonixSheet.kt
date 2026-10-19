@@ -122,6 +122,10 @@ fun SupportHarmonixSheet(
         QUICK_UPI_APPS.filter { isPackageInstalled(context, it.packageName) }
     }
 
+    val displayApps = remember(installedApps) {
+        QUICK_UPI_APPS.sortedByDescending { app -> installedApps.any { it.packageName == app.packageName } }
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -319,7 +323,7 @@ fun SupportHarmonixSheet(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                QUICK_UPI_APPS.forEach { app ->
+                displayApps.forEach { app ->
                     val isInstalled = installedApps.any { it.packageName == app.packageName }
                     Box(
                         modifier = Modifier
@@ -511,24 +515,19 @@ private fun launchUpiPayment(
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
-    if (targetPackage.isNullOrBlank()) {
-        if (context.packageManager.queryIntentActivities(upiIntent, 0).isEmpty()) {
-            copyToClipboard(context, DEFAULT_UPI_ID)
-            onFailure("No UPI app found on device. Copied UPI ID ($DEFAULT_UPI_ID) to clipboard!")
-            return
-        }
-    }
-
-    val intentToLaunch = if (targetPackage.isNullOrBlank()) {
-        Intent.createChooser(upiIntent, "Pay via UPI").apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-    } else {
-        upiIntent
-    }
-
     try {
-        context.startActivity(intentToLaunch)
+        if (targetPackage.isNullOrBlank()) {
+            val chooser = Intent.createChooser(upiIntent, "Pay ₹$formattedAmt via UPI").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            try {
+                context.startActivity(chooser)
+            } catch (_: ActivityNotFoundException) {
+                context.startActivity(upiIntent)
+            }
+        } else {
+            context.startActivity(upiIntent)
+        }
     } catch (e: ActivityNotFoundException) {
         copyToClipboard(context, DEFAULT_UPI_ID)
         if (targetPackage != null) {
