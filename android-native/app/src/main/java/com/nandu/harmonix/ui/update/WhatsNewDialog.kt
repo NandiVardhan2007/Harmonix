@@ -114,6 +114,24 @@ fun WhatsNewDialog(
 
                 item {
                     ChangelogItem(
+                        icon = Icons.Rounded.Favorite,
+                        iconTint = Color(0xFFFF5252),
+                        title = "Pay via UPI & Custom Amounts",
+                        description = "Directly launch any installed UPI app (PhonePe, GPay, Paytm) with Android's system chooser and dynamic QR codes.",
+                    )
+                }
+
+                item {
+                    ChangelogItem(
+                        icon = Icons.Rounded.CheckCircle,
+                        iconTint = Color(0xFF00E676),
+                        title = "Playlist & Username Persistence",
+                        description = "Your playlists and custom profile name are now permanently preserved across login, logout, and device sync.",
+                    )
+                }
+
+                item {
+                    ChangelogItem(
                         icon = Icons.Rounded.Radio,
                         iconTint = Color(0xFF4CAF50),
                         title = "Over-the-Air FM Radio (0 Internet)",
