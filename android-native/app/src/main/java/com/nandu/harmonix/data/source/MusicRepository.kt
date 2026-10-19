@@ -147,6 +147,13 @@ class MusicRepository @Inject constructor(
     /** Public form of the internal dedup key, so callers can build an [exclude] set. */
     fun songKey(track: Track): String = cleanSongKey(track)
 
+    /** Invalidate cached stream URL for a track when a playback failure occurs. */
+    fun invalidateStreamCache(track: Track) {
+        if (track.source == Track.SOURCE_SAAVN) {
+            saavn.invalidateCache(track.id)
+        }
+    }
+
     /** Resolve a track to a playable stream via its owning source. */
     suspend fun resolve(track: Track, dataSaver: Boolean = false): Track = when (track.source) {
         Track.SOURCE_AUDIUS -> audius.resolve(track, dataSaver)

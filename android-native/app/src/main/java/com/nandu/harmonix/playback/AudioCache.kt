@@ -32,28 +32,43 @@ object AudioCache {
             if (!cacheDir.exists()) cacheDir.mkdirs()
             val evictor = LeastRecentlyUsedCacheEvictor(CACHE_SIZE)
             val databaseProvider = StandaloneDatabaseProvider(context)
-            SimpleCache(cacheDir, evictor, databaseProvider).also {
-                simpleCache = it
+            try {
+                SimpleCache(cacheDir, evictor, databaseProvider).also {
+                    simpleCache = it
+                }
+            } catch (_: Exception) {
+                // If previous process crashed leaving locks or corrupted DB, clean and retry
+                cacheDir.deleteRecursively()
+                cacheDir.mkdirs()
+                SimpleCache(cacheDir, evictor, databaseProvider).also {
+                    simpleCache = it
+                }
             }
         }
     }
 
     /**
-     * Builds a CacheDataSource.Factory that uses the disk SimpleCache upstream of
+     * Builds a DataSource.Factory that uses the disk SimpleCache upstream of
      * DefaultHttpDataSource with cross-protocol redirects and HTTP keep-alive.
+     * If the cache fails to initialize, gracefully falls back to direct network streaming.
      */
-    fun buildDataSourceFactory(context: Context): CacheDataSource.Factory {
-        val cache = getCache(context)
+    fun buildDataSourceFactory(context: Context): androidx.media3.datasource.DataSource.Factory {
         val httpFactory = DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(8000)
-            .setReadTimeoutMs(8000)
+            .setConnectTimeoutMs(15000)
+            .setReadTimeoutMs(15000)
             .setUserAgent(USER_AGENT)
 
         val upstreamFactory = DefaultDataSource.Factory(context, httpFactory)
-        return CacheDataSource.Factory()
-            .setCache(cache)
-            .setUpstreamDataSourceFactory(upstreamFactory)
-            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        return try {
+            val cache = getCache(context)
+            CacheDataSource.Factory()
+                .setCache(cache)
+                .setUpstreamDataSourceFactory(upstreamFactory)
+                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        } catch (_: Exception) {
+            upstreamFactory
+        }
     }
 }
+

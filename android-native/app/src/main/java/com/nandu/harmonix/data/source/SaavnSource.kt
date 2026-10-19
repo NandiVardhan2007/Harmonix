@@ -119,7 +119,7 @@ class SaavnSource @Inject constructor(
         val cal = Calendar.getInstance()
         val currentYear = cal.get(Calendar.YEAR)
         val hour = cal.get(Calendar.HOUR_OF_DAY)
-        val cacheKey = "trending_v3_${currentYear}_${cal.get(Calendar.DAY_OF_YEAR)}_h$hour"
+        val cacheKey = "trending_v4_${currentYear}_${cal.get(Calendar.DAY_OF_YEAR)}_h$hour"
 
         if (!forceRefresh) {
             cache.getTracks(cacheKey)?.takeIf { it.isNotEmpty() }?.let { return it }
@@ -129,10 +129,10 @@ class SaavnSource @Inject constructor(
             // Fetch live official chart playlists in parallel + dynamic current-year trending searches
             val (teluguChart, indiaChart, dynamicSearch) = coroutineScope {
                 val tc = async {
-                    runCatching { getPlaylistDetails("1134643225")?.tracks.orEmpty() }.getOrDefault(emptyList())
+                    runCatching { getPlaylistDetails("1134643225", forceRefresh = forceRefresh)?.tracks.orEmpty() }.getOrDefault(emptyList())
                 }
                 val ic = async {
-                    runCatching { getPlaylistDetails("1134548194")?.tracks.orEmpty() }.getOrDefault(emptyList())
+                    runCatching { getPlaylistDetails("1134548194", forceRefresh = forceRefresh)?.tracks.orEmpty() }.getOrDefault(emptyList())
                 }
                 val ds = async {
                     val q = "telugu latest superhit songs $currentYear"
@@ -144,10 +144,95 @@ class SaavnSource @Inject constructor(
             val merged = ArrayList<Track>()
             val seen = HashSet<String>()
 
-            // If forceRefresh, apply rotation so consecutive pull-to-refreshes present different songs
-            val offset = if (forceRefresh) (1..5).random() else 0
+            // On forceRefresh, rotate the base list by a dynamic random offset so the home screen visibly rotates
+            val offset = if (forceRefresh) (1..20).random() else 0
 
-            val sources = listOf(teluguChart, indiaChart, dynamicSearch)
+            val sources = listOf(teluguChart, dynamicSearch, indiaChart)
+            val maxLen = sources.maxOfOrNull { it.size } ?: 0
+            for (i in 0 until maxLen) {
+                for (src in sources) {
+                    if (src.isNotEmpty()) {
+                        val idx = (i + offset) % src.size
+                        val t = src[idx]
+                        val key = "${t.title.lowercase()}|${t.artist.lowercase()}"
+                        if (seen.add(key)) merged.add(t)
+                    }
+                }
+            }
+
+            if (merged.isNotEmpty()) {
+                val ordered = if (forceRefresh) {
+                    val (telugu, other) = merged.partition { looksTelugu(it) }
+                    (telugu + other).take(limit)
+                } else {
+                    merged.sortedByDescending { looksTelugu(it) }.take(limit)
+                }
+                cache.putTracks(cacheKey, ordered, ttlMs = 45 * 60 * 1000L)
+                return ordered
+            }
+        } catch (_: Exception) {
+        }
+
+        return search("telugu superhit songs $currentYear", limit)
+    }
+
+    /**
+     * Real-time new releases and fresh hits from JioSaavn.
+     * Combines official Chartbusters 2026, newest album soundtracks, and latest releases.
+     */
+    override suspend fun newReleases(limit: Int, forceRefresh: Boolean): List<Track> {
+        val cacheKey = "saavn_new_releases_v3"
+        if (!forceRefresh) {
+            cache.getTracks(cacheKey)?.takeIf { it.isNotEmpty() }?.let { return it }
+        }
+
+        try {
+            val ttl = if (forceRefresh) 0L else 15 * 60 * 1000L
+            val (chartbusters, albumSongs, dynamicSearch) = coroutineScope {
+                // 1. Official Chartbusters 2026 - Telugu (52 verified brand new 2026 songs)
+                val cb = async {
+                    runCatching {
+                        getPlaylistDetails("1302089242", forceRefresh = forceRefresh)?.tracks.orEmpty()
+                    }.getOrDefault(emptyList())
+                }
+
+                // 2. Fetch new release albums from content.getAlbums and extract their top tracks
+                val als = async {
+                    runCatching {
+                        val url = "https://www.jiosaavn.com/api.php?__call=content.getAlbums&languages=telugu" +
+                            "&_format=json&_marker=0&api_version=4&ctx=web6dot0&p=1&n=8"
+                        val albumsData = http.getJson(url, ttlMs = ttl, timeoutMs = 6000)
+                        val albumItems = extractResults(albumsData).take(4)
+                        coroutineScope {
+                            albumItems.mapNotNull { it.str("id") }.map { albumId ->
+                                async {
+                                    runCatching {
+                                        val aUrl = "https://www.jiosaavn.com/api.php?__call=content.getAlbumDetails" +
+                                            "&albumid=${enc(albumId)}&_format=json&_marker=0&api_version=4&ctx=web6dot0"
+                                        val aData = http.getJson(aUrl, ttlMs = ttl, timeoutMs = 6000)
+                                        val songsRaw = aData["list"] ?: aData["songs"]
+                                        songsRaw.asArr().mapNotNull { it.asObj() }.mapNotNull { runCatching { toTrack(it) }.getOrNull() }
+                                    }.getOrDefault(emptyList())
+                                }
+                            }.map { it.await() }.flatten()
+                        }
+                    }.getOrDefault(emptyList())
+                }
+
+                // 3. Dynamic search for latest current year songs
+                val ds = async {
+                    val currentYear = Calendar.getInstance().get(Calendar.YEAR)
+                    runCatching { search("latest telugu songs $currentYear", limit = 20) }.getOrDefault(emptyList())
+                }
+
+                Triple(cb.await(), als.await(), ds.await())
+            }
+
+            val merged = ArrayList<Track>()
+            val seen = HashSet<String>()
+            val offset = if (forceRefresh) (1..15).random() else 0
+
+            val sources = listOf(chartbusters, albumSongs, dynamicSearch)
             val maxLen = sources.maxOfOrNull { it.size } ?: 0
             for (i in 0 until maxLen) {
                 for (src in sources) {
@@ -162,65 +247,6 @@ class SaavnSource @Inject constructor(
 
             if (merged.isNotEmpty()) {
                 val ordered = merged.sortedByDescending { looksTelugu(it) }.take(limit)
-                cache.putTracks(cacheKey, ordered, ttlMs = 45 * 60 * 1000L)
-                return ordered
-            }
-        } catch (_: Exception) {
-        }
-
-        return search("telugu superhit songs $currentYear", limit)
-    }
-
-    /**
-     * Real-time new releases and fresh songs from JioSaavn's official `content.getAlbums`.
-     * Pre-decrypts each track into 320kbps Studio Quality audio.
-     */
-    override suspend fun newReleases(limit: Int, forceRefresh: Boolean): List<Track> {
-        val cacheKey = "saavn_new_releases_v2"
-        if (!forceRefresh) {
-            cache.getTracks(cacheKey)?.takeIf { it.isNotEmpty() }?.let { return it }
-        }
-
-        try {
-            val (globalResp, teluguResp) = coroutineScope {
-                val g = async {
-                    val url = "https://www.jiosaavn.com/api.php?__call=content.getAlbums&languages=telugu,tamil,hindi,english" +
-                        "&_format=json&_marker=0&api_version=4&ctx=web6dot0&p=1&n=30"
-                    runCatching { http.getJson(url, ttlMs = 15 * 60 * 1000L, timeoutMs = 6000) }.getOrNull()
-                }
-                val t = async {
-                    val url = "https://www.jiosaavn.com/api.php?__call=content.getAlbums&languages=telugu" +
-                        "&_format=json&_marker=0&api_version=4&ctx=web6dot0&p=1&n=20"
-                    runCatching { http.getJson(url, ttlMs = 15 * 60 * 1000L, timeoutMs = 6000) }.getOrNull()
-                }
-                g.await() to t.await()
-            }
-
-            val extracted = ArrayList<Track>()
-            val seen = HashSet<String>()
-
-            fun ingest(data: JsonObject?) {
-                if (data == null) return
-                val items = extractResults(data)
-                for (item in items) {
-                    val isSong = item.str("type") == "song" || !item.obj("more_info")?.str("encrypted_media_url").isNullOrEmpty()
-                    if (isSong) {
-                        runCatching { toTrack(item) }.getOrNull()?.let { track ->
-                            val key = "${track.title.lowercase()}|${track.artist.lowercase()}"
-                            if (seen.add(key)) {
-                                extracted.add(track)
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Ingest Telugu releases first for Telugu priority, then global/multi-language releases
-            ingest(teluguResp)
-            ingest(globalResp)
-
-            if (extracted.isNotEmpty()) {
-                val ordered = extracted.sortedByDescending { looksTelugu(it) }.take(limit)
                 cache.putTracks(cacheKey, ordered, ttlMs = 30 * 60 * 1000L)
                 return ordered
             }
@@ -242,16 +268,21 @@ class SaavnSource @Inject constructor(
         return hay.any { it.code in 0x0C00..0x0C7F }
     }
 
+    /** Invalidate in-memory resolved URL cache for a specific track ID. */
+    fun invalidateCache(trackId: String) {
+        resolvedUrlCache.remove(trackId)
+    }
+
     override suspend fun resolve(track: Track, dataSaver: Boolean): Track {
-        val bitrate = if (dataSaver) "96" else "320"
+        val targetBitrate = if (dataSaver) "96" else "320"
         val stream = track.streamUrl
         if (stream != null && stream.startsWith("http") && !stream.contains("jiotunepreview")) {
-            val adjusted = SaavnDes.rewriteBitrate(stream, bitrate)
+            val adjusted = SaavnDes.rewriteBitrate(stream, targetBitrate)
             resolvedUrlCache[track.id] = adjusted
             return track.copy(streamUrl = adjusted)
         }
         resolvedUrlCache[track.id]?.let {
-            val adjusted = SaavnDes.rewriteBitrate(it, bitrate)
+            val adjusted = SaavnDes.rewriteBitrate(it, targetBitrate)
             return track.copy(streamUrl = adjusted)
         }
 
@@ -259,7 +290,7 @@ class SaavnSource @Inject constructor(
 
         // 0. If track has no streamUrl (e.g. from deep link/share link), resolve full metadata
         // and encrypted media URL from JioSaavn by ID or exact title+artist search.
-        if (encUrl.isEmpty()) {
+        if (encUrl.isEmpty() || !encUrl.startsWith("http")) {
             if (track.id.isNotBlank() && !track.id.startsWith("yt_") && !track.id.startsWith("track_")) {
                 getSongById(track.id)?.let { song ->
                     val resolved = resolve(song, dataSaver)
@@ -293,7 +324,11 @@ class SaavnSource @Inject constructor(
 
         // 1. Instant on-device DES decryption (0ms, no network).
         if (encUrl.isNotEmpty() && !encUrl.startsWith("http")) {
-            SaavnDes.decrypt(encUrl, bitrate)?.takeIf { it.startsWith("http") }?.let {
+            SaavnDes.decrypt(encUrl, targetBitrate)?.takeIf { it.startsWith("http") }?.let {
+                resolvedUrlCache[track.id] = it
+                return track.copy(streamUrl = it)
+            }
+            SaavnDes.decryptNative(encUrl)?.takeIf { it.startsWith("http") }?.let {
                 resolvedUrlCache[track.id] = it
                 return track.copy(streamUrl = it)
             }
@@ -303,7 +338,7 @@ class SaavnSource @Inject constructor(
         try {
             if (encUrl.isNotEmpty() && !encUrl.startsWith("http")) {
                 val url = "https://www.jiosaavn.com/api.php?__call=song.generateAuthToken" +
-                    "&url=${enc(encUrl)}&bitrate=$bitrate&api_version=4&_format=json&ctx=web6dot0&_marker=0"
+                    "&url=${enc(encUrl)}&bitrate=$targetBitrate&api_version=4&_format=json&ctx=web6dot0&_marker=0"
                 val data = http.getJson(url, ttlMs = 1200, timeoutMs = 1500)
                 val link = data.str("auth_url")
                 if (!link.isNullOrEmpty()) {
@@ -342,11 +377,12 @@ class SaavnSource @Inject constructor(
 
         val moreInfo = r.obj("more_info")
         val encUrl = moreInfo.str("encrypted_media_url")
+        val supports320 = moreInfo.str("320kbps") == "true"
         var resolvedDirectUrl: String? = null
         if (!encUrl.isNullOrEmpty()) {
-            resolvedDirectUrl = SaavnDes.decrypt(encUrl, "320")
-                ?: SaavnDes.decrypt(encUrl, "160")
-                ?: SaavnDes.decrypt(encUrl, "96")
+            val targetBitrate = if (supports320) "320" else "160"
+            resolvedDirectUrl = SaavnDes.decrypt(encUrl, targetBitrate)
+                ?: SaavnDes.decryptNative(encUrl)
             if (resolvedDirectUrl != null) {
                 val songId = r.str("id") ?: rawTitle
                 resolvedUrlCache[songId] = resolvedDirectUrl
@@ -774,13 +810,16 @@ class SaavnSource @Inject constructor(
     }
 
     /** Fetch online playlist tracklist & metadata by playlist id. */
-    suspend fun getPlaylistDetails(playlistId: String): OnlinePlaylistDetails? {
+    suspend fun getPlaylistDetails(playlistId: String, forceRefresh: Boolean = false): OnlinePlaylistDetails? {
         if (playlistId.isBlank()) return null
-        playlistDetailsCache[playlistId]?.let { return it }
+        if (!forceRefresh) {
+            playlistDetailsCache[playlistId]?.let { return it }
+        }
+        val ttl = if (forceRefresh) 0L else 30 * 60 * 1000L
         try {
             val url = "https://www.jiosaavn.com/api.php?__call=playlist.getDetails&listid=${enc(playlistId)}" +
                 "&_format=json&_marker=0&api_version=4&ctx=web6dot0"
-            val data = http.getJson(url, ttlMs = 30 * 60 * 1000L, timeoutMs = 12000)
+            val data = http.getJson(url, ttlMs = ttl, timeoutMs = 12000)
             val id = data.str("id") ?: playlistId
             val title = data.str("title") ?: data.str("name") ?: "Playlist"
             val img = data.str("image")?.replace("150x150", "500x500")?.replace("50x50", "500x500")
@@ -878,11 +917,10 @@ class SaavnSource @Inject constructor(
             }
 
             if (out.isNotEmpty()) {
-                // If forceRefresh, rotate so user sees fresh order
-                if (forceRefresh && out.size > 2) {
-                    val head = out.take(2)
-                    val rest = out.drop(2).shuffled()
-                    return (head + rest).take(limit)
+                if (forceRefresh && out.size > 1) {
+                    val rot = (1 until out.size).random()
+                    val rotated = out.drop(rot) + out.take(rot)
+                    return rotated.take(limit)
                 }
                 return out.take(limit)
             }
@@ -961,10 +999,10 @@ class SaavnSource @Inject constructor(
                 }
             }
             if (shows.isNotEmpty()) {
-                if (forceRefresh && shows.size > 2) {
-                    val head = shows.take(2)
-                    val rest = shows.drop(2).shuffled()
-                    return (head + rest).take(limit)
+                if (forceRefresh && shows.size > 1) {
+                    val rot = (1 until shows.size).random()
+                    val rotated = shows.drop(rot) + shows.take(rot)
+                    return rotated.take(limit)
                 }
                 return shows.take(limit)
             }
@@ -997,10 +1035,17 @@ class SaavnSource @Inject constructor(
                         val encUrl = moreInfo.str("encrypted_media_url")
                         var resolvedDirectUrl: String? = null
                         if (!encUrl.isNullOrEmpty()) {
-                            resolvedDirectUrl = SaavnDes.decrypt(encUrl, "320")
+                            // Decrypt native stream first; podcasts are often hosted on external CDNs or 96/160
+                            val decrypted = SaavnDes.decryptNative(encUrl)
                                 ?: SaavnDes.decrypt(encUrl, "160")
-                                ?: SaavnDes.decrypt(encUrl, "96")
-                            if (resolvedDirectUrl != null) {
+                            if (decrypted != null) {
+                                // If wrapped in ad tracker like pdst.fm/e/..., unwrap to direct audio stream
+                                resolvedDirectUrl = if (decrypted.contains("pdst.fm/e/")) {
+                                    val target = decrypted.substringAfter("pdst.fm/e/")
+                                    if (target.startsWith("http")) target else "https://$target"
+                                } else {
+                                    decrypted
+                                }
                                 val songId = r.str("id") ?: rawTitle
                                 resolvedUrlCache[songId] = resolvedDirectUrl
                             }

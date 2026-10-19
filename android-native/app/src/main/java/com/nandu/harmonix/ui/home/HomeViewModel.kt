@@ -95,6 +95,10 @@ class HomeViewModel @Inject constructor(
     private val _refreshing = MutableStateFlow(false)
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
 
+    /** Timestamp updated on every pull-to-refresh to trigger reshuffling of quick picks and shortcuts. */
+    private val _refreshKey = MutableStateFlow(0L)
+    val refreshKey: StateFlow<Long> = _refreshKey.asStateFlow()
+
     private val _tabFilter = MutableStateFlow(HomeTabFilter.ALL)
     val tabFilter: StateFlow<HomeTabFilter> = _tabFilter.asStateFlow()
 
@@ -179,6 +183,7 @@ class HomeViewModel @Inject constructor(
     fun refresh() {
         if (_refreshing.value) return
         _refreshing.value = true
+        _refreshKey.value = System.currentTimeMillis()
         viewModelScope.launch {
             val t = launch {
                 runCatching { repository.trending(forceRefresh = true) }

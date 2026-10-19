@@ -23,11 +23,10 @@ object SaavnDes {
     }
 
     /**
-     * Decrypts [encryptedMediaUrl] and rewrites the CDN URL to the requested
-     * [bitrate] ("320" | "160" | "96"). Returns null on any failure or if the
-     * result is not an http(s) URL.
+     * Decrypts [encryptedMediaUrl] to the native CDN URL without altering the bitrate.
+     * Returns null on any failure or if the result is not an http(s) URL.
      */
-    fun decrypt(encryptedMediaUrl: String, bitrate: String = "320"): String? {
+    fun decryptNative(encryptedMediaUrl: String): String? {
         return try {
             val cleanEnc = encryptedMediaUrl.trim()
             if (cleanEnc.isEmpty()) return null
@@ -37,16 +36,24 @@ object SaavnDes {
             cipher.init(Cipher.DECRYPT_MODE, secretKey)
             val plainBytes = cipher.doFinal(cipherBytes)
 
-            var decrypted = String(plainBytes, Charsets.UTF_8)
+            val decrypted = String(plainBytes, Charsets.UTF_8)
                 .replace(CONTROL_CHARS, "")
                 .trim()
 
-            if (!decrypted.startsWith("http")) return null
-
-            rewriteBitrate(decrypted, bitrate)
+            if (decrypted.startsWith("http")) decrypted else null
         } catch (_: Exception) {
             null
         }
+    }
+
+    /**
+     * Decrypts [encryptedMediaUrl] and rewrites the CDN URL to the requested
+     * [bitrate] ("320" | "160" | "96"). Returns null on any failure or if the
+     * result is not an http(s) URL.
+     */
+    fun decrypt(encryptedMediaUrl: String, bitrate: String = "320"): String? {
+        val native = decryptNative(encryptedMediaUrl) ?: return null
+        return rewriteBitrate(native, bitrate)
     }
 
     /**
@@ -67,4 +74,17 @@ object SaavnDes {
             else -> url
         }
     }
+
+    /**
+     * Attempts to step down the bitrate of a JioSaavn stream URL (320 -> 160 -> 96).
+     * Returns the downgraded URL, or null if the URL cannot be downgraded further.
+     */
+    fun downgradeBitrate(url: String): String? {
+        return when {
+            url.contains("_320.mp4") || url.contains("_320.m4a") -> rewriteBitrate(url, "160")
+            url.contains("_160.mp4") || url.contains("_160.m4a") -> rewriteBitrate(url, "96")
+            else -> null
+        }
+    }
 }
+

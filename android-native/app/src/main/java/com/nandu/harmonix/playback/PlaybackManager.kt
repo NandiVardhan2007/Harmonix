@@ -128,6 +128,9 @@ class PlaybackManager @Inject constructor(
     /** Guards the one-shot YouTube fallback per loaded track (Dart's per-load flag). */
     private var youtubeFallbackAttempted = false
 
+    /** Guards the one-shot bitrate downgrade (320 -> 160 -> 96) on CDN 403/404 playback errors. */
+    private var downgradeAttempted = false
+
     /**
      * Guards the one-shot "re-resolve with a fresh URL" retry per loaded track. Stream URLs
      * from JioSaavn/YouTube are signed and time-limited, so a cached or pre-warmed URL can
@@ -586,6 +589,7 @@ class PlaybackManager @Inject constructor(
         val gen = ++resolveGeneration
         youtubeFallbackAttempted = false
         freshRetryAttempted = false
+        downgradeAttempted = false
 
         _state.value = s.copy(current = track, index = index, isLoading = true, errorMessage = null)
         // Recently-played: pushed as the track becomes current, matching the Dart play
@@ -727,6 +731,22 @@ class PlaybackManager @Inject constructor(
         if (s.isLoading) return
         val track = s.current ?: return
 
+        // 0. Bitrate downgrade recovery: if the stream URL failed because 320kbps is not
+        // available for this song on the CDN, step down to 160kbps (or 96kbps) before giving up.
+        val currentUrl = player.currentMediaItem?.localConfiguration?.uri?.toString()
+        val downgraded = currentUrl?.let { com.nandu.harmonix.data.source.SaavnDes.downgradeBitrate(it) }
+        if (downgraded != null && !downgradeAttempted) {
+            downgradeAttempted = true
+            val gen = resolveGeneration
+            val key = "${track.source}:${track.id}"
+            cacheUrl(key, downgraded)
+            player.setMediaItem(MediaItemMapper.toMediaItem(track, downgraded))
+            player.prepare()
+            player.play()
+            playingGeneration = gen
+            return
+        }
+
         // First recovery: the cached/pre-warmed stream URL has almost certainly expired.
         // Drop it, re-resolve the SAME song fresh, and reload it before advancing. This is
         // what makes a song actually play instead of skipping on a stale-URL error.
@@ -735,10 +755,11 @@ class PlaybackManager @Inject constructor(
             val gen = resolveGeneration
             val key = "${track.source}:${track.id}"
             streamCache.remove(key)
+            repository.invalidateStreamCache(track)
             _state.value = s.copy(isLoading = true, errorMessage = null)
             scope.launch {
                 val fresh = withContext(Dispatchers.IO) {
-                    runCatching { repository.resolve(track, dataSaver = settings.dataSaverMode) }.getOrNull()
+                    runCatching { repository.resolve(track.copy(streamUrl = null), dataSaver = true) }.getOrNull()
                 }
                 if (gen != resolveGeneration) return@launch
                 val url = fresh?.streamUrl

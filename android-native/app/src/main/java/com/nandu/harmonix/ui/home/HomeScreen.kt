@@ -92,6 +92,7 @@ fun HomeScreen(
     val onRepeat by viewModel.onRepeat.collectAsStateWithLifecycle()
     val dailyMixes by viewModel.dailyMixes.collectAsStateWithLifecycle()
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
+    val refreshKey by viewModel.refreshKey.collectAsStateWithLifecycle()
     val shelfCollections = viewModel.madeForYou.ifEmpty { viewModel.collections }
 
     val tabFilter by viewModel.tabFilter.collectAsStateWithLifecycle()
@@ -100,30 +101,38 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
 
     // Spotify 6-item Shortcuts Grid (HomeShortcutsSectionView from decompiled app)
-    val shortcutTracks = remember(recentlyPlayed, newReleases, trending) {
-        if (recentlyPlayed.isNotEmpty()) {
+    val shortcutTracks = remember(recentlyPlayed, newReleases, trending, refreshKey) {
+        if (recentlyPlayed.isNotEmpty() && refreshKey == 0L) {
             recentlyPlayed.take(6)
         } else {
             val nr = (newReleases as? Async.Data)?.value.orEmpty()
             val tr = (trending as? Async.Data)?.value.orEmpty()
-            if (nr.isNotEmpty() && tr.isNotEmpty()) {
-                (nr.take(3) + tr.take(3))
+            val seed = if (refreshKey != 0L) (refreshKey % 10).toInt() else 0
+            val nrShifted = if (nr.isNotEmpty()) nr.drop(seed % nr.size) + nr.take(seed % nr.size) else emptyList()
+            val trShifted = if (tr.isNotEmpty()) tr.drop(seed % tr.size) + tr.take(seed % tr.size) else emptyList()
+            if (nrShifted.isNotEmpty() && trShifted.isNotEmpty()) {
+                (nrShifted.take(3) + trShifted.take(3))
             } else {
-                nr.take(6).ifEmpty { tr.take(6) }
+                nrShifted.take(6).ifEmpty { trShifted.take(6) }.ifEmpty { recentlyPlayed.take(6) }
             }
         }
     }
 
     // Quick picks: dynamic diverse mix curated from new releases and trending, non-identical to Trending Now
-    val quickPickTracks = remember(newReleases, trending) {
+    val quickPickTracks = remember(newReleases, trending, refreshKey) {
         val nr = (newReleases as? Async.Data)?.value.orEmpty()
         val tr = (trending as? Async.Data)?.value.orEmpty()
         val list = ArrayList<Track>()
         val seen = HashSet<String>()
-        val trOffset = tr.drop(6)
-        val maxLen = maxOf(nr.size, trOffset.size)
+        val seed = if (refreshKey != 0L) (refreshKey % 12).toInt() else 0
+        val nrRotated = if (nr.isNotEmpty()) nr.drop(seed % nr.size) + nr.take(seed % nr.size) else emptyList()
+        val trOffset = if (tr.isNotEmpty()) {
+            val dropCount = (6 + seed) % tr.size
+            tr.drop(dropCount) + tr.take(dropCount)
+        } else emptyList()
+        val maxLen = maxOf(nrRotated.size, trOffset.size)
         for (i in 0 until maxLen) {
-            if (i < nr.size && seen.add(nr[i].id)) list.add(nr[i])
+            if (i < nrRotated.size && seen.add(nrRotated[i].id)) list.add(nrRotated[i])
             if (i < trOffset.size && seen.add(trOffset[i].id)) list.add(trOffset[i])
         }
         if (list.size >= 6) list.take(12) else (nr + tr).distinctBy { it.id }.take(12)
