@@ -220,7 +220,8 @@ fun HomeScreen(
             item { Spacer(Modifier.height(AppSpacing.sm)) }
             if (featuredPodcasts.isNotEmpty()) {
                 val firstShelf = if (featuredPodcasts.size > 8) featuredPodcasts.take(8) else featuredPodcasts
-                val secondShelf = if (featuredPodcasts.size > 8) featuredPodcasts.drop(8) else emptyList()
+                val secondShelf = if (featuredPodcasts.size > 8) featuredPodcasts.drop(8).take(8) else emptyList()
+                val thirdShelf = if (featuredPodcasts.size > 16) featuredPodcasts.drop(16) else emptyList()
 
                 item { ShelfHeader("Popular podcasts & talk shows") }
                 item { Spacer(Modifier.height(AppSpacing.md)) }
@@ -251,6 +252,33 @@ fun HomeScreen(
                     }
                     item { Spacer(Modifier.height(AppSpacing.xl)) }
                 }
+
+                if (thirdShelf.isNotEmpty()) {
+                    item { ShelfHeader("More Shows & Episodes") }
+                    item { Spacer(Modifier.height(AppSpacing.md)) }
+                    item {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = AppSpacing.md),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            items(thirdShelf, key = { it.id }) { pod ->
+                                PodcastCard(show = pod) { onOpenPodcastShow(pod.id, pod.title) }
+                            }
+                        }
+                    }
+                    item { Spacer(Modifier.height(AppSpacing.xl)) }
+                }
+            } else {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(AppSpacing.xl),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(color = HarmonixColors.Accent)
+                    }
+                }
             }
         } else {
             // Mood / genre chips (Music & All).
@@ -262,40 +290,6 @@ fun HomeScreen(
                 ) {
                     items(viewModel.collections, key = { it.id }) { c ->
                         MoodChip(c.title) { onOpenCollection(c.id) }
-                    }
-                }
-            }
-
-            // Harmonix Spotlight Features (FM Radio, Wrapped 2026, Support via UPI)
-            item {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = AppSpacing.md),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
-                ) {
-                    item {
-                        SpotlightBannerCard(
-                            title = "📻 Offline FM Radio",
-                            subtitle = "0 Internet • Live RF Broadcast",
-                            accentColor = Color(0xFF2E7D32),
-                            onClick = onOpenFmRadio,
-                        )
-                    }
-                    item {
-                        SpotlightBannerCard(
-                            title = "✨ Harmonix Wrapped",
-                            subtitle = "Private On-Device Stats",
-                            accentColor = Color(0xFF7B1FA2),
-                            onClick = onOpenStats,
-                        )
-                    }
-                    item {
-                        SpotlightBannerCard(
-                            title = "☕ Buy Me a Coffee",
-                            subtitle = "Donate via UPI • Ad-Free",
-                            accentColor = Color(0xFFC2185B),
-                            onClick = onOpenDonate,
-                        )
                     }
                 }
             }
@@ -358,7 +352,6 @@ fun HomeScreen(
                 }
                 item { Spacer(Modifier.height(AppSpacing.xl)) }
             }
-        }
 
         // On Repeat — songs the user keeps replaying (on-device, from play stats).
         if (onRepeat.isNotEmpty()) {
@@ -477,6 +470,7 @@ fun HomeScreen(
                     TrackTile(track = list[i], queue = list, index = i, showIndex = true, modifier = Modifier.animateItem())
                 }
             }
+        }
         }
     }
     }
@@ -914,38 +908,6 @@ private fun PodcastCard(show: PodcastShow, onClick: () -> Unit) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-        }
-    }
-}
-
-@Composable
-private fun SpotlightBannerCard(
-    title: String,
-    subtitle: String,
-    accentColor: Color,
-    onClick: () -> Unit,
-) {
-    PressableScale(onTap = onClick, pressedScale = 0.95f) {
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(AppRadius.md))
-                .background(accentColor.copy(alpha = 0.22f))
-                .border(1.dp, accentColor.copy(alpha = 0.5f), RoundedCornerShape(AppRadius.md))
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-        ) {
-            Column {
-                Text(
-                    text = title,
-                    color = HarmonixColors.White,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
-                )
-                Text(
-                    text = subtitle,
-                    color = HarmonixColors.Subtle,
-                    fontSize = 11.sp,
-                )
-            }
         }
     }
 }

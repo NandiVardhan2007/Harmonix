@@ -60,9 +60,23 @@ import com.nandu.harmonix.ui.theme.AppRadius
 import com.nandu.harmonix.ui.theme.AppSpacing
 import com.nandu.harmonix.ui.theme.HarmonixColors
 
-private const val DEFAULT_UPI_ID = "nandivardhan2007@oksbi"
+private const val DEFAULT_UPI_ID = "7337419275-2@ybl"
+private const val DEFAULT_PAYEE_NAME = "Nandi Vardhan"
 private const val GITHUB_SPONSORS_URL = "https://github.com/NandiVardhan2007"
 private const val BUY_ME_A_COFFEE_URL = "https://buymeacoffee.com/nandivardhan"
+
+private data class QuickUpiApp(
+    val name: String,
+    val packageName: String,
+)
+
+private val QUICK_UPI_APPS = listOf(
+    QuickUpiApp("PhonePe", "com.phonepe.app"),
+    QuickUpiApp("Google Pay", "com.google.android.apps.nbu.paisa.user"),
+    QuickUpiApp("Paytm", "net.one97.paytm"),
+    QuickUpiApp("BHIM", "in.org.npci.upiapp"),
+    QuickUpiApp("CRED", "com.dreamplug.androidapp"),
+)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -207,25 +221,12 @@ fun SupportHarmonixSheet(
             // Primary Pay Button (UPI Apps: GPay, PhonePe, Paytm, BHIM, Cred)
             Button(
                 onClick = {
-                    val amtFloat = effectiveAmount.toDoubleOrNull() ?: 50.0
-                    val formattedAmt = String.format(java.util.Locale.US, "%.2f", amtFloat)
-
-                    val uri = Uri.parse(
-                        "upi://pay?pa=$DEFAULT_UPI_ID" +
-                            "&pn=${Uri.encode("Harmonix Music Dev")}" +
-                            "&cu=INR" +
-                            "&am=$formattedAmt" +
-                            "&tn=${Uri.encode("Support Harmonix Development")}",
+                    launchUpiPayment(
+                        context = context,
+                        amount = effectiveAmount,
+                        targetPackage = null,
+                        onFailure = { msg -> snackbar(msg) },
                     )
-
-                    val upiIntent = Intent(Intent.ACTION_VIEW, uri)
-                    val chooser = Intent.createChooser(upiIntent, "Pay via UPI (GPay, PhonePe, Paytm, etc.)")
-                    try {
-                        context.startActivity(chooser)
-                    } catch (e: Exception) {
-                        copyToClipboard(context, DEFAULT_UPI_ID)
-                        snackbar("No UPI app found. Copied UPI ID $DEFAULT_UPI_ID to clipboard!")
-                    }
                 },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -247,6 +248,40 @@ fun SupportHarmonixSheet(
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp,
                 )
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            // Direct App Shortcuts
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                QUICK_UPI_APPS.forEach { app ->
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(AppRadius.sm))
+                            .background(HarmonixColors.Background)
+                            .border(1.dp, HarmonixColors.CardBorder, RoundedCornerShape(AppRadius.sm))
+                            .clickable {
+                                launchUpiPayment(
+                                    context = context,
+                                    amount = effectiveAmount,
+                                    targetPackage = app.packageName,
+                                    onFailure = { msg -> snackbar(msg) },
+                                )
+                            }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            text = app.name,
+                            color = HarmonixColors.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                }
             }
 
             Spacer(Modifier.height(14.dp))
@@ -355,3 +390,54 @@ private fun copyToClipboard(context: Context, text: String) {
     val clip = ClipData.newPlainText("UPI ID", text)
     clipboard.setPrimaryClip(clip)
 }
+
+private fun launchUpiPayment(
+    context: Context,
+    amount: String,
+    targetPackage: String? = null,
+    onFailure: (String) -> Unit,
+) {
+    val amtFloat = amount.toDoubleOrNull() ?: 50.0
+    val formattedAmt = String.format(java.util.Locale.US, "%.2f", amtFloat)
+
+    val uri = Uri.Builder()
+        .scheme("upi")
+        .authority("pay")
+        .appendQueryParameter("pa", DEFAULT_UPI_ID)
+        .appendQueryParameter("pn", DEFAULT_PAYEE_NAME)
+        .appendQueryParameter("mc", "")
+        .appendQueryParameter("tr", System.currentTimeMillis().toString())
+        .appendQueryParameter("tn", "Support Harmonix Development")
+        .appendQueryParameter("am", formattedAmt)
+        .appendQueryParameter("cu", "INR")
+        .build()
+
+    val upiIntent = Intent(Intent.ACTION_VIEW, uri).apply {
+        if (!targetPackage.isNullOrBlank()) {
+            setPackage(targetPackage)
+        }
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+    try {
+        if (!targetPackage.isNullOrBlank()) {
+            context.startActivity(upiIntent)
+        } else {
+            val chooser = Intent.createChooser(upiIntent, "Pay ₹$formattedAmt via UPI (GPay, PhonePe, Paytm, etc.)").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooser)
+        }
+    } catch (e: Exception) {
+        // Fallback: try raw intent without chooser if chooser threw
+        if (targetPackage.isNullOrBlank()) {
+            try {
+                context.startActivity(upiIntent)
+                return
+            } catch (_: Exception) {}
+        }
+        copyToClipboard(context, DEFAULT_UPI_ID)
+        onFailure("No compatible UPI app found. Copied UPI ID $DEFAULT_UPI_ID to clipboard!")
+    }
+}
+

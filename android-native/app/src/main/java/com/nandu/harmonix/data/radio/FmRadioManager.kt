@@ -93,10 +93,10 @@ class FmRadioManager @Inject constructor(
         val am = audioManager ?: return false
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             val devices = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-            devices.any {
-                it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
-                    it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
-                    it.type == AudioDeviceInfo.TYPE_USB_HEADSET
+            devices.any { dev ->
+                dev.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                    dev.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                    (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && dev.type == AudioDeviceInfo.TYPE_USB_HEADSET)
             }
         } else {
             @Suppress("DEPRECATION")
