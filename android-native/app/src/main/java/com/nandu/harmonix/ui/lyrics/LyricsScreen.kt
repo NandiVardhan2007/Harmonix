@@ -340,7 +340,7 @@ fun LyricsScreen(
                         putExtra(Intent.EXTRA_SUBJECT, "${track.title} - ${track.artist}")
                         putExtra(
                             Intent.EXTRA_TEXT,
-                            "\"$quote\"\n\n— ${track.title} by ${track.artist}\nListening on Harmonix 🎵",
+                            "\"$quote\"\n\n— ${track.title} by ${track.artist}\nListening on Harmonix",
                         )
                     }
                     val chooser = Intent.createChooser(sendIntent, "Share lyrics via")

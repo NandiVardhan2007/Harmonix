@@ -11,6 +11,7 @@ import com.nandu.harmonix.data.source.DownloadRepository
 import com.nandu.harmonix.data.source.HistoryRepository
 import com.nandu.harmonix.data.source.LibraryRepository
 import com.nandu.harmonix.data.sync.SyncRepository
+import com.nandu.harmonix.data.sync.SessionInfo
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -165,6 +166,47 @@ class AuthViewModel @Inject constructor(
             auth.sendPasswordReset(email)
                 .onSuccess { _ui.value = _ui.value.copy(busy = false, info = "Password reset email sent to $email") }
                 .onFailure { fail(it) }
+        }
+    }
+
+    val activeSessions = MutableStateFlow<List<SessionInfo>>(emptyList())
+    val loadingSessions = MutableStateFlow(false)
+
+    fun loadSessions() {
+        viewModelScope.launch {
+            loadingSessions.value = true
+            sync.getSessions()
+                .onSuccess { activeSessions.value = it }
+                .onFailure { activeSessions.value = emptyList() }
+            loadingSessions.value = false
+        }
+    }
+
+    fun revokeSession(sessionId: String, onResult: (Boolean, String) -> Unit) {
+        viewModelScope.launch {
+            sync.revokeSession(sessionId)
+                .onSuccess {
+                    activeSessions.value = activeSessions.value.filter { it.sessionId != sessionId }
+                    onResult(true, "Device session disconnected.")
+                }
+                .onFailure {
+                    onResult(false, it.message ?: "Failed to disconnect session.")
+                }
+        }
+    }
+
+    /**
+     * Links a desktop instance using a 6-character pairing code or QR code payload.
+     */
+    fun linkDevice(code: String, onResult: (success: Boolean, message: String) -> Unit) {
+        viewModelScope.launch {
+            val res = sync.linkDevice(code)
+            res.onSuccess { msg ->
+                loadSessions()
+                onResult(true, msg)
+            }.onFailure { err ->
+                onResult(false, err.message ?: "Failed to link device")
+            }
         }
     }
 

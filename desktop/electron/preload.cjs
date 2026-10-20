@@ -1,0 +1,29 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('harmonixDesktop', {
+  // Window controls
+  minimize: () => ipcRenderer.invoke('window:minimize'),
+  maximize: () => ipcRenderer.invoke('window:maximize'),
+  close: () => ipcRenderer.invoke('window:close'),
+  isMaximized: () => ipcRenderer.invoke('window:isMaximized'),
+
+  // Dialogs
+  chooseFolder: () => ipcRenderer.invoke('dialog:chooseFolder'),
+
+  // Downloads
+  downloadTrack: (params) => ipcRenderer.invoke('download:track', params),
+
+  // Updates
+  checkForUpdates: () => ipcRenderer.invoke('update:check'),
+  downloadUpdate: (downloadUrl) => ipcRenderer.invoke('update:download', downloadUrl),
+  installUpdate: (filePath) => ipcRenderer.invoke('update:install', filePath),
+  openReleasePage: (url) => ipcRenderer.invoke('update:openReleasePage', url),
+  onUpdateProgress: (callback) => {
+    const handler = (event, data) => callback(data);
+    ipcRenderer.on('update:download-progress', handler);
+    return () => ipcRenderer.removeListener('update:download-progress', handler);
+  },
+
+  // Local music
+  scanLocalDirectory: (folderPath) => ipcRenderer.invoke('local:scanDirectory', folderPath),
+});

@@ -1,15 +1,12 @@
 import { Router } from 'express';
 import { collections } from '../db.js';
 import { getAuth } from '../firebase.js';
+import { sessionsRouter } from './sessions.js';
 
-/**
- * Profile + preferences, one document per user keyed by `_id = uid`.
- *   GET    /me  → current profile (creates a stub from the token on first call)
- *   PUT    /me  → upsert displayName / country / prefs
- *   DELETE /me  → permanently delete the account: wipes the user's profile and
- *                 library documents, then deletes the Firebase auth user itself.
- */
 export const meRouter = Router();
+
+// Active multi-device session tracking & remote revocation
+meRouter.use('/sessions', sessionsRouter);
 
 meRouter.get('/', async (req, res, next) => {
   try {

@@ -48,20 +48,56 @@ Get the Firebase service account from **Firebase Console → Project settings �
 | GET | `/share/playlist` | OpenGraph preview card for shared playlist | 30 req/min (IP) |
 | GET | `/share/album` | OpenGraph preview card for shared album | 30 req/min (IP) |
 | GET | `/share/artist` | OpenGraph preview card for shared artist | 30 req/min (IP) |
+| POST | `/pair/request` | Desktop generates session ID, 6-character pairing code & QR payload | 30 req/min (IP) |
+| POST | `/pair/check` | Desktop polls for authorization token using its session ID | 60 req/min (IP) |
 
 ### Authenticated Routes (`Authorization: Bearer <firebase-id-token>`)
 | Method | Path | Description | Rate Limit |
 |:---|:---|:---|:---|
 | GET | `/me` | Current user profile (created on first call) | 60 req/min (UID) |
 | PUT | `/me` | Update displayName, country, and preferences | 60 req/min (UID) |
+| DELETE | `/me` | Delete account and clear cloud data | 10 req/min (UID) |
 | GET | `/library` | Fetch user's encrypted cloud library document | 60 req/min (UID) |
 | PUT | `/library` | Upsert user's cloud library document | 60 req/min (UID) |
+| GET | `/me/sessions` | List all active sessions/devices for the authenticated user | 60 req/min (UID) |
+| POST | `/me/sessions/register` | Register or update current client device session | 60 req/min (UID) |
+| POST | `/me/sessions/heartbeat` | Keep-alive heartbeat ping for active device session | 60 req/min (UID) |
+| DELETE | `/me/sessions/:sessionId` | Remotely revoke / disconnect a specific device session | 30 req/min (UID) |
+| DELETE | `/me/sessions` | Revoke all other device sessions except current | 15 req/min (UID) |
+| POST | `/pair/authorize` | Mobile authorizes a desktop session via pairing code or QR scan | 30 req/min (UID) |
 
 ### Sync Model
 
 The Android app stores its library as a **single JSON document** (playlists + liked songs + history — the same shape `BackupRepository` exports). The server keeps that document opaque, one per user keyed by Firebase UID, and tracks `updatedAt`. Local storage remains the source of truth.
 
 The client reconciles with a **bidirectional union merge**: it pulls the remote document, unions it with local (deduplicating playlists and liked tracks by id, history by `(id, source)`), applies the result locally, and pushes the union back. This guarantees no data is lost when signing in on a new device.
+
+### WhatsApp-Style Linked Devices Pairing Flow
+
+1. **Desktop requests pairing**:
+   - Desktop calls `POST /pair/request` (no auth required).
+   - Backend generates a cryptographically secure session ID (`hx_pair_...`) and human-readable 6-character alphanumeric pairing code (e.g. `HX-842-195`), saving them with a 5-minute TTL.
+   - Desktop renders the QR code (encoding `harmonix://pair?session=...&code=...`) and displays the code on screen.
+   - Desktop polls `POST /pair/check` with its `sessionId`.
+
+2. **Mobile authorizes connection**:
+   - Mobile user opens **Settings → Linked Devices**.
+   - User enters the 6-character code or pastes the QR payload.
+   - Mobile calls `POST /pair/authorize` with its Firebase Bearer ID Token and `sessionId` / `pairingCode`.
+   - Backend verifies the Firebase token, extracts the authenticated user profile, and marks the pairing session as authorized.
+
+3. **Desktop establishes authenticated session**:
+   - Desktop's next poll to `POST /pair/check` receives `{ status: 'authorized', user, token }`.
+   - Desktop sets the current user, registers its active session via `POST /me/sessions/register`, and immediately initiates cloud library synchronization.
+
+### Active Device Sessions & Remote Revocation
+
+- **Multi-Device Tracking**:
+  Both mobile and desktop register active sessions via `POST /me/sessions/register` with device name, platform (`android`, `windows`, `macos`, `linux`), client IP address, and version.
+- **Session Heartbeat**:
+  Clients periodically ping `POST /me/sessions/heartbeat` to update their `lastActive` timestamp.
+- **Remote Revocation**:
+  Users can view all active sessions from Mobile (**Settings → Linked Devices**) or Desktop (**Settings → Active Sessions**). Calling `DELETE /me/sessions/:sessionId` revokes that remote session immediately, prompting the target device to sign out.
 
 ## Security Architecture
 

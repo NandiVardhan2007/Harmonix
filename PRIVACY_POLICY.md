@@ -13,7 +13,8 @@ Harmonix contains **zero third-party analytics or telemetry SDKs** — no Google
 ## 2. 🔑 Account & Authentication (Firebase)
 Harmonix uses **Firebase Authentication** (Google Sign-In and email/password) to manage your user identity:
 * When you sign in, Firebase securely processes your email address and issues an authenticated Firebase user ID (UID). This authentication is handled directly by Google under standard Google Cloud security terms.
-* Your account is used exclusively to authenticate access to your personal cloud library synchronization and account settings.
+* Your account is used exclusively to authenticate access to your personal cloud library synchronization, multi-device sessions, and account settings.
+* **Linked Devices & Sessions**: When you link a desktop instance via QR code or 6-character pairing code, a temporary cryptographically secure token authorizes the device without transmitting passwords. Active sessions (device name, platform, client version, IP address, and last active timestamp) are stored strictly to allow you to review and remotely revoke connected sessions at any time.
 
 ---
 

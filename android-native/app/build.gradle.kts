@@ -18,8 +18,8 @@ android {
         applicationId = "com.nandu.harmonix"
         minSdk = 24
         targetSdk = 35
-        versionCode = 39
-        versionName = "2.2.2"
+        versionCode = 40
+        versionName = "2.2.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
@@ -192,6 +192,7 @@ dependencies {
     // Images & QR Code
     implementation(libs.coil.compose)
     implementation("com.google.zxing:core:3.5.3")
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
 
     // Storage + palette + permissions
     implementation(libs.androidx.datastore.preferences)

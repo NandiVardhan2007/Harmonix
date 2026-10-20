@@ -17,14 +17,9 @@ export const config = {
     .filter(Boolean),
 };
 
-/** Fail fast at boot if a required secret is missing. */
+/** Fail fast at boot if a critical secret is invalid. */
 export function assertConfig() {
-  const missing = [];
-  if (!config.mongoUri) missing.push('MONGODB_URI');
-  if (missing.length) {
-    throw new Error(
-      `Missing required environment variables: ${missing.join(', ')}. ` +
-        'Copy .env.example to .env and fill it in.',
-    );
+  if (!config.mongoUri) {
+    console.log('[config] MONGODB_URI not provided. In-memory data store will be used for sessions & sync.');
   }
 }

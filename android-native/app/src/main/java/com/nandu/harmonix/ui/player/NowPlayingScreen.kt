@@ -690,7 +690,7 @@ fun NowPlayingScreen(
                         player.toggleShuffle()
                         when (state.shuffleMode) {
                             ShuffleMode.OFF -> snackbar("Shuffle on")
-                            ShuffleMode.ON -> snackbar("✨ Smart Shuffle on: Added personalized recommendations")
+                            ShuffleMode.ON -> snackbar("Smart Shuffle on: Added personalized recommendations")
                             ShuffleMode.SMART -> snackbar("Shuffle off")
                         }
                     }

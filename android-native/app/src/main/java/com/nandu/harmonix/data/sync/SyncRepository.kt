@@ -1,5 +1,7 @@
 package com.nandu.harmonix.data.sync
 
+import android.net.Uri
+import android.os.Build
 import com.nandu.harmonix.data.auth.AuthRepository
 import com.nandu.harmonix.data.model.CustomPlaylist
 import com.nandu.harmonix.data.model.Track
@@ -8,6 +10,7 @@ import com.nandu.harmonix.data.settings.SettingsRepository
 import com.nandu.harmonix.data.source.HistoryRepository
 import com.nandu.harmonix.data.source.LibraryRepository
 import kotlinx.coroutines.flow.first
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -30,6 +33,19 @@ sealed interface SyncResult {
     /** Network/parse/auth failure. Local data is untouched. */
     data class Failed(val error: Throwable) : SyncResult
 }
+
+/** Active device session representation across Mobile & Desktop. */
+@Serializable
+data class SessionInfo(
+    val sessionId: String,
+    val deviceName: String = "Harmonix Device",
+    val platform: String = "android",
+    val ip: String = "127.0.0.1",
+    val clientVersion: String = "2.2.1",
+    val createdAt: Long = 0L,
+    val lastActive: Long = 0L,
+    val isCurrent: Boolean = false,
+)
 
 /**
  * Cloud sync for the user's library (liked songs, playlists, history) against the Harmonix
@@ -153,6 +169,9 @@ class SyncRepository @Inject constructor(
                 runCatching { pushProfile(base, token) }
             }
 
+            // Register/refresh this device session in backend
+            runCatching { registerCurrentDeviceSession() }
+
             SyncResult.Success(mergedLiked.size + safePlaylists.size + mergedHistory.size)
         }.getOrElse { SyncResult.Failed(it) }
     }
@@ -217,7 +236,7 @@ class SyncRepository @Inject constructor(
         val seen = HashSet<String>()
         val out = ArrayList<Track>(primary.size + secondary.size)
         for (t in primary + secondary) {
-            if (seen.add("${t.id} ${t.source}")) out.add(t)
+            if (seen.add("${t.id}::${t.source}")) out.add(t)
         }
         return out
     }
@@ -274,6 +293,105 @@ class SyncRepository @Inject constructor(
         val arr = this?.get("playlists") as? JsonArray ?: return emptyList()
         return runCatching { json.decodeFromString(ListSerializer(CustomPlaylist.serializer()), arr.toString()) }
             .getOrDefault(emptyList())
+    }
+
+
+    /**
+     * Authorizes a desktop pairing session via QR code payload or 6-character pairing code.
+     * Called when the mobile user scans Desktop's QR code or types the pairing code shown on screen.
+     */
+    suspend fun linkDevice(pairingCodeOrPayload: String): Result<String> {
+        val base = settings.settings.first().syncBaseUrl.trim().trimEnd('/')
+        if (base.isEmpty()) return Result.failure(IllegalStateException("No sync backend URL configured"))
+        val token = runCatching { auth.getIdToken() }.getOrNull()
+            ?: return Result.failure(IllegalStateException("You must be signed in to link a device"))
+
+        val cleanInput = pairingCodeOrPayload.trim()
+        var sessionId: String? = null
+        var pairingCode: String? = null
+
+        if (cleanInput.startsWith("harmonix://pair")) {
+            val uri = Uri.parse(cleanInput)
+            sessionId = uri.getQueryParameter("session")
+            pairingCode = uri.getQueryParameter("code")
+        } else {
+            pairingCode = cleanInput.uppercase()
+        }
+
+        val body = buildJsonObject {
+            if (!sessionId.isNullOrBlank()) put("sessionId", sessionId)
+            if (!pairingCode.isNullOrBlank()) put("pairingCode", pairingCode)
+            put("deviceName", "${Build.MANUFACTURER} ${Build.MODEL}".trim())
+        }
+
+        return runCatching {
+            val res = http.postJson(
+                "$base/pair/authorize",
+                body.toString(),
+                headers = mapOf("Authorization" to "Bearer $token"),
+                timeoutMs = 15_000
+            )
+            val msg = (res["message"] as? JsonPrimitive)?.content ?: "Device linked successfully!"
+            msg
+        }
+    }
+
+    /**
+     * Lists all active device sessions for the authenticated user from MongoDB.
+     */
+    suspend fun getSessions(): Result<List<SessionInfo>> {
+        val base = settings.settings.first().syncBaseUrl.trim().trimEnd('/')
+        if (base.isEmpty()) return Result.failure(IllegalStateException("No sync backend URL configured"))
+        val token = runCatching { auth.getIdToken() }.getOrNull()
+            ?: return Result.failure(IllegalStateException("You must be signed in to view sessions"))
+
+        return runCatching {
+            val res = http.getJsonAuthed("$base/me/sessions", token)
+            val arr = res["sessions"] as? JsonArray ?: JsonArray(emptyList())
+            arr.mapNotNull { el ->
+                runCatching { json.decodeFromJsonElement(SessionInfo.serializer(), el) }.getOrNull()
+            }
+        }
+    }
+
+    /**
+     * Remotely revokes/disconnects a specific session (e.g. logging out a remote desktop session).
+     */
+    suspend fun revokeSession(sessionId: String): Result<Boolean> {
+        val base = settings.settings.first().syncBaseUrl.trim().trimEnd('/')
+        if (base.isEmpty()) return Result.failure(IllegalStateException("No sync backend URL configured"))
+        val token = runCatching { auth.getIdToken() }.getOrNull()
+            ?: return Result.failure(IllegalStateException("You must be signed in to revoke a session"))
+
+        return runCatching {
+            http.deleteJsonAuthed("$base/me/sessions/$sessionId", token)
+            true
+        }
+    }
+
+    /**
+     * Registers this Android client's session in the backend so it appears in active sessions.
+     */
+    suspend fun registerCurrentDeviceSession(): Result<Unit> {
+        val base = settings.settings.first().syncBaseUrl.trim().trimEnd('/')
+        if (base.isEmpty()) return Result.success(Unit)
+        val token = runCatching { auth.getIdToken() }.getOrNull() ?: return Result.success(Unit)
+
+        val deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
+        val body = buildJsonObject {
+            put("deviceName", if (deviceName.isNotBlank()) deviceName else "Android Phone")
+            put("platform", "android")
+            put("clientVersion", "2.2.1")
+        }
+
+        return runCatching {
+            http.postJson(
+                "$base/me/sessions/register",
+                body.toString(),
+                headers = mapOf("Authorization" to "Bearer $token")
+            )
+            Unit
+        }
     }
 
     private companion object {

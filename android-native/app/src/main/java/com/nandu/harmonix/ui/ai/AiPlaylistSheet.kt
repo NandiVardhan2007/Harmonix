@@ -125,11 +125,11 @@ fun AiPlaylistSheet(
                 }
                 Spacer(Modifier.width(8.dp))
                 val providerLabel = when (state.activeProvider) {
-                    "openrouter" -> "🌐 OpenRouter"
-                    "groq" -> "⚡ Groq"
-                    "nvidia" -> "🚀 NVIDIA"
-                    "custom" -> "🛠️ Custom"
-                    else -> "⚡ Groq"
+                    "openrouter" -> "OpenRouter"
+                    "groq" -> "Groq"
+                    "nvidia" -> "NVIDIA"
+                    "custom" -> "Custom"
+                    else -> "Groq"
                 }
                 Box(
                     modifier = Modifier
@@ -143,7 +143,7 @@ fun AiPlaylistSheet(
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 ) {
                     Text(
-                        if (state.isConfigured) providerLabel else "⚠️ No Key",
+                        if (state.isConfigured) providerLabel else "No Key Configured",
                         color = if (state.isConfigured) HarmonixColors.Accent else Color(0xFFFCA5A5),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,

@@ -162,10 +162,10 @@ fun AiSettingsScreen(
 
             // Providers
             val providers = listOf(
-                "groq" to "⚡ Groq (Recommended)",
-                "openrouter" to "🌐 OpenRouter",
-                "nvidia" to "🚀 NVIDIA NIM",
-                "custom" to "🛠️ Custom / Local",
+                "groq" to "Groq (Recommended)",
+                "openrouter" to "OpenRouter",
+                "nvidia" to "NVIDIA NIM",
+                "custom" to "Custom / Local",
             )
             Row(
                 modifier = Modifier

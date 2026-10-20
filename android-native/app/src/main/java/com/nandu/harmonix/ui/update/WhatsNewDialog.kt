@@ -107,7 +107,7 @@ fun WhatsNewDialog(
                 // Newly Added Features
                 item {
                     ChangelogSectionHeader(
-                        title = "✨ Newly Added Features",
+                        title = "Newly Added Features",
                         color = HarmonixColors.Accent,
                     )
                 }
@@ -152,7 +152,7 @@ fun WhatsNewDialog(
                     ChangelogItem(
                         icon = Icons.Rounded.AutoAwesome,
                         iconTint = Color(0xFF29B6F6),
-                        title = "Smart Shuffle (✨ Algorithmic Queue)",
+                        title = "Smart Shuffle (Algorithmic Queue)",
                         description = "Intelligently injects context-aware song recommendations into your queue without clearing your original tracks.",
                     )
                 }
@@ -187,7 +187,7 @@ fun WhatsNewDialog(
                 // Performance & Bug Fixes
                 item {
                     ChangelogSectionHeader(
-                        title = "⚡ Performance & Fixes",
+                        title = "Performance & Fixes",
                         color = Color(0xFF42A5F5),
                     )
                 }
@@ -213,7 +213,7 @@ fun WhatsNewDialog(
                 // Removed / Deprecated Facilities
                 item {
                     ChangelogSectionHeader(
-                        title = "🗑️ Removed & Cleaned Facilities",
+                        title = "Removed & Cleaned Facilities",
                         color = HarmonixColors.Subtle,
                     )
                 }

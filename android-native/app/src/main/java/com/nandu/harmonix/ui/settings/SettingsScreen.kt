@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.DataSaverOn
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
@@ -57,9 +58,11 @@ import androidx.compose.material.icons.rounded.PhonelinkRing
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.SystemUpdateAlt
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Palette
@@ -69,6 +72,8 @@ import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -81,6 +86,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -157,6 +165,7 @@ fun SettingsScreen(
     var searchQuery by remember { mutableStateOf("") }
     var showBackup by remember { mutableStateOf(false) }
     var showSignOut by remember { mutableStateOf(false) }
+    var showLinkedDevices by remember { mutableStateOf(false) }
     var showDeleteAccount by remember { mutableStateOf(false) }
     var showEditName by remember { mutableStateOf(false) }
     var deletingAccount by remember { mutableStateOf(false) }
@@ -572,10 +581,18 @@ fun SettingsScreen(
 
         }
         // Account.
-        if (settingsSectionVisible(searchQuery, "Account", "account", "sign out", "logout", "delete")) {
+        if (settingsSectionVisible(searchQuery, "Account", "account", "sign out", "logout", "delete", "device", "desktop", "linked")) {
         item { SectionHeader("Account") }
         item {
             SettingsCard {
+                if (session != null) {
+                    NavRow(
+                        Icons.Rounded.Devices,
+                        "Linked Devices",
+                        "Link Harmonix Desktop via pairing code or QR code",
+                    ) { showLinkedDevices = true }
+                    RowDivider()
+                }
                 ActionRow(
                     Icons.AutoMirrored.Rounded.Logout, "Sign Out",
                     if (userEmail.isNotEmpty()) "Signed in as $userEmail" else "Sign out of your Harmonix account",
@@ -673,6 +690,229 @@ fun SettingsScreen(
                         .clickable { showSignOut = false }
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                 )
+            },
+        )
+    }
+
+    if (showLinkedDevices) {
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            authVm.loadSessions()
+        }
+        var pairingCode by remember { mutableStateOf("") }
+        var linking by remember { mutableStateOf(false) }
+        var revokingSessionId by remember { mutableStateOf<String?>(null) }
+        val sessions by authVm.activeSessions.collectAsStateWithLifecycle()
+        val loadingSessions by authVm.loadingSessions.collectAsStateWithLifecycle()
+
+        AlertDialog(
+            onDismissRequest = { if (!linking && revokingSessionId == null) showLinkedDevices = false },
+            containerColor = HarmonixColors.SurfaceAlt,
+            titleContentColor = HarmonixColors.White,
+            textContentColor = HarmonixColors.Subtle,
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Devices, null, tint = HarmonixColors.Accent, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text("Linked Devices & Sessions", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                }
+            },
+            text = {
+                Column(modifier = Modifier.heightIn(max = 460.dp)) {
+                    Text(
+                        "Manage your active Harmonix sessions across Desktop and Mobile, or link a new Harmonix Desktop instance.",
+                        fontSize = 12.sp,
+                        color = HarmonixColors.Subtle,
+                        lineHeight = 16.sp,
+                    )
+                    Spacer(Modifier.height(14.dp))
+
+                    // Active Sessions Section
+                    Text("ACTIVE SESSIONS", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = HarmonixColors.AccentBright, letterSpacing = 0.5.sp)
+                    Spacer(Modifier.height(8.dp))
+
+                    if (loadingSessions && sessions.isEmpty()) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 12.dp)) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), color = HarmonixColors.Accent, strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Loading active sessions…", fontSize = 12.sp, color = HarmonixColors.Subtle)
+                        }
+                    } else if (sessions.isEmpty()) {
+                        Text("No other active sessions detected.", fontSize = 12.sp, color = HarmonixColors.Subtle, modifier = Modifier.padding(vertical = 4.dp))
+                    } else {
+                        LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
+                            items(sessions.size) { i ->
+                                val sess = sessions[i]
+                                val isDesktop = sess.platform.lowercase() in listOf("desktop", "windows", "mac", "linux")
+                                val isCur = sess.isCurrent || (sess.platform == "android" && sess.deviceName.contains(android.os.Build.MODEL, ignoreCase = true))
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 5.dp)
+                                        .background(HarmonixColors.Surface, RoundedCornerShape(10.dp))
+                                        .border(1.dp, if (isCur) HarmonixColors.Accent.copy(alpha = 0.35f) else HarmonixColors.White40.copy(alpha = 0.1f), RoundedCornerShape(10.dp))
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                        Icon(
+                                            if (isDesktop) Icons.Rounded.Devices else Icons.Rounded.Smartphone,
+                                            null,
+                                            tint = if (isCur) HarmonixColors.Accent else HarmonixColors.White,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Spacer(Modifier.width(10.dp))
+                                        Column {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(
+                                                    sess.deviceName,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = HarmonixColors.White
+                                                )
+                                                if (isCur) {
+                                                    Spacer(Modifier.width(6.dp))
+                                                    Text(
+                                                        "• This Device",
+                                                        fontSize = 10.sp,
+                                                        color = HarmonixColors.AccentBright,
+                                                        fontWeight = FontWeight.SemiBold
+                                                    )
+                                                }
+                                            }
+                                            Text(
+                                                "${sess.platform.replaceFirstChar { it.uppercase() }} • v${sess.clientVersion} • ${sess.ip}",
+                                                fontSize = 10.sp,
+                                                color = HarmonixColors.Subtle
+                                            )
+                                        }
+                                    }
+
+                                    if (!isCur) {
+                                        val isThisRevoking = revokingSessionId == sess.sessionId
+                                        TextButton(
+                                            onClick = {
+                                                revokingSessionId = sess.sessionId
+                                                authVm.revokeSession(sess.sessionId) { success, msg ->
+                                                    revokingSessionId = null
+                                                    snackbar(msg)
+                                                }
+                                            },
+                                            enabled = !isThisRevoking,
+                                        ) {
+                                            if (isThisRevoking) {
+                                                CircularProgressIndicator(modifier = Modifier.size(12.dp), color = HarmonixColors.Accent, strokeWidth = 1.5.dp)
+                                            } else {
+                                                Text("Disconnect", color = HarmonixColors.Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+                    Text("LINK NEW DESKTOP", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = HarmonixColors.AccentBright, letterSpacing = 0.5.sp)
+                    Spacer(Modifier.height(8.dp))
+
+                    // Scan QR Code Button (Native camera barcode scanner via Google Play services)
+                    Button(
+                        onClick = {
+                            val scannerOptions = GmsBarcodeScannerOptions.Builder()
+                                .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+                                .enableAutoZoom()
+                                .build()
+                            val scanner = GmsBarcodeScanning.getClient(context, scannerOptions)
+                            scanner.startScan()
+                                .addOnSuccessListener { barcode ->
+                                    val raw = barcode.rawValue ?: barcode.displayValue.orEmpty()
+                                    if (raw.isNotBlank()) {
+                                        linking = true
+                                        authVm.linkDevice(raw) { success, msg ->
+                                            linking = false
+                                            snackbar(msg)
+                                            if (success) {
+                                                pairingCode = ""
+                                            }
+                                        }
+                                    }
+                                }
+                                .addOnFailureListener { e ->
+                                    snackbar("QR Scan failed: ${e.localizedMessage ?: "Unknown error"}")
+                                }
+                        },
+                        modifier = Modifier.fillMaxWidth().height(42.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = HarmonixColors.Accent,
+                            contentColor = HarmonixColors.White
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        enabled = !linking,
+                    ) {
+                        Icon(Icons.Rounded.QrCodeScanner, contentDescription = "Scan QR Code", modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Scan Desktop QR Code", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        HorizontalDivider(modifier = Modifier.weight(1f), color = HarmonixColors.White40.copy(alpha = 0.15f))
+                        Text(
+                            "  OR ENTER CODE  ",
+                            fontSize = 10.sp,
+                            color = HarmonixColors.Subtle,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        HorizontalDivider(modifier = Modifier.weight(1f), color = HarmonixColors.White40.copy(alpha = 0.15f))
+                    }
+                    Spacer(Modifier.height(8.dp))
+
+                    OutlinedTextField(
+                        value = pairingCode,
+                        onValueChange = { pairingCode = it.take(120) },
+                        singleLine = true,
+                        placeholder = { Text("Code (e.g. HX-842-195) or QR payload", fontSize = 12.sp) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = HarmonixColors.White,
+                            unfocusedTextColor = HarmonixColors.White,
+                            cursorColor = HarmonixColors.Accent,
+                            focusedBorderColor = HarmonixColors.Accent,
+                            unfocusedBorderColor = HarmonixColors.White40.copy(alpha = 0.2f),
+                        ),
+                    )
+                }
+            },
+            confirmButton = {
+                val clean = pairingCode.trim()
+                TextButton(
+                    onClick = {
+                        linking = true
+                        authVm.linkDevice(clean) { success, msg ->
+                            linking = false
+                            snackbar(msg)
+                            if (success) {
+                                pairingCode = ""
+                            }
+                        }
+                    },
+                    enabled = clean.isNotEmpty() && !linking,
+                ) {
+                    if (linking) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), color = HarmonixColors.Accent, strokeWidth = 2.dp)
+                    } else {
+                        Text("Link Device", color = HarmonixColors.AccentBright, fontWeight = FontWeight.Bold)
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLinkedDevices = false }, enabled = !linking && revokingSessionId == null) {
+                    Text("Done", color = HarmonixColors.Subtle, fontWeight = FontWeight.SemiBold)
+                }
             },
         )
     }

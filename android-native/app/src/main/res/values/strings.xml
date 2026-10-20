@@ -12,6 +12,6 @@
     <string name="widget_next">Next</string>
     <string name="widget_live_lyrics">LIVE LYRICS</string>
     <string name="widget_lyrics_tap_to_view">Tap to view live lyrics</string>
-    <string name="widget_lyrics_instrumental">♪ Instrumental ♪</string>
+    <string name="widget_lyrics_instrumental">Instrumental</string>
     <string name="widget_description">Music playback controls with real-time synchronized live lyrics.</string>
 </resources>

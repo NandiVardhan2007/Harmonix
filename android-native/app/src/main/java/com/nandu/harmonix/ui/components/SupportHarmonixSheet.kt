@@ -104,11 +104,11 @@ fun SupportHarmonixSheet(
     var isCustomSelected by remember { mutableStateOf(false) }
 
     val presetAmounts = listOf(
-        "20" to "☕ Chai (₹20)",
-        "50" to "☕ Coffee (₹50)",
-        "100" to "🍕 Snack (₹100)",
-        "250" to "🚀 Supporter (₹250)",
-        "500" to "🏆 Champion (₹500)",
+        "20" to "Starter (₹20)",
+        "50" to "Coffee (₹50)",
+        "100" to "Snack (₹100)",
+        "250" to "Supporter (₹250)",
+        "500" to "Champion (₹500)",
     )
 
     val effectiveAmount = if (isCustomSelected) customAmount.trim().ifEmpty { "50" } else selectedAmount

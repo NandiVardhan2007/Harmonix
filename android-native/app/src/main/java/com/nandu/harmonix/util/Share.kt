@@ -53,7 +53,7 @@ object Share {
     fun getTrackShareText(track: Track): String {
         val webUrl = getTrackShareUrl(track)
         return buildString {
-            append("🎵 Listen to \"").append(track.title).append("\"")
+            append("Listen to \"").append(track.title).append("\"")
             if (track.artist.isNotBlank()) append(" by ").append(track.artist)
             append(" on Harmonix:\n").append(webUrl)
         }
@@ -186,7 +186,7 @@ object Share {
 
     fun playlist(context: Context, id: String, title: String) {
         val webUrl = "$BACKEND_URL/playlist/${enc(id)}"
-        val shareBody = "🎶 Check out the playlist \"$title\" on Harmonix:\n$webUrl"
+        val shareBody = "Check out the playlist \"$title\" on Harmonix:\n$webUrl"
         openCustomChooser(context, shareBody, "Share playlist \"$title\"")
     }
 
@@ -197,7 +197,7 @@ object Share {
     fun album(context: Context, id: String, title: String, artist: String = "") {
         val webUrl = "$BACKEND_URL/album/${enc(id)}?title=${enc(title)}"
         val shareBody = buildString {
-            append("💿 Check out the album \"").append(title).append("\"")
+            append("Check out the album \"").append(title).append("\"")
             if (artist.isNotBlank()) append(" by ").append(artist)
             append(" on Harmonix:\n").append(webUrl)
         }
@@ -211,7 +211,7 @@ object Share {
 
     fun artist(context: Context, artistName: String) {
         val webUrl = "$BACKEND_URL/artist/${enc(artistName)}"
-        val shareBody = "🎙️ Explore music by $artistName on Harmonix:\n$webUrl"
+        val shareBody = "Explore music by $artistName on Harmonix:\n$webUrl"
         openCustomChooser(context, shareBody, "Share artist $artistName")
     }
 }

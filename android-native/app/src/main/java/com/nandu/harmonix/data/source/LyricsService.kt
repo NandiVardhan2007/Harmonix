@@ -453,7 +453,7 @@ class LyricsService @Inject constructor(
         if (plainLines.isEmpty()) return null
 
         val buffer = StringBuilder()
-        buffer.append("[00:00.00] ♪ Instrumental Intro ♪\n")
+        buffer.append("[00:00.00] Instrumental Intro\n")
 
         var currentMs = 16000
         for (line in plainLines) {

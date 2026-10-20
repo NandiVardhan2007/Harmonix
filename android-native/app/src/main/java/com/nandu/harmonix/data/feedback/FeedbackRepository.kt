@@ -83,7 +83,7 @@ class FeedbackRepository @Inject constructor(
                     <p style="white-space: pre-wrap; line-height: 1.6; font-size: 15px; background: #f8f8f8; padding: 14px; border-radius: 8px;">${submission.description}</p>
 
                     <div style="margin-top: 25px; padding: 16px; background: #f0f3f6; border-radius: 8px; font-size: 13px; color: #333;">
-                        <strong style="color: #000; display: block; margin-bottom: 8px;">📱 Device Diagnostics & Telemetry</strong>
+                        <strong style="color: #000; display: block; margin-bottom: 8px;">Device Diagnostics & Telemetry</strong>
                         <ul style="margin: 0; padding-left: 20px; line-height: 1.7;">
                             <li><strong>App Version:</strong> v${diag.appVersion} (Build ${diag.buildNumber})</li>
                             <li><strong>Device:</strong> ${diag.deviceModel}</li>

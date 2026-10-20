@@ -8,6 +8,7 @@ import { rateLimit } from './middleware/rateLimit.js';
 import { meRouter } from './routes/me.js';
 import { libraryRouter } from './routes/library.js';
 import { shareRouter } from './routes/share.js';
+import { pairRouter } from './routes/pair.js';
 
 /**
  * Builds the Express app with hardened security headers, rate limiting, and size boundaries.
@@ -92,6 +93,9 @@ export function createApp() {
     req.url = '/artist' + req.url;
     shareRouter(req, res, next);
   });
+
+  // Device pairing for Harmonix Desktop & Mobile (QR Code & Linking Code)
+  app.use('/pair', pairRouter);
 
   // Authenticated routes: requireAuth runs first so authLimiter throttles by user UID
   app.use('/me', requireAuth, authLimiter, meRouter);

@@ -1,0 +1,13 @@
+{
+  "name": "harmonix",
+  "version": "2.2.3",
+  "description": "Multi-Source HD Music Streaming · Synced Live Lyrics · AI Sing-Along · Offline Downloads",
+  "private": true,
+  "scripts": {
+    "desktop": "npm --prefix desktop run start",
+    "desktop:dev": "npm --prefix desktop run electron:dev",
+    "desktop:build": "npm --prefix desktop run build",
+    "desktop:package": "npm --prefix desktop run package",
+    "desktop:dist": "npm --prefix desktop run dist"
+  }
+}

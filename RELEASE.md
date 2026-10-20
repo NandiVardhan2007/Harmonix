@@ -124,12 +124,40 @@ distributed.
 
 ---
 
+## 5. Desktop (Windows) Release Build
+
+Harmonix Desktop is built and packaged using `electron-builder`:
+
+1. **Verify dependencies and build assets**:
+   ```bash
+   cd desktop
+   npm install
+   npm run build
+   ```
+
+2. **Package Windows executables**:
+   ```bash
+   npm run dist
+   ```
+
+3. **Release Artifacts**:
+   The build outputs to `desktop/release/`:
+   - `Harmonix Setup 2.2.1.exe`: Standard NSIS installer with desktop shortcuts and auto-launch capabilities.
+   - `Harmonix 2.2.1.exe`: Portable zero-install executable.
+   - `release/win-unpacked/Harmonix.exe`: Unpacked binary for validation.
+
+4. **Attach to GitHub Release**:
+   Attach `Harmonix Setup 2.2.1.exe` to the GitHub release alongside `Harmonix-Android.apk`. The desktop application's built-in updater queries GitHub Releases API, checks the version, downloads the installer, and runs it with 1 click.
+
+---
+
 ## 6. Pre-release checklist
 
-- [ ] `versionCode` incremented, `versionName` set
+- [ ] `versionCode` incremented, `versionName` set in `android-native/app/build.gradle.kts`
+- [ ] `version` updated in `desktop/package.json`
 - [ ] `ci.yml` green on `main`
 - [ ] All five release secrets present on the repo
 - [ ] `PRIVACY_POLICY.md` version/date current
 - [ ] Tag pushed (`vX.Y.Z`)
 - [ ] Actions run succeeded end to end
-- [ ] APK attached to the Release and mirrored to `Harmonix-Releases`
+- [ ] APK and Desktop Setup EXE attached to the Release and mirrored to `Harmonix-Releases`

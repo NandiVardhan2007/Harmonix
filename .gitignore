@@ -65,4 +65,11 @@ scratch/
 *.local
 .agents/
 
+# Desktop Electron builds & Node
+desktop/node_modules/
+desktop/dist/
+desktop/release/
+node_modules/
+test-screenshots/
+
 

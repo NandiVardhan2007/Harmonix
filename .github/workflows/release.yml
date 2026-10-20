@@ -1,4 +1,4 @@
-name: Harmonix Android Release
+name: Harmonix Release
 
 on:
   push:
@@ -7,16 +7,16 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Release Tag (e.g. v1.0.0)'
+        description: 'Release Tag (e.g. v2.2.2)'
         required: true
-        default: 'v1.0.0'
+        default: 'v2.2.2'
 
 permissions:
   contents: write
 
 jobs:
   build-android:
-    name: Build Signed Release APK
+    name: Build Signed Android APK
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -53,21 +53,62 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
 
-      - name: Stage artifact
+      - name: Stage Android artifact
         run: |
-          mkdir -p "$GITHUB_WORKSPACE/artifacts"
-          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/artifacts/Harmonix-Android.apk"
+          mkdir -p "$GITHUB_WORKSPACE/artifacts-android"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/artifacts-android/Harmonix-Android.apk"
 
       - name: Upload Android Artifact
         uses: actions/upload-artifact@v4
         with:
           name: android-release
-          path: artifacts/
+          path: artifacts-android/
+
+  build-desktop:
+    name: Build Windows Desktop Installer
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build and package Windows Desktop
+        run: npm run dist
+
+      - name: Stage Desktop artifact
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "$env:GITHUB_WORKSPACE/artifacts-desktop"
+          $exe = Get-ChildItem -Path release -Filter "*.exe" | Where-Object { $_.Name -like "*Setup*" -or $_.Name -like "Harmonix*" } | Select-Object -First 1
+          if ($exe) {
+            Copy-Item -Path $exe.FullName -Destination "$env:GITHUB_WORKSPACE/artifacts-desktop/Harmonix-Setup.exe"
+          } else {
+            Write-Error "No Windows installer executable found in desktop/release"
+            exit 1
+          }
+
+      - name: Upload Desktop Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-release
+          path: artifacts-desktop/
 
   publish-release:
-    name: Publish Release
-    needs: [build-android]
-    if: needs.build-android.result == 'success'
+    name: Publish Release (Android & Windows)
+    needs: [build-android, build-desktop]
+    if: needs.build-android.result == 'success' && needs.build-desktop.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Download Android Artifacts
@@ -76,10 +117,15 @@ jobs:
           name: android-release
           path: release-binaries/
 
+      - name: Download Desktop Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: desktop-release
+          path: release-binaries/
+
       - name: Determine Release Tag
         id: vars
         env:
-          # Pass untrusted dispatch input through env, never interpolated into the shell.
           INPUT_TAG: ${{ github.event.inputs.tag_name }}
           GITHUB_REF_NAME: ${{ github.ref_name }}
         run: |
