@@ -1,6 +1,9 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('harmonixDesktop', {
+  // Auth & Session
+  getPersistentSessionId: () => ipcRenderer.invoke('auth:getPersistentSessionId'),
+
   // Window controls
   minimize: () => ipcRenderer.invoke('window:minimize'),
   maximize: () => ipcRenderer.invoke('window:maximize'),

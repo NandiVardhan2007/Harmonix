@@ -13,10 +13,13 @@ import com.nandu.harmonix.data.source.LibraryRepository
 import com.nandu.harmonix.data.sync.SyncRepository
 import com.nandu.harmonix.data.sync.SessionInfo
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -61,6 +64,28 @@ class AuthViewModel @Inject constructor(
 
     private val _ui = MutableStateFlow(AuthUiState())
     val ui: StateFlow<AuthUiState> = _ui.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            auth.authState.collectLatest { user ->
+                if (user != null) {
+                    sync.registerCurrentDeviceSession()
+                    while (isActive) {
+                        delay(10_000L)
+                        val res = sync.sendHeartbeat()
+                        if (res.isFailure) {
+                            val msg = res.exceptionOrNull()?.message.orEmpty()
+                            if ("session_revoked" in msg) {
+                                auth.signOut()
+                                activeSessions.value = emptyList()
+                                break
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     fun switchMode(mode: AuthMode) {
         _ui.value = _ui.value.copy(mode = mode, error = null, info = null)

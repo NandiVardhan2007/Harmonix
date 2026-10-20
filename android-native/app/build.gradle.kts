@@ -18,8 +18,8 @@ android {
         applicationId = "com.nandu.harmonix"
         minSdk = 24
         targetSdk = 35
-        versionCode = 44
-        versionName = "2.2.7"
+        versionCode = 45
+        versionName = "2.2.8"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }

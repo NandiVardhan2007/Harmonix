@@ -1,6 +1,6 @@
 {
   "name": "harmonix-desktop",
-  "version": "2.2.7",
+  "version": "2.2.8",
   "description": "Multi-Source HD Music Streaming · Synced Live Lyrics · AI Sing-Along · Offline Downloads",
   "main": "electron/main.cjs",
   "author": "Nandi Vardhan",

@@ -260,17 +260,17 @@ class AppHttp @Inject constructor(
     suspend fun getJsonAuthed(
         url: String,
         bearer: String,
+        headers: Map<String, String> = emptyMap(),
         timeoutMs: Long = DEFAULT_TIMEOUT_MS,
     ): JsonObject = withContext(Dispatchers.IO) {
-        val call = getClientForTimeout(timeoutMs).newCall(
-            Request.Builder().url(url)
-                .header("User-Agent", UA)
-                .header("Accept", "application/json")
-                .header("Authorization", "Bearer $bearer")
-                .get().build(),
-        )
+        val builder = Request.Builder().url(url)
+            .header("User-Agent", UA)
+            .header("Accept", "application/json")
+            .header("Authorization", "Bearer $bearer")
+        headers.forEach { (k, v) -> builder.header(k, v) }
+        val call = getClientForTimeout(timeoutMs).newCall(builder.get().build())
         call.execute().use { res ->
-            if (!res.isSuccessful) throw IllegalStateException("HTTP ${res.code} for $url")
+            if (!res.isSuccessful) throw IllegalStateException(extractErrorMessage(res, url))
             val respBody = res.body?.string() ?: throw IllegalStateException("Empty body for $url")
             json.parseToJsonElement(respBody).jsonObject
         }
@@ -279,17 +279,17 @@ class AppHttp @Inject constructor(
     suspend fun deleteJsonAuthed(
         url: String,
         bearer: String,
+        headers: Map<String, String> = emptyMap(),
         timeoutMs: Long = DEFAULT_TIMEOUT_MS,
     ): JsonObject = withContext(Dispatchers.IO) {
-        val call = getClientForTimeout(timeoutMs).newCall(
-            Request.Builder().url(url)
-                .header("User-Agent", UA)
-                .header("Accept", "application/json")
-                .header("Authorization", "Bearer $bearer")
-                .delete().build(),
-        )
+        val builder = Request.Builder().url(url)
+            .header("User-Agent", UA)
+            .header("Accept", "application/json")
+            .header("Authorization", "Bearer $bearer")
+        headers.forEach { (k, v) -> builder.header(k, v) }
+        val call = getClientForTimeout(timeoutMs).newCall(builder.delete().build())
         call.execute().use { res ->
-            if (!res.isSuccessful) throw IllegalStateException("HTTP ${res.code} for $url")
+            if (!res.isSuccessful) throw IllegalStateException(extractErrorMessage(res, url))
             val respBody = res.body?.string() ?: throw IllegalStateException("Empty body for $url")
             json.parseToJsonElement(respBody).jsonObject
         }

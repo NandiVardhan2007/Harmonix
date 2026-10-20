@@ -255,6 +255,23 @@ ipcMain.handle('window:isMaximized', () => {
   return mainWindow ? mainWindow.isMaximized() : false;
 });
 
+// Persistent Session ID (guarantees session remains identical across updates & port changes)
+ipcMain.handle('auth:getPersistentSessionId', () => {
+  try {
+    const crypto = require('crypto');
+    const sessionFile = path.join(app.getPath('userData'), 'harmonix_session_id.txt');
+    if (fs.existsSync(sessionFile)) {
+      const sid = fs.readFileSync(sessionFile, 'utf8').trim();
+      if (sid && sid.length > 5) return sid;
+    }
+    const newSid = `hx_desk_${crypto.randomBytes(8).toString('hex')}`;
+    fs.writeFileSync(sessionFile, newSid, 'utf8');
+    return newSid;
+  } catch (err) {
+    return null;
+  }
+});
+
 // File Dialog IPC
 ipcMain.handle('dialog:chooseFolder', async () => {
   if (!mainWindow) return null;

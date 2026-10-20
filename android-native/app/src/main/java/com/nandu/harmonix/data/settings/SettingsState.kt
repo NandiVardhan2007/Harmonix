@@ -20,7 +20,7 @@ data class SettingsState(
     val streamingQuality: Int = 96,   // 320 | 160 | 96
     val gaplessPlayback: Boolean = true,
     val userName: String = "",
-    val userCountry: String = "India 🇮🇳",
+    val userCountry: String = "India",
     val dynamicArtworkTheme: Boolean = true,
     val hapticsEnabled: Boolean = true,
     val shakeToShuffle: Boolean = false,
@@ -63,4 +63,5 @@ data class SettingsState(
     val scrobblingEnabled: Boolean = false,
     val listenBrainzToken: String = "",
     val lastFmSession: String = "",
+    val deviceSessionId: String = "",
 )

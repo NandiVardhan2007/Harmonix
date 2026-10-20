@@ -119,11 +119,14 @@ class SyncRepository @Inject constructor(
         val token = runCatching { auth.getIdToken() }.getOrNull()
             ?: return SyncResult.NotSignedIn
 
+        val sid = settings.getOrCreateSessionId()
+        val authHeaders = mapOf("Authorization" to "Bearer $token", "x-session-id" to sid)
+
         return runCatching {
             val url = "$base/library"
 
             // 1. Pull remote document (may be empty on first ever sync).
-            val remote = http.getJsonAuthed(url, token, timeoutMs = 15_000)
+            val remote = http.getJsonAuthed(url, token, headers = authHeaders, timeoutMs = 15_000)
             val remoteDoc = remote["doc"] as? JsonObject
             val remoteUpdatedAt = (remote["updatedAt"] as? JsonPrimitive)?.content?.toLongOrNull() ?: 0L
 
@@ -156,9 +159,7 @@ class SyncRepository @Inject constructor(
                 put("doc", doc)
                 put("updatedAt", JsonPrimitive(stamp))
             }
-            // Authorization header is REQUIRED — /library sits behind requireAuth. Without
-            // it the push 401s and nothing ever reaches the database.
-            http.putJson(url, body.toString(), headers = mapOf("Authorization" to "Bearer $token"), timeoutMs = 15_000)
+            http.putJson(url, body.toString(), headers = authHeaders, timeoutMs = 15_000)
 
             // Restore profile if local is blank, otherwise push local profile to /me
             val localName = settings.settings.first().userName.trim()
@@ -430,8 +431,11 @@ class SyncRepository @Inject constructor(
         val token = runCatching { auth.getIdToken() }.getOrNull()
             ?: return Result.failure(IllegalStateException("You must be signed in to view sessions"))
 
+        val sid = settings.getOrCreateSessionId()
+        val authHeaders = mapOf("Authorization" to "Bearer $token", "x-session-id" to sid)
+
         return runCatching {
-            val res = http.getJsonAuthed("$base/me/sessions", token)
+            val res = http.getJsonAuthed("$base/me/sessions", token, headers = authHeaders)
             val arr = res["sessions"] as? JsonArray ?: JsonArray(emptyList())
             arr.mapNotNull { el ->
                 runCatching { json.decodeFromJsonElement(SessionInfo.serializer(), el) }.getOrNull()
@@ -447,35 +451,68 @@ class SyncRepository @Inject constructor(
         if (base.isEmpty()) return Result.failure(IllegalStateException("No sync backend URL configured"))
         val token = runCatching { auth.getIdToken() }.getOrNull()
             ?: return Result.failure(IllegalStateException("You must be signed in to revoke a session"))
+        val sid = settings.getOrCreateSessionId()
+        val authHeaders = mapOf("Authorization" to "Bearer $token", "x-session-id" to sid)
 
         return runCatching {
-            http.deleteJsonAuthed("$base/me/sessions/$sessionId", token)
+            http.deleteJsonAuthed("$base/me/sessions/$sessionId", token, headers = authHeaders)
             true
         }
     }
 
     /**
      * Registers this Android client's session in the backend so it appears in active sessions.
+     * Uses a stable persistent sessionId so app updates or launches do not create duplicate sessions.
      */
     suspend fun registerCurrentDeviceSession(): Result<Unit> {
         val base = settings.settings.first().syncBaseUrl.trim().trimEnd('/')
         if (base.isEmpty()) return Result.success(Unit)
         val token = runCatching { auth.getIdToken() }.getOrNull() ?: return Result.success(Unit)
+        val sid = settings.getOrCreateSessionId()
 
         val deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
         val body = buildJsonObject {
+            put("sessionId", sid)
             put("deviceName", if (deviceName.isNotBlank()) deviceName else "Android Phone")
             put("platform", "android")
-            put("clientVersion", "2.2.1")
+            put("clientVersion", com.nandu.harmonix.BuildConfig.VERSION_NAME)
         }
 
         return runCatching {
             http.postJson(
                 "$base/me/sessions/register",
                 body.toString(),
-                headers = mapOf("Authorization" to "Bearer $token")
+                headers = mapOf(
+                    "Authorization" to "Bearer $token",
+                    "x-session-id" to sid,
+                )
             )
             Unit
+        }
+    }
+
+    /**
+     * Pings the server heartbeat for this device session.
+     * If the session was revoked remotely from another device (e.g. Desktop),
+     * the backend responds with HTTP 401 and `session_revoked`, which signals
+     * the caller to immediately sign out.
+     */
+    suspend fun sendHeartbeat(): Result<Boolean> {
+        val base = settings.settings.first().syncBaseUrl.trim().trimEnd('/')
+        if (base.isEmpty()) return Result.success(true)
+        val token = runCatching { auth.getIdToken() }.getOrNull() ?: return Result.success(true)
+        val sid = settings.getOrCreateSessionId()
+
+        return runCatching {
+            http.postJson(
+                "$base/me/sessions/heartbeat",
+                buildJsonObject { put("sessionId", sid) }.toString(),
+                headers = mapOf(
+                    "Authorization" to "Bearer $token",
+                    "x-session-id" to sid,
+                )
+            )
+            true
         }
     }
 

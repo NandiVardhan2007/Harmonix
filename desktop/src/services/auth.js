@@ -74,6 +74,14 @@ export const AuthService = {
     if (this.getCurrentUser()) {
       this.startHeartbeat();
     }
+
+    if (window.harmonixDesktop?.getPersistentSessionId) {
+      window.harmonixDesktop.getPersistentSessionId().then((persistentSid) => {
+        if (persistentSid) {
+          localStorage.setItem(SESSION_ID_KEY, persistentSid);
+        }
+      }).catch(() => {});
+    }
   },
 
   getSessionId() {
@@ -326,6 +334,15 @@ export const AuthService = {
     const token = await this.getIdToken();
     if (!token) return;
 
+    if (window.harmonixDesktop?.getPersistentSessionId) {
+      try {
+        const persistentSid = await window.harmonixDesktop.getPersistentSessionId();
+        if (persistentSid) {
+          localStorage.setItem(SESSION_ID_KEY, persistentSid);
+        }
+      } catch {}
+    }
+
     const baseUrl = getBackendUrl();
     const sessionId = this.getSessionId();
 
@@ -339,9 +356,9 @@ export const AuthService = {
         },
         body: JSON.stringify({
           sessionId,
-          deviceName: 'Harmonix Desktop (Windows 11)',
+          deviceName: 'Harmonix Desktop (Windows)',
           platform: 'windows',
-          clientVersion: '2.2.1',
+          clientVersion: '2.2.7',
         }),
       });
     } catch (e) {
@@ -421,6 +438,7 @@ export const AuthService = {
       const res = await fetch(`${baseUrl}/me/sessions?allExceptCurrent=true`, {
         method: 'DELETE',
         headers: {
+          'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
           'x-session-id': this.getSessionId(),
         },

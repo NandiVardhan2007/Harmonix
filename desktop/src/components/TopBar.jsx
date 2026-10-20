@@ -4,8 +4,6 @@ import {
   ChevronRight,
   Search,
   User,
-  Wifi,
-  WifiOff,
   Cloud,
   RefreshCw,
   Check,
@@ -40,21 +38,9 @@ export default function TopBar({
 
   const [suggestions, setSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const [isOnline, setIsOnline] = useState(navigator.onLine);
 
   const searchContainerRef = useRef(null);
   const searchInputRef = useRef(null);
-
-  useEffect(() => {
-    const handleOnline = () => setIsOnline(true);
-    const handleOffline = () => setIsOnline(false);
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
-  }, []);
 
   // Dismiss suggestions on outside click
   useEffect(() => {
@@ -170,20 +156,8 @@ export default function TopBar({
         )}
       </div>
 
-      {/* Right controls: Connectivity, Cloud Sync, Profile */}
+      {/* Right controls: Cloud Sync, Linked Devices, Updates, Profile */}
       <div className="flex items-center gap-2.5">
-        {/* Connectivity status */}
-        <div
-          className="h-8 px-1.5 flex items-center text-gray-400"
-          title={isOnline ? 'Online' : 'Offline Mode'}
-        >
-          {isOnline ? (
-            <Wifi size={14} className="text-emerald-400" />
-          ) : (
-            <WifiOff size={14} className="text-amber-400" />
-          )}
-        </div>
-
         {/* Cloud Sync Status Indicator */}
         {isAuthenticated && (
           <button

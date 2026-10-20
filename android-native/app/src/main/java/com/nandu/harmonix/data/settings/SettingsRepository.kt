@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -71,6 +72,7 @@ class SettingsRepository @Inject constructor(
         val SCROBBLING_ENABLED = booleanPreferencesKey("scrobbling_enabled")
         val LISTENBRAINZ_TOKEN = stringPreferencesKey("listenbrainz_token")
         val LASTFM_SESSION = stringPreferencesKey("lastfm_session")
+        val DEVICE_SESSION_ID = stringPreferencesKey("device_session_id")
         val LAST_SEEN_VERSION_CODE = intPreferencesKey("last_seen_version_code")
     }
 
@@ -122,7 +124,16 @@ class SettingsRepository @Inject constructor(
             scrobblingEnabled = p[Keys.SCROBBLING_ENABLED] ?: d.scrobblingEnabled,
             listenBrainzToken = p[Keys.LISTENBRAINZ_TOKEN] ?: d.listenBrainzToken,
             lastFmSession = p[Keys.LASTFM_SESSION] ?: d.lastFmSession,
+            deviceSessionId = p[Keys.DEVICE_SESSION_ID] ?: d.deviceSessionId,
         )
+    }
+
+    suspend fun getOrCreateSessionId(): String {
+        val current = settings.first().deviceSessionId
+        if (current.isNotBlank()) return current
+        val newSid = "hx_and_${java.util.UUID.randomUUID().toString().replace("-", "").take(16)}"
+        context.dataStore.edit { it[Keys.DEVICE_SESSION_ID] = newSid }
+        return newSid
     }
 
     // Generic setters (mirror the individual set* methods in SettingsNotifier).

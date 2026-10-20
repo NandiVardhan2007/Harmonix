@@ -111,9 +111,21 @@ export default function MiniPlayer() {
 
   return (
     <footer className="h-20 bg-[#101014]/98 backdrop-blur-2xl border-t border-[#1E1E26] px-4 md:px-6 flex items-center justify-between z-40 select-none relative shadow-2xl">
-      {/* Dynamic ambient highlight line */}
+      {/* Pinned Android-style Linear Progress Indicator */}
+      <div className="absolute top-0 left-0 right-0 h-[2.5px] bg-[#1E1E28] overflow-hidden">
+        <div
+          className="h-full transition-all duration-150"
+          style={{
+            width: `${progressPercent}%`,
+            background: activeAccent.hex,
+            boxShadow: `0 0 10px ${activeAccent.hex}80`,
+          }}
+        />
+      </div>
+
+      {/* Dynamic ambient highlight glow */}
       <div
-        className="absolute top-0 left-0 right-0 h-[2px] opacity-40 transition-all duration-300 pointer-events-none"
+        className="absolute top-[2.5px] left-0 right-0 h-[1px] opacity-30 pointer-events-none"
         style={{
           background: `linear-gradient(90deg, transparent 0%, ${activeAccent.hex} 50%, transparent 100%)`,
         }}
