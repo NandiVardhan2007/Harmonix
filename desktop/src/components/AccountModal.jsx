@@ -50,7 +50,6 @@ export default function AccountModal({ onClose }) {
   const [isUpdatingName, setIsUpdatingName] = useState(false);
   const [nameUpdated, setNameUpdated] = useState(false);
 
-  const [syncUrl, setSyncUrl] = useState(settings.syncBaseUrl || 'https://harmonix-backend-uvh9.onrender.com');
   const [isSyncing, setIsSyncing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -94,9 +93,6 @@ export default function AccountModal({ onClose }) {
     setIsSyncing(false);
   };
 
-  const handleSaveSyncUrl = () => {
-    updateSettings({ syncBaseUrl: syncUrl.trim() });
-  };
 
   const handleRevokeSingle = async (sid) => {
     setRevokingId(sid);
@@ -299,29 +295,6 @@ export default function AccountModal({ onClose }) {
                 </div>
               </form>
 
-              {/* Backend Sync Server URL */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-gray-300">Sync Server URL</label>
-                  <span className="text-[10px] text-gray-500">Default: https://harmonix-backend-uvh9.onrender.com</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={syncUrl}
-                    onChange={(e) => setSyncUrl(e.target.value)}
-                    placeholder="https://harmonix-backend-uvh9.onrender.com"
-                    className="flex-1 bg-[#1A1A22] border border-[#2E2E3C] rounded-xl px-3 py-2 text-xs text-white outline-none font-mono focus:border-red-500"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleSaveSyncUrl}
-                    className="px-4 py-2 bg-[#22222E] hover:bg-[#2C2C3A] text-white text-xs font-semibold rounded-xl transition-all cursor-pointer"
-                  >
-                    Save
-                  </button>
-                </div>
-              </div>
 
               {/* Actions & Sign Out */}
               <div className="pt-4 border-t border-[#242430] flex flex-col gap-3">

@@ -220,7 +220,7 @@ export const StorageService = {
   // Backup & Restore
   exportBackup() {
     const backup = {
-      version: '2.2.3',
+      version: '2.2.4',
       exportedAt: new Date().toISOString(),
       likedSongs: this.getLikedSongs(),
       playlists: this.getPlaylists(),
