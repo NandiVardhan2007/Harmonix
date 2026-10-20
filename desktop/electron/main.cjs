@@ -455,9 +455,10 @@ ipcMain.handle('update:check', async () => {
     let fileSize = 0;
 
     if (Array.isArray(releaseData.assets)) {
-      const exeAsset = releaseData.assets.find(a =>
-        a.name && (a.name.endsWith('.exe') || a.name.includes('Setup') || a.name.includes('Harmonix'))
-      );
+      const exeAsset =
+        releaseData.assets.find(a => a.name === 'Harmonix-Setup.exe') ||
+        releaseData.assets.find(a => a.name && a.name.includes('Setup') && a.name.endsWith('.exe')) ||
+        releaseData.assets.find(a => a.name && a.name.endsWith('.exe'));
       if (exeAsset) {
         downloadUrl = exeAsset.browser_download_url;
         fileName = exeAsset.name;

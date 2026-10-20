@@ -78,7 +78,7 @@ export const SyncService = {
 
   getBaseUrl() {
     const settings = StorageService.getSettings();
-    return (settings.syncBaseUrl || 'http://localhost:8080').trim().replace(/\/+$/, '');
+    return (settings.syncBaseUrl || 'https://harmonix-backend-uvh9.onrender.com').trim().replace(/\/+$/, '');
   },
 
   /**
@@ -182,6 +182,7 @@ export const SyncService = {
       localStorage.setItem('harmonix_liked_songs', JSON.stringify(mergedLiked));
       localStorage.setItem('harmonix_playlists', JSON.stringify(mergedPlaylists));
       localStorage.setItem('harmonix_history', JSON.stringify(mergedHistory));
+      StorageService.notifyChange('library', { mergedLiked, mergedPlaylists, mergedHistory });
 
       // 4. Push union back to cloud
       const newTimestamp = Math.max(Date.now(), remoteUpdatedAt + 1000);

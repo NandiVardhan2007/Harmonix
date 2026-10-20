@@ -18,14 +18,16 @@ import {
 
 const AUTH_STORAGE_KEY = 'harmonix_auth_user';
 const SESSION_ID_KEY = 'harmonix_session_id';
-const DEFAULT_BACKEND_URL = 'http://localhost:8080';
+const DEFAULT_BACKEND_URL = 'https://harmonix-backend-uvh9.onrender.com';
 
 function getBackendUrl() {
   try {
     const raw = localStorage.getItem('harmonix_settings');
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed.syncBaseUrl) return parsed.syncBaseUrl.replace(/\/+$/, '');
+      if (parsed.syncBaseUrl && !parsed.syncBaseUrl.includes('localhost') && !parsed.syncBaseUrl.includes('127.0.0.1')) {
+        return parsed.syncBaseUrl.replace(/\/+$/, '');
+      }
     }
   } catch {}
   return DEFAULT_BACKEND_URL;

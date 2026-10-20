@@ -60,7 +60,7 @@ class UpdateViewModel @Inject constructor(
             }
             _download.value = _download.value.copy(
                 isCompleted = ok,
-                isDownloading = if (ok) _download.value.isDownloading else false,
+                isDownloading = false,
             )
         }
     }

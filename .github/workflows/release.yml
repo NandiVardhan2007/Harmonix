@@ -91,7 +91,10 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path "$env:GITHUB_WORKSPACE/artifacts-desktop"
-          $exe = Get-ChildItem -Path release -Filter "*.exe" | Where-Object { $_.Name -like "*Setup*" -or $_.Name -like "Harmonix*" } | Select-Object -First 1
+          $exe = Get-ChildItem -Path release -Filter "Harmonix-Setup.exe" | Select-Object -First 1
+          if (-not $exe) {
+            $exe = Get-ChildItem -Path release -Filter "*.exe" | Where-Object { $_.Name -like "*Setup*" } | Select-Object -First 1
+          }
           if ($exe) {
             Copy-Item -Path $exe.FullName -Destination "$env:GITHUB_WORKSPACE/artifacts-desktop/Harmonix-Setup.exe"
           } else {
@@ -111,6 +114,9 @@ jobs:
     if: needs.build-android.result == 'success' && needs.build-desktop.result == 'success'
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
       - name: Download Android Artifacts
         uses: actions/download-artifact@v4
         with:
@@ -122,6 +128,10 @@ jobs:
         with:
           name: desktop-release
           path: release-binaries/
+
+      - name: Stage installer script
+        run: |
+          cp install.ps1 release-binaries/install.ps1
 
       - name: Determine Release Tag
         id: vars
@@ -159,3 +169,20 @@ jobs:
           prerelease: false
           generate_release_notes: true
           files: release-binaries/*
+
+      - name: Sync install.ps1 and docs to Harmonix-Releases main branch
+        if: ${{ env.HAS_RELEASE_TOKEN == 'true' }}
+        env:
+          HAS_RELEASE_TOKEN: ${{ secrets.GH_RELEASE_TOKEN != '' }}
+          GH_TOKEN: ${{ secrets.GH_RELEASE_TOKEN }}
+        run: |
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/NandiVardhan2007/Harmonix-Releases.git" /tmp/harmonix-releases
+          cp install.ps1 /tmp/harmonix-releases/install.ps1
+          cp README.md /tmp/harmonix-releases/README.md
+          cd /tmp/harmonix-releases
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet; then
+            git commit -am "chore(release): sync install.ps1 and docs for ${{ steps.vars.outputs.tag }}"
+            git push origin main
+          fi

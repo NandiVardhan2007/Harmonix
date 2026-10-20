@@ -14,6 +14,8 @@ import { useTheme } from '../context/ThemeContext';
 import { SaavnService } from '../services/saavn';
 import { CollectionService } from '../services/collections';
 import { StorageService } from '../services/storage';
+import { SyncService } from '../services/sync';
+import { AuthService } from '../services/auth';
 import ShelfCard from '../components/ShelfCard';
 import HorizontalShelf from '../components/HorizontalShelf';
 
@@ -34,8 +36,17 @@ export default function HomeScreen({
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  const collections = CollectionService.getCollections();
-  const history = StorageService.getHistory();
+  const [collections, setCollections] = useState(() => CollectionService.getCollections());
+  const [history, setHistory] = useState(() => StorageService.getHistory());
+
+  useEffect(() => {
+    const handleStorageChange = () => {
+      setCollections(CollectionService.getCollections());
+      setHistory(StorageService.getHistory());
+    };
+    window.addEventListener('harmonix:storage-change', handleStorageChange);
+    return () => window.removeEventListener('harmonix:storage-change', handleStorageChange);
+  }, []);
 
   const loadData = async (force = false) => {
     try {
@@ -63,8 +74,20 @@ export default function HomeScreen({
     loadData();
   }, []);
 
-  const handleRefresh = () => {
-    loadData(true);
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      if (AuthService.getCurrentUser()) {
+        await SyncService.sync();
+      }
+      setHistory(StorageService.getHistory());
+      setCollections(CollectionService.getCollections());
+      await loadData(true);
+    } catch (err) {
+      console.warn('Home refresh failed:', err);
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   // 6 Shortcuts Grid items (history or new releases mix)

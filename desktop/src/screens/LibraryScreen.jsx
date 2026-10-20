@@ -33,9 +33,14 @@ export default function LibraryScreen({ onSelectPlaylist, defaultSubTab = 'playl
   const [importing, setImporting] = useState(false);
 
   useEffect(() => {
-    setLikedSongs(StorageService.getLikedSongs());
-    setDownloads(StorageService.getDownloads());
-    setPlaylists(StorageService.getPlaylists());
+    const handleStorageChange = () => {
+      setLikedSongs(StorageService.getLikedSongs());
+      setDownloads(StorageService.getDownloads());
+      setPlaylists(StorageService.getPlaylists());
+    };
+    handleStorageChange();
+    window.addEventListener('harmonix:storage-change', handleStorageChange);
+    return () => window.removeEventListener('harmonix:storage-change', handleStorageChange);
   }, []);
 
   const handleScanLocal = async () => {

@@ -26,10 +26,16 @@ const DEFAULT_SETTINGS = {
   customAiEndpoint: '',
   customAiKey: '',
   customAiModel: '',
-  syncBaseUrl: 'http://localhost:8080',
+  syncBaseUrl: 'https://harmonix-backend-uvh9.onrender.com',
 };
 
 export const StorageService = {
+  notifyChange(key = 'all', data = null) {
+    try {
+      window.dispatchEvent(new CustomEvent('harmonix:storage-change', { detail: { key, data } }));
+    } catch {}
+  },
+
   // Liked songs
   getLikedSongs() {
     try {
@@ -58,6 +64,7 @@ export const StorageService = {
       isNowLiked = true;
     }
     localStorage.setItem(KEYS.LIKED_SONGS, JSON.stringify(list));
+    this.notifyChange('liked_songs', list);
     return isNowLiked;
   },
 
@@ -73,6 +80,7 @@ export const StorageService = {
 
   savePlaylists(playlists) {
     localStorage.setItem(KEYS.PLAYLISTS, JSON.stringify(playlists));
+    this.notifyChange('playlists', playlists);
   },
 
   createPlaylist(name, description = '') {
@@ -129,6 +137,7 @@ export const StorageService = {
     const history = this.getHistory().filter((t) => t.id !== track.id);
     history.unshift(track);
     localStorage.setItem(KEYS.HISTORY, JSON.stringify(history.slice(0, 50)));
+    this.notifyChange('history', history);
 
     // Also update lifetime play stats
     this.recordPlayStat(track);
@@ -167,7 +176,20 @@ export const StorageService = {
   getSettings() {
     try {
       const data = localStorage.getItem(KEYS.SETTINGS);
-      return data ? { ...DEFAULT_SETTINGS, ...JSON.parse(data) } : DEFAULT_SETTINGS;
+      const parsed = data ? JSON.parse(data) : {};
+      const settings = { ...DEFAULT_SETTINGS, ...parsed };
+
+      // Migrate legacy localhost backend URL to production cloud backend
+      if (
+        !settings.syncBaseUrl ||
+        settings.syncBaseUrl.includes('localhost') ||
+        settings.syncBaseUrl.includes('127.0.0.1')
+      ) {
+        settings.syncBaseUrl = DEFAULT_SETTINGS.syncBaseUrl;
+        this.saveSettings(settings);
+      }
+
+      return settings;
     } catch {
       return DEFAULT_SETTINGS;
     }
@@ -175,6 +197,7 @@ export const StorageService = {
 
   saveSettings(settings) {
     localStorage.setItem(KEYS.SETTINGS, JSON.stringify(settings));
+    this.notifyChange('settings', settings);
   },
 
   // Downloads manifest
@@ -191,12 +214,13 @@ export const StorageService = {
     const downloads = this.getDownloads().filter((d) => d.id !== track.id);
     downloads.unshift({ ...track, localPath, downloadedAt: Date.now() });
     localStorage.setItem(KEYS.DOWNLOADS, JSON.stringify(downloads));
+    this.notifyChange('downloads', downloads);
   },
 
   // Backup & Restore
   exportBackup() {
     const backup = {
-      version: '2.2.1',
+      version: '2.2.3',
       exportedAt: new Date().toISOString(),
       likedSongs: this.getLikedSongs(),
       playlists: this.getPlaylists(),
@@ -225,6 +249,7 @@ export const StorageService = {
       if (data.settings && typeof data.settings === 'object') {
         localStorage.setItem(KEYS.SETTINGS, JSON.stringify({ ...DEFAULT_SETTINGS, ...data.settings }));
       }
+      this.notifyChange('all', data);
       return { success: true };
     } catch (err) {
       return { success: false, error: err.message };

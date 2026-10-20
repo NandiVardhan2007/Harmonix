@@ -124,7 +124,7 @@ fun UpdateDialog(
             }
             Spacer(Modifier.height(18.dp))
 
-            // Progress.
+            // Progress or status message.
             if (download.isDownloading) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text(download.status, color = HarmonixColors.White70, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -138,6 +138,14 @@ fun UpdateDialog(
                     trackColor = HarmonixColors.White40.copy(alpha = 0.1f),
                 )
                 Spacer(Modifier.height(18.dp))
+            } else if (download.status.isNotEmpty() && download.status != "Ready to download") {
+                Text(
+                    download.status,
+                    color = if (download.isCompleted) HarmonixColors.Accent else HarmonixColors.Amber,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(bottom = 14.dp)
+                )
             }
 
             // Actions.

@@ -50,16 +50,26 @@ export default function AccountModal({ onClose }) {
   const [isUpdatingName, setIsUpdatingName] = useState(false);
   const [nameUpdated, setNameUpdated] = useState(false);
 
-  const [syncUrl, setSyncUrl] = useState(settings.syncBaseUrl || 'http://localhost:8080');
+  const [syncUrl, setSyncUrl] = useState(settings.syncBaseUrl || 'https://harmonix-backend-uvh9.onrender.com');
   const [isSyncing, setIsSyncing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [revokingId, setRevokingId] = useState(null);
   const [revokingAll, setRevokingAll] = useState(false);
 
-  const likedCount = StorageService.getLikedSongs().length;
-  const playlistCount = StorageService.getPlaylists().length;
-  const historyCount = StorageService.getHistory().length;
+  const [likedCount, setLikedCount] = useState(() => StorageService.getLikedSongs().length);
+  const [playlistCount, setPlaylistCount] = useState(() => StorageService.getPlaylists().length);
+  const [historyCount, setHistoryCount] = useState(() => StorageService.getHistory().length);
+
+  useEffect(() => {
+    const handleStorageChange = () => {
+      setLikedCount(StorageService.getLikedSongs().length);
+      setPlaylistCount(StorageService.getPlaylists().length);
+      setHistoryCount(StorageService.getHistory().length);
+    };
+    window.addEventListener('harmonix:storage-change', handleStorageChange);
+    return () => window.removeEventListener('harmonix:storage-change', handleStorageChange);
+  }, []);
 
   useEffect(() => {
     loadActiveSessions();
@@ -293,14 +303,14 @@ export default function AccountModal({ onClose }) {
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-semibold text-gray-300">Sync Server URL</label>
-                  <span className="text-[10px] text-gray-500">Default: http://localhost:8080</span>
+                  <span className="text-[10px] text-gray-500">Default: https://harmonix-backend-uvh9.onrender.com</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <input
                     type="text"
                     value={syncUrl}
                     onChange={(e) => setSyncUrl(e.target.value)}
-                    placeholder="http://localhost:8080"
+                    placeholder="https://harmonix-backend-uvh9.onrender.com"
                     className="flex-1 bg-[#1A1A22] border border-[#2E2E3C] rounded-xl px-3 py-2 text-xs text-white outline-none font-mono focus:border-red-500"
                   />
                   <button

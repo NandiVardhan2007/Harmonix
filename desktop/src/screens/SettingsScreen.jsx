@@ -41,7 +41,7 @@ export default function SettingsScreen() {
   } = useAuth();
 
   const [userName, setUserName] = useState(settings.userName || '');
-  const [syncBaseUrl, setSyncBaseUrl] = useState(settings.syncBaseUrl || 'http://localhost:8080');
+  const [syncBaseUrl, setSyncBaseUrl] = useState(settings.syncBaseUrl || 'https://harmonix-backend-uvh9.onrender.com');
   const [groqKey, setGroqKey] = useState(settings.groqKey || '');
   const [openRouterKey, setOpenRouterKey] = useState(settings.openRouterKey || '');
   const [nimKey, setNimKey] = useState(settings.nimKey || '');
@@ -257,11 +257,11 @@ export default function SettingsScreen() {
               type="text"
               value={syncBaseUrl}
               onChange={(e) => setSyncBaseUrl(e.target.value)}
-              placeholder="http://localhost:8080"
+              placeholder="https://harmonix-backend-uvh9.onrender.com"
               className="w-full bg-[#141418] border border-[#2E2E3C] rounded-lg px-3 py-2 text-white outline-none font-mono focus:border-red-500"
             />
             <p className="text-[11px] text-gray-500">
-              URL of the Harmonix sync service. Defaults to http://localhost:8080 for local backend testing.
+              URL of the Harmonix sync service. Defaults to the official cloud backend at https://harmonix-backend-uvh9.onrender.com.
             </p>
           </div>
         </div>

@@ -35,14 +35,20 @@ export default function Sidebar({ currentTab, setTab, onSelectPlaylist }) {
   } = useAuth();
 
   const [playlists, setPlaylists] = useState(() => StorageService.getPlaylists());
+  const [likedCount, setLikedCount] = useState(() => StorageService.getLikedSongs().length);
+  const [downloadsCount, setDownloadsCount] = useState(() => StorageService.getDownloads().length);
   const [isCreating, setIsCreating] = useState(false);
   const [newPlaylistName, setNewPlaylistName] = useState('');
 
-  const likedCount = StorageService.getLikedSongs().length;
-  const downloadsCount = StorageService.getDownloads().length;
-
   useEffect(() => {
-    setPlaylists(StorageService.getPlaylists());
+    const handleStorageChange = () => {
+      setPlaylists(StorageService.getPlaylists());
+      setLikedCount(StorageService.getLikedSongs().length);
+      setDownloadsCount(StorageService.getDownloads().length);
+    };
+    handleStorageChange();
+    window.addEventListener('harmonix:storage-change', handleStorageChange);
+    return () => window.removeEventListener('harmonix:storage-change', handleStorageChange);
   }, [currentTab]);
 
   const handleCreatePlaylist = (e) => {

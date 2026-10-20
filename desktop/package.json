@@ -14,7 +14,7 @@
     "electron:dev": "concurrently -k \"vite\" \"wait-on tcp:5173 && electron .\"",
     "start": "npm run build && electron .",
     "package": "npm run build && electron-builder --win dir",
-    "dist": "npm run build && electron-builder --win nsis portable"
+    "dist": "npm run build && electron-builder --win nsis"
   },
   "build": {
     "appId": "com.harmonix.music",
@@ -31,17 +31,19 @@
     ],
     "win": {
       "target": [
-        "nsis",
-        "portable"
+        "nsis"
       ],
       "icon": "assets/icon.ico"
     },
     "nsis": {
       "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
       "allowToChangeInstallationDirectory": true,
       "shortcutName": "Harmonix",
-      "createDesktopShortcut": true,
+      "createDesktopShortcut": "always",
       "createStartMenuShortcut": true,
+      "runAfterFinish": true,
       "artifactName": "Harmonix-Setup.${ext}"
     }
   },
