@@ -12,6 +12,7 @@ import com.nandu.harmonix.data.source.HistoryRepository
 import com.nandu.harmonix.data.source.MusicRepository
 import com.nandu.harmonix.data.source.RecommendationRepository
 import com.nandu.harmonix.data.source.StatsRepository
+import com.nandu.harmonix.data.sync.SyncRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -50,6 +51,7 @@ class HomeViewModel @Inject constructor(
     settingsRepository: SettingsRepository,
     historyRepository: HistoryRepository,
     statsRepository: StatsRepository,
+    private val sync: SyncRepository,
 ) : ViewModel() {
 
     val collections: List<Collection> = MusicCollections.all
@@ -201,10 +203,14 @@ class HomeViewModel @Inject constructor(
                 runCatching { repository.saavn.featuredPodcasts(forceRefresh = true) }
                     .onSuccess { _featuredPodcasts.value = it }
             }
+            val sy = launch {
+                runCatching { sync.sync() }
+            }
             t.join()
             nr.join()
             pl.join()
             pod.join()
+            sy.join()
             _refreshing.value = false
         }
         loadDailyMixes()

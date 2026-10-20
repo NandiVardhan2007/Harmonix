@@ -464,6 +464,10 @@ fun HarmonixRoot(
     LaunchedEffect(Unit) { updateVm.check(manual = false) }
     pendingUpdate?.let { UpdateDialog(info = it, vm = updateVm) }
 
+    // Cloud library sync on launch to pull newest favorites and playlists from desktop/devices
+    val rootLibraryVm: com.nandu.harmonix.ui.library.LibraryViewModel = hiltViewModel()
+    LaunchedEffect(Unit) { rootLibraryVm.syncNow() }
+
     // Version Tracking: show What's New changelog dialog once after every app update
     val lastSeenVersion by shakeSettingsVm.lastSeenVersionCode.collectAsStateWithLifecycle(initialValue = -1)
     LaunchedEffect(lastSeenVersion) {

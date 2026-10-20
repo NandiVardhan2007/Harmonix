@@ -137,6 +137,10 @@ fun LibraryScreen(
     var deleteTarget by remember { mutableStateOf<PlaylistFolder?>(null) }
     val snackbar = LocalSnackbar.current
 
+    LaunchedEffect(Unit) {
+        library.syncNow()
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()

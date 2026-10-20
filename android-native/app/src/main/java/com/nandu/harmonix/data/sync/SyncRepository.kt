@@ -16,8 +16,13 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -231,12 +236,13 @@ class SyncRepository @Inject constructor(
 
     /* ── merge helpers ─────────────────────────────────────────────────── */
 
-    /** Union by (id, source) — the app's own liked/history dedup rule. [primary] wins order. */
+    /** Union by id — matching desktop dedup and preserving newest-first order. */
     private fun mergeTracks(primary: List<Track>, secondary: List<Track>): List<Track> {
         val seen = HashSet<String>()
         val out = ArrayList<Track>(primary.size + secondary.size)
         for (t in primary + secondary) {
-            if (seen.add("${t.id}::${t.source}")) out.add(t)
+            val key = t.id.trim()
+            if (seen.add(key)) out.add(t)
         }
         return out
     }
@@ -283,16 +289,95 @@ class SyncRepository @Inject constructor(
 
     /* ── JSON extraction (backup document shape) ───────────────────────── */
 
+    private fun parseTrackDefensively(obj: JsonObject): Track? {
+        val fast = runCatching { json.decodeFromJsonElement(Track.serializer(), obj) }.getOrNull()
+        if (fast != null) return fast
+
+        val id = (obj["id"] as? JsonPrimitive)?.contentOrNull
+            ?: (obj["title"] as? JsonPrimitive)?.contentOrNull
+            ?: return null
+
+        val title = (obj["title"] as? JsonPrimitive)?.contentOrNull ?: "Unknown Title"
+        val artist = (obj["artist"] as? JsonPrimitive)?.contentOrNull ?: "Unknown Artist"
+        val album = (obj["album"] as? JsonPrimitive)?.contentOrNull
+        val imageUrl = (obj["imageUrl"] as? JsonPrimitive)?.contentOrNull
+        val streamUrl = (obj["streamUrl"] as? JsonPrimitive)?.contentOrNull
+        val source = (obj["source"] as? JsonPrimitive)?.contentOrNull ?: Track.SOURCE_SAAVN
+
+        val durPrimitive = obj["durationMs"] as? JsonPrimitive
+        val durationMs = durPrimitive?.longOrNull
+            ?: durPrimitive?.doubleOrNull?.toLong()
+            ?: durPrimitive?.contentOrNull?.toLongOrNull()
+
+        val year = (obj["year"] as? JsonPrimitive)?.contentOrNull
+        val singers = (obj["singers"] as? JsonPrimitive)?.contentOrNull
+        val composers = (obj["composers"] as? JsonPrimitive)?.contentOrNull
+        val lyricists = (obj["lyricists"] as? JsonPrimitive)?.contentOrNull
+        val label = (obj["label"] as? JsonPrimitive)?.contentOrNull
+        val copyright = (obj["copyright"] as? JsonPrimitive)?.contentOrNull
+
+        return Track(
+            id = id.trim(),
+            title = title.trim(),
+            artist = artist.trim(),
+            album = album,
+            imageUrl = imageUrl,
+            streamUrl = streamUrl,
+            source = source,
+            durationMs = durationMs,
+            year = year,
+            singers = singers,
+            composers = composers,
+            lyricists = lyricists,
+            label = label,
+            copyright = copyright,
+        )
+    }
+
     private fun JsonObject?.tracks(key: String): List<Track> {
         val arr = this?.get(key) as? JsonArray ?: return emptyList()
-        return runCatching { json.decodeFromString(ListSerializer(Track.serializer()), arr.toString()) }
-            .getOrDefault(emptyList())
+        val list = ArrayList<Track>(arr.size)
+        for (item in arr) {
+            val obj = item as? JsonObject ?: continue
+            val t = parseTrackDefensively(obj)
+            if (t != null) list.add(t)
+        }
+        return list
     }
 
     private fun JsonObject?.playlists(): List<CustomPlaylist> {
         val arr = this?.get("playlists") as? JsonArray ?: return emptyList()
-        return runCatching { json.decodeFromString(ListSerializer(CustomPlaylist.serializer()), arr.toString()) }
-            .getOrDefault(emptyList())
+        val list = ArrayList<CustomPlaylist>(arr.size)
+        for (item in arr) {
+            val obj = item as? JsonObject ?: continue
+            val fast = runCatching { json.decodeFromJsonElement(CustomPlaylist.serializer(), obj) }.getOrNull()
+            if (fast != null) {
+                list.add(fast)
+                continue
+            }
+            val id = (obj["id"] as? JsonPrimitive)?.contentOrNull ?: continue
+            val name = (obj["name"] as? JsonPrimitive)?.contentOrNull ?: "Playlist"
+            val description = (obj["description"] as? JsonPrimitive)?.contentOrNull ?: ""
+            val coverUrl = (obj["coverUrl"] as? JsonPrimitive)?.contentOrNull
+            val folderId = (obj["folderId"] as? JsonPrimitive)?.contentOrNull
+            val createdAt = (obj["createdAt"] as? JsonPrimitive)?.longOrNull
+                ?: (obj["createdAt"] as? JsonPrimitive)?.contentOrNull?.toLongOrNull() ?: 0L
+            val isOnline = (obj["isOnline"] as? JsonPrimitive)?.booleanOrNull ?: false
+            val playlistTracks = obj.tracks("tracks")
+            list.add(
+                CustomPlaylist(
+                    id = id,
+                    name = name,
+                    description = description,
+                    coverUrl = coverUrl,
+                    folderId = folderId,
+                    createdAt = createdAt,
+                    isOnline = isOnline,
+                    tracks = playlistTracks,
+                )
+            )
+        }
+        return list
     }
 
 

@@ -23,6 +23,17 @@ export const SyncService = {
   currentStatus: SyncStatus.IDLE,
   lastSyncTime: null,
   lastError: null,
+  autoSyncTimer: null,
+
+  scheduleAutoSync(delayMs = 1200) {
+    if (this.autoSyncTimer) clearTimeout(this.autoSyncTimer);
+    this.autoSyncTimer = setTimeout(() => {
+      const user = AuthService.getCurrentUser();
+      if (user) {
+        this.sync();
+      }
+    }, delayMs);
+  },
 
   init() {
     try {
@@ -39,6 +50,15 @@ export const SyncService = {
         this.sync();
       } else {
         this.updateStatus(SyncStatus.NOT_SIGNED_IN);
+      }
+    });
+
+    // Auto-sync on local user library mutations (like/unlike, playlists, history)
+    window.addEventListener('harmonix:storage-change', (e) => {
+      const key = e.detail?.key;
+      // Skip 'library' which is triggered by sync itself when applying merged remote data
+      if (key === 'liked_songs' || key === 'playlists' || key === 'history') {
+        this.scheduleAutoSync();
       }
     });
   },
@@ -88,12 +108,18 @@ export const SyncService = {
     const map = new Map();
     // Insert local tracks first
     for (const t of local) {
-      if (t && t.id) map.set(t.id, t);
+      if (t && t.id) {
+        const key = String(t.id).trim();
+        map.set(key, { ...t, id: key });
+      }
     }
     // Union with remote tracks
     for (const t of remote) {
-      if (t && t.id && !map.has(t.id)) {
-        map.set(t.id, t);
+      if (t && t.id) {
+        const key = String(t.id).trim();
+        if (!map.has(key)) {
+          map.set(key, { ...t, id: key });
+        }
       }
     }
     return Array.from(map.values());

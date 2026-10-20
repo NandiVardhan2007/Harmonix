@@ -99,6 +99,10 @@ class LibraryViewModel @Inject constructor(
     fun movePlaylistToFolder(playlistId: String, folderId: String?) =
         library.movePlaylistToFolder(playlistId, folderId)
 
+    fun syncNow() {
+        triggerCloudSync()
+    }
+
     private fun triggerCloudSync() {
         viewModelScope.launch {
             runCatching { sync.sync() }

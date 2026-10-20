@@ -48,19 +48,38 @@ export const StorageService = {
 
   isLiked(trackId) {
     if (!trackId) return false;
+    const cleanId = String(trackId).trim();
     const list = this.getLikedSongs();
-    return list.some((t) => t.id === trackId);
+    return list.some((t) => String(t.id).trim() === cleanId);
   },
 
   toggleLike(track) {
     if (!track || !track.id) return false;
+    const cleanId = String(track.id).trim();
+    const cleanTrack = {
+      id: cleanId,
+      title: String(track.title || 'Unknown Title'),
+      artist: String(track.artist || 'Unknown Artist'),
+      album: track.album ? String(track.album) : '',
+      imageUrl: track.imageUrl || null,
+      streamUrl: track.streamUrl || null,
+      source: track.source || 'saavn',
+      durationMs: track.durationMs ? Math.round(Number(track.durationMs)) : null,
+      year: track.year ? String(track.year) : null,
+      singers: track.singers ? String(track.singers) : null,
+      composers: track.composers ? String(track.composers) : null,
+      lyricists: track.lyricists ? String(track.lyricists) : null,
+      label: track.label ? String(track.label) : null,
+      copyright: track.copyright ? String(track.copyright) : null,
+    };
+
     const list = this.getLikedSongs();
-    const idx = list.findIndex((t) => t.id === track.id);
+    const idx = list.findIndex((t) => String(t.id).trim() === cleanId);
     let isNowLiked = false;
     if (idx >= 0) {
       list.splice(idx, 1);
     } else {
-      list.unshift(track);
+      list.unshift(cleanTrack);
       isNowLiked = true;
     }
     localStorage.setItem(KEYS.LIKED_SONGS, JSON.stringify(list));
@@ -105,8 +124,26 @@ export const StorageService = {
   addTrackToPlaylist(playlistId, track) {
     const list = this.getPlaylists();
     const pl = list.find((p) => p.id === playlistId);
-    if (pl && !pl.tracks.some((t) => t.id === track.id)) {
-      pl.tracks.push(track);
+    if (!pl || !track || !track.id) return false;
+    const cleanId = String(track.id).trim();
+    if (!pl.tracks.some((t) => String(t.id).trim() === cleanId)) {
+      const cleanTrack = {
+        id: cleanId,
+        title: String(track.title || 'Unknown Title'),
+        artist: String(track.artist || 'Unknown Artist'),
+        album: track.album ? String(track.album) : '',
+        imageUrl: track.imageUrl || null,
+        streamUrl: track.streamUrl || null,
+        source: track.source || 'saavn',
+        durationMs: track.durationMs ? Math.round(Number(track.durationMs)) : null,
+        year: track.year ? String(track.year) : null,
+        singers: track.singers ? String(track.singers) : null,
+        composers: track.composers ? String(track.composers) : null,
+        lyricists: track.lyricists ? String(track.lyricists) : null,
+        label: track.label ? String(track.label) : null,
+        copyright: track.copyright ? String(track.copyright) : null,
+      };
+      pl.tracks.push(cleanTrack);
       this.savePlaylists(list);
       return true;
     }

@@ -125,23 +125,24 @@ export function formatSaavnTrack(r) {
   }
 
   const durRaw = moreInfo.duration || r.duration;
-  const durMs = durRaw ? parseInt(durRaw, 10) * 1000 : null;
+  const durMs = durRaw ? Math.round(Number(durRaw) * 1000) : null;
+  const rawYear = r.year || moreInfo.release_date;
 
   return {
-    id: r.id || rawTitle,
-    title: decodeHtml(rawTitle),
-    artist: decodeHtml(artistStr),
-    album: isEpisode ? 'Podcast' : decodeHtml(moreInfo.album || ''),
+    id: String(r.id || rawTitle),
+    title: decodeHtml(String(rawTitle)),
+    artist: decodeHtml(String(artistStr)),
+    album: isEpisode ? 'Podcast' : decodeHtml(String(moreInfo.album || '')),
     imageUrl: img || null,
     streamUrl: resolvedDirectUrl || encUrl || null,
     source: 'saavn',
     durationMs: durMs,
-    year: r.year || moreInfo.release_date || null,
-    singers: moreInfo.singers ? decodeHtml(moreInfo.singers) : null,
-    composers: moreInfo.music ? decodeHtml(moreInfo.music) : null,
-    lyricists: moreInfo.lyrics ? decodeHtml(moreInfo.lyrics) : null,
-    label: moreInfo.label ? decodeHtml(moreInfo.label) : null,
-    copyright: moreInfo.copyright_text ? decodeHtml(moreInfo.copyright_text) : null,
+    year: rawYear ? String(rawYear) : null,
+    singers: moreInfo.singers ? decodeHtml(String(moreInfo.singers)) : null,
+    composers: moreInfo.music ? decodeHtml(String(moreInfo.music)) : null,
+    lyricists: moreInfo.lyrics ? decodeHtml(String(moreInfo.lyrics)) : null,
+    label: moreInfo.label ? decodeHtml(String(moreInfo.label)) : null,
+    copyright: moreInfo.copyright_text ? decodeHtml(String(moreInfo.copyright_text)) : null,
   };
 }
 
