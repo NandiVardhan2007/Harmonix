@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import TitleBar from './components/TitleBar';
 import Sidebar from './components/Sidebar';
 import TopBar from './components/TopBar';
@@ -12,6 +12,7 @@ import AuthModal from './components/AuthModal';
 import AccountModal from './components/AccountModal';
 import LinkedDevicesModal from './components/LinkedDevicesModal';
 import AnimatedSplash from './components/AnimatedSplash';
+import UpdateModal from './components/UpdateModal';
 
 import HomeScreen from './screens/HomeScreen';
 import DiscoverScreen from './screens/DiscoverScreen';
@@ -62,6 +63,33 @@ export default function App() {
   // Intro Launching Splash Animation
   const [showSplash, setShowSplash] = useState(true);
 
+  // In-App Auto-Update States
+  const [pendingUpdate, setPendingUpdate] = useState(null);
+  const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
+
+  // Automatic check for updates on startup (matching Android HarmonixRoot)
+  useEffect(() => {
+    let isMounted = true;
+    const runUpdateCheck = async () => {
+      if (!window.harmonixDesktop?.checkForUpdates) return;
+      try {
+        const res = await window.harmonixDesktop.checkForUpdates();
+        if (isMounted && res?.success && res?.hasUpdate) {
+          setPendingUpdate(res);
+          setIsUpdateModalOpen(true);
+        }
+      } catch (err) {
+        console.warn('Startup update check error:', err);
+      }
+    };
+
+    const timer = setTimeout(runUpdateCheck, 1800);
+    return () => {
+      isMounted = false;
+      clearTimeout(timer);
+    };
+  }, []);
+
   // Listen for playback auth-required events
   useEffect(() => {
     const handleAuthReq = (e) => {
@@ -71,14 +99,14 @@ export default function App() {
     return () => window.removeEventListener('harmonix:auth-required', handleAuthReq);
   }, [triggerAuthRequired]);
 
-  const handleSplashFinished = () => {
+  const handleSplashFinished = useCallback(() => {
     setShowSplash(false);
     if (!isAuthenticated) {
       setTimeout(() => {
         openLinkedDevicesModal();
       }, 350);
     }
-  };
+  }, [isAuthenticated, openLinkedDevicesModal]);
 
   // Navigation History stack
   const [historyStack, setHistoryStack] = useState(['home']);
@@ -224,6 +252,8 @@ export default function App() {
             canGoBack={historyIndex > 0}
             canGoForward={historyIndex < historyStack.length - 1}
             onOpenSettings={() => navigateTo('settings')}
+            pendingUpdate={pendingUpdate}
+            onOpenUpdateModal={() => setIsUpdateModalOpen(true)}
           />
 
           {/* Active Screen Viewport */}
@@ -323,6 +353,14 @@ export default function App() {
 
       {/* Account & Cloud Sync Modal */}
       {isAccountModalOpen && <AccountModal onClose={closeAccountModal} />}
+
+      {/* Auto-Updater Dialog Modal */}
+      {isUpdateModalOpen && pendingUpdate && (
+        <UpdateModal
+          updateInfo={pendingUpdate}
+          onClose={() => setIsUpdateModalOpen(false)}
+        />
+      )}
 
       {/* Google-style Animated Launching Intro Splash */}
       {showSplash && <AnimatedSplash onFinished={handleSplashFinished} />}

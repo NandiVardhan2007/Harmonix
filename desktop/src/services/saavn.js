@@ -191,14 +191,26 @@ export const SaavnService = {
   /**
    * Trending charts from JioSaavn (Telugu Chart, India Chart, and current year hits).
    */
-  async trending(limit = 25) {
+  async trending(limit = 25, forceRefresh = false) {
     try {
       const currentYear = new Date().getFullYear();
+      const trendingQueries = [
+        `telugu latest superhit songs ${currentYear}`,
+        `top hits india ${currentYear}`,
+        `trending telugu tracks ${currentYear}`,
+        `viral songs south ${currentYear}`,
+      ];
+      const selectedQuery = forceRefresh
+        ? trendingQueries[Math.floor(Math.random() * trendingQueries.length)]
+        : trendingQueries[0];
+
+      const cb = forceRefresh ? `&_cb=${Date.now()}` : '';
+
       // Fetch charts in parallel
       const [teluguChart, indiaChart, dynamicSearch] = await Promise.allSettled([
-        this.getPlaylistDetails('1134643225'), // Official Telugu Top 50
-        this.getPlaylistDetails('1134548194'), // India Superhits
-        this.search(`telugu latest superhit songs ${currentYear}`, 20),
+        this.getPlaylistDetails('1134643225', forceRefresh), // Official Telugu Top 50
+        this.getPlaylistDetails('1134548194', forceRefresh), // India Superhits
+        this.search(selectedQuery, 25),
       ]);
 
       const tc = teluguChart.status === 'fulfilled' && teluguChart.value ? teluguChart.value.tracks : [];
@@ -210,13 +222,20 @@ export const SaavnService = {
       const sources = [tc, ds, ic];
       const maxLen = Math.max(...sources.map((s) => s.length), 0);
 
+      // On forceRefresh, rotate the base list by a dynamic random offset so the home screen visibly rotates
+      const offset = forceRefresh ? Math.floor(Math.random() * 15) + 1 : 0;
+
       for (let i = 0; i < maxLen; i++) {
         for (const src of sources) {
-          if (src[i]) {
-            const key = `${src[i].title.toLowerCase()}|${src[i].artist.toLowerCase()}`;
-            if (!seen.has(key)) {
-              seen.add(key);
-              merged.push(src[i]);
+          if (src.length > 0) {
+            const idx = (i + offset) % src.length;
+            const t = src[idx];
+            if (t) {
+              const key = `${t.title.toLowerCase()}|${t.artist.toLowerCase()}`;
+              if (!seen.has(key)) {
+                seen.add(key);
+                merged.push(t);
+              }
             }
           }
         }
@@ -232,12 +251,22 @@ export const SaavnService = {
   /**
    * Fresh hits & new releases from JioSaavn.
    */
-  async newReleases(limit = 20) {
+  async newReleases(limit = 20, forceRefresh = false) {
     try {
       const currentYear = new Date().getFullYear();
+      const releaseQueries = [
+        `latest telugu songs ${currentYear}`,
+        `brand new hits ${currentYear}`,
+        `new south music ${currentYear}`,
+        `chartbusters ${currentYear}`,
+      ];
+      const selectedQuery = forceRefresh
+        ? releaseQueries[Math.floor(Math.random() * releaseQueries.length)]
+        : releaseQueries[0];
+
       const [chartbusters, dynamicSearch] = await Promise.allSettled([
-        this.getPlaylistDetails('1302089242'), // Official Chartbusters Telugu
-        this.search(`latest telugu songs ${currentYear}`, 20),
+        this.getPlaylistDetails('1302089242', forceRefresh), // Official Chartbusters Telugu
+        this.search(selectedQuery, 25),
       ]);
 
       const cb = chartbusters.status === 'fulfilled' && chartbusters.value ? chartbusters.value.tracks : [];
@@ -245,11 +274,18 @@ export const SaavnService = {
 
       const merged = [];
       const seen = new Set();
-      for (const t of [...cb, ...ds]) {
-        const key = `${t.title.toLowerCase()}|${t.artist.toLowerCase()}`;
-        if (!seen.has(key)) {
-          seen.add(key);
-          merged.push(t);
+      const offset = forceRefresh ? Math.floor(Math.random() * 12) + 1 : 0;
+      const combined = [...cb, ...ds];
+
+      for (let i = 0; i < combined.length; i++) {
+        const idx = (i + offset) % combined.length;
+        const t = combined[idx];
+        if (t) {
+          const key = `${t.title.toLowerCase()}|${t.artist.toLowerCase()}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            merged.push(t);
+          }
         }
       }
 
@@ -263,14 +299,15 @@ export const SaavnService = {
   /**
    * Curated & featured playlists for Home screen.
    */
-  async featuredPlaylists(limit = 15) {
+  async featuredPlaylists(limit = 15, forceRefresh = false) {
     try {
+      const cb = forceRefresh ? `&_cb=${Date.now()}` : '';
       const [pRes, cRes] = await Promise.allSettled([
-        fetchJson(`${SAAVN_BASE}?__call=content.getFeaturedPlaylists&fetch_from_serialized_files=true&languages=telugu,tamil,hindi,english&p=1&n=20&${SHARED_PARAMS}`),
-        fetchJson(`${SAAVN_BASE}?__call=content.getCharts&${SHARED_PARAMS}`),
+        fetchJson(`${SAAVN_BASE}?__call=content.getFeaturedPlaylists&fetch_from_serialized_files=true&languages=telugu,tamil,hindi,english&p=1&n=25&${SHARED_PARAMS}${cb}`),
+        fetchJson(`${SAAVN_BASE}?__call=content.getCharts&${SHARED_PARAMS}${cb}`),
       ]);
 
-      const out = [];
+      let out = [];
       const seen = new Set();
 
       if (cRes.status === 'fulfilled' && Array.isArray(cRes.value)) {
@@ -309,6 +346,11 @@ export const SaavnService = {
         }
       }
 
+      if (forceRefresh && out.length > 0) {
+        const offset = Math.floor(Math.random() * Math.min(out.length, 8)) + 1;
+        out = [...out.slice(offset), ...out.slice(0, offset)];
+      }
+
       return out.slice(0, limit);
     } catch (err) {
       return [];
@@ -318,10 +360,11 @@ export const SaavnService = {
   /**
    * Online playlist details and tracklist.
    */
-  async getPlaylistDetails(playlistId) {
+  async getPlaylistDetails(playlistId, forceRefresh = false) {
     if (!playlistId) return null;
     try {
-      const url = `${SAAVN_BASE}?__call=playlist.getDetails&listid=${encodeURIComponent(playlistId)}&${SHARED_PARAMS}`;
+      const cb = forceRefresh ? `&_cb=${Date.now()}` : '';
+      const url = `${SAAVN_BASE}?__call=playlist.getDetails&listid=${encodeURIComponent(playlistId)}&${SHARED_PARAMS}${cb}`;
       const data = await fetchJson(url);
       const songsRaw = data.list || data.songs || [];
       const tracks = songsRaw.map(formatSaavnTrack);
@@ -397,12 +440,13 @@ export const SaavnService = {
   /**
    * Top podcasts & talk shows from JioSaavn.
    */
-  async featuredPodcasts(limit = 15) {
+  async featuredPodcasts(limit = 15, forceRefresh = false) {
     try {
-      const url = `${SAAVN_BASE}?__call=content.getTopShows&languages=telugu,hindi,english&${SHARED_PARAMS}&n=25`;
+      const cb = forceRefresh ? `&_cb=${Date.now()}` : '';
+      const url = `${SAAVN_BASE}?__call=content.getTopShows&languages=telugu,hindi,english&${SHARED_PARAMS}&n=25${cb}`;
       const data = await fetchJson(url);
       const items = data.results || (data.data && data.data.results) || data.data || [];
-      return items.slice(0, limit).map((s) => {
+      let mapped = items.map((s) => {
         const more = s.more_info || {};
         const season = parseInt(more.season_number || 1, 10);
         return {
@@ -415,6 +459,13 @@ export const SaavnService = {
           source: 'saavn',
         };
       });
+
+      if (forceRefresh && mapped.length > 0) {
+        const offset = Math.floor(Math.random() * Math.min(mapped.length, 6)) + 1;
+        mapped = [...mapped.slice(offset), ...mapped.slice(0, offset)];
+      }
+
+      return mapped.slice(0, limit);
     } catch (err) {
       return [];
     }

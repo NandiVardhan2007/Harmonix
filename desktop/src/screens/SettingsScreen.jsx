@@ -505,7 +505,7 @@ export default function SettingsScreen() {
               <span>Harmonix Updates & Releases</span>
             </div>
             <span className="text-xs font-mono text-gray-400 bg-[#121216] px-2.5 py-1 rounded-md border border-[#262634]">
-              v{updateInfo?.currentVersion || '2.2.3'}
+              v{updateInfo?.currentVersion || '2.2.5'}
             </span>
           </div>
 

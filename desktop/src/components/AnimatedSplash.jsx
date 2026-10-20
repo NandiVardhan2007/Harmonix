@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 
 /**
  * AnimatedSplash - Harmonix Google-style intro screen
@@ -14,13 +14,25 @@ export default function AnimatedSplash({ onFinished }) {
   // Animation phase states:
   // 'initial' -> 'logo-in' -> 'wordmark-out' -> 'hold' -> 'collapse' -> 'pop-fade' -> 'done'
   const [phase, setPhase] = useState('initial');
+  const onFinishedRef = useRef(onFinished);
+  onFinishedRef.current = onFinished;
+  const hasFinishedRef = useRef(false);
+
+  const completeSplash = () => {
+    if (hasFinishedRef.current) return;
+    hasFinishedRef.current = true;
+    setPhase('done');
+    if (onFinishedRef.current) {
+      onFinishedRef.current();
+    }
+  };
 
   useEffect(() => {
     // Check if user prefers reduced motion
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReducedMotion) {
       const t = setTimeout(() => {
-        if (onFinished) onFinished();
+        completeSplash();
       }, 650);
       return () => clearTimeout(t);
     }
@@ -52,8 +64,7 @@ export default function AnimatedSplash({ onFinished }) {
 
     // Step 6: Complete splash and reveal main app
     const t5 = setTimeout(() => {
-      setPhase('done');
-      if (onFinished) onFinished();
+      completeSplash();
     }, 2420);
 
     return () => {
@@ -64,12 +75,11 @@ export default function AnimatedSplash({ onFinished }) {
       clearTimeout(t4);
       clearTimeout(t5);
     };
-  }, [onFinished]);
+  }, []);
 
   // Click or keypress to skip
   const handleSkip = () => {
-    setPhase('done');
-    if (onFinished) onFinished();
+    completeSplash();
   };
 
   if (phase === 'done') return null;

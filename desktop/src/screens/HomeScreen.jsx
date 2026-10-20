@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Sparkles,
   Flame,
@@ -8,6 +8,8 @@ import {
   Compass,
   Disc,
   Music,
+  Zap,
+  Clock,
 } from 'lucide-react';
 import { usePlayer } from '../context/PlayerContext';
 import { useTheme } from '../context/ThemeContext';
@@ -35,6 +37,7 @@ export default function HomeScreen({
   const [featuredPodcasts, setFeaturedPodcasts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const [collections, setCollections] = useState(() => CollectionService.getCollections());
   const [history, setHistory] = useState(() => StorageService.getHistory());
@@ -52,10 +55,10 @@ export default function HomeScreen({
     try {
       if (force) setRefreshing(true);
       const [tRes, nrRes, plRes, podRes] = await Promise.allSettled([
-        SaavnService.trending(20),
-        SaavnService.newReleases(20),
-        SaavnService.featuredPlaylists(16),
-        SaavnService.featuredPodcasts(14),
+        SaavnService.trending(25, force),
+        SaavnService.newReleases(25, force),
+        SaavnService.featuredPlaylists(16, force),
+        SaavnService.featuredPodcasts(14, force),
       ]);
 
       if (tRes.status === 'fulfilled') setTrendingTracks(tRes.value);
@@ -76,6 +79,7 @@ export default function HomeScreen({
 
   const handleRefresh = async () => {
     setRefreshing(true);
+    setRefreshKey(Date.now());
     try {
       if (AuthService.getCurrentUser()) {
         await SyncService.sync();
@@ -90,8 +94,48 @@ export default function HomeScreen({
     }
   };
 
-  // 6 Shortcuts Grid items (history or new releases mix)
-  const shortcuts = history.length >= 6 ? history.slice(0, 6) : newReleases.slice(0, 6);
+  // Dynamic Spotify-style 6 Shortcuts Grid items matching Android rotation logic
+  const shortcuts = useMemo(() => {
+    if (history.length >= 6 && refreshKey === 0) {
+      return history.slice(0, 6);
+    }
+    const nr = newReleases || [];
+    const tr = trendingTracks || [];
+    const seed = refreshKey !== 0 ? Math.abs(refreshKey % 10) : 0;
+    const nrShifted = nr.length > 0 ? [...nr.slice(seed % nr.length), ...nr.slice(0, seed % nr.length)] : [];
+    const trShifted = tr.length > 0 ? [...tr.slice(seed % tr.length), ...tr.slice(0, seed % tr.length)] : [];
+
+    if (nrShifted.length > 0 && trShifted.length > 0) {
+      return [...nrShifted.slice(0, 3), ...trShifted.slice(0, 3)];
+    }
+    if (nrShifted.length > 0) return nrShifted.slice(0, 6);
+    if (trShifted.length > 0) return trShifted.slice(0, 6);
+    return history.slice(0, 6);
+  }, [history, newReleases, trendingTracks, refreshKey]);
+
+  // Quick picks: diverse dynamic mixed tracks matching Android HomeViewModel
+  const quickPicks = useMemo(() => {
+    const nr = newReleases || [];
+    const tr = trendingTracks || [];
+    const list = [];
+    const seen = new Set();
+    const seed = refreshKey !== 0 ? Math.abs(refreshKey % 12) : 0;
+    const nrRotated = nr.length > 0 ? [...nr.slice(seed % nr.length), ...nr.slice(0, seed % nr.length)] : [];
+    const trOffset = tr.length > 0 ? [...tr.slice((6 + seed) % tr.length), ...tr.slice(0, (6 + seed) % tr.length)] : [];
+    const maxLen = Math.max(nrRotated.length, trOffset.length);
+
+    for (let i = 0; i < maxLen; i++) {
+      if (nrRotated[i] && !seen.has(nrRotated[i].id)) {
+        seen.add(nrRotated[i].id);
+        list.push(nrRotated[i]);
+      }
+      if (trOffset[i] && !seen.has(trOffset[i].id)) {
+        seen.add(trOffset[i].id);
+        list.push(trOffset[i]);
+      }
+    }
+    return list.length >= 6 ? list.slice(0, 12) : [...nr, ...tr].slice(0, 12);
+  }, [newReleases, trendingTracks, refreshKey]);
 
   // Dynamic greeting based on current local hour
   const hour = new Date().getHours();
@@ -280,6 +324,70 @@ export default function HomeScreen({
                     subtitle={pl.subtitle}
                     imageUrl={pl.imageUrl}
                     onClick={() => onSelectPlaylist(pl)}
+                  />
+                ))}
+              </HorizontalShelf>
+            </section>
+          )}
+
+          {/* Quick Picks Shelf (Dynamic Rotating Mix) */}
+          {quickPicks.length > 0 && (
+            <section>
+              <div className="flex items-center justify-between mb-3.5">
+                <div className="flex items-center gap-2">
+                  <Zap size={18} style={{ color: activeAccent.hex }} />
+                  <h2 className="text-xl font-bold text-white tracking-tight">
+                    Quick Picks
+                  </h2>
+                </div>
+                <button
+                  onClick={() => playQueue(quickPicks, 0)}
+                  className="text-xs font-semibold text-gray-400 hover:text-white transition-colors cursor-pointer"
+                >
+                  Play All
+                </button>
+              </div>
+              <HorizontalShelf>
+                {quickPicks.slice(0, 14).map((t, i) => (
+                  <ShelfCard
+                    key={t.id || i}
+                    title={t.title}
+                    subtitle={t.artist}
+                    imageUrl={t.imageUrl}
+                    onClick={() => playTrack(t)}
+                    onPlay={() => playTrack(t)}
+                  />
+                ))}
+              </HorizontalShelf>
+            </section>
+          )}
+
+          {/* Recently Played Shelf (Only if listening history exists) */}
+          {history.length > 0 && (
+            <section>
+              <div className="flex items-center justify-between mb-3.5">
+                <div className="flex items-center gap-2">
+                  <Clock size={18} style={{ color: activeAccent.hex }} />
+                  <h2 className="text-xl font-bold text-white tracking-tight">
+                    Recently Played
+                  </h2>
+                </div>
+                <button
+                  onClick={() => playQueue(history, 0)}
+                  className="text-xs font-semibold text-gray-400 hover:text-white transition-colors cursor-pointer"
+                >
+                  Play All
+                </button>
+              </div>
+              <HorizontalShelf>
+                {history.slice(0, 14).map((t, i) => (
+                  <ShelfCard
+                    key={t.id || i}
+                    title={t.title}
+                    subtitle={t.artist}
+                    imageUrl={t.imageUrl}
+                    onClick={() => playTrack(t)}
+                    onPlay={() => playTrack(t)}
                   />
                 ))}
               </HorizontalShelf>

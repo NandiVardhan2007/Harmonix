@@ -11,6 +11,7 @@ import {
   RefreshCw,
   Check,
   QrCode,
+  Sparkles,
 } from 'lucide-react';
 import { useTheme, ACCENT_PALETTES } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
@@ -25,6 +26,8 @@ export default function TopBar({
   canGoBack,
   canGoForward,
   onOpenSettings,
+  pendingUpdate,
+  onOpenUpdateModal,
 }) {
   const { activeAccent, setAccentIndex, settings } = useTheme();
   const {
@@ -218,6 +221,24 @@ export default function TopBar({
             <span className="hidden sm:inline text-[10px] font-semibold text-gray-400">
               {syncStatus === 'syncing' ? 'Syncing' : 'Synced'}
             </span>
+          </button>
+        )}
+
+        {/* New Update Available Badge Button */}
+        {pendingUpdate?.hasUpdate && (
+          <button
+            onClick={onOpenUpdateModal}
+            className="h-8 flex items-center gap-1.5 px-3 rounded-full border text-xs font-bold transition-all cursor-pointer shadow-md hover:scale-105 active:scale-95 animate-pulse"
+            style={{
+              background: `${activeAccent.hex}25`,
+              borderColor: `${activeAccent.hex}66`,
+              color: activeAccent.hex,
+            }}
+            title={`Harmonix v${pendingUpdate.latestVersion} available. Click to install.`}
+          >
+            <Sparkles size={13} style={{ color: activeAccent.hex }} />
+            <span className="hidden sm:inline">Update v{pendingUpdate.latestVersion}</span>
+            <span className="sm:hidden">Update</span>
           </button>
         )}
 
