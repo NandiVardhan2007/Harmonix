@@ -71,5 +71,6 @@ desktop/dist/
 desktop/release/
 node_modules/
 test-screenshots/
+artifacts/
 
 
