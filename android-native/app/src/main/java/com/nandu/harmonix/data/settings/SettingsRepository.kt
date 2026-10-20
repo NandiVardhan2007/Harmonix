@@ -136,6 +136,12 @@ class SettingsRepository @Inject constructor(
         return newSid
     }
 
+    suspend fun resetSessionId(): String {
+        val newSid = "hx_and_${java.util.UUID.randomUUID().toString().replace("-", "").take(16)}"
+        context.dataStore.edit { it[Keys.DEVICE_SESSION_ID] = newSid }
+        return newSid
+    }
+
     // Generic setters (mirror the individual set* methods in SettingsNotifier).
     suspend fun setString(key: Preferences.Key<String>, value: String) {
         context.dataStore.edit { it[key] = value.trim() }

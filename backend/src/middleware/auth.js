@@ -56,7 +56,9 @@ export async function requireAuth(req, res, next) {
     }
 
     // Check if the specific session has been revoked remotely
-    if (sessionId) {
+    // Allow /me/sessions/register to proceed so a client can re-activate or register a session
+    const isRegisteringSession = req.originalUrl?.includes('/me/sessions/register') || req.path?.endsWith('/register');
+    if (sessionId && !isRegisteringSession) {
       try {
         const sessionDoc = await collections.sessions().findOne({ sessionId });
         if (sessionDoc && sessionDoc.revoked) {

@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('harmonixDesktop', {
   // Auth & Session
   getPersistentSessionId: () => ipcRenderer.invoke('auth:getPersistentSessionId'),
+  resetPersistentSessionId: () => ipcRenderer.invoke('auth:resetPersistentSessionId'),
 
   // Window controls
   minimize: () => ipcRenderer.invoke('window:minimize'),
@@ -29,4 +30,11 @@ contextBridge.exposeInMainWorld('harmonixDesktop', {
 
   // Local music
   scanLocalDirectory: (folderPath) => ipcRenderer.invoke('local:scanDirectory', folderPath),
+
+  // OS Media Keys (Play/Pause, Next, Prev, Stop)
+  onMediaKey: (callback) => {
+    const handler = (event, action) => callback(action);
+    ipcRenderer.on('media-key', handler);
+    return () => ipcRenderer.removeListener('media-key', handler);
+  },
 });

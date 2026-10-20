@@ -249,6 +249,10 @@ export const AuthService = {
       await firebaseSignOut(auth);
     } catch {}
     this.setCurrentUser(null);
+    localStorage.removeItem(SESSION_ID_KEY);
+    if (window.harmonixDesktop?.resetPersistentSessionId) {
+      window.harmonixDesktop.resetPersistentSessionId().catch(() => {});
+    }
   },
 
   // ---------------------------------------------------------------------------
@@ -358,7 +362,7 @@ export const AuthService = {
           sessionId,
           deviceName: 'Harmonix Desktop (Windows)',
           platform: 'windows',
-          clientVersion: '2.2.7',
+          clientVersion: '2.2.9',
         }),
       });
     } catch (e) {
@@ -477,7 +481,7 @@ export const AuthService = {
           }
         }
       } catch {}
-    }, 45000); // Heartbeat every 45s
+    }, 10000); // Heartbeat every 10s for fast remote revocation response
   },
 
   stopHeartbeat() {
@@ -490,6 +494,10 @@ export const AuthService = {
   handleRemoteRevocation() {
     this.stopHeartbeat();
     this.setCurrentUser(null);
+    localStorage.removeItem(SESSION_ID_KEY);
+    if (window.harmonixDesktop?.resetPersistentSessionId) {
+      window.harmonixDesktop.resetPersistentSessionId().catch(() => {});
+    }
     alert('This Harmonix Desktop session was signed out remotely from another device.');
   },
 

@@ -13,6 +13,7 @@ import AccountModal from './components/AccountModal';
 import LinkedDevicesModal from './components/LinkedDevicesModal';
 import AnimatedSplash from './components/AnimatedSplash';
 import UpdateModal from './components/UpdateModal';
+import KeyboardShortcutsModal from './components/KeyboardShortcutsModal';
 
 import HomeScreen from './screens/HomeScreen';
 import DiscoverScreen from './screens/DiscoverScreen';
@@ -28,9 +29,19 @@ import SettingsScreen from './screens/SettingsScreen';
 import { usePlayer } from './context/PlayerContext';
 import { useAuth } from './context/AuthContext';
 import { CollectionService } from './services/collections';
+import { StorageService } from './services/storage';
 
 export default function App() {
   const {
+    currentTrack,
+    currentTime,
+    duration,
+    volume,
+    setVolume,
+    toggleMute,
+    toggleShuffle,
+    toggleRepeat,
+    seek,
     isFullScreenNowPlaying,
     setIsFullScreenNowPlaying,
     isLyricsOpen,
@@ -66,6 +77,7 @@ export default function App() {
   // In-App Auto-Update States
   const [pendingUpdate, setPendingUpdate] = useState(null);
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
+  const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
 
   // Automatic check for updates on startup (matching Android HarmonixRoot)
   useEffect(() => {
@@ -135,38 +147,6 @@ export default function App() {
     });
   };
 
-  // Global Keyboard Shortcuts (Space, Ctrl+Right, Ctrl+Left, etc.)
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      // Don't trigger if user is typing in an input or textarea
-      if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
-
-      if (e.code === 'Space') {
-        e.preventDefault();
-        togglePlay();
-      } else if (e.ctrlKey && e.code === 'ArrowRight') {
-        e.preventDefault();
-        next();
-      } else if (e.ctrlKey && e.code === 'ArrowLeft') {
-        e.preventDefault();
-        prev();
-      } else if (e.code === 'KeyL') {
-        handleToggleLyrics();
-      } else if (e.code === 'KeyQ') {
-        handleToggleQueue();
-      } else if (e.code === 'Escape') {
-        if (isFullScreenNowPlaying) setIsFullScreenNowPlaying(false);
-        if (isEqualizerOpen) setIsEqualizerOpen(false);
-        if (isSleepTimerOpen) setIsSleepTimerOpen(false);
-        if (isAuthModalOpen) closeAuthModal();
-        if (isAccountModalOpen) closeAccountModal();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isFullScreenNowPlaying, isEqualizerOpen, isSleepTimerOpen, isAuthModalOpen, isAccountModalOpen]);
-
   const navigateTo = (tab) => {
     if (tab === 'equalizer') {
       setIsEqualizerOpen(true);
@@ -189,6 +169,184 @@ export default function App() {
       setHistoryIndex(historyIndex + 1);
     }
   };
+
+  // Hardware Media Keys via Electron IPC
+  useEffect(() => {
+    if (!window.harmonixDesktop?.onMediaKey) return;
+    const unsub = window.harmonixDesktop.onMediaKey((action) => {
+      if (action === 'play-pause') togglePlay();
+      else if (action === 'next') next();
+      else if (action === 'prev') prev();
+      else if (action === 'stop') togglePlay();
+    });
+    return unsub;
+  }, [togglePlay, next, prev]);
+
+  // Global Keyboard Shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      const activeTag = document.activeElement?.tagName;
+      const isInput =
+        ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag) ||
+        document.activeElement?.isContentEditable;
+
+      // Escape always works: closes overlays or blurs active input
+      if (e.key === 'Escape') {
+        if (isInput) {
+          document.activeElement.blur();
+          return;
+        }
+        if (isShortcutsOpen) { setIsShortcutsOpen(false); return; }
+        if (isFullScreenNowPlaying) { setIsFullScreenNowPlaying(false); return; }
+        if (isLyricsOpen) { setIsLyricsOpen(false); return; }
+        if (isQueueOpen) { setIsQueueOpen(false); return; }
+        if (isEqualizerOpen) { setIsEqualizerOpen(false); return; }
+        if (isSleepTimerOpen) { setIsSleepTimerOpen(false); return; }
+        if (isUpdateModalOpen) { setIsUpdateModalOpen(false); return; }
+        if (isAuthModalOpen) { closeAuthModal(); return; }
+        if (isAccountModalOpen) { closeAccountModal(); return; }
+        if (isLinkedDevicesOpen) { closeLinkedDevicesModal(); return; }
+        return;
+      }
+
+      // Universal Search shortcut: Ctrl+F, Cmd+F, or '/'
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'F')) {
+        e.preventDefault();
+        window.dispatchEvent(new CustomEvent('harmonix:focus-search'));
+        return;
+      }
+      if (!isInput && e.key === '/') {
+        e.preventDefault();
+        window.dispatchEvent(new CustomEvent('harmonix:focus-search'));
+        return;
+      }
+
+      // Toggle Keyboard Shortcuts Help Dialog on '?' (Shift + /)
+      if (!isInput && (e.key === '?' || (e.shiftKey && e.key === '/'))) {
+        e.preventDefault();
+        setIsShortcutsOpen((prev) => !prev);
+        return;
+      }
+
+      // If user is currently typing in an input field, do not trigger playback hotkeys
+      if (isInput) return;
+
+      // Alt + Left / Alt + Right: History navigation
+      if (e.altKey && e.key === 'ArrowLeft') {
+        e.preventDefault();
+        handleBack();
+        return;
+      }
+      if (e.altKey && e.key === 'ArrowRight') {
+        e.preventDefault();
+        handleForward();
+        return;
+      }
+
+      // Number keys 1-8: Switch tabs
+      const num = parseInt(e.key, 10);
+      if (!isNaN(num) && num >= 1 && num <= 8 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        const tabs = ['home', 'discover', 'library', 'radio', 'podcasts', 'ai', 'stats', 'settings'];
+        const targetTab = tabs[num - 1];
+        if (targetTab) {
+          e.preventDefault();
+          navigateTo(targetTab);
+          return;
+        }
+      }
+
+      // Playback Controls
+      if (e.code === 'Space' || e.key === 'k' || e.key === 'K') {
+        e.preventDefault();
+        togglePlay();
+      } else if (e.code === 'ArrowRight') {
+        e.preventDefault();
+        if (e.ctrlKey) {
+          next();
+        } else {
+          const step = e.shiftKey ? 15 : 5;
+          seek(Math.min(duration || 0, (currentTime || 0) + step));
+        }
+      } else if (e.code === 'ArrowLeft') {
+        e.preventDefault();
+        if (e.ctrlKey) {
+          prev();
+        } else {
+          const step = e.shiftKey ? 15 : 5;
+          seek(Math.max(0, (currentTime || 0) - step));
+        }
+      } else if (e.key === 'n' || e.key === 'N') {
+        e.preventDefault();
+        next();
+      } else if (e.key === 'p' || e.key === 'P') {
+        e.preventDefault();
+        prev();
+      } else if (e.code === 'ArrowUp') {
+        e.preventDefault();
+        setVolume(Math.min(1.0, Math.round((volume + 0.05) * 100) / 100));
+      } else if (e.code === 'ArrowDown') {
+        e.preventDefault();
+        setVolume(Math.max(0, Math.round((volume - 0.05) * 100) / 100));
+      } else if (e.key === 'm' || e.key === 'M') {
+        e.preventDefault();
+        toggleMute();
+      } else if (e.key === 's' || e.key === 'S') {
+        e.preventDefault();
+        toggleShuffle();
+      } else if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        toggleRepeat();
+      } else if (e.key === 'h' || e.key === 'H' || e.key === '+') {
+        e.preventDefault();
+        if (currentTrack) {
+          StorageService.toggleLike(currentTrack);
+        }
+      } else if (e.key === 'y' || e.key === 'Y') {
+        e.preventDefault();
+        handleToggleLyrics();
+      } else if (e.key === 'q' || e.key === 'Q') {
+        e.preventDefault();
+        handleToggleQueue();
+      } else if (e.key === 'e' || e.key === 'E') {
+        e.preventDefault();
+        setIsEqualizerOpen((prev) => !prev);
+      } else if (e.key === 't' || e.key === 'T') {
+        e.preventDefault();
+        setIsSleepTimerOpen((prev) => !prev);
+      } else if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        setIsFullScreenNowPlaying((prev) => !prev);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [
+    isShortcutsOpen,
+    isFullScreenNowPlaying,
+    isLyricsOpen,
+    isQueueOpen,
+    isEqualizerOpen,
+    isSleepTimerOpen,
+    isUpdateModalOpen,
+    isAuthModalOpen,
+    isAccountModalOpen,
+    isLinkedDevicesOpen,
+    togglePlay,
+    next,
+    prev,
+    seek,
+    currentTime,
+    duration,
+    volume,
+    setVolume,
+    toggleMute,
+    toggleShuffle,
+    toggleRepeat,
+    currentTrack,
+    historyIndex,
+    historyStack,
+  ]);
 
   const handleSearchSubmit = (q) => {
     setSearchQuery(q);
@@ -252,6 +410,7 @@ export default function App() {
             canGoBack={historyIndex > 0}
             canGoForward={historyIndex < historyStack.length - 1}
             onOpenSettings={() => navigateTo('settings')}
+            onOpenShortcuts={() => setIsShortcutsOpen(true)}
             pendingUpdate={pendingUpdate}
             onOpenUpdateModal={() => setIsUpdateModalOpen(true)}
           />
@@ -360,6 +519,11 @@ export default function App() {
           updateInfo={pendingUpdate}
           onClose={() => setIsUpdateModalOpen(false)}
         />
+      )}
+
+      {/* Keyboard Shortcuts Cheat Sheet Modal */}
+      {isShortcutsOpen && (
+        <KeyboardShortcutsModal onClose={() => setIsShortcutsOpen(false)} />
       )}
 
       {/* Google-style Animated Launching Intro Splash */}

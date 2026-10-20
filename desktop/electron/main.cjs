@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, Notification, session, Menu, Tray, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Notification, session, Menu, Tray, nativeImage, globalShortcut } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -223,9 +223,41 @@ app.whenReady().then(async () => {
   }
   await createWindow();
 
+  // Register OS global media keys for background & foreground control
+  try {
+    globalShortcut.register('MediaPlayPause', () => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('media-key', 'play-pause');
+      }
+    });
+    globalShortcut.register('MediaNextTrack', () => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('media-key', 'next');
+      }
+    });
+    globalShortcut.register('MediaPreviousTrack', () => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('media-key', 'prev');
+      }
+    });
+    globalShortcut.register('MediaStop', () => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('media-key', 'stop');
+      }
+    });
+  } catch (err) {
+    console.warn('Global media key registration notice:', err);
+  }
+
   app.on('activate', async () => {
     if (BrowserWindow.getAllWindows().length === 0) await createWindow();
   });
+});
+
+app.on('will-quit', () => {
+  try {
+    globalShortcut.unregisterAll();
+  } catch {}
 });
 
 app.on('window-all-closed', () => {
@@ -264,6 +296,18 @@ ipcMain.handle('auth:getPersistentSessionId', () => {
       const sid = fs.readFileSync(sessionFile, 'utf8').trim();
       if (sid && sid.length > 5) return sid;
     }
+    const newSid = `hx_desk_${crypto.randomBytes(8).toString('hex')}`;
+    fs.writeFileSync(sessionFile, newSid, 'utf8');
+    return newSid;
+  } catch (err) {
+    return null;
+  }
+});
+
+ipcMain.handle('auth:resetPersistentSessionId', () => {
+  try {
+    const crypto = require('crypto');
+    const sessionFile = path.join(app.getPath('userData'), 'harmonix_session_id.txt');
     const newSid = `hx_desk_${crypto.randomBytes(8).toString('hex')}`;
     fs.writeFileSync(sessionFile, newSid, 'utf8');
     return newSid;

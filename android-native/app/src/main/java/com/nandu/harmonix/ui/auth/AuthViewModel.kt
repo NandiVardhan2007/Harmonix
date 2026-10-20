@@ -71,11 +71,12 @@ class AuthViewModel @Inject constructor(
                 if (user != null) {
                     sync.registerCurrentDeviceSession()
                     while (isActive) {
-                        delay(10_000L)
+                        delay(4_000L)
                         val res = sync.sendHeartbeat()
                         if (res.isFailure) {
                             val msg = res.exceptionOrNull()?.message.orEmpty()
                             if ("session_revoked" in msg) {
+                                settings.resetSessionId()
                                 auth.signOut()
                                 activeSessions.value = emptyList()
                                 break
@@ -99,6 +100,7 @@ class AuthViewModel @Inject constructor(
         val err = validate(email = email, password = password)
         if (err != null) { _ui.value = _ui.value.copy(error = err); return }
         launchBusy {
+            settings.resetSessionId()
             auth.signInWithEmail(email, password)
                 .onSuccess { syncName(it) }
                 .onFailure { fail(it) }
@@ -109,6 +111,7 @@ class AuthViewModel @Inject constructor(
         val err = validate(name = name, email = email, password = password, confirm = confirm)
         if (err != null) { _ui.value = _ui.value.copy(error = err); return }
         launchBusy {
+            settings.resetSessionId()
             auth.registerWithEmail(name, email, password)
                 .onSuccess { syncName(it) }
                 .onFailure { fail(it) }
@@ -127,6 +130,7 @@ class AuthViewModel @Inject constructor(
                     }
                 }
                 .onSuccess { token ->
+                    settings.resetSessionId()
                     auth.signInWithGoogle(token)
                         .onSuccess { syncName(it) }
                         .onFailure { fail(it) }
@@ -142,6 +146,7 @@ class AuthViewModel @Inject constructor(
                     sync.sync()
                 }
             }
+            settings.resetSessionId()
             auth.signOut()
         }
     }

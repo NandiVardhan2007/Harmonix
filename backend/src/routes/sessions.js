@@ -18,7 +18,29 @@ sessionsRouter.get('/', async (req, res, next) => {
       .sort({ lastActive: -1 })
       .toArray();
 
-    const sessions = docs.map((s) => ({
+    // Deduplicate so only the most recent session per physical device is listed
+    const seenDevices = new Set();
+    const staleSessionIds = [];
+    const validDocs = [];
+
+    for (const s of docs) {
+      const key = `${s.platform || 'unknown'}:${s.deviceName || 'unknown'}`;
+      if (seenDevices.has(key)) {
+        staleSessionIds.push(s.sessionId);
+      } else {
+        seenDevices.add(key);
+        validDocs.push(s);
+      }
+    }
+
+    if (staleSessionIds.length > 0) {
+      collections.sessions().updateMany(
+        { sessionId: { $in: staleSessionIds } },
+        { $set: { revoked: true, revokedAt: Date.now() } }
+      ).catch(() => {});
+    }
+
+    const sessions = validDocs.map((s) => ({
       sessionId: s.sessionId,
       deviceName: s.deviceName || 'Harmonix Client',
       platform: s.platform || 'desktop',
@@ -54,7 +76,7 @@ sessionsRouter.post('/register', async (req, res, next) => {
         $set: {
           uid,
           sessionId: sid,
-          deviceName: deviceName || 'Harmonix Desktop',
+          deviceName: deviceName || 'Harmonix Client',
           platform: platform || 'windows',
           clientVersion: clientVersion || '2.2.1',
           ip: clientIp,
@@ -62,12 +84,33 @@ sessionsRouter.post('/register', async (req, res, next) => {
           lastActive: now,
           revoked: false,
         },
+        $unset: {
+          revokedAt: '',
+        },
         $setOnInsert: {
           createdAt: now,
         },
       },
       { upsert: true }
     );
+
+    // Prune older zombie sessions for the exact same device
+    if (deviceName) {
+      await collections.sessions().updateMany(
+        {
+          uid,
+          deviceName,
+          sessionId: { $ne: sid },
+          revoked: { $ne: true },
+        },
+        {
+          $set: {
+            revoked: true,
+            revokedAt: now,
+          },
+        }
+      ).catch(() => {});
+    }
 
     res.json({
       ok: true,
@@ -139,7 +182,7 @@ sessionsRouter.delete('/:sessionId', async (req, res, next) => {
 sessionsRouter.delete('/', async (req, res, next) => {
   try {
     const { uid } = req.user;
-    const currentSessionId = req.sessionId || req.body?.currentSessionId;
+    const currentSessionId = req.sessionId || req.body?.currentSessionId || req.query?.currentSessionId || req.get('x-session-id');
 
     const filter = { uid };
     if (currentSessionId) {

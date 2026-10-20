@@ -9,6 +9,7 @@ import {
   Check,
   QrCode,
   Sparkles,
+  Keyboard,
 } from 'lucide-react';
 import { useTheme, ACCENT_PALETTES } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
@@ -23,6 +24,7 @@ export default function TopBar({
   canGoBack,
   canGoForward,
   onOpenSettings,
+  onOpenShortcuts,
   pendingUpdate,
   onOpenUpdateModal,
 }) {
@@ -38,9 +40,22 @@ export default function TopBar({
 
   const [suggestions, setSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [selectedSuggestionIdx, setSelectedSuggestionIdx] = useState(-1);
 
   const searchContainerRef = useRef(null);
   const searchInputRef = useRef(null);
+
+  // Focus search on custom event (e.g. from global shortcut '/' or 'Ctrl+F')
+  useEffect(() => {
+    const handleFocusSearch = () => {
+      if (searchInputRef.current) {
+        searchInputRef.current.focus();
+        searchInputRef.current.select();
+      }
+    };
+    window.addEventListener('harmonix:focus-search', handleFocusSearch);
+    return () => window.removeEventListener('harmonix:focus-search', handleFocusSearch);
+  }, []);
 
   // Dismiss suggestions on outside click
   useEffect(() => {
@@ -57,12 +72,14 @@ export default function TopBar({
   useEffect(() => {
     if (!searchQuery || searchQuery.trim().length < 2) {
       setSuggestions([]);
+      setSelectedSuggestionIdx(-1);
       return;
     }
 
     const timer = setTimeout(async () => {
       const list = await SaavnService.suggest(searchQuery, 6);
       setSuggestions(list);
+      setSelectedSuggestionIdx(-1);
     }, 200);
 
     return () => clearTimeout(timer);
@@ -70,6 +87,10 @@ export default function TopBar({
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (selectedSuggestionIdx >= 0 && selectedSuggestionIdx < suggestions.length) {
+      handleSelectSuggestion(suggestions[selectedSuggestionIdx]);
+      return;
+    }
     if (searchQuery.trim()) {
       setShowSuggestions(false);
       if (onSearch) onSearch(searchQuery);
@@ -79,6 +100,7 @@ export default function TopBar({
   const handleSelectSuggestion = (text) => {
     setSearchQuery(text);
     setShowSuggestions(false);
+    setSelectedSuggestionIdx(-1);
     if (onSearch) onSearch(text);
   };
 
@@ -125,33 +147,62 @@ export default function TopBar({
             className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
           />
           <input
+            id="harmonix-global-search"
             ref={searchInputRef}
             type="text"
             value={searchQuery}
             onChange={(e) => {
               setSearchQuery(e.target.value);
+              setSelectedSuggestionIdx(-1);
               setShowSuggestions(true);
             }}
             onFocus={() => setShowSuggestions(true)}
+            onKeyDown={(e) => {
+              if (showSuggestions && suggestions.length > 0) {
+                if (e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  setSelectedSuggestionIdx((prev) => (prev + 1) % suggestions.length);
+                } else if (e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  setSelectedSuggestionIdx((prev) => (prev <= 0 ? suggestions.length - 1 : prev - 1));
+                } else if (e.key === 'Escape') {
+                  setShowSuggestions(false);
+                  searchInputRef.current?.blur();
+                }
+              } else if (e.key === 'Escape') {
+                searchInputRef.current?.blur();
+              }
+            }}
             placeholder="Search songs, albums, movies, podcasts..."
-            className="w-full h-9 pl-11 pr-4 bg-[#16161F] hover:bg-[#1C1C26] focus:bg-[#20202A] border border-[#282836] focus:border-white/40 rounded-full text-xs text-white placeholder-gray-400 outline-none transition-all shadow-inner font-sans"
+            className="w-full h-9 pl-11 pr-14 bg-[#16161F] hover:bg-[#1C1C26] focus:bg-[#20202A] border border-[#282836] focus:border-white/40 rounded-full text-xs text-white placeholder-gray-400 outline-none transition-all shadow-inner font-sans"
           />
+          <kbd className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-mono text-gray-500 bg-[#22222D] px-1.5 py-0.5 rounded border border-[#323242] pointer-events-none select-none hidden sm:inline">
+            Ctrl+F
+          </kbd>
         </form>
 
         {/* Autocomplete Dropdown */}
         {showSuggestions && suggestions.length > 0 && (
           <div className="absolute top-11 left-0 right-0 bg-[#16161F] border border-[#2A2A38] rounded-xl shadow-2xl overflow-hidden z-50 py-1">
-            {suggestions.map((item, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => handleSelectSuggestion(item)}
-                className="w-full px-4 py-2 text-left text-xs text-gray-300 hover:text-white hover:bg-[#22222E] flex items-center gap-2.5 transition-colors cursor-pointer"
-              >
-                <Search size={12} className="text-gray-500 flex-shrink-0" />
-                <span className="truncate">{item}</span>
-              </button>
-            ))}
+            {suggestions.map((item, idx) => {
+              const isSelected = idx === selectedSuggestionIdx;
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => handleSelectSuggestion(item)}
+                  className={`w-full px-4 py-2 text-left text-xs flex items-center gap-2.5 transition-colors cursor-pointer ${
+                    isSelected
+                      ? 'bg-[#22222E] text-white border-l-2'
+                      : 'text-gray-300 hover:text-white hover:bg-[#22222E]'
+                  }`}
+                  style={{ borderLeftColor: isSelected ? activeAccent.hex : 'transparent' }}
+                >
+                  <Search size={12} className="text-gray-500 flex-shrink-0" />
+                  <span className="truncate">{item}</span>
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
@@ -208,6 +259,15 @@ export default function TopBar({
         >
           <QrCode size={13} style={{ color: activeAccent.hex }} />
           <span className="hidden sm:inline">Link Phone</span>
+        </button>
+
+        {/* Keyboard Shortcuts Dialog Button */}
+        <button
+          onClick={onOpenShortcuts}
+          className="w-8 h-8 rounded-full flex items-center justify-center bg-[#16161F] hover:bg-[#20202A] border border-[#282836] hover:border-gray-500 text-gray-300 hover:text-white transition-all cursor-pointer shadow-sm"
+          title="Keyboard Shortcuts (?)"
+        >
+          <Keyboard size={14} />
         </button>
 
         {/* User Profile / Auth Button */}
