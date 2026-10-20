@@ -8,13 +8,18 @@ const KEYS = {
 };
 
 const DEFAULT_SETTINGS = {
-  userName: 'Nandi',
-  userCountry: 'India 🇮🇳',
+  userName: '',
+  userCountry: 'India',
+  fontStyle: 'default',
   appAccentIndex: 0, // 0: Red, 1: Spotify Green, 2: Cyan, 3: Emerald, 4: Amber, 5: Rose, 6: Violet
   streamingQuality: '320', // '320' | '160' | '96'
   downloadQuality: '320',
   audioNormalization: true,
   crossfadeDuration: 3,
+  gaplessPlayback: true,
+  autoplay: true,
+  dataSaver: false,
+  offlineMode: false,
   dynamicArtworkTheme: true,
   lyricsAlignment: 'center',
   lyricsLanguage: 'original',
@@ -26,6 +31,9 @@ const DEFAULT_SETTINGS = {
   customAiEndpoint: '',
   customAiKey: '',
   customAiModel: '',
+  scrobblingEnabled: false,
+  listenBrainzToken: '',
+  lastFmSession: '',
   syncBaseUrl: 'https://harmonix-backend-uvh9.onrender.com',
 };
 
@@ -217,12 +225,29 @@ export const StorageService = {
       const settings = { ...DEFAULT_SETTINGS, ...parsed };
 
       // Migrate legacy localhost backend URL to production cloud backend
+      let modified = false;
       if (
         !settings.syncBaseUrl ||
         settings.syncBaseUrl.includes('localhost') ||
         settings.syncBaseUrl.includes('127.0.0.1')
       ) {
         settings.syncBaseUrl = DEFAULT_SETTINGS.syncBaseUrl;
+        modified = true;
+      }
+
+      // Migrate legacy hardcoded user name if present
+      if (settings.userName === 'Nandi') {
+        settings.userName = '';
+        modified = true;
+      }
+
+      // Migrate country if it contains emoji
+      if (settings.userCountry && settings.userCountry.includes('🇮🇳')) {
+        settings.userCountry = 'India';
+        modified = true;
+      }
+
+      if (modified) {
         this.saveSettings(settings);
       }
 
@@ -252,6 +277,25 @@ export const StorageService = {
     downloads.unshift({ ...track, localPath, downloadedAt: Date.now() });
     localStorage.setItem(KEYS.DOWNLOADS, JSON.stringify(downloads));
     this.notifyChange('downloads', downloads);
+  },
+
+  clearDownloads() {
+    localStorage.removeItem(KEYS.DOWNLOADS);
+    this.notifyChange('downloads', []);
+  },
+
+  clearCache() {
+    try {
+      sessionStorage.clear();
+      if ('caches' in window) {
+        caches.keys().then((names) => {
+          names.forEach((name) => caches.delete(name));
+        });
+      }
+      return true;
+    } catch {
+      return false;
+    }
   },
 
   // Backup & Restore

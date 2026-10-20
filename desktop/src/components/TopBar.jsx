@@ -3,7 +3,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Search,
-  Palette,
   User,
   Wifi,
   WifiOff,
@@ -97,12 +96,10 @@ export default function TopBar({
     if (onSearch) onSearch(text);
   };
 
-  const cycleAccent = () => {
-    const nextIdx = (settings.appAccentIndex + 1) % ACCENT_PALETTES.length;
-    setAccentIndex(nextIdx);
-  };
-
-  const displayName = currentUser?.displayName || settings.userName || 'Harmonix';
+  const displayName =
+    currentUser?.displayName ||
+    settings.userName ||
+    (currentUser?.email ? currentUser.email.split('@')[0] : 'User');
 
   return (
     <header className="h-14 bg-[#121212]/90 backdrop-blur-md border-b border-[#222228] px-6 flex items-center justify-between z-30 select-none flex-shrink-0">
@@ -173,21 +170,8 @@ export default function TopBar({
         )}
       </div>
 
-      {/* Right controls: Theme Accent, Connectivity, Cloud Sync, Profile */}
+      {/* Right controls: Connectivity, Cloud Sync, Profile */}
       <div className="flex items-center gap-2.5">
-        {/* Accent Palette Quick Button */}
-        <button
-          onClick={cycleAccent}
-          className="h-8 flex items-center gap-2 px-2.5 rounded-full bg-[#16161F] hover:bg-[#20202A] border border-[#282836] text-xs text-gray-300 hover:text-white transition-all cursor-pointer"
-          title={`Theme: ${activeAccent.name}. Click to cycle.`}
-        >
-          <div
-            className="w-3.5 h-3.5 rounded-full shadow-sm"
-            style={{ background: activeAccent.hex }}
-          />
-          <Palette size={13} className="text-gray-400" />
-        </button>
-
         {/* Connectivity status */}
         <div
           className="h-8 px-1.5 flex items-center text-gray-400"

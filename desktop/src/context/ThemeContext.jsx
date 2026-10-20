@@ -11,6 +11,29 @@ export const ACCENT_PALETTES = [
   { name: 'Royal Violet', hex: '#7C4DFF', warm: '#651FFF', glow: 'rgba(124, 77, 255, 0.4)' },
 ];
 
+export const FONT_OPTIONS = [
+  { id: 'default', name: 'Default (Plus Jakarta & Outfit)', family: "'Plus Jakarta Sans', 'Outfit', sans-serif" },
+  { id: 'montserrat', name: 'Montserrat (Clean & Geometric)', family: "'Montserrat', sans-serif", googleFont: 'Montserrat:wght@400;500;600;700' },
+  { id: 'syne', name: 'Syne (Avant-Garde & Stylish)', family: "'Syne', sans-serif", googleFont: 'Syne:wght@500;700;800' },
+  { id: 'caveat', name: 'Caveat (Playful & Handwritten)', family: "'Caveat', cursive", googleFont: 'Caveat:wght@500;700' },
+  { id: 'press_start_2p', name: 'Press Start 2P (Retro 8-Bit)', family: "'Press Start 2P', monospace", googleFont: 'Press+Start+2P' },
+  { id: 'silkscreen', name: 'Silkscreen (Cyberpunk Pixel)', family: "'Silkscreen', monospace", googleFont: 'Silkscreen:wght@400;700' },
+  { id: 'rubik_glitch', name: 'Rubik Glitch (Distorted Digital)', family: "'Rubik Glitch', cursive", googleFont: 'Rubik+Glitch' },
+  { id: 'bungee', name: 'Bungee (Urban Pop Display)', family: "'Bungee', cursive", googleFont: 'Bungee' },
+  { id: 'playfair', name: 'Playfair Display (Luxury Editorial)', family: "'Playfair Display', serif", googleFont: 'Playfair+Display:ital,wght@0,500;0,700;1,400' },
+  { id: 'ubuntu', name: 'Ubuntu (Clean & Modern)', family: "'Ubuntu', sans-serif", googleFont: 'Ubuntu:wght@400;500;700' },
+  { id: 'dynapuff', name: 'DynaPuff (Bubbly & Playful)', family: "'DynaPuff', cursive", googleFont: 'DynaPuff:wght@500;700' },
+  { id: 'righteous', name: 'Righteous (Retro Synthwave)', family: "'Righteous', cursive", googleFont: 'Righteous' },
+  { id: 'comfortaa', name: 'Comfortaa (Smooth & Rounded)', family: "'Comfortaa', cursive", googleFont: 'Comfortaa:wght@400;600;700' },
+  { id: 'fredoka', name: 'Fredoka (Cute & Bouncy)', family: "'Fredoka', sans-serif", googleFont: 'Fredoka:wght@400;600;700' },
+  { id: 'orbitron', name: 'Orbitron (Futuristic Sci-Fi)', family: "'Orbitron', sans-serif", googleFont: 'Orbitron:wght@500;700;900' },
+  { id: 'cinzel', name: 'Cinzel (Cinematic Elegance)', family: "'Cinzel', serif", googleFont: 'Cinzel:wght@500;700' },
+  { id: 'pacifico', name: 'Pacifico (Vintage Brush Script)', family: "'Pacifico', cursive", googleFont: 'Pacifico' },
+  { id: 'black_ops_one', name: 'Black Ops One (Heavy Stencil)', family: "'Black Ops One', cursive", googleFont: 'Black+Ops+One' },
+  { id: 'creepster', name: 'Creepster (Spooky Expressive)', family: "'Creepster', cursive", googleFont: 'Creepster' },
+  { id: 'henny_penny', name: 'Henny Penny (Whimsical Carnival)', family: "'Henny Penny', cursive", googleFont: 'Henny+Penny' },
+];
+
 const ThemeContext = createContext();
 
 export function ThemeProvider({ children }) {
@@ -90,6 +113,29 @@ export function ThemeProvider({ children }) {
     root.style.setProperty('--accent-glow', activeAccent.glow);
     root.style.setProperty('--ambient-art', ambientColor || 'rgba(255, 0, 51, 0.15)');
   }, [activeAccent, ambientColor]);
+
+  // Apply Font Style dynamically across the entire desktop interface
+  useEffect(() => {
+    const fontId = settings.fontStyle || 'default';
+    const found = FONT_OPTIONS.find((f) => f.id === fontId) || FONT_OPTIONS[0];
+
+    if (found.googleFont) {
+      let linkEl = document.getElementById('harmonix-custom-font');
+      if (!linkEl) {
+        linkEl = document.createElement('link');
+        linkEl.id = 'harmonix-custom-font';
+        linkEl.rel = 'stylesheet';
+        document.head.appendChild(linkEl);
+      }
+      linkEl.href = `https://fonts.googleapis.com/css2?family=${found.googleFont}&display=swap`;
+    }
+
+    if (found.id === 'default') {
+      document.body.style.fontFamily = '';
+    } else {
+      document.body.style.fontFamily = found.family;
+    }
+  }, [settings.fontStyle]);
 
   return (
     <ThemeContext.Provider

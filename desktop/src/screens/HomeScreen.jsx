@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { usePlayer } from '../context/PlayerContext';
 import { useTheme } from '../context/ThemeContext';
+import { useAuth } from '../context/AuthContext';
 import { SaavnService } from '../services/saavn';
 import { CollectionService } from '../services/collections';
 import { StorageService } from '../services/storage';
@@ -29,6 +30,7 @@ export default function HomeScreen({
 }) {
   const { playQueue, playTrack } = usePlayer();
   const { activeAccent, settings } = useTheme();
+  const { currentUser } = useAuth();
 
   const [activeFilter, setActiveFilter] = useState('ALL'); // 'ALL' | 'MUSIC' | 'PODCASTS'
   const [trendingTracks, setTrendingTracks] = useState([]);
@@ -145,6 +147,7 @@ export default function HomeScreen({
       : hour < 17
       ? 'Good afternoon'
       : 'Good evening';
+  const userGreetingName = currentUser?.displayName || settings.userName || '';
 
   return (
     <div className="flex-1 overflow-y-auto px-8 py-7 pb-36 select-none bg-gradient-to-b from-[#161622]/50 via-transparent to-transparent">
@@ -153,7 +156,7 @@ export default function HomeScreen({
         <div className="flex items-center justify-between mb-4">
           <div>
             <h1 className="text-3xl font-extrabold text-white tracking-tight">
-              {greetingText}{settings.userName ? `, ${settings.userName}` : ''}
+              {greetingText}{userGreetingName ? `, ${userGreetingName}` : ''}
             </h1>
             <p className="text-xs text-gray-400 mt-1 font-medium">
               320kbps Lossless Stream • Synced Lyrics • DES Decryption Active

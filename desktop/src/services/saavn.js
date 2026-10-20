@@ -1,4 +1,4 @@
-import CryptoJS from 'crypto-js';
+import { DES, Utf8, Base64, ECB, NoPadding } from 'crypto-es';
 
 // DES Secret Key
 const DES_KEY_STRING = '38346591';
@@ -22,17 +22,17 @@ export function decryptSaavnUrl(encryptedMediaUrl, bitrate = '320') {
   if (!cleanEnc || cleanEnc.startsWith('http')) return cleanEnc;
 
   try {
-    const key = CryptoJS.enc.Utf8.parse(DES_KEY_STRING);
-    const decrypted = CryptoJS.DES.decrypt(
-      { ciphertext: CryptoJS.enc.Base64.parse(cleanEnc) },
+    const key = Utf8.parse(DES_KEY_STRING);
+    const decrypted = DES.decrypt(
+      { ciphertext: Base64.parse(cleanEnc) },
       key,
       {
-        mode: CryptoJS.mode.ECB,
-        padding: CryptoJS.pad.NoPadding,
+        mode: ECB,
+        padding: NoPadding,
       }
     );
 
-    let plain = decrypted.toString(CryptoJS.enc.Utf8);
+    let plain = decrypted.toString(Utf8);
     plain = plain.replace(CONTROL_CHARS, '').trim();
 
     if (!plain.startsWith('http')) return null;

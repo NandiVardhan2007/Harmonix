@@ -171,6 +171,10 @@ fun SettingsScreen(
     var deletingAccount by remember { mutableStateOf(false) }
     var showListenBrainzDialog by remember { mutableStateOf(false) }
     var showLastFmDialog by remember { mutableStateOf(false) }
+    var selectedCategory by remember { mutableStateOf("All") }
+    val categories = remember {
+        listOf("All", "Appearance", "Audio", "Downloads", "AI & Scrobble", "Backup", "About", "Account")
+    }
     val context = androidx.compose.ui.platform.LocalContext.current
 
     // System folder picker for the download location. On pick we persist read/write access
@@ -265,7 +269,7 @@ fun SettingsScreen(
                                 .clip(RoundedCornerShape(6.dp))
                                 .background(HarmonixColors.White40.copy(alpha = 0.06f))
                                 .padding(horizontal = 8.dp, vertical = 3.dp),
-                        ) { Text(settings.userCountry.ifEmpty { "India 🇮🇳" }, color = HarmonixColors.Subtle, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp) }
+                        ) { Text(settings.userCountry.ifEmpty { "India" }, color = HarmonixColors.Subtle, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp) }
                         if (userEmail.isNotEmpty()) {
                             Spacer(Modifier.size(5.dp))
                             Text(userEmail, color = HarmonixColors.Faint, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -309,8 +313,50 @@ fun SettingsScreen(
             )
         }
 
+        // Category Filter Chips
+        item {
+            androidx.compose.foundation.lazy.LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(categories.size) { idx ->
+                    val cat = categories[idx]
+                    val isSelected = selectedCategory == cat && searchQuery.isBlank()
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                if (isSelected) HarmonixColors.Accent
+                                else HarmonixColors.Surface
+                            )
+                            .border(
+                                1.dp,
+                                if (isSelected) HarmonixColors.Accent
+                                else HarmonixColors.White40.copy(alpha = 0.12f),
+                                RoundedCornerShape(12.dp)
+                            )
+                            .clickable {
+                                selectedCategory = cat
+                                searchQuery = ""
+                            }
+                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                    ) {
+                        Text(
+                            text = cat,
+                            color = if (isSelected) HarmonixColors.White else HarmonixColors.Subtle,
+                            fontSize = 12.sp,
+                            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+        }
+
         // Appearance & Customization.
-        if (settingsSectionVisible(searchQuery, "Appearance & Interface", "font", "typography", "theme", "accent", "color", "look", "interface", "style")) {
+        if ((selectedCategory == "All" || selectedCategory == "Appearance") && settingsSectionVisible(searchQuery, "Appearance & Interface", "font", "typography", "theme", "accent", "color", "look", "interface", "style")) {
         item { SectionHeader("Appearance & Customization") }
         item {
             SettingsCard {
@@ -349,7 +395,7 @@ fun SettingsScreen(
         }
 
         // Streaming & Audio Engine.
-        if (settingsSectionVisible(searchQuery, "Streaming & Audio Engine", "quality", "equalizer", "gapless", "data saver", "autoplay", "shuffle", "audio", "canvas", "crossfade", "normalization")) {
+        if ((selectedCategory == "All" || selectedCategory == "Audio") && settingsSectionVisible(searchQuery, "Streaming & Audio Engine", "quality", "equalizer", "gapless", "data saver", "autoplay", "shuffle", "audio", "canvas", "crossfade", "normalization")) {
         item { SectionHeader("Streaming & Audio Engine") }
         item {
             SettingsCard {
@@ -400,7 +446,7 @@ fun SettingsScreen(
 
         }
         // AI Intelligence & BYOK
-        if (settingsSectionVisible(searchQuery, "AI Intelligence & BYOK", "ai", "groq", "openrouter", "nvidia", "nim", "key", "model", "playlist")) {
+        if ((selectedCategory == "All" || selectedCategory == "AI & Scrobble") && settingsSectionVisible(searchQuery, "AI Intelligence & BYOK", "ai", "groq", "openrouter", "nvidia", "nim", "key", "model", "playlist")) {
         item { SectionHeader("AI Intelligence & BYOK") }
         item {
             SettingsCard {
@@ -416,7 +462,7 @@ fun SettingsScreen(
         }
 
         // Scrobbling & Tracking (ListenBrainz & Last.fm)
-        if (settingsSectionVisible(searchQuery, "Scrobbling & Tracking", "scrobble", "lastfm", "last.fm", "listenbrainz", "tracking")) {
+        if ((selectedCategory == "All" || selectedCategory == "AI & Scrobble") && settingsSectionVisible(searchQuery, "Scrobbling & Tracking", "scrobble", "lastfm", "last.fm", "listenbrainz", "tracking")) {
         item { SectionHeader("Scrobbling & Tracking") }
         item {
             SettingsCard {
@@ -445,7 +491,7 @@ fun SettingsScreen(
         }
         }
         // Downloads & Offline Storage.
-        if (settingsSectionVisible(searchQuery, "Downloads & Offline Storage", "download", "offline", "storage", "wifi", "cache", "scan", "location")) {
+        if ((selectedCategory == "All" || selectedCategory == "Downloads") && settingsSectionVisible(searchQuery, "Downloads & Offline Storage", "download", "offline", "storage", "wifi", "cache", "scan", "location")) {
         item { SectionHeader("Downloads & Offline Storage") }
         item {
             SettingsCard {
@@ -515,7 +561,7 @@ fun SettingsScreen(
 
         }
         // Universal Importer & Backup.
-        if (settingsSectionVisible(searchQuery, "Universal Importer & Backup", "import", "backup", "restore", "spotify", "youtube", "playlist", "export")) {
+        if ((selectedCategory == "All" || selectedCategory == "Backup") && settingsSectionVisible(searchQuery, "Universal Importer & Backup", "import", "backup", "restore", "spotify", "youtube", "playlist", "export")) {
         item { SectionHeader("Universal Importer & Backup") }
         item {
             SettingsCard {
@@ -528,7 +574,7 @@ fun SettingsScreen(
 
         }
         // About.
-        if (settingsSectionVisible(searchQuery, "About & Community", "about", "version", "update", "privacy", "terms", "licenses", "community", "github")) {
+        if ((selectedCategory == "All" || selectedCategory == "About") && settingsSectionVisible(searchQuery, "About & Community", "about", "version", "update", "privacy", "terms", "licenses", "community", "github")) {
         item { SectionHeader("About & Community") }
         item {
             SettingsCard {
@@ -581,7 +627,7 @@ fun SettingsScreen(
 
         }
         // Account.
-        if (settingsSectionVisible(searchQuery, "Account", "account", "sign out", "logout", "delete", "device", "desktop", "linked")) {
+        if ((selectedCategory == "All" || selectedCategory == "Account") && settingsSectionVisible(searchQuery, "Account", "account", "sign out", "logout", "delete", "device", "desktop", "linked")) {
         item { SectionHeader("Account") }
         item {
             SettingsCard {

@@ -565,7 +565,8 @@ ipcMain.handle('update:install', async (event, customFilePath) => {
   }
 
   const { spawn } = require('child_process');
-  const child = spawn(targetPath, [], {
+  // Pass --updated and /S for seamless in-place upgrade over existing installation
+  const child = spawn(targetPath, ['--updated', '/S', '--force-run'], {
     detached: true,
     stdio: 'ignore',
   });
