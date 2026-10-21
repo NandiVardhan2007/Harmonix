@@ -1,8 +1,18 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, Notification, session, Menu, Tray, nativeImage, globalShortcut } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Notification, session, Menu, Tray, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
 const https = require('https');
+
+// Set application identity for Windows System Media Transport Controls (SMTC) & Control Center
+app.name = 'Harmonix';
+app.setName('Harmonix');
+if (process.platform === 'win32') {
+  app.setAppUserModelId('com.harmonix.music');
+}
+
+// Enable Chromium features for Windows SMTC and OS MediaSession Service
+app.commandLine.appendSwitch('enable-features', 'HardwareMediaKeyHandling,MediaSessionService');
 
 let mainWindow = null;
 let tray = null;
@@ -112,6 +122,7 @@ if (!gotTheLock) {
 async function createWindow() {
   const iconPath = path.join(__dirname, '../assets/icon.png');
   mainWindow = new BrowserWindow({
+    title: 'Harmonix',
     width: 1280,
     height: 820,
     minWidth: 960,
@@ -127,6 +138,7 @@ async function createWindow() {
       webSecurity: false, // Required for cross-origin audio streaming & direct media playback
     },
   });
+  mainWindow.setTitle('Harmonix');
 
   // Set User-Agent so Google OAuth popup never blocks the client with disallowed_useragent
   mainWindow.webContents.setUserAgent(CHROME_USER_AGENT);
@@ -218,46 +230,11 @@ async function createWindow() {
 }
 
 app.whenReady().then(async () => {
-  if (process.platform === 'win32') {
-    app.setAppUserModelId('com.harmonix.music');
-  }
   await createWindow();
-
-  // Register OS global media keys for background & foreground control
-  try {
-    globalShortcut.register('MediaPlayPause', () => {
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('media-key', 'play-pause');
-      }
-    });
-    globalShortcut.register('MediaNextTrack', () => {
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('media-key', 'next');
-      }
-    });
-    globalShortcut.register('MediaPreviousTrack', () => {
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('media-key', 'prev');
-      }
-    });
-    globalShortcut.register('MediaStop', () => {
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('media-key', 'stop');
-      }
-    });
-  } catch (err) {
-    console.warn('Global media key registration notice:', err);
-  }
 
   app.on('activate', async () => {
     if (BrowserWindow.getAllWindows().length === 0) await createWindow();
   });
-});
-
-app.on('will-quit', () => {
-  try {
-    globalShortcut.unregisterAll();
-  } catch {}
 });
 
 app.on('window-all-closed', () => {

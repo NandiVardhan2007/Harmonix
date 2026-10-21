@@ -108,29 +108,90 @@ export function PlayerProvider({ children }) {
     };
   }, []);
 
-  // Update MediaSession for OS media keys and Windows SMTC
+  // Update MediaSession & Document Title for Windows SMTC, Control Center, and Notch detection
   useEffect(() => {
-    if (!currentTrack || !('mediaSession' in navigator)) return;
+    if (!('mediaSession' in navigator)) return;
 
+    if (!currentTrack) {
+      navigator.mediaSession.metadata = null;
+      navigator.mediaSession.playbackState = 'none';
+      document.title = 'Harmonix';
+      return;
+    }
+
+    // Set Window Title so Notch apps tracking window names detect Harmonix instantly
+    document.title = `${currentTrack.title || 'Harmonix'} · ${currentTrack.artist || 'Artist'}`;
+
+    // Update MediaMetadata for Windows 10/11 Control Center and SMTC
     navigator.mediaSession.metadata = new MediaMetadata({
       title: currentTrack.title || 'Harmonix Music',
       artist: currentTrack.artist || 'Harmonix',
       album: currentTrack.album || 'Harmonix',
       artwork: currentTrack.imageUrl
         ? [
+            { src: currentTrack.imageUrl, sizes: '96x96', type: 'image/jpeg' },
+            { src: currentTrack.imageUrl, sizes: '128x128', type: 'image/jpeg' },
+            { src: currentTrack.imageUrl, sizes: '256x256', type: 'image/jpeg' },
             { src: currentTrack.imageUrl, sizes: '512x512', type: 'image/jpeg' },
           ]
         : [],
     });
 
-    navigator.mediaSession.setActionHandler('play', () => togglePlay());
-    navigator.mediaSession.setActionHandler('pause', () => togglePlay());
-    navigator.mediaSession.setActionHandler('previoustrack', () => prev());
-    navigator.mediaSession.setActionHandler('nexttrack', () => next());
-    navigator.mediaSession.setActionHandler('seekto', (details) => {
-      if (details.seekTime !== undefined) seek(details.seekTime);
-    });
+    try {
+      navigator.mediaSession.setActionHandler('play', () => togglePlay());
+      navigator.mediaSession.setActionHandler('pause', () => togglePlay());
+      navigator.mediaSession.setActionHandler('previoustrack', () => prev());
+      navigator.mediaSession.setActionHandler('nexttrack', () => next());
+      navigator.mediaSession.setActionHandler('seekto', (details) => {
+        if (details.seekTime !== undefined) seek(details.seekTime);
+      });
+      navigator.mediaSession.setActionHandler('seekbackward', (details) => {
+        const skip = details.seekOffset || 10;
+        seek(Math.max(0, (audioRef.current?.currentTime || 0) - skip));
+      });
+      navigator.mediaSession.setActionHandler('seekforward', (details) => {
+        const skip = details.seekOffset || 10;
+        seek(Math.min(duration || 0, (audioRef.current?.currentTime || 0) + skip));
+      });
+      navigator.mediaSession.setActionHandler('stop', () => {
+        if (audioRef.current) {
+          audioRef.current.pause();
+          audioRef.current.currentTime = 0;
+        }
+      });
+    } catch (e) {
+      console.warn('MediaSession handler registration notice:', e);
+    }
   }, [currentTrack]);
+
+  // Synchronize playback state with Windows SMTC Control Center & Notch
+  useEffect(() => {
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.playbackState = isPlaying
+        ? 'playing'
+        : currentTrack
+        ? 'paused'
+        : 'none';
+    }
+  }, [isPlaying, currentTrack]);
+
+  // Synchronize timeline position state with Windows SMTC Control Center & Notch
+  useEffect(() => {
+    if (
+      'mediaSession' in navigator &&
+      typeof navigator.mediaSession.setPositionState === 'function' &&
+      duration > 0 &&
+      currentTime >= 0
+    ) {
+      try {
+        navigator.mediaSession.setPositionState({
+          duration: Math.max(0, duration),
+          playbackRate: speed || 1.0,
+          position: Math.min(Math.max(0, currentTime), duration),
+        });
+      } catch (e) {}
+    }
+  }, [currentTime, duration, speed]);
 
   // Keep theme artwork updated
   useEffect(() => {
