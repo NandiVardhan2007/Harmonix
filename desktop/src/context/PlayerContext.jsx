@@ -54,57 +54,90 @@ export function PlayerProvider({ children }) {
   const sleepTimerRef = useRef(null);
   const prefetchCache = useRef(new Map());
 
-  // Setup HTML5 audio element
+  // Setup HTML5 audio element attached to document DOM
   useEffect(() => {
-    const audio = new Audio();
-    audio.crossOrigin = 'anonymous';
+    let audio = document.getElementById('harmonix-audio-player');
+    if (!audio) {
+      audio = document.createElement('audio');
+      audio.id = 'harmonix-audio-player';
+      audio.style.display = 'none';
+      audio.crossOrigin = 'anonymous';
+      audio.preload = 'auto';
+      document.body.appendChild(audio);
+    }
     audioRef.current = audio;
 
-    // Connect Web Audio Equalizer DSP chain
-    const onFirstInteraction = () => {
-      EqualizerEngine.init(audio);
-      window.removeEventListener('click', onFirstInteraction);
-      window.removeEventListener('keydown', onFirstInteraction);
-    };
-    window.addEventListener('click', onFirstInteraction);
-    window.addEventListener('keydown', onFirstInteraction);
-
-    audio.addEventListener('play', () => {
+    const handlePlay = () => {
       setIsPlaying(true);
-      EqualizerEngine.resume();
-    });
+      if (EqualizerEngine.isInitialized) {
+        EqualizerEngine.resume();
+      }
+      if ('mediaSession' in navigator) {
+        navigator.mediaSession.playbackState = 'playing';
+      }
+    };
 
-    audio.addEventListener('pause', () => setIsPlaying(false));
+    const handlePause = () => {
+      setIsPlaying(false);
+      if ('mediaSession' in navigator) {
+        navigator.mediaSession.playbackState = 'paused';
+      }
+    };
 
-    audio.addEventListener('timeupdate', () => {
+    const handleTimeUpdate = () => {
       setCurrentTime(audio.currentTime);
       if (audio.buffered.length > 0) {
         setBufferedTime(audio.buffered.end(audio.buffered.length - 1));
       }
-    });
+    };
 
-    audio.addEventListener('loadedmetadata', () => {
-      setDuration(audio.duration || 0);
+    const handleLoadedMetadata = () => {
+      const dur = audio.duration || 0;
+      setDuration(dur);
       setIsLoading(false);
-    });
+      if ('mediaSession' in navigator && typeof navigator.mediaSession.setPositionState === 'function' && dur > 0) {
+        try {
+          navigator.mediaSession.setPositionState({
+            duration: Math.max(0, dur),
+            playbackRate: audio.playbackRate || 1.0,
+            position: Math.min(Math.max(0, audio.currentTime), dur),
+          });
+        } catch (e) {}
+      }
+    };
 
-    audio.addEventListener('waiting', () => setIsLoading(true));
-    audio.addEventListener('canplay', () => setIsLoading(false));
-
-    audio.addEventListener('ended', () => {
-      handleTrackEnd();
-    });
-
-    audio.addEventListener('error', (e) => {
+    const handleWaiting = () => setIsLoading(true);
+    const handleCanPlay = () => setIsLoading(false);
+    const handleEnded = () => handleTrackEnd();
+    const handleError = (e) => {
       console.warn('Audio playback error:', e);
       setIsLoading(false);
-      // Auto-step to next song if corrupted
       setTimeout(() => next(), 500);
-    });
+    };
+
+    audio.addEventListener('play', handlePlay);
+    audio.addEventListener('pause', handlePause);
+    audio.addEventListener('timeupdate', handleTimeUpdate);
+    audio.addEventListener('loadedmetadata', handleLoadedMetadata);
+    audio.addEventListener('waiting', handleWaiting);
+    audio.addEventListener('canplay', handleCanPlay);
+    audio.addEventListener('ended', handleEnded);
+    audio.addEventListener('error', handleError);
 
     return () => {
+      audio.removeEventListener('play', handlePlay);
+      audio.removeEventListener('pause', handlePause);
+      audio.removeEventListener('timeupdate', handleTimeUpdate);
+      audio.removeEventListener('loadedmetadata', handleLoadedMetadata);
+      audio.removeEventListener('waiting', handleWaiting);
+      audio.removeEventListener('canplay', handleCanPlay);
+      audio.removeEventListener('ended', handleEnded);
+      audio.removeEventListener('error', handleError);
       audio.pause();
       audio.src = '';
+      if (audio.parentNode) {
+        audio.parentNode.removeChild(audio);
+      }
     };
   }, []);
 
@@ -126,7 +159,7 @@ export function PlayerProvider({ children }) {
     navigator.mediaSession.metadata = new MediaMetadata({
       title: currentTrack.title || 'Harmonix Music',
       artist: currentTrack.artist || 'Harmonix',
-      album: currentTrack.album || 'Harmonix',
+      album: currentTrack.album || currentTrack.title || 'Harmonix',
       artwork: currentTrack.imageUrl
         ? [
             { src: currentTrack.imageUrl, sizes: '96x96', type: 'image/jpeg' },
@@ -138,8 +171,20 @@ export function PlayerProvider({ children }) {
     });
 
     try {
-      navigator.mediaSession.setActionHandler('play', () => togglePlay());
-      navigator.mediaSession.setActionHandler('pause', () => togglePlay());
+      navigator.mediaSession.setActionHandler('play', () => {
+        if (audioRef.current && audioRef.current.paused) {
+          audioRef.current.play().catch(() => {});
+        } else {
+          togglePlay();
+        }
+      });
+      navigator.mediaSession.setActionHandler('pause', () => {
+        if (audioRef.current && !audioRef.current.paused) {
+          audioRef.current.pause();
+        } else {
+          togglePlay();
+        }
+      });
       navigator.mediaSession.setActionHandler('previoustrack', () => prev());
       navigator.mediaSession.setActionHandler('nexttrack', () => next());
       navigator.mediaSession.setActionHandler('seekto', (details) => {
@@ -258,6 +303,9 @@ export function PlayerProvider({ children }) {
         .then(() => {
           setIsLoading(false);
           setIsPlaying(true);
+          if ('mediaSession' in navigator) {
+            navigator.mediaSession.playbackState = 'playing';
+          }
         })
         .catch((err) => {
           console.warn('Playback start error:', err);

@@ -13,6 +13,10 @@ if (process.platform === 'win32') {
 
 // Enable Chromium features for Windows SMTC and OS MediaSession Service
 app.commandLine.appendSwitch('enable-features', 'HardwareMediaKeyHandling,MediaSessionService');
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
 
 let mainWindow = null;
 let tray = null;
@@ -136,6 +140,7 @@ async function createWindow() {
       nodeIntegration: false,
       contextIsolation: true,
       webSecurity: false, // Required for cross-origin audio streaming & direct media playback
+      backgroundThrottling: false, // Prevents OS/Chromium from suspending SMTC and audio in background
     },
   });
   mainWindow.setTitle('Harmonix');

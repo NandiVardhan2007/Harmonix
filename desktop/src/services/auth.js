@@ -362,7 +362,7 @@ export const AuthService = {
           sessionId,
           deviceName: 'Harmonix Desktop (Windows)',
           platform: 'windows',
-          clientVersion: '2.3.0',
+          clientVersion: '2.3.1',
         }),
       });
     } catch (e) {

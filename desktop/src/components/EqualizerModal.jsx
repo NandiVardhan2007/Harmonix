@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, Sliders, Volume2, ShieldCheck, RotateCcw } from 'lucide-react';
 import {
   EqualizerEngine,
@@ -13,6 +13,13 @@ export default function EqualizerModal({ onClose }) {
   const [bassBoost, setBassBoost] = useState(EqualizerEngine.bassBoostAmount);
   const [normalization, setNormalization] = useState(EqualizerEngine.normalizationEnabled);
   const [selectedPreset, setSelectedPreset] = useState('Flat');
+
+  useEffect(() => {
+    const audio = document.getElementById('harmonix-audio-player');
+    if (audio && !EqualizerEngine.isInitialized) {
+      EqualizerEngine.init(audio);
+    }
+  }, []);
 
   const handleBandChange = (index, value) => {
     const val = parseFloat(value);
