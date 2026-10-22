@@ -57,9 +57,9 @@ export const AuthService = {
           console.warn('Firebase state token error:', err);
         }
       } else {
-        // If not in Firebase but in local storage (e.g. from mobile QR code link)
+        // If not in Firebase but in local storage (e.g. from mobile QR code link, code link, or saved session)
         const local = this.getCurrentUser();
-        if (local && local.linkedVia === 'qr') {
+        if (local && (local.linkedVia === 'qr' || local.linkedVia === 'code' || local.uid)) {
           // Keep linked session active
           this.registerCurrentSession();
           this.startHeartbeat();
@@ -362,7 +362,7 @@ export const AuthService = {
           sessionId,
           deviceName: 'Harmonix Desktop (Windows)',
           platform: 'windows',
-          clientVersion: '2.3.1',
+          clientVersion: '2.3.2',
         }),
       });
     } catch (e) {

@@ -147,7 +147,7 @@ export default function StatsScreen() {
             {topTracks.map((item, idx) => (
               <div
                 key={item.track.id || idx}
-                onClick={() => playTrack(item.track)}
+                onClick={() => playQueue(topTracks.map((t) => t.track), idx)}
                 className="flex items-center justify-between p-3 hover:bg-[#202028] transition-colors cursor-pointer text-xs group"
               >
                 <div className="flex items-center gap-3.5 truncate">

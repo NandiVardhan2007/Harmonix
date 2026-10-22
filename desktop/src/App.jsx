@@ -113,12 +113,7 @@ export default function App() {
 
   const handleSplashFinished = useCallback(() => {
     setShowSplash(false);
-    if (!isAuthenticated) {
-      setTimeout(() => {
-        openLinkedDevicesModal();
-      }, 350);
-    }
-  }, [isAuthenticated, openLinkedDevicesModal]);
+  }, []);
 
   // Navigation History stack
   const [historyStack, setHistoryStack] = useState(['home']);

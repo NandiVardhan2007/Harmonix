@@ -54,6 +54,31 @@ export function PlayerProvider({ children }) {
   const sleepTimerRef = useRef(null);
   const prefetchCache = useRef(new Map());
 
+  // Mutable refs for rock-solid event handling and zero stale closures
+  const queueRef = useRef(queue);
+  const currentIndexRef = useRef(currentIndex);
+  const repeatModeRef = useRef(repeatMode);
+  const shuffleModeRef = useRef(shuffleMode);
+  const currentTrackRef = useRef(currentTrack);
+  const isPlayingRef = useRef(isPlaying);
+  const speedRef = useRef(speed);
+
+  const nextRef = useRef();
+  const prevRef = useRef();
+  const togglePlayRef = useRef();
+  const seekRef = useRef();
+
+  // Sync state refs on every render
+  useEffect(() => {
+    queueRef.current = queue;
+    currentIndexRef.current = currentIndex;
+    repeatModeRef.current = repeatMode;
+    shuffleModeRef.current = shuffleMode;
+    currentTrackRef.current = currentTrack;
+    isPlayingRef.current = isPlaying;
+    speedRef.current = speed;
+  });
+
   // Setup HTML5 audio element attached to document DOM
   useEffect(() => {
     let audio = document.getElementById('harmonix-audio-player');
@@ -84,10 +109,30 @@ export function PlayerProvider({ children }) {
       }
     };
 
+    let lastEndedTime = 0;
+    const handleEnded = () => {
+      const now = Date.now();
+      if (now - lastEndedTime < 800) return;
+      lastEndedTime = now;
+      if (nextRef.current) {
+        nextRef.current();
+      } else {
+        handleTrackEnd();
+      }
+    };
+
     const handleTimeUpdate = () => {
       setCurrentTime(audio.currentTime);
       if (audio.buffered.length > 0) {
         setBufferedTime(audio.buffered.end(audio.buffered.length - 1));
+      }
+      // Safety guard: if audio ended or paused right at completion, advance track
+      if (
+        audio.duration > 0 &&
+        audio.currentTime >= audio.duration - 0.25 &&
+        (audio.ended || audio.paused)
+      ) {
+        handleEnded();
       }
     };
 
@@ -108,11 +153,12 @@ export function PlayerProvider({ children }) {
 
     const handleWaiting = () => setIsLoading(true);
     const handleCanPlay = () => setIsLoading(false);
-    const handleEnded = () => handleTrackEnd();
     const handleError = (e) => {
       console.warn('Audio playback error:', e);
       setIsLoading(false);
-      setTimeout(() => next(), 500);
+      setTimeout(() => {
+        if (nextRef.current) nextRef.current();
+      }, 500);
     };
 
     audio.addEventListener('play', handlePlay);
@@ -175,28 +221,42 @@ export function PlayerProvider({ children }) {
         if (audioRef.current && audioRef.current.paused) {
           audioRef.current.play().catch(() => {});
         } else {
-          togglePlay();
+          togglePlayRef.current ? togglePlayRef.current() : togglePlay();
         }
       });
       navigator.mediaSession.setActionHandler('pause', () => {
         if (audioRef.current && !audioRef.current.paused) {
           audioRef.current.pause();
         } else {
-          togglePlay();
+          togglePlayRef.current ? togglePlayRef.current() : togglePlay();
         }
       });
-      navigator.mediaSession.setActionHandler('previoustrack', () => prev());
-      navigator.mediaSession.setActionHandler('nexttrack', () => next());
+      navigator.mediaSession.setActionHandler('previoustrack', () => {
+        if (prevRef.current) prevRef.current();
+        else prev();
+      });
+      navigator.mediaSession.setActionHandler('nexttrack', () => {
+        if (nextRef.current) nextRef.current();
+        else next();
+      });
       navigator.mediaSession.setActionHandler('seekto', (details) => {
-        if (details.seekTime !== undefined) seek(details.seekTime);
+        if (details.seekTime !== undefined) {
+          if (seekRef.current) seekRef.current(details.seekTime);
+          else seek(details.seekTime);
+        }
       });
       navigator.mediaSession.setActionHandler('seekbackward', (details) => {
         const skip = details.seekOffset || 10;
-        seek(Math.max(0, (audioRef.current?.currentTime || 0) - skip));
+        const target = Math.max(0, (audioRef.current?.currentTime || 0) - skip);
+        if (seekRef.current) seekRef.current(target);
+        else seek(target);
       });
       navigator.mediaSession.setActionHandler('seekforward', (details) => {
         const skip = details.seekOffset || 10;
-        seek(Math.min(duration || 0, (audioRef.current?.currentTime || 0) + skip));
+        const dur = audioRef.current?.duration || 0;
+        const target = Math.min(dur, (audioRef.current?.currentTime || 0) + skip);
+        if (seekRef.current) seekRef.current(target);
+        else seek(target);
       });
       navigator.mediaSession.setActionHandler('stop', () => {
         if (audioRef.current) {
@@ -275,84 +335,96 @@ export function PlayerProvider({ children }) {
   };
 
   const ensureAuthenticated = () => {
-    if (!AuthService.getCurrentUser()) {
-      window.dispatchEvent(
-        new CustomEvent('harmonix:auth-required', {
-          detail: { message: 'Sign in or link your phone to stream music and lyrics.' },
-        })
-      );
-      return false;
-    }
     return true;
   };
 
   const playTrackInternal = async (track) => {
     if (!track) return;
-    if (!ensureAuthenticated()) return;
     setIsLoading(true);
     setCurrentTrack(track);
+    currentTrackRef.current = track;
 
-    const resolved = await resolveTrack(track);
-    setCurrentTrack(resolved);
+    try {
+      const resolved = await resolveTrack(track);
+      setCurrentTrack(resolved);
+      currentTrackRef.current = resolved;
 
-    if (resolved.streamUrl && audioRef.current) {
-      audioRef.current.src = resolved.streamUrl;
-      audioRef.current.playbackRate = speed;
-      audioRef.current
-        .play()
-        .then(() => {
-          setIsLoading(false);
-          setIsPlaying(true);
-          if ('mediaSession' in navigator) {
-            navigator.mediaSession.playbackState = 'playing';
-          }
-        })
-        .catch((err) => {
-          console.warn('Playback start error:', err);
-          setIsLoading(false);
-        });
-    } else {
+      if (resolved && resolved.streamUrl && audioRef.current) {
+        audioRef.current.src = resolved.streamUrl;
+        audioRef.current.playbackRate = speedRef.current || 1.0;
+        audioRef.current
+          .play()
+          .then(() => {
+            setIsLoading(false);
+            setIsPlaying(true);
+            if ('mediaSession' in navigator) {
+              navigator.mediaSession.playbackState = 'playing';
+            }
+          })
+          .catch((err) => {
+            console.warn('Playback start error:', err);
+            setIsLoading(false);
+            setTimeout(() => {
+              if (nextRef.current) nextRef.current();
+            }, 800);
+          });
+      } else {
+        console.warn('Playback error: missing streamUrl for', track?.title);
+        setIsLoading(false);
+        setTimeout(() => {
+          if (nextRef.current) nextRef.current();
+        }, 800);
+      }
+    } catch (err) {
+      console.warn('Track resolution error:', err);
       setIsLoading(false);
+      setTimeout(() => {
+        if (nextRef.current) nextRef.current();
+      }, 800);
     }
   };
 
   const playTrack = (track) => {
-    if (!ensureAuthenticated()) return;
+    if (!track) return;
     setQueue([track]);
     setOriginalQueue([track]);
     setCurrentIndex(0);
+    queueRef.current = [track];
+    currentIndexRef.current = 0;
     playTrackInternal(track);
   };
 
   const playQueue = (tracks, startIndex = 0) => {
-    if (!ensureAuthenticated()) return;
     if (!tracks || tracks.length === 0) return;
     const clampedIndex = Math.max(0, Math.min(startIndex, tracks.length - 1));
 
-    if (shuffleMode !== SHUFFLE_MODES.OFF) {
+    if (shuffleModeRef.current !== SHUFFLE_MODES.OFF) {
       const selected = tracks[clampedIndex];
       const others = tracks.filter((_, i) => i !== clampedIndex);
       const shuffled = [selected, ...shuffleArray(others)];
       setOriginalQueue(tracks);
       setQueue(shuffled);
       setCurrentIndex(0);
+      queueRef.current = shuffled;
+      currentIndexRef.current = 0;
       playTrackInternal(selected);
     } else {
       setOriginalQueue(tracks);
       setQueue(tracks);
       setCurrentIndex(clampedIndex);
+      queueRef.current = tracks;
+      currentIndexRef.current = clampedIndex;
       playTrackInternal(tracks[clampedIndex]);
     }
   };
 
   const togglePlay = () => {
-    if (!ensureAuthenticated()) return;
     if (!audioRef.current) return;
     if (isPlaying) {
       audioRef.current.pause();
     } else {
-      if (!audioRef.current.src && currentTrack) {
-        playTrackInternal(currentTrack);
+      if (!audioRef.current.src && currentTrackRef.current) {
+        playTrackInternal(currentTrackRef.current);
       } else {
         audioRef.current.play().catch(() => {});
       }
@@ -391,37 +463,52 @@ export function PlayerProvider({ children }) {
   };
 
   const next = async () => {
-    if (repeatMode === REPEAT_MODES.ONE && audioRef.current) {
-      audioRef.current.currentTime = 0;
-      audioRef.current.play().catch(() => {});
+    const curAudio = audioRef.current;
+    const curRepeat = repeatModeRef.current;
+    const curQueue = queueRef.current;
+    const curIdx = currentIndexRef.current;
+    const curTrack = currentTrackRef.current;
+
+    if (curRepeat === REPEAT_MODES.ONE && curAudio) {
+      curAudio.currentTime = 0;
+      curAudio.play().catch(() => {});
       return;
     }
 
-    if (currentIndex < queue.length - 1) {
-      const nextIdx = currentIndex + 1;
+    if (curIdx < curQueue.length - 1) {
+      const nextIdx = curIdx >= 0 ? curIdx + 1 : 0;
       setCurrentIndex(nextIdx);
-      playTrackInternal(queue[nextIdx]);
+      currentIndexRef.current = nextIdx;
+      playTrackInternal(curQueue[nextIdx]);
     } else {
       // End of queue: Autoplay recommendations!
-      if (currentTrack) {
+      if (curTrack) {
         setIsLoading(true);
-        const related = await SaavnService.search(`${currentTrack.artist} top hits`, 10);
-        const existingIds = new Set(queue.map((t) => t.id));
-        const filtered = related.filter((t) => !existingIds.has(t.id));
+        try {
+          const query = curTrack.artist ? `${curTrack.artist} top hits` : `${curTrack.title} radio`;
+          const related = await SaavnService.search(query, 10);
+          const existingIds = new Set(curQueue.map((t) => t.id));
+          const filtered = (related || []).filter((t) => !existingIds.has(t.id));
 
-        if (filtered.length > 0) {
-          const nextIdx = queue.length;
-          const newQueue = [...queue, ...filtered];
-          setQueue(newQueue);
-          setCurrentIndex(nextIdx);
-          playTrackInternal(newQueue[nextIdx]);
-          return;
+          if (filtered.length > 0) {
+            const nextIdx = curQueue.length;
+            const newQueue = [...curQueue, ...filtered];
+            setQueue(newQueue);
+            queueRef.current = newQueue;
+            setCurrentIndex(nextIdx);
+            currentIndexRef.current = nextIdx;
+            playTrackInternal(newQueue[nextIdx]);
+            return;
+          }
+        } catch (err) {
+          console.warn('Autoplay recommendation fetch failed:', err);
         }
       }
 
-      if (repeatMode === REPEAT_MODES.ALL && queue.length > 0) {
+      if (curRepeat === REPEAT_MODES.ALL && curQueue.length > 0) {
         setCurrentIndex(0);
-        playTrackInternal(queue[0]);
+        currentIndexRef.current = 0;
+        playTrackInternal(curQueue[0]);
       } else {
         setIsPlaying(false);
       }
@@ -429,27 +516,46 @@ export function PlayerProvider({ children }) {
   };
 
   const prev = () => {
-    if (audioRef.current && audioRef.current.currentTime > 3) {
+    const curAudio = audioRef.current;
+    if (curAudio && curAudio.currentTime > 3) {
       seek(0);
       return;
     }
 
-    if (currentIndex > 0) {
-      const prevIdx = currentIndex - 1;
+    const curRepeat = repeatModeRef.current;
+    const curQueue = queueRef.current;
+    const curIdx = currentIndexRef.current;
+
+    if (curIdx > 0) {
+      const prevIdx = curIdx - 1;
       setCurrentIndex(prevIdx);
-      playTrackInternal(queue[prevIdx]);
-    } else if (repeatMode === REPEAT_MODES.ALL && queue.length > 0) {
-      const lastIdx = queue.length - 1;
+      currentIndexRef.current = prevIdx;
+      playTrackInternal(curQueue[prevIdx]);
+    } else if (curRepeat === REPEAT_MODES.ALL && curQueue.length > 0) {
+      const lastIdx = curQueue.length - 1;
       setCurrentIndex(lastIdx);
-      playTrackInternal(queue[lastIdx]);
+      currentIndexRef.current = lastIdx;
+      playTrackInternal(curQueue[lastIdx]);
     } else {
       seek(0);
     }
   };
 
   const handleTrackEnd = () => {
-    next();
+    if (nextRef.current) {
+      nextRef.current();
+    } else {
+      next();
+    }
   };
+
+  // Keep navigation & playback function refs fresh on every render
+  useEffect(() => {
+    nextRef.current = next;
+    prevRef.current = prev;
+    togglePlayRef.current = togglePlay;
+    seekRef.current = seek;
+  });
 
   const toggleShuffle = () => {
     if (shuffleMode === SHUFFLE_MODES.OFF) {

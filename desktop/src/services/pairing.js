@@ -116,7 +116,8 @@ export const PairingService = {
               photoUrl: data.user.photoUrl || null,
               idToken: data.token,
               refreshToken: null,
-              expiresAt: Date.now() + 3600 * 1000,
+              expiresAt: Date.now() + 30 * 86400 * 1000,
+              linkedVia: 'qr',
             };
             AuthService.setCurrentUser(user);
             if (onAuthorized) onAuthorized(user, data.device);
@@ -157,6 +158,19 @@ export const PairingService = {
 
       if (res.ok) {
         const data = await res.json();
+        if (data.user) {
+          const user = {
+            uid: data.user.uid,
+            email: data.user.email,
+            displayName: data.user.displayName || 'Harmonix User',
+            photoUrl: data.user.photoUrl || null,
+            idToken: data.token,
+            refreshToken: null,
+            expiresAt: Date.now() + 30 * 86400 * 1000,
+            linkedVia: 'code',
+          };
+          AuthService.setCurrentUser(user);
+        }
         return { success: true, data };
       }
       return { success: false, error: 'Invalid or expired pairing code' };

@@ -222,7 +222,7 @@ export default function HomeScreen({
             {shortcuts.map((track, i) => (
               <div
                 key={track.id || i}
-                onClick={() => playTrack(track)}
+                onClick={() => playQueue(shortcuts, i)}
                 className="group flex items-center justify-between bg-[#15151E] hover:bg-[#1E1E2A] rounded-xl overflow-hidden border border-[#20202C] hover:border-[#323246] transition-all duration-200 cursor-pointer shadow-sm hover:shadow-lg pr-4 h-16"
               >
                 <div className="flex items-center gap-3.5 truncate min-w-0">
@@ -253,7 +253,7 @@ export default function HomeScreen({
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
-                    playTrack(track);
+                    playQueue(shortcuts, i);
                   }}
                   className="w-9 h-9 rounded-full flex items-center justify-center text-white opacity-0 group-hover:opacity-100 shadow-xl hover:scale-110 active:scale-95 transition-all flex-shrink-0 cursor-pointer"
                   style={{ background: activeAccent.hex }}
@@ -357,8 +357,8 @@ export default function HomeScreen({
                     title={t.title}
                     subtitle={t.artist}
                     imageUrl={t.imageUrl}
-                    onClick={() => playTrack(t)}
-                    onPlay={() => playTrack(t)}
+                    onClick={() => playQueue(quickPicks, i)}
+                    onPlay={() => playQueue(quickPicks, i)}
                   />
                 ))}
               </HorizontalShelf>
@@ -389,8 +389,8 @@ export default function HomeScreen({
                     title={t.title}
                     subtitle={t.artist}
                     imageUrl={t.imageUrl}
-                    onClick={() => playTrack(t)}
-                    onPlay={() => playTrack(t)}
+                    onClick={() => playQueue(history, i)}
+                    onPlay={() => playQueue(history, i)}
                   />
                 ))}
               </HorizontalShelf>
@@ -421,8 +421,8 @@ export default function HomeScreen({
                     title={t.title}
                     subtitle={t.artist}
                     imageUrl={t.imageUrl}
-                    onClick={() => playTrack(t)}
-                    onPlay={() => playTrack(t)}
+                    onClick={() => playQueue(newReleases, i)}
+                    onPlay={() => playQueue(newReleases, i)}
                   />
                 ))}
               </HorizontalShelf>
@@ -453,8 +453,8 @@ export default function HomeScreen({
                     title={t.title}
                     subtitle={t.artist}
                     imageUrl={t.imageUrl}
-                    onClick={() => playTrack(t)}
-                    onPlay={() => playTrack(t)}
+                    onClick={() => playQueue(trendingTracks, i)}
+                    onPlay={() => playQueue(trendingTracks, i)}
                   />
                 ))}
               </HorizontalShelf>
