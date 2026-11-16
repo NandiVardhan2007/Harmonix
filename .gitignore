@@ -55,6 +55,8 @@ macos/Flutter/ephemeral/
 *.zip
 *.tar.gz
 *.deb
+*.AppImage
+Singleton*
 
 # Widget Preview related
 .widget_preview/

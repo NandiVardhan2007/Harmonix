@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, Notification, session, Menu, Tray, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Notification, session, Menu, Tray, nativeImage, globalShortcut } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -132,6 +132,7 @@ async function createWindow() {
     minWidth: 960,
     minHeight: 640,
     frame: false,
+    autoHideMenuBar: true,
     backgroundColor: '#121212',
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
     show: false,
@@ -229,17 +230,63 @@ async function createWindow() {
     return { action: 'allow' };
   });
 
+  mainWindow.on('maximize', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('window:maximized-change', true);
+    }
+  });
+
+  mainWindow.on('unmaximize', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('window:maximized-change', false);
+    }
+  });
+
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
 }
 
+function registerMediaKeys() {
+  try {
+    globalShortcut.register('MediaPlayPause', () => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('media-key', 'play-pause');
+      }
+    });
+    globalShortcut.register('MediaNextTrack', () => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('media-key', 'next');
+      }
+    });
+    globalShortcut.register('MediaPreviousTrack', () => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('media-key', 'prev');
+      }
+    });
+    globalShortcut.register('MediaStop', () => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('media-key', 'stop');
+      }
+    });
+  } catch (err) {
+    console.warn('Media keys registration warning:', err);
+  }
+}
+
 app.whenReady().then(async () => {
   await createWindow();
+  registerMediaKeys();
 
   app.on('activate', async () => {
     if (BrowserWindow.getAllWindows().length === 0) await createWindow();
   });
+});
+
+app.on('will-quit', () => {
+  try {
+    globalShortcut.unregisterAll();
+  } catch (e) {}
 });
 
 app.on('window-all-closed', () => {
@@ -498,14 +545,29 @@ ipcMain.handle('update:check', async () => {
     let fileSize = 0;
 
     if (Array.isArray(releaseData.assets)) {
-      const exeAsset =
-        releaseData.assets.find(a => a.name === 'Harmonix-Setup.exe') ||
-        releaseData.assets.find(a => a.name && a.name.includes('Setup') && a.name.endsWith('.exe')) ||
-        releaseData.assets.find(a => a.name && a.name.endsWith('.exe'));
-      if (exeAsset) {
-        downloadUrl = exeAsset.browser_download_url;
-        fileName = exeAsset.name;
-        fileSize = exeAsset.size;
+      let targetAsset = null;
+
+      if (process.platform === 'win32') {
+        targetAsset =
+          releaseData.assets.find(a => a.name === 'Harmonix-Setup.exe') ||
+          releaseData.assets.find(a => a.name && a.name.includes('Setup') && a.name.endsWith('.exe')) ||
+          releaseData.assets.find(a => a.name && a.name.endsWith('.exe'));
+      } else if (process.platform === 'linux') {
+        targetAsset =
+          releaseData.assets.find(a => a.name === 'Harmonix-Linux.AppImage') ||
+          releaseData.assets.find(a => a.name && a.name.endsWith('.AppImage')) ||
+          releaseData.assets.find(a => a.name === 'Harmonix-Linux.deb') ||
+          releaseData.assets.find(a => a.name && a.name.endsWith('.deb')) ||
+          releaseData.assets.find(a => a.name && a.name.endsWith('.tar.gz'));
+      } else {
+        targetAsset =
+          releaseData.assets.find(a => a.name && (a.name.endsWith('.dmg') || a.name.endsWith('.zip')));
+      }
+
+      if (targetAsset) {
+        downloadUrl = targetAsset.browser_download_url;
+        fileName = targetAsset.name;
+        fileSize = targetAsset.size;
       }
     }
 
@@ -608,6 +670,29 @@ ipcMain.handle('update:install', async (event, customFilePath) => {
   }
 
   const { spawn } = require('child_process');
+
+  if (process.platform === 'linux') {
+    if (targetPath.endsWith('.AppImage')) {
+      try {
+        fs.chmodSync(targetPath, 0o755);
+      } catch (e) {}
+      const child = spawn(targetPath, [], {
+        detached: true,
+        stdio: 'ignore',
+      });
+      child.unref();
+
+      setTimeout(() => {
+        app.quit();
+      }, 500);
+      return { success: true };
+    } else if (targetPath.endsWith('.deb')) {
+      shell.openPath(targetPath);
+      return { success: true };
+    }
+  }
+
+  // Windows installer
   // Pass --updated and /S for seamless in-place upgrade over existing installation
   const child = spawn(targetPath, ['--updated', '/S', '--force-run'], {
     detached: true,

@@ -10,6 +10,12 @@ contextBridge.exposeInMainWorld('harmonixDesktop', {
   maximize: () => ipcRenderer.invoke('window:maximize'),
   close: () => ipcRenderer.invoke('window:close'),
   isMaximized: () => ipcRenderer.invoke('window:isMaximized'),
+  onMaximizedChange: (callback) => {
+    const handler = (event, isMax) => callback(isMax);
+    ipcRenderer.on('window:maximized-change', handler);
+    return () => ipcRenderer.removeListener('window:maximized-change', handler);
+  },
+  getPlatform: () => process.platform,
 
   // Dialogs
   chooseFolder: () => ipcRenderer.invoke('dialog:chooseFolder'),

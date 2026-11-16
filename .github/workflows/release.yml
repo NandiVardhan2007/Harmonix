@@ -108,10 +108,45 @@ jobs:
           name: desktop-release
           path: artifacts-desktop/
 
+  build-desktop-linux:
+    name: Build Linux Desktop Packages (AppImage & deb)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build and package Linux Desktop (AppImage & deb)
+        run: npm run dist:linux
+
+      - name: Stage Linux Desktop artifacts
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/artifacts-desktop-linux"
+          cp release/Harmonix-Linux.AppImage "$GITHUB_WORKSPACE/artifacts-desktop-linux/"
+          cp release/Harmonix-Linux.deb "$GITHUB_WORKSPACE/artifacts-desktop-linux/"
+
+      - name: Upload Linux Desktop Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-linux-release
+          path: artifacts-desktop-linux/
+
   publish-release:
-    name: Publish Release (Android & Windows)
-    needs: [build-android, build-desktop]
-    if: needs.build-android.result == 'success' && needs.build-desktop.result == 'success'
+    name: Publish Release (Android, Windows & Linux)
+    needs: [build-android, build-desktop, build-desktop-linux]
+    if: needs.build-android.result == 'success' && needs.build-desktop.result == 'success' && needs.build-desktop-linux.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -129,9 +164,18 @@ jobs:
           name: desktop-release
           path: release-binaries/
 
-      - name: Stage installer script
+      - name: Download Linux Desktop Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: desktop-linux-release
+          path: release-binaries/
+
+      - name: Stage installer scripts
         run: |
           cp install.ps1 release-binaries/install.ps1
+          cp install.sh release-binaries/install.sh
+          cp install.cmd release-binaries/install.cmd
+          chmod +x release-binaries/install.sh
 
       - name: Determine Release Tag
         id: vars
@@ -170,7 +214,7 @@ jobs:
           generate_release_notes: true
           files: release-binaries/*
 
-      - name: Sync install.ps1 and docs to Harmonix-Releases main branch
+      - name: Sync install scripts and docs to Harmonix-Releases main branch
         if: ${{ env.HAS_RELEASE_TOKEN == 'true' }}
         env:
           HAS_RELEASE_TOKEN: ${{ secrets.GH_RELEASE_TOKEN != '' }}
@@ -178,11 +222,14 @@ jobs:
         run: |
           git clone "https://x-access-token:${GH_TOKEN}@github.com/NandiVardhan2007/Harmonix-Releases.git" /tmp/harmonix-releases
           cp install.ps1 /tmp/harmonix-releases/install.ps1
+          cp install.sh /tmp/harmonix-releases/install.sh
+          cp install.cmd /tmp/harmonix-releases/install.cmd
+          chmod +x /tmp/harmonix-releases/install.sh
           cp README.md /tmp/harmonix-releases/README.md
           cd /tmp/harmonix-releases
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           if ! git diff --quiet; then
-            git commit -am "chore(release): sync install.ps1 and docs for ${{ steps.vars.outputs.tag }}"
+            git commit -am "chore(release): sync installers and docs for ${{ steps.vars.outputs.tag }}"
             git push origin main
           fi

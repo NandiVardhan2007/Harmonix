@@ -1,9 +1,14 @@
 {
   "name": "harmonix-desktop",
-  "version": "2.3.2",
+  "version": "2.3.3",
   "description": "Multi-Source HD Music Streaming · Synced Live Lyrics · AI Sing-Along · Offline Downloads",
   "main": "electron/main.cjs",
-  "author": "Nandi Vardhan",
+  "author": {
+    "name": "Nandi Vardhan",
+    "email": "nandivardhan2007@gmail.com"
+  },
+  "homepage": "https://github.com/NandiVardhan2007/Harmonix",
+  "desktopName": "harmonix.desktop",
   "license": "Proprietary",
   "type": "module",
   "scripts": {
@@ -13,8 +18,14 @@
     "electron": "electron .",
     "electron:dev": "concurrently -k \"vite\" \"wait-on tcp:5173 && electron .\"",
     "start": "npm run build && electron .",
-    "package": "npm run build && electron-builder --win dir",
-    "dist": "npm run build && electron-builder --win nsis"
+    "package": "npm run build && electron-builder dir",
+    "package:win": "npm run build && electron-builder --win dir",
+    "package:linux": "npm run build && electron-builder --linux dir",
+    "dist": "npm run build && electron-builder",
+    "dist:win": "npm run build && electron-builder --win nsis",
+    "dist:linux": "npm run build && electron-builder --linux AppImage deb",
+    "dist:linux:all": "npm run build && electron-builder --linux AppImage deb rpm tar.gz",
+    "dist:all": "npm run build && electron-builder --win --linux"
   },
   "build": {
     "appId": "com.harmonix.music",
@@ -23,6 +34,7 @@
     "directories": {
       "output": "release"
     },
+    "npmRebuild": false,
     "files": [
       "dist/**/*",
       "electron/**/*",
@@ -46,6 +58,42 @@
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false,
       "artifactName": "Harmonix-Setup.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "icon": "assets/icon.png",
+      "category": "Audio",
+      "executableName": "harmonix",
+      "maintainer": "Nandi Vardhan <nandivardhan2007@gmail.com>",
+      "syncDesktopName": true,
+      "artifactName": "Harmonix-Linux.${ext}",
+      "synopsis": "Multi-Source HD Music Streaming & Synced Live Lyrics",
+      "description": "Multi-Source HD Music Streaming · Synced Live Lyrics · AI Sing-Along · Offline Downloads",
+      "desktop": {
+        "entry": {
+          "Name": "Harmonix",
+          "Comment": "Multi-Source HD Music Streaming & Synced Live Lyrics",
+          "GenericName": "Music Player",
+          "Categories": "AudioVideo;Audio;Player;Music;",
+          "Keywords": "music;streaming;lyrics;player;audio;harmonix;",
+          "StartupWMClass": "harmonix"
+        }
+      }
+    },
+    "appImage": {
+      "artifactName": "Harmonix-Linux.${ext}"
+    },
+    "deb": {
+      "packageCategory": "sound",
+      "priority": "optional",
+      "artifactName": "Harmonix-Linux.${ext}"
+    },
+    "rpm": {
+      "packageCategory": "Applications/Multimedia",
+      "artifactName": "Harmonix-Linux.${ext}"
     }
   },
   "dependencies": {

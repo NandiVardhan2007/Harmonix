@@ -10,6 +10,12 @@ export default function TitleBar() {
     if (window.harmonixDesktop?.isMaximized) {
       window.harmonixDesktop.isMaximized().then(setIsMax);
     }
+    if (window.harmonixDesktop?.onMaximizedChange) {
+      const unsub = window.harmonixDesktop.onMaximizedChange((max) => {
+        setIsMax(max);
+      });
+      return unsub;
+    }
   }, []);
 
   const handleMinimize = () => {
@@ -36,7 +42,7 @@ export default function TitleBar() {
           <path d="M40 37L40 63L60 50Z" fill="#FF0033" stroke="#FF0033" strokeWidth="4" strokeLinejoin="round" />
         </svg>
         <span className="font-bold text-white text-[11px] tracking-wider font-display">HARMONIX</span>
-        <span className="text-[9px] px-1.5 py-0.2 rounded bg-white/10 text-gray-400 font-mono ml-1 font-semibold">v2.2.1</span>
+        <span className="text-[9px] px-1.5 py-0.2 rounded bg-white/10 text-gray-400 font-mono ml-1 font-semibold">v2.3.3</span>
       </div>
 
       {/* Center status */}

@@ -87,29 +87,46 @@ The desktop app includes a built-in release checker and updater connected to the
 1. **Check for Updates**:
    - Desktop queries `GET https://api.github.com/repos/NandiVardhan2007/Harmonix-Releases/releases/latest`.
    - Compares the release tag against `app.getVersion()` using semantic versioning.
-   - Searches release assets for the Windows setup binary (`Harmonix-Setup.exe` or `Harmonix Setup *.exe`).
+   - On Windows: Searches for `Harmonix-Setup.exe`.
+   - On Linux: Searches for `Harmonix-Linux.AppImage` or `Harmonix-Linux.deb`.
 
 2. **Download & Installation**:
-   - Streams the installer with download progress reporting (`mainWindow.webContents.send('update:download-progress', { percent })`).
-   - Automatically executes the installer detached via `child_process.spawn` and terminates the running app so the NSIS updater can install cleanly.
+   - Streams the installer with real-time download progress reporting (`mainWindow.webContents.send('update:download-progress', { percent })`).
+   - On Windows: Executes the installer detached via `child_process.spawn` and terminates the app so the NSIS updater replaces the files cleanly.
+   - On Linux: Marks the downloaded AppImage executable (`chmod +x`) and launches it detached, or opens the `.deb` package manager.
 
 ---
 
 ## Packaging & Distribution
 
-To package the standalone Windows application or create an installer:
-
+### Linux
 ```bash
-# Unpacked directory (ready to run from release/win-unpacked/Harmonix.exe)
-npm run package
+# Build AppImage and .deb distribution packages
+npm run dist:linux
 
-# NSIS Installer (.exe) and Standalone Portable executable (.exe)
-npm run dist
+# Unpacked directory (ready to test from release/linux-unpacked/harmonix)
+npm run package:linux
+
+# All Linux formats (AppImage, deb, rpm)
+npm run dist:linux:all
+```
+
+Outputs generated in `desktop/release/`:
+- **AppImage**: `Harmonix-Linux.AppImage` (Self-contained zero-install executable for all Linux distributions)
+- **Debian/Ubuntu**: `Harmonix-Linux.deb` (Native package with system menu, desktop, and icon integration)
+- **Unpacked**: `release/linux-unpacked/harmonix`
+
+### Windows
+```bash
+# NSIS Installer (.exe)
+npm run dist:win
+
+# Unpacked directory
+npm run package:win
 ```
 
 Outputs are generated in `desktop/release/`:
 - **Installer**: `Harmonix-Setup.exe` (NSIS with desktop & start menu shortcuts)
-- **Portable**: `Harmonix 2.2.1.exe` (Single self-contained zero-install executable)
 - **Unpacked**: `release/win-unpacked/Harmonix.exe`
 
 ---

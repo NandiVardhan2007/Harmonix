@@ -124,7 +124,7 @@ distributed.
 
 ---
 
-## 5. Desktop (Windows) Release Build
+## 5. Desktop (Linux & Windows) Release Build
 
 Harmonix Desktop is built and packaged using `electron-builder`:
 
@@ -135,19 +135,25 @@ Harmonix Desktop is built and packaged using `electron-builder`:
    npm run build
    ```
 
-2. **Package Windows executables**:
+2. **Package Linux distributions (AppImage & deb)**:
    ```bash
-   npm run dist
+   npm run dist:linux
    ```
+   Outputs to `desktop/release/`:
+   - `Harmonix-Linux.AppImage`: Universal zero-install executable for all Linux distributions.
+   - `Harmonix-Linux.deb`: Native Debian/Ubuntu package with desktop menu, icon, and MIME handler integration.
+   - `release/linux-unpacked/harmonix`: Unpacked binary for validation.
 
-3. **Release Artifacts**:
-   The build outputs to `desktop/release/`:
-   - `Harmonix Setup 2.2.1.exe`: Standard NSIS installer with desktop shortcuts and auto-launch capabilities.
-   - `Harmonix 2.2.1.exe`: Portable zero-install executable.
+3. **Package Windows executables**:
+   ```bash
+   npm run dist:win
+   ```
+   Outputs to `desktop/release/`:
+   - `Harmonix-Setup.exe`: Standard NSIS installer with desktop shortcuts and auto-launch capabilities.
    - `release/win-unpacked/Harmonix.exe`: Unpacked binary for validation.
 
 4. **Attach to GitHub Release**:
-   Attach `Harmonix Setup 2.2.1.exe` to the GitHub release alongside `Harmonix-Android.apk`. The desktop application's built-in updater queries GitHub Releases API, checks the version, downloads the installer, and runs it with 1 click.
+   The workflow automatically builds and attaches `Harmonix-Android.apk`, `Harmonix-Setup.exe`, `Harmonix-Linux.AppImage`, `Harmonix-Linux.deb`, `install.ps1`, and `install.sh` to the GitHub release. The desktop application's built-in updater queries GitHub Releases API, checks the version, downloads the matching OS installer/AppImage, and updates with 1 click.
 
 ---
 
@@ -160,4 +166,4 @@ Harmonix Desktop is built and packaged using `electron-builder`:
 - [ ] `PRIVACY_POLICY.md` version/date current
 - [ ] Tag pushed (`vX.Y.Z`)
 - [ ] Actions run succeeded end to end
-- [ ] APK and Desktop Setup EXE attached to the Release and mirrored to `Harmonix-Releases`
+- [ ] APK, Windows Setup EXE, and Linux AppImage/deb attached to the Release and mirrored to `Harmonix-Releases`
