@@ -49,7 +49,11 @@ body {
   width: 100vw;
 }
 
-/* Accessible Keyboard Focus Visible */
+/* Accessible Keyboard Focus Visible (suppress on mouse click) */
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

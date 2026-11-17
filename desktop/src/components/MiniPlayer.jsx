@@ -240,7 +240,7 @@ export default function MiniPlayer() {
           <button
             onClick={togglePlay}
             disabled={isLoading && !isPlaying}
-            className="w-9 h-9 rounded-full flex items-center justify-center text-white shadow-xl hover:scale-105 active:scale-95 transition-all cursor-pointer"
+            className="w-9 h-9 rounded-full flex items-center justify-center text-white shadow-xl transition-all duration-150 hover:brightness-110 active:scale-[0.96] cursor-pointer"
             style={{ background: activeAccent.hex }}
             title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
           >
@@ -376,7 +376,7 @@ export default function MiniPlayer() {
         <div className="flex items-center gap-1.5 ml-1">
           <button
             onClick={toggleMute}
-            className="p-1.5 text-gray-400 hover:text-white transition-colors"
+            className="p-1.5 text-gray-400 hover:text-white transition-colors cursor-pointer"
             title={isMuted ? 'Unmute' : 'Mute'}
           >
             {isMuted || volume === 0 ? (
@@ -406,7 +406,7 @@ export default function MiniPlayer() {
         {/* Fullscreen Expand */}
         <button
           onClick={() => setIsFullScreenNowPlaying(true)}
-          className="p-2 text-gray-400 hover:text-white hover:bg-[#1E1E24] rounded-full transition-colors ml-1"
+          className="p-2 text-gray-400 hover:text-white hover:bg-[#1E1E24] rounded-full transition-colors ml-1 cursor-pointer"
           title="Full Screen Now Playing"
         >
           <Maximize2 size={16} />

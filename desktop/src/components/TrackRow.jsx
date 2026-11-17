@@ -136,7 +136,7 @@ export default function TrackRow({ track, index, onPlay, isQueueList = false }) 
         <div className="flex items-center gap-3 flex-shrink-0">
           <button
             onClick={handleLike}
-            className={`p-1.5 rounded-full transition-colors ${
+            className={`p-1.5 rounded-full transition-colors cursor-pointer ${
               isLiked ? 'text-red-500' : 'text-transparent group-hover:text-gray-400 hover:text-white'
             }`}
             title="Save to Liked Songs"
@@ -161,7 +161,7 @@ export default function TrackRow({ track, index, onPlay, isQueueList = false }) 
                 e.stopPropagation();
                 setShowMenu(!showMenu);
               }}
-              className="p-1 rounded text-transparent group-hover:text-gray-400 hover:text-white transition-colors"
+              className="p-1 rounded text-transparent group-hover:text-gray-400 hover:text-white transition-colors cursor-pointer"
             >
               <MoreVertical size={15} />
             </button>
@@ -177,7 +177,7 @@ export default function TrackRow({ track, index, onPlay, isQueueList = false }) 
                     setShowMenu(false);
                     setShowAddToPlaylist(true);
                   }}
-                  className="w-full px-3 py-2 text-left text-xs text-gray-300 hover:text-white hover:bg-[#282834] flex items-center gap-2.5"
+                  className="w-full px-3 py-2 text-left text-xs text-gray-300 hover:text-white hover:bg-[#282834] flex items-center gap-2.5 cursor-pointer"
                 >
                   <Music size={14} style={{ color: activeAccent.hex }} />
                   <span>Add to Playlist...</span>
@@ -185,7 +185,7 @@ export default function TrackRow({ track, index, onPlay, isQueueList = false }) 
 
                 <button
                   onClick={handlePlayNext}
-                  className="w-full px-3 py-2 text-left text-xs text-gray-300 hover:text-white hover:bg-[#282834] flex items-center gap-2.5"
+                  className="w-full px-3 py-2 text-left text-xs text-gray-300 hover:text-white hover:bg-[#282834] flex items-center gap-2.5 cursor-pointer"
                 >
                   <ListStart size={14} />
                   <span>Play Next</span>
@@ -193,7 +193,7 @@ export default function TrackRow({ track, index, onPlay, isQueueList = false }) 
 
                 <button
                   onClick={handleAddToQueue}
-                  className="w-full px-3 py-2 text-left text-xs text-gray-300 hover:text-white hover:bg-[#282834] flex items-center gap-2.5"
+                  className="w-full px-3 py-2 text-left text-xs text-gray-300 hover:text-white hover:bg-[#282834] flex items-center gap-2.5 cursor-pointer"
                 >
                   <ListPlus size={14} />
                   <span>Add to Queue</span>
@@ -201,7 +201,7 @@ export default function TrackRow({ track, index, onPlay, isQueueList = false }) 
 
                 <button
                   onClick={handleDownload}
-                  className="w-full px-3 py-2 text-left text-xs text-gray-300 hover:text-white hover:bg-[#282834] flex items-center gap-2.5"
+                  className="w-full px-3 py-2 text-left text-xs text-gray-300 hover:text-white hover:bg-[#282834] flex items-center gap-2.5 cursor-pointer"
                 >
                   <Download size={14} />
                   <span>Download Audio + LRC</span>
@@ -211,7 +211,7 @@ export default function TrackRow({ track, index, onPlay, isQueueList = false }) 
 
                 <button
                   onClick={handleShare}
-                  className="w-full px-3 py-2 text-left text-xs text-gray-300 hover:text-white hover:bg-[#282834] flex items-center gap-2.5"
+                  className="w-full px-3 py-2 text-left text-xs text-gray-300 hover:text-white hover:bg-[#282834] flex items-center gap-2.5 cursor-pointer"
                 >
                   <Share2 size={14} />
                   <span>Copy Song Info</span>

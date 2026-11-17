@@ -237,7 +237,7 @@ export default function TopBar({
         {pendingUpdate?.hasUpdate && (
           <button
             onClick={onOpenUpdateModal}
-            className="h-8 flex items-center gap-1.5 px-3 rounded-full border text-xs font-bold transition-all cursor-pointer shadow-md hover:scale-105 active:scale-95 animate-pulse"
+            className="h-8 flex items-center gap-1.5 px-3 rounded-full border text-xs font-bold transition-all duration-150 cursor-pointer shadow-md hover:brightness-110 active:scale-[0.98] animate-pulse"
             style={{
               background: `${activeAccent.hex}25`,
               borderColor: `${activeAccent.hex}66`,

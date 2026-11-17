@@ -278,7 +278,7 @@ export default function FullScreenPlayer({ onClose }) {
 
             <button
               onClick={prev}
-              className="p-2.5 text-white hover:scale-110 active:scale-95 transition-all cursor-pointer"
+              className="p-2.5 text-white hover:brightness-110 active:scale-[0.96] transition-all duration-150 cursor-pointer"
               title="Previous Track"
             >
               <SkipBack size={26} />
@@ -286,7 +286,7 @@ export default function FullScreenPlayer({ onClose }) {
 
             <button
               onClick={togglePlay}
-              className="w-14 h-14 rounded-full flex items-center justify-center text-white shadow-2xl hover:scale-105 active:scale-95 transition-all cursor-pointer"
+              className="w-14 h-14 rounded-full flex items-center justify-center text-white shadow-2xl hover:brightness-110 active:scale-[0.96] transition-all duration-150 cursor-pointer"
               style={{ background: activeAccent.hex }}
               title={isPlaying ? 'Pause' : 'Play'}
             >
@@ -299,7 +299,7 @@ export default function FullScreenPlayer({ onClose }) {
 
             <button
               onClick={next}
-              className="p-2.5 text-white hover:scale-110 active:scale-95 transition-all cursor-pointer"
+              className="p-2.5 text-white hover:brightness-110 active:scale-[0.96] transition-all duration-150 cursor-pointer"
               title="Next Track"
             >
               <SkipForward size={26} />
@@ -341,7 +341,7 @@ export default function FullScreenPlayer({ onClose }) {
 
             {/* Volume */}
             <div className="flex items-center gap-2">
-              <button onClick={toggleMute} className="text-gray-400 hover:text-white cursor-pointer">
+              <button onClick={toggleMute} className="text-gray-400 hover:text-white cursor-pointer" title={isMuted ? 'Unmute' : 'Mute'}>
                 {isMuted || volume === 0 ? <VolumeX size={16} /> : <Volume2 size={16} />}
               </button>
               <input
@@ -351,7 +351,12 @@ export default function FullScreenPlayer({ onClose }) {
                 step={0.01}
                 value={isMuted ? 0 : volume}
                 onChange={(e) => setVolume(parseFloat(e.target.value))}
-                className="w-20 h-1 bg-white/20 rounded-full cursor-pointer"
+                className="w-20 h-1 bg-white/20 rounded-full cursor-pointer range-accent outline-none"
+                style={{
+                  background: `linear-gradient(to right, ${activeAccent.hex} 0%, ${activeAccent.hex} ${
+                    (isMuted ? 0 : volume) * 100
+                  }%, rgba(255,255,255,0.2) ${(isMuted ? 0 : volume) * 100}%, rgba(255,255,255,0.2) 100%)`,
+                }}
               />
             </div>
           </div>

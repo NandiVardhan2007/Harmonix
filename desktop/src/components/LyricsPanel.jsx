@@ -159,7 +159,7 @@ export default function LyricsPanel({ onClose }) {
         <div className="flex items-center gap-1">
           <button
             onClick={handleOpenQuoteCard}
-            className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-[#252530] transition-colors"
+            className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-[#252530] transition-colors cursor-pointer"
             title="Create Lyric Quote Card"
           >
             <Share2 size={16} />
@@ -167,7 +167,7 @@ export default function LyricsPanel({ onClose }) {
           {onClose && (
             <button
               onClick={onClose}
-              className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-[#252530] transition-colors"
+              className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-[#252530] transition-colors cursor-pointer"
             >
               <X size={16} />
             </button>
@@ -197,7 +197,7 @@ export default function LyricsPanel({ onClose }) {
         <div className="flex items-center gap-1 flex-shrink-0 bg-[#24242E] rounded px-1.5 py-0.5 border border-[#333342]">
           <button
             onClick={() => handleAdjustOffset(-100)}
-            className="p-1 text-gray-400 hover:text-white"
+            className="p-1 text-gray-400 hover:text-white cursor-pointer"
             title="Delay lyrics (-100ms)"
           >
             <Minus size={12} />
@@ -207,7 +207,7 @@ export default function LyricsPanel({ onClose }) {
           </span>
           <button
             onClick={() => handleAdjustOffset(100)}
-            className="p-1 text-gray-400 hover:text-white"
+            className="p-1 text-gray-400 hover:text-white cursor-pointer"
             title="Speed up lyrics (+100ms)"
           >
             <Plus size={12} />

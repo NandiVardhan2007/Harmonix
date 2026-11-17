@@ -105,7 +105,8 @@ export function formatSaavnTrack(r) {
   const rawTitle = r.title || r.name || 'Unknown Title';
   const img = (r.image || moreInfo.square_image || '')
     .replace('150x150', '500x500')
-    .replace('50x50', '500x500');
+    .replace('50x50', '500x500')
+    .replace(/^http:\/\//i, 'https://');
 
   const encUrl = moreInfo.encrypted_media_url || '';
   const resolvedDirectUrl = encUrl ? decryptSaavnUrl(encUrl, '320') : null;

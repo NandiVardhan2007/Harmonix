@@ -30,7 +30,7 @@ export default function QueueModal({ onClose }) {
           {queue.length > 1 && (
             <button
               onClick={clearQueue}
-              className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-[#252530] transition-colors"
+              className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-[#252530] transition-colors cursor-pointer"
               title="Clear Queue"
             >
               <Trash2 size={16} />
@@ -38,7 +38,7 @@ export default function QueueModal({ onClose }) {
           )}
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-[#252530] transition-colors"
+            className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-[#252530] transition-colors cursor-pointer"
           >
             <X size={16} />
           </button>
@@ -131,7 +131,7 @@ export default function QueueModal({ onClose }) {
 
                     <button
                       onClick={() => removeFromQueue(realIndex)}
-                      className="opacity-0 group-hover:opacity-100 p-1.5 text-gray-500 hover:text-red-400 transition-opacity"
+                      className="opacity-0 group-hover:opacity-100 p-1.5 text-gray-500 hover:text-red-400 transition-opacity cursor-pointer"
                       title="Remove"
                     >
                       <X size={14} />

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, Notification, session, Menu, Tray, nativeImage, globalShortcut } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Notification, session, Menu, Tray, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -11,8 +11,8 @@ if (process.platform === 'win32') {
   app.setAppUserModelId('com.harmonix.music');
 }
 
-// Enable Chromium features for Windows SMTC and OS MediaSession Service
-app.commandLine.appendSwitch('enable-features', 'HardwareMediaKeyHandling,MediaSessionService');
+// Enable Chromium features for Windows SMTC and OS System Media Controls
+app.commandLine.appendSwitch('enable-features', 'HardwareMediaKeyHandling,SystemMediaControls');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
@@ -247,46 +247,19 @@ async function createWindow() {
   });
 }
 
-function registerMediaKeys() {
-  try {
-    globalShortcut.register('MediaPlayPause', () => {
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('media-key', 'play-pause');
-      }
-    });
-    globalShortcut.register('MediaNextTrack', () => {
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('media-key', 'next');
-      }
-    });
-    globalShortcut.register('MediaPreviousTrack', () => {
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('media-key', 'prev');
-      }
-    });
-    globalShortcut.register('MediaStop', () => {
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('media-key', 'stop');
-      }
-    });
-  } catch (err) {
-    console.warn('Media keys registration warning:', err);
-  }
-}
+// Note: We deliberately do NOT register globalShortcut for MediaPlayPause, MediaNextTrack,
+// MediaPreviousTrack, or MediaStop. Using Win32 RegisterHotKey on media keys intercepts them
+// at the low OS level and completely prevents Windows System Media Transport Controls (SMTC)
+// from receiving them. With HardwareMediaKeyHandling and SystemMediaControls enabled in Chromium,
+// Windows routes all media keys and Quick Settings/Control Center/Dynamic Island actions
+// directly through navigator.mediaSession.
 
 app.whenReady().then(async () => {
   await createWindow();
-  registerMediaKeys();
 
   app.on('activate', async () => {
     if (BrowserWindow.getAllWindows().length === 0) await createWindow();
   });
-});
-
-app.on('will-quit', () => {
-  try {
-    globalShortcut.unregisterAll();
-  } catch (e) {}
 });
 
 app.on('window-all-closed', () => {

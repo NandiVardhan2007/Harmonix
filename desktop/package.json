@@ -1,6 +1,6 @@
 {
   "name": "harmonix-desktop",
-  "version": "2.3.3",
+  "version": "2.3.4",
   "description": "Multi-Source HD Music Streaming · Synced Live Lyrics · AI Sing-Along · Offline Downloads",
   "main": "electron/main.cjs",
   "author": {

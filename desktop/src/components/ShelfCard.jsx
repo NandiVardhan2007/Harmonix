@@ -53,7 +53,7 @@ export default function ShelfCard({
             src={imageUrl}
             alt={title}
             onError={() => setImgError(true)}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+            className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
             loading="lazy"
           />
         ) : (
@@ -74,7 +74,7 @@ export default function ShelfCard({
               e.stopPropagation();
               onPlay();
             }}
-            className="absolute right-2.5 bottom-2.5 w-10 h-10 rounded-full flex items-center justify-center text-white shadow-2xl opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200 hover:scale-110 active:scale-95 cursor-pointer z-10"
+            className="absolute right-2.5 bottom-2.5 w-10 h-10 rounded-full flex items-center justify-center text-white shadow-2xl opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200 hover:brightness-110 active:scale-[0.96] cursor-pointer z-10"
             style={{ background: activeAccent.hex }}
             title="Play"
           >

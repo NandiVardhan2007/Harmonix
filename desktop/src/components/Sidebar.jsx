@@ -248,7 +248,7 @@ export default function Sidebar({ currentTab, setTab, onSelectPlaylist }) {
           <div className="grid grid-cols-2 gap-1.5">
             <button
               onClick={openLinkedDevicesModal}
-              className="py-1.5 px-2 rounded-lg text-[11px] font-bold text-white shadow-md flex items-center justify-center gap-1.5 transition-all hover:scale-105 active:scale-95 cursor-pointer"
+              className="py-1.5 px-2 rounded-lg text-[11px] font-bold text-white shadow-md flex items-center justify-center gap-1.5 transition-all duration-150 hover:brightness-110 active:scale-[0.98] cursor-pointer"
               style={{ background: activeAccent.hex }}
               title="Scan QR code with mobile app"
             >
@@ -257,7 +257,7 @@ export default function Sidebar({ currentTab, setTab, onSelectPlaylist }) {
             </button>
             <button
               onClick={openAuthModal}
-              className="py-1.5 px-2 rounded-lg text-[11px] font-bold text-gray-200 bg-[#242432] hover:bg-[#2E2E40] border border-[#38384C] transition-all hover:scale-105 active:scale-95 cursor-pointer text-center"
+              className="py-1.5 px-2 rounded-lg text-[11px] font-bold text-gray-200 bg-[#242432] hover:bg-[#2E2E40] border border-[#38384C] transition-all duration-150 hover:brightness-110 active:scale-[0.98] cursor-pointer text-center"
             >
               Sign In
             </button>
