@@ -3,7 +3,7 @@
 This document describes how a signed Harmonix release is cut and published. Releases
 are **fully automated through GitHub Actions** — you do not build or upload APKs by hand.
 
-- **Current version**: `versionName 2.3.4` / `versionCode 51` ([android-native/app/build.gradle.kts](android-native/app/build.gradle.kts))
+- **Current version**: `versionName 2.4.0` / `versionCode 52` ([android-native/app/build.gradle.kts](android-native/app/build.gradle.kts))
 - **Application ID**: `com.nandu.harmonix`
 - **Source repo**: `NandiVardhan2007/Harmonix`
 - **Public download repo (mirror)**: `NandiVardhan2007/Harmonix-Releases`

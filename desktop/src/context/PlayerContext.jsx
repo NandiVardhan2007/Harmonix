@@ -5,6 +5,7 @@ import { AudiusService } from '../services/audius';
 import { StorageService } from '../services/storage';
 import { EqualizerEngine } from '../services/equalizer';
 import { AuthService } from '../services/auth';
+import { LyricsService } from '../services/lyrics';
 import { useTheme } from './ThemeContext';
 
 const PlayerContext = createContext();
@@ -49,6 +50,12 @@ export function PlayerProvider({ children }) {
   const [isEqualizerOpen, setIsEqualizerOpen] = useState(false);
   const [isSleepTimerOpen, setIsSleepTimerOpen] = useState(false);
   const [sleepTimerRemaining, setSleepTimerRemaining] = useState(null);
+
+  // Dynamic Island, Notch & SMTC live synchronized lyrics state
+  const [currentLyricLine, setCurrentLyricLine] = useState('');
+  const [trackLyrics, setTrackLyrics] = useState(null);
+  const lyricsLinesRef = useRef([]);
+  const currentLyricLineRef = useRef('');
 
   const audioRef = useRef(null);
   const sleepTimerRef = useRef(null);
@@ -135,6 +142,28 @@ export function PlayerProvider({ children }) {
       if (audio.buffered.length > 0) {
         setBufferedTime(audio.buffered.end(audio.buffered.length - 1));
       }
+
+      // Real-time Dynamic Island & live lyrics computation
+      const lines = lyricsLinesRef.current;
+      if (lines && lines.length > 0) {
+        const curMs = audio.currentTime * 1000;
+        let active = '';
+        for (let i = 0; i < lines.length; i++) {
+          if (curMs >= lines[i].timeMs) {
+            active = lines[i].text;
+          } else {
+            break;
+          }
+        }
+        if (active !== currentLyricLineRef.current) {
+          currentLyricLineRef.current = active;
+          setCurrentLyricLine(active);
+        }
+      } else if (currentLyricLineRef.current) {
+        currentLyricLineRef.current = '';
+        setCurrentLyricLine('');
+      }
+
       // Safety guard: if audio ended or paused right at completion, advance track
       if (
         audio.duration > 0 &&
@@ -262,30 +291,44 @@ export function PlayerProvider({ children }) {
     }
   }, []);
 
-  // Update MediaSession & Document Title for Windows SMTC, Control Center, and Notch detection
+  // Update MediaSession & Document Title for Windows SMTC, Control Center, and Dynamic Island / Notch detection
   useEffect(() => {
-    if (!('mediaSession' in navigator)) return;
-
     if (!currentTrack) {
-      navigator.mediaSession.metadata = null;
-      navigator.mediaSession.playbackState = 'none';
+      if ('mediaSession' in navigator) {
+        navigator.mediaSession.metadata = null;
+        navigator.mediaSession.playbackState = 'none';
+      }
       document.title = 'Harmonix';
       return;
     }
 
-    // Set Window Title so Notch apps tracking window names detect Harmonix instantly
-    document.title = `${currentTrack.title || 'Harmonix'} · ${currentTrack.artist || 'Artist'}`;
+    // Set Window Title so Notch & Dynamic Island apps tracking window names detect Harmonix & display live lyrics
+    if (currentLyricLine) {
+      document.title = `🎶 ${currentLyricLine} · ${currentTrack.title || 'Harmonix'}`;
+    } else {
+      document.title = `${currentTrack.title || 'Harmonix'} · ${currentTrack.artist || 'Artist'}`;
+    }
+
+    if (!('mediaSession' in navigator)) return;
 
     // Ensure artwork uses HTTPS and supports any image type (JPEG, WebP, PNG)
     const secureImageUrl = currentTrack.imageUrl
       ? currentTrack.imageUrl.replace(/^http:\/\//i, 'https://')
       : null;
 
-    // Update MediaMetadata for Windows 10/11 Control Center and SMTC
+    const titleWithLyrics = currentLyricLine
+      ? `${currentTrack.title || 'Harmonix Music'} • 🎶 ${currentLyricLine}`
+      : (currentTrack.title || 'Harmonix Music');
+
+    const albumWithLyrics = currentLyricLine
+      ? `🎶 ${currentLyricLine}`
+      : (currentTrack.album || currentTrack.title || 'Harmonix');
+
+    // Update MediaMetadata for Windows 10/11 Control Center, Dynamic Island & SMTC
     navigator.mediaSession.metadata = new MediaMetadata({
-      title: currentTrack.title || 'Harmonix Music',
+      title: titleWithLyrics,
       artist: currentTrack.artist || 'Harmonix',
-      album: currentTrack.album || currentTrack.title || 'Harmonix',
+      album: albumWithLyrics,
       artwork: secureImageUrl
         ? [
             { src: secureImageUrl, sizes: '96x96' },
@@ -295,7 +338,40 @@ export function PlayerProvider({ children }) {
           ]
         : [],
     });
-  }, [currentTrack]);
+  }, [currentTrack, currentLyricLine]);
+
+  // Auto-fetch synchronized lyrics in background for Dynamic Island & SMTC live streaming
+  useEffect(() => {
+    if (!currentTrack || !currentTrack.title) {
+      setTrackLyrics(null);
+      lyricsLinesRef.current = [];
+      setCurrentLyricLine('');
+      currentLyricLineRef.current = '';
+      return;
+    }
+
+    setCurrentLyricLine('');
+    currentLyricLineRef.current = '';
+    lyricsLinesRef.current = [];
+
+    let isCancelled = false;
+    const durMs = currentTrack.durationMs || (currentTrack.duration ? currentTrack.duration * 1000 : null);
+
+    LyricsService.fetchLyrics(currentTrack.artist, currentTrack.title, durMs)
+      .then((data) => {
+        if (!isCancelled && data) {
+          setTrackLyrics(data);
+          lyricsLinesRef.current = data.lines || [];
+        }
+      })
+      .catch((err) => {
+        console.warn('Background lyrics fetch warning:', err);
+      });
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [currentTrack?.id, currentTrack?.title, currentTrack?.artist]);
 
   // Synchronize playback state with Windows SMTC Control Center & Notch
   useEffect(() => {
@@ -732,6 +808,8 @@ export function PlayerProvider({ children }) {
         setIsSleepTimerOpen,
         sleepTimerRemaining,
         setSleepTimer,
+        currentLyricLine,
+        trackLyrics,
       }}
     >
       {children}

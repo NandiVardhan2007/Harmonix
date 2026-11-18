@@ -18,8 +18,8 @@ android {
         applicationId = "com.nandu.harmonix"
         minSdk = 24
         targetSdk = 35
-        versionCode = 51
-        versionName = "2.3.4"
+        versionCode = 52
+        versionName = "2.4.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
@@ -172,7 +172,7 @@ dependencies {
 
     // DI — Hilt
     implementation(libs.hilt.android)
-    ksp(libs.hilt.compiler)
+    add("ksp", libs.hilt.compiler)
     implementation(libs.androidx.hilt.navigation.compose)
 
     // Audio — Media3

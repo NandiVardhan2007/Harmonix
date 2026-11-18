@@ -1,7 +1,7 @@
 # 🛡️ Harmonix Privacy Policy
 
-**Last Updated**: November 16, 2026  
-**App Version**: 2.3.4  
+**Last Updated**: November 18, 2026  
+**App Version**: 2.4.0  
 
 ---
 
