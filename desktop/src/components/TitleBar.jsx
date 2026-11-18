@@ -1,13 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Minus, Square, Copy, X, Mic2, Play, Pause, Music } from 'lucide-react';
+import { Minus, X } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
-import { usePlayer } from '../context/PlayerContext';
 
 export default function TitleBar() {
   const [isMax, setIsMax] = useState(false);
   const [trafficHover, setTrafficHover] = useState(false);
   const { activeAccent } = useTheme();
-  const { currentTrack, isPlaying, togglePlay, currentLyricLine, setIsLyricsOpen } = usePlayer();
 
   useEffect(() => {
     if (window.harmonixDesktop?.isMaximized) {
@@ -94,92 +92,10 @@ export default function TitleBar() {
         </div>
       </div>
 
-      {/* Center: Apple Music Dynamic Status Island */}
-      <div className="no-drag flex items-center justify-center">
-        {currentTrack ? (
-          <div
-            onClick={() => setIsLyricsOpen?.((prev) => !prev)}
-            title="Click to toggle Synced Lyrics"
-            className="group flex items-center gap-2.5 px-3 py-1 bg-white/[0.05] hover:bg-white/[0.08] border border-white/[0.08] hover:border-white/[0.16] rounded-full transition-all duration-200 shadow-sm cursor-pointer max-w-[420px] lg:max-w-[540px]"
-          >
-            {/* Artwork Squircle */}
-            <div className="relative w-4 h-4 rounded-[4px] overflow-hidden flex-shrink-0 bg-white/10 flex items-center justify-center shadow-xs">
-              {currentTrack.imageUrl ? (
-                <img
-                  src={currentTrack.imageUrl}
-                  alt={currentTrack.title}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <Music size={9} className="text-white/60" />
-              )}
-            </div>
+      {/* Draggable Titlebar Region (Clean Apple macOS HIG Window Header) */}
+      <div className="flex-1 h-full" />
 
-            {/* Apple Equalizer Waveform */}
-            <div className="flex items-end gap-[1.5px] h-2.5 flex-shrink-0">
-              <span
-                className={`w-[2px] rounded-full transition-all duration-200 ${
-                  isPlaying ? 'eq-bar-1' : 'h-1'
-                }`}
-                style={{ background: activeAccent.hex }}
-              />
-              <span
-                className={`w-[2px] rounded-full transition-all duration-200 ${
-                  isPlaying ? 'eq-bar-2' : 'h-1.5'
-                }`}
-                style={{ background: activeAccent.hex }}
-              />
-              <span
-                className={`w-[2px] rounded-full transition-all duration-200 ${
-                  isPlaying ? 'eq-bar-3' : 'h-1'
-                }`}
-                style={{ background: activeAccent.hex }}
-              />
-            </div>
-
-            {/* Live Synced Lyric or Track Information */}
-            <div className="flex items-center gap-1.5 overflow-hidden text-xs">
-              {currentLyricLine ? (
-                <div className="flex items-center gap-1.5 overflow-hidden">
-                  <Mic2 size={11} className="flex-shrink-0" style={{ color: activeAccent.hex }} />
-                  <span className="font-medium text-white/95 truncate max-w-[280px] lg:max-w-[380px]">
-                    {currentLyricLine}
-                  </span>
-                </div>
-              ) : (
-                <div className="flex items-center gap-1.5 overflow-hidden text-white/80">
-                  <span className="font-semibold text-white truncate max-w-[150px] lg:max-w-[220px]">
-                    {currentTrack.title}
-                  </span>
-                  <span className="text-white/30 text-[10px]">•</span>
-                  <span className="text-white/60 truncate max-w-[120px] lg:max-w-[180px]">
-                    {currentTrack.artist}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {/* Quick Play/Pause Button */}
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                togglePlay?.();
-              }}
-              className="p-1 rounded-full hover:bg-white/10 text-white/70 hover:text-white transition-colors ml-0.5 flex-shrink-0"
-              title={isPlaying ? 'Pause' : 'Play'}
-            >
-              {isPlaying ? <Pause size={10} fill="currentColor" /> : <Play size={10} fill="currentColor" />}
-            </button>
-          </div>
-        ) : (
-          <div className="text-[11px] text-white/40 font-medium tracking-normal hidden md:flex items-center gap-2 px-3 py-0.5 rounded-full bg-white/[0.03] border border-white/[0.05]">
-            <span className="w-1.5 h-1.5 rounded-full" style={{ background: activeAccent.hex }} />
-            <span>Lossless Audio Engine • 320kbps</span>
-          </div>
-        )}
-      </div>
-
-      {/* Right: Audio Engine / App Status */}
+      {/* Right: Version / Engine Badge */}
       <div className="no-drag flex items-center gap-2 text-[11px] text-white/40">
         <span className="px-2 py-0.5 rounded-full bg-white/[0.04] border border-white/[0.06] text-white/60 font-mono text-[10px]">
           v2.5.0
