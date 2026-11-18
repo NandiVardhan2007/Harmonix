@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Keyboard, Command } from 'lucide-react';
+import { X, Keyboard } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 
 const SHORTCUT_GROUPS = [
@@ -29,13 +29,13 @@ const SHORTCUT_GROUPS = [
     ],
   },
   {
-    title: 'Navigation & App',
+    title: 'Navigation & System',
     shortcuts: [
-      { label: 'Focus Universal Search', keys: ['/', 'Ctrl + F'] },
+      { label: 'Focus Search', keys: ['/', '⌘F'] },
       { label: 'Navigate Back / Forward', keys: ['Alt + ←', 'Alt + →'] },
       { label: 'Switch Tab (1-8)', keys: ['1', '...', '8'] },
       { label: 'Keyboard Shortcuts Help', keys: ['?'] },
-      { label: 'Close Active View / Blur', keys: ['Esc'] },
+      { label: 'Close Active View', keys: ['Esc'] },
     ],
   },
 ];
@@ -45,55 +45,55 @@ export default function KeyboardShortcutsModal({ onClose }) {
 
   return (
     <div
-      className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center z-50 p-4 select-none animate-in fade-in duration-150"
+      className="fixed inset-0 bg-black/60 backdrop-blur-xl flex items-center justify-center z-50 p-4 select-none animate-in fade-in duration-150"
       onClick={onClose}
     >
       <div
-        className="bg-[#141419] border border-[#272733] rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl flex flex-col max-h-[85vh]"
+        className="apple-glass-modal rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl flex flex-col max-h-[85vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-[#22222C] flex items-center justify-between flex-shrink-0 bg-[#16161D]">
+        <div className="px-6 py-4 border-b border-white/[0.06] flex items-center justify-between flex-shrink-0">
           <div className="flex items-center gap-2.5">
             <div
-              className="w-8 h-8 rounded-lg flex items-center justify-center"
-              style={{ background: `${activeAccent.hex}20` }}
+              className="w-7 h-7 rounded-lg flex items-center justify-center"
+              style={{ background: `${activeAccent.hex}22` }}
             >
-              <Keyboard size={18} style={{ color: activeAccent.hex }} />
+              <Keyboard size={16} style={{ color: activeAccent.hex }} />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-white leading-tight">Keyboard Shortcuts</h2>
-              <p className="text-[11px] text-gray-400">Control Harmonix Desktop entirely without a mouse</p>
+              <h2 className="text-sm font-semibold text-white leading-tight">Keyboard Shortcuts</h2>
+              <p className="text-[11px] text-white/50">Control Harmonix Desktop with keyboard shortcuts</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-[#23232E] transition-colors cursor-pointer"
+            className="p-1 rounded-md text-white/40 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
             title="Close (Esc)"
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 
         {/* Content list */}
-        <div className="p-6 overflow-y-auto space-y-6">
+        <div className="p-6 overflow-y-auto space-y-6 scrollbar-none">
           {SHORTCUT_GROUPS.map((group) => (
             <div key={group.title}>
-              <h3 className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2.5">
+              <h3 className="text-[11px] font-semibold text-white/40 uppercase tracking-wider mb-2">
                 {group.title}
               </h3>
-              <div className="bg-[#101015] border border-[#20202B] rounded-xl divide-y divide-[#1B1B24] overflow-hidden">
+              <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl divide-y divide-white/[0.04] overflow-hidden">
                 {group.shortcuts.map((item, idx) => (
                   <div
                     key={idx}
-                    className="px-4 py-2.5 flex items-center justify-between text-xs hover:bg-[#161620] transition-colors"
+                    className="px-3.5 py-2 flex items-center justify-between text-xs hover:bg-white/[0.04] transition-colors"
                   >
-                    <span className="text-gray-300 font-medium">{item.label}</span>
+                    <span className="text-white/80 font-normal">{item.label}</span>
                     <div className="flex items-center gap-1.5 flex-shrink-0">
                       {item.keys.map((k, kIdx) => (
                         <kbd
                           key={kIdx}
-                          className="px-2 py-0.5 rounded bg-[#1D1D28] border border-[#2D2D3E] text-[11px] font-mono text-gray-200 shadow-sm"
+                          className="px-2 py-0.5 rounded bg-white/[0.06] border border-white/[0.08] text-[11px] font-mono text-white/90 shadow-xs"
                         >
                           {k}
                         </kbd>
@@ -104,14 +104,6 @@ export default function KeyboardShortcutsModal({ onClose }) {
               </div>
             </div>
           ))}
-        </div>
-
-        {/* Footer */}
-        <div className="px-6 py-3 bg-[#111116] border-t border-[#1F1F2A] flex items-center justify-between text-[11px] text-gray-500 flex-shrink-0">
-          <span>Shortcuts work automatically while not typing in input fields.</span>
-          <kbd className="px-1.5 py-0.5 bg-[#1B1B24] rounded text-[10px] text-gray-400 font-mono">
-            Press ? anytime
-          </kbd>
         </div>
       </div>
     </div>

@@ -27,50 +27,50 @@ export default function SleepTimerModal({ onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center z-50 p-4 select-none animate-in fade-in duration-150">
-      <div className="bg-[#18181E] border border-[#2E2E3C] rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl flex flex-col">
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-xl flex items-center justify-center z-50 p-4 select-none animate-in fade-in duration-150">
+      <div className="apple-glass-modal rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl flex flex-col">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-[#262632] flex items-center justify-between">
-          <div className="flex items-center gap-2 font-bold text-sm text-white">
-            <Moon size={18} style={{ color: activeAccent.hex }} />
+        <div className="px-5 py-4 border-b border-white/[0.06] flex items-center justify-between">
+          <div className="flex items-center gap-2 font-semibold text-sm text-white">
+            <Moon size={16} style={{ color: activeAccent.hex }} />
             <span>Sleep Timer</span>
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded-lg text-gray-400 hover:text-white hover:bg-[#252530]"
+            className="p-1 rounded-md text-white/40 hover:text-white hover:bg-white/[0.08]"
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 
         {/* Status */}
         {sleepTimerRemaining !== null && (
-          <div className="px-5 py-3 bg-[#131317] border-b border-[#262632] flex items-center justify-between text-xs">
-            <div className="flex items-center gap-2 text-gray-300">
-              <Clock size={14} className="text-emerald-400" />
+          <div className="px-5 py-2.5 bg-white/[0.04] border-b border-white/[0.06] flex items-center justify-between text-xs">
+            <div className="flex items-center gap-2 text-white/80">
+              <Clock size={13} className="text-emerald-400" />
               <span>
                 Active: <strong className="text-white font-mono">{Math.ceil(sleepTimerRemaining / 60)} min</strong> left
               </span>
             </div>
             <button
               onClick={handleTurnOff}
-              className="text-red-400 hover:underline font-semibold"
+              className="text-[#FF453A] hover:underline font-medium text-xs cursor-pointer"
             >
-              Turn off
+              Turn Off
             </button>
           </div>
         )}
 
         {/* Options */}
-        <div className="p-3 space-y-1">
+        <div className="p-2 space-y-0.5">
           {TIMER_OPTIONS.map((opt) => (
             <button
               key={opt.minutes}
               onClick={() => handleSelect(opt.minutes)}
-              className="w-full px-4 py-2.5 rounded-xl text-left text-xs font-semibold text-gray-300 hover:text-white hover:bg-[#22222B] transition-colors flex items-center justify-between"
+              className="w-full px-3.5 py-2 rounded-lg text-left text-xs font-medium text-white/80 hover:text-white hover:bg-white/[0.08] transition-colors flex items-center justify-between cursor-pointer"
             >
               <span>{opt.label}</span>
-              <span className="text-gray-500 font-mono text-[11px]">{opt.minutes}m</span>
+              <span className="text-white/40 font-mono text-[11px]">{opt.minutes}m</span>
             </button>
           ))}
         </div>

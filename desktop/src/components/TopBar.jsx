@@ -6,12 +6,12 @@ import {
   User,
   Cloud,
   RefreshCw,
-  Check,
-  QrCode,
   Sparkles,
   Keyboard,
+  QrCode,
+  X,
 } from 'lucide-react';
-import { useTheme, ACCENT_PALETTES } from '../context/ThemeContext';
+import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { SaavnService } from '../services/saavn';
 
@@ -28,7 +28,7 @@ export default function TopBar({
   pendingUpdate,
   onOpenUpdateModal,
 }) {
-  const { activeAccent, setAccentIndex, settings } = useTheme();
+  const { activeAccent, settings } = useTheme();
   const {
     currentUser,
     isAuthenticated,
@@ -45,7 +45,6 @@ export default function TopBar({
   const searchContainerRef = useRef(null);
   const searchInputRef = useRef(null);
 
-  // Focus search on custom event (e.g. from global shortcut '/' or 'Ctrl+F')
   useEffect(() => {
     const handleFocusSearch = () => {
       if (searchInputRef.current) {
@@ -57,7 +56,6 @@ export default function TopBar({
     return () => window.removeEventListener('harmonix:focus-search', handleFocusSearch);
   }, []);
 
-  // Dismiss suggestions on outside click
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (searchContainerRef.current && !searchContainerRef.current.contains(e.target)) {
@@ -68,7 +66,6 @@ export default function TopBar({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Live autocomplete debounced
   useEffect(() => {
     if (!searchQuery || searchQuery.trim().length < 2) {
       setSuggestions([]);
@@ -80,7 +77,7 @@ export default function TopBar({
       const list = await SaavnService.suggest(searchQuery, 6);
       setSuggestions(list);
       setSelectedSuggestionIdx(-1);
-    }, 200);
+    }, 180);
 
     return () => clearTimeout(timer);
   }, [searchQuery]);
@@ -110,41 +107,41 @@ export default function TopBar({
     (currentUser?.email ? currentUser.email.split('@')[0] : 'User');
 
   return (
-    <header className="h-14 bg-[#121212]/90 backdrop-blur-md border-b border-[#222228] px-6 flex items-center justify-between z-30 select-none flex-shrink-0">
+    <header className="h-[52px] apple-glass-header border-b border-white/[0.06] px-5 flex items-center justify-between z-30 select-none flex-shrink-0">
       {/* Navigation history controls */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5">
         <button
           onClick={onBack}
           disabled={!canGoBack}
-          className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+          className={`w-7 h-7 rounded-full flex items-center justify-center transition-all cursor-pointer ${
             canGoBack
-              ? 'bg-[#1F1F26] text-white hover:bg-[#2A2A35]'
-              : 'bg-[#18181E] text-gray-600 cursor-not-allowed'
+              ? 'bg-white/[0.08] text-white hover:bg-white/[0.14] active:scale-95'
+              : 'bg-white/[0.03] text-white/20 cursor-not-allowed'
           }`}
-          title="Go back"
+          title="Back"
         >
-          <ChevronLeft size={18} />
+          <ChevronLeft size={16} />
         </button>
         <button
           onClick={onForward}
           disabled={!canGoForward}
-          className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+          className={`w-7 h-7 rounded-full flex items-center justify-center transition-all cursor-pointer ${
             canGoForward
-              ? 'bg-[#1F1F26] text-white hover:bg-[#2A2A35]'
-              : 'bg-[#18181E] text-gray-600 cursor-not-allowed'
+              ? 'bg-white/[0.08] text-white hover:bg-white/[0.14] active:scale-95'
+              : 'bg-white/[0.03] text-white/20 cursor-not-allowed'
           }`}
-          title="Go forward"
+          title="Forward"
         >
-          <ChevronRight size={18} />
+          <ChevronRight size={16} />
         </button>
       </div>
 
-      {/* Universal Search Bar */}
-      <div ref={searchContainerRef} className="relative w-96 max-w-full">
-        <form onSubmit={handleSubmit} className="relative">
+      {/* Apple Music Style Search Field */}
+      <div ref={searchContainerRef} className="relative w-80 lg:w-96 max-w-full">
+        <form onSubmit={handleSubmit} className="relative flex items-center">
           <Search
-            size={15}
-            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
+            size={14}
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40 pointer-events-none"
           />
           <input
             id="harmonix-global-search"
@@ -173,17 +170,30 @@ export default function TopBar({
                 searchInputRef.current?.blur();
               }
             }}
-            placeholder="Search songs, albums, movies, podcasts..."
-            className="w-full h-9 pl-11 pr-14 bg-[#16161F] hover:bg-[#1C1C26] focus:bg-[#20202A] border border-[#282836] focus:border-white/40 rounded-full text-xs text-white placeholder-gray-400 outline-none transition-all shadow-inner font-sans"
+            placeholder="Search"
+            className="w-full h-8 pl-9 pr-14 bg-white/[0.08] hover:bg-white/[0.11] focus:bg-white/[0.14] border border-white/[0.06] focus:border-white/[0.22] rounded-lg text-xs text-white placeholder-white/40 outline-none transition-all"
           />
-          <kbd className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-mono text-gray-500 bg-[#22222D] px-1.5 py-0.5 rounded border border-[#323242] pointer-events-none select-none hidden sm:inline">
-            Ctrl+F
-          </kbd>
+          {searchQuery ? (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setSuggestions([]);
+              }}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/40 hover:text-white p-0.5 rounded-full hover:bg-white/10"
+            >
+              <X size={12} />
+            </button>
+          ) : (
+            <kbd className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-white/30 bg-white/[0.06] px-1.5 py-0.5 rounded font-mono pointer-events-none hidden sm:inline">
+              ⌘F
+            </kbd>
+          )}
         </form>
 
-        {/* Autocomplete Dropdown */}
+        {/* Autocomplete Dropdown Sheet */}
         {showSuggestions && suggestions.length > 0 && (
-          <div className="absolute top-11 left-0 right-0 bg-[#16161F] border border-[#2A2A38] rounded-xl shadow-2xl overflow-hidden z-50 py-1">
+          <div className="absolute top-10 left-0 right-0 apple-glass-modal rounded-xl shadow-2xl overflow-hidden z-50 py-1.5 animate-in fade-in zoom-in-95 duration-150">
             {suggestions.map((item, idx) => {
               const isSelected = idx === selectedSuggestionIdx;
               return (
@@ -191,14 +201,13 @@ export default function TopBar({
                   key={idx}
                   type="button"
                   onClick={() => handleSelectSuggestion(item)}
-                  className={`w-full px-4 py-2 text-left text-xs flex items-center gap-2.5 transition-colors cursor-pointer ${
+                  className={`w-full px-3.5 py-1.5 text-left text-xs flex items-center gap-2.5 transition-colors cursor-pointer ${
                     isSelected
-                      ? 'bg-[#22222E] text-white border-l-2'
-                      : 'text-gray-300 hover:text-white hover:bg-[#22222E]'
+                      ? 'bg-white/[0.12] text-white'
+                      : 'text-white/70 hover:text-white hover:bg-white/[0.06]'
                   }`}
-                  style={{ borderLeftColor: isSelected ? activeAccent.hex : 'transparent' }}
                 >
-                  <Search size={12} className="text-gray-500 flex-shrink-0" />
+                  <Search size={12} className="text-white/40 flex-shrink-0" />
                   <span className="truncate">{item}</span>
                 </button>
               );
@@ -207,93 +216,82 @@ export default function TopBar({
         )}
       </div>
 
-      {/* Right controls: Cloud Sync, Linked Devices, Updates, Profile */}
-      <div className="flex items-center gap-2.5">
-        {/* Cloud Sync Status Indicator */}
+      {/* Right Controls */}
+      <div className="flex items-center gap-2">
+        {/* Cloud Sync Status */}
         {isAuthenticated && (
           <button
             onClick={openAccountModal}
-            className="h-8 flex items-center gap-1.5 px-2.5 rounded-full bg-[#16161F] border border-[#282836] text-[11px] text-gray-300 hover:text-white transition-all cursor-pointer"
-            title={
-              syncStatus === 'syncing'
-                ? 'Syncing with cloud...'
-                : syncStatus === 'synced'
-                ? 'Cloud synced'
-                : 'Sync status'
-            }
+            className="h-7 flex items-center gap-1.5 px-2.5 rounded-md bg-white/[0.06] hover:bg-white/[0.10] border border-white/[0.06] text-xs text-white/70 hover:text-white transition-all cursor-pointer"
+            title={syncStatus === 'syncing' ? 'Syncing...' : 'Cloud Synced'}
           >
             {syncStatus === 'syncing' ? (
-              <RefreshCw size={12} className="animate-spin text-amber-400" />
+              <RefreshCw size={11} className="animate-spin" style={{ color: activeAccent.hex }} />
             ) : (
-              <Cloud size={12} className="text-emerald-400" />
+              <Cloud size={11} className="text-white/60" />
             )}
-            <span className="hidden sm:inline text-[10px] font-semibold text-gray-400">
+            <span className="text-[11px] font-medium hidden lg:inline">
               {syncStatus === 'syncing' ? 'Syncing' : 'Synced'}
             </span>
           </button>
         )}
 
-        {/* New Update Available Badge Button */}
+        {/* Update Available Badge */}
         {pendingUpdate?.hasUpdate && (
           <button
             onClick={onOpenUpdateModal}
-            className="h-8 flex items-center gap-1.5 px-3 rounded-full border text-xs font-bold transition-all duration-150 cursor-pointer shadow-md hover:brightness-110 active:scale-[0.98] animate-pulse"
-            style={{
-              background: `${activeAccent.hex}25`,
-              borderColor: `${activeAccent.hex}66`,
-              color: activeAccent.hex,
-            }}
-            title={`Harmonix v${pendingUpdate.latestVersion} available. Click to install.`}
+            className="h-7 flex items-center gap-1.5 px-2.5 rounded-md text-xs font-semibold text-white transition-all hover:brightness-110 active:scale-95 shadow-sm"
+            style={{ background: activeAccent.hex }}
+            title={`Harmonix v${pendingUpdate.latestVersion} available`}
           >
-            <Sparkles size={13} style={{ color: activeAccent.hex }} />
-            <span className="hidden sm:inline">Update v{pendingUpdate.latestVersion}</span>
-            <span className="sm:hidden">Update</span>
+            <Sparkles size={12} />
+            <span className="hidden sm:inline">Update</span>
           </button>
         )}
 
-        {/* Linked Devices QR Scanner Button */}
+        {/* Pair Phone Button */}
         <button
           onClick={openLinkedDevicesModal}
-          className="h-8 flex items-center gap-1.5 px-3 rounded-full bg-[#16161F] hover:bg-[#20202A] border border-[#282836] hover:border-gray-500 text-xs font-semibold text-gray-200 hover:text-white transition-all cursor-pointer shadow-sm"
-          title="Link with Harmonix Mobile (QR Code & Pairing)"
+          className="h-7 flex items-center gap-1.5 px-2.5 rounded-md bg-white/[0.06] hover:bg-white/[0.10] border border-white/[0.06] text-xs font-medium text-white/70 hover:text-white transition-all cursor-pointer"
+          title="Pair with Harmonix Mobile"
         >
-          <QrCode size={13} style={{ color: activeAccent.hex }} />
-          <span className="hidden sm:inline">Link Phone</span>
+          <QrCode size={13} />
+          <span className="hidden md:inline">Pair</span>
         </button>
 
-        {/* Keyboard Shortcuts Dialog Button */}
+        {/* Keyboard Shortcuts Button */}
         <button
           onClick={onOpenShortcuts}
-          className="w-8 h-8 rounded-full flex items-center justify-center bg-[#16161F] hover:bg-[#20202A] border border-[#282836] hover:border-gray-500 text-gray-300 hover:text-white transition-all cursor-pointer shadow-sm"
-          title="Keyboard Shortcuts (?)"
+          className="w-7 h-7 rounded-md flex items-center justify-center bg-white/[0.06] hover:bg-white/[0.10] border border-white/[0.06] text-white/60 hover:text-white transition-all cursor-pointer"
+          title="Keyboard Shortcuts"
         >
-          <Keyboard size={14} />
+          <Keyboard size={13} />
         </button>
 
-        {/* User Profile / Auth Button */}
+        {/* User Account Button */}
         {isAuthenticated ? (
           <button
             onClick={openAccountModal}
-            className="h-8 flex items-center gap-2 bg-[#16161F] hover:bg-[#20202A] pl-2 pr-3 rounded-full border border-[#282836] transition-colors cursor-pointer"
-            title="View Account & Cloud Sync"
+            className="h-7 flex items-center gap-2 pl-1.5 pr-2.5 rounded-md bg-white/[0.06] hover:bg-white/[0.10] border border-white/[0.06] transition-all cursor-pointer"
+            title="Account & Settings"
           >
             <div
-              className="w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold text-white shadow-sm"
+              className="w-4.5 h-4.5 rounded-full flex items-center justify-center text-[10px] font-bold text-white shadow-xs"
               style={{ background: activeAccent.hex }}
             >
               {displayName.charAt(0).toUpperCase()}
             </div>
-            <span className="text-xs font-semibold text-white max-w-[100px] truncate">
+            <span className="text-xs font-medium text-white/90 max-w-[90px] truncate">
               {displayName}
             </span>
           </button>
         ) : (
           <button
             onClick={openAuthModal}
-            className="h-8 flex items-center gap-2 bg-[#16161F] hover:bg-[#20202A] px-3.5 rounded-full border border-[#282836] text-xs font-semibold text-white transition-all cursor-pointer hover:border-white/30"
-            title="Sign in to sync your music across devices"
+            className="h-7 flex items-center gap-1.5 px-3 rounded-md text-xs font-medium text-white shadow-xs transition-all hover:brightness-110 active:scale-95 cursor-pointer"
+            style={{ background: activeAccent.hex }}
           >
-            <User size={13} style={{ color: activeAccent.hex }} />
+            <User size={12} />
             <span>Sign In</span>
           </button>
         )}

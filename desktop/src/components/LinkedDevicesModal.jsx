@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import {
   X,
   QrCode,
-  Smartphone,
   KeyRound,
   RefreshCw,
   Copy,
@@ -10,7 +9,6 @@ import {
   CheckCircle2,
   AlertCircle,
   Mail,
-  ShieldCheck,
   Laptop,
 } from 'lucide-react';
 import { PairingService } from '../services/pairing';
@@ -105,17 +103,17 @@ export default function LinkedDevicesModal({ onClose, onOpenEmailAuth }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 select-none animate-in fade-in duration-150">
-      <div className="bg-[#141418] border border-[#282836] rounded-3xl w-full max-w-2xl overflow-hidden shadow-2xl flex flex-col relative">
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xl flex items-center justify-center p-4 select-none animate-in fade-in duration-150">
+      <div className="apple-glass-modal rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl flex flex-col relative">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-[#242430] flex items-center justify-between">
+        <div className="px-6 py-4 border-b border-white/[0.06] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <Laptop size={18} style={{ color: activeAccent.hex }} />
-            <h2 className="font-bold text-sm text-white">Connect to Harmonix Mobile</h2>
+            <Laptop size={17} style={{ color: activeAccent.hex }} />
+            <h2 className="font-semibold text-sm text-white">Connect to Harmonix Mobile</h2>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-full text-gray-400 hover:text-white hover:bg-[#22222E] transition-colors cursor-pointer"
+            className="p-1 rounded-md text-white/40 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
           >
             <X size={16} />
           </button>
@@ -123,32 +121,32 @@ export default function LinkedDevicesModal({ onClose, onOpenEmailAuth }) {
 
         {linkedSuccess ? (
           /* Success Screen */
-          <div className="p-12 flex flex-col items-center justify-center text-center space-y-4">
-            <div className="w-16 h-16 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center animate-bounce">
-              <CheckCircle2 size={36} />
+          <div className="p-12 flex flex-col items-center justify-center text-center space-y-3">
+            <div className="w-14 h-14 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
+              <CheckCircle2 size={32} />
             </div>
-            <h3 className="text-xl font-extrabold text-white">Device Linked Successfully!</h3>
-            <p className="text-xs text-gray-400 max-w-sm">
-              Logged in as <strong className="text-white">{linkedUser?.displayName || 'Harmonix User'}</strong>. Your library, playlists, and favorites are now syncing with your desktop.
+            <h3 className="text-lg font-bold text-white">Device Linked Successfully</h3>
+            <p className="text-xs text-white/60 max-w-sm">
+              Logged in as <strong className="text-white">{linkedUser?.displayName || 'Harmonix User'}</strong>. Your library, playlists, and favorites are now syncing.
             </p>
           </div>
         ) : (
           <div className="p-6 md:p-8 flex flex-col md:flex-row items-center gap-8">
             {/* Left Column: Instructions */}
-            <div className="flex-1 space-y-6">
+            <div className="flex-1 space-y-5">
               <div>
-                <h3 className="text-lg md:text-xl font-extrabold text-white tracking-tight">
-                  Use Harmonix on your phone to connect
+                <h3 className="text-lg md:text-xl font-bold text-white tracking-tight">
+                  Pair with your phone
                 </h3>
-                <p className="text-xs text-gray-400 mt-1">
-                  Connect your desktop app without typing passwords.
+                <p className="text-xs text-white/50 mt-1">
+                  Connect instantly without typing passwords.
                 </p>
               </div>
 
               {/* Instructions steps */}
-              <div className="space-y-3.5 text-xs text-gray-300">
-                <div className="flex items-start gap-3">
-                  <div className="w-6 h-6 rounded-full bg-[#20202A] text-white flex items-center justify-center font-bold text-xs flex-shrink-0">
+              <div className="space-y-3 text-xs text-white/70">
+                <div className="flex items-start gap-2.5">
+                  <div className="w-5 h-5 rounded-full bg-white/[0.10] text-white flex items-center justify-center font-bold text-[11px] flex-shrink-0">
                     1
                   </div>
                   <div className="leading-relaxed">
@@ -156,8 +154,8 @@ export default function LinkedDevicesModal({ onClose, onOpenEmailAuth }) {
                   </div>
                 </div>
 
-                <div className="flex items-start gap-3">
-                  <div className="w-6 h-6 rounded-full bg-[#20202A] text-white flex items-center justify-center font-bold text-xs flex-shrink-0">
+                <div className="flex items-start gap-2.5">
+                  <div className="w-5 h-5 rounded-full bg-white/[0.10] text-white flex items-center justify-center font-bold text-[11px] flex-shrink-0">
                     2
                   </div>
                   <div className="leading-relaxed">
@@ -165,39 +163,39 @@ export default function LinkedDevicesModal({ onClose, onOpenEmailAuth }) {
                   </div>
                 </div>
 
-                <div className="flex items-start gap-3">
-                  <div className="w-6 h-6 rounded-full bg-[#20202A] text-white flex items-center justify-center font-bold text-xs flex-shrink-0">
+                <div className="flex items-start gap-2.5">
+                  <div className="w-5 h-5 rounded-full bg-white/[0.10] text-white flex items-center justify-center font-bold text-[11px] flex-shrink-0">
                     3
                   </div>
                   <div className="leading-relaxed">
-                    Tap <strong className="text-white">Link Device</strong> and scan this QR code or enter the code below.
+                    Tap <strong className="text-white">Link Device</strong> and scan this QR code or enter the code.
                   </div>
                 </div>
               </div>
 
               {/* Auth Required Notice */}
               {authRequiredNotice && (
-                <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl flex items-center gap-2 text-xs text-amber-400 font-semibold">
-                  <AlertCircle size={16} className="flex-shrink-0" />
+                <div className="p-2.5 bg-amber-500/10 border border-amber-500/20 rounded-xl flex items-center gap-2 text-xs text-amber-400 font-medium">
+                  <AlertCircle size={15} className="flex-shrink-0" />
                   <span>{authRequiredNotice}</span>
                 </div>
               )}
 
               {/* Error Banner */}
               {error && (
-                <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl flex items-center gap-2 text-xs text-red-400">
+                <div className="p-2.5 bg-red-500/10 border border-red-500/20 rounded-xl flex items-center gap-2 text-xs text-red-400">
                   <AlertCircle size={15} className="flex-shrink-0" />
                   <span>{error}</span>
                 </div>
               )}
 
               {/* Alternative Sign In Buttons */}
-              <div className="pt-2 border-t border-[#242430] flex flex-wrap items-center gap-2.5">
+              <div className="pt-2 border-t border-white/[0.06] flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={handleGoogleClick}
                   disabled={busyGoogle}
-                  className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#1C1C24] hover:bg-[#252530] border border-[#2E2E3C] text-xs font-semibold text-gray-200 hover:text-white transition-all cursor-pointer"
+                  className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.10] border border-white/[0.08] text-xs font-medium text-white/80 hover:text-white transition-all cursor-pointer"
                 >
                   <svg className="w-3.5 h-3.5" viewBox="0 0 24 24">
                     <path
@@ -227,83 +225,78 @@ export default function LinkedDevicesModal({ onClose, onOpenEmailAuth }) {
                     if (onOpenEmailAuth) onOpenEmailAuth();
                     else openAuthModal();
                   }}
-                  className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#1C1C24] hover:bg-[#252530] border border-[#2E2E3C] text-xs font-semibold text-gray-300 hover:text-white transition-all cursor-pointer"
+                  className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.10] border border-white/[0.08] text-xs font-medium text-white/80 hover:text-white transition-all cursor-pointer"
                 >
-                  <Mail size={14} />
-                  <span>Email & Password</span>
+                  <Mail size={13} />
+                  <span>Email</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setLinkMode(linkMode === 'qr' ? 'code_input' : 'qr')}
-                  className="text-xs font-bold text-gray-400 hover:text-white underline cursor-pointer ml-auto"
+                  className="text-xs font-medium text-white/50 hover:text-white underline cursor-pointer ml-auto"
                 >
-                  {linkMode === 'qr' ? 'Use 6-digit code' : 'Use QR Code'}
+                  {linkMode === 'qr' ? 'Enter Code' : 'Use QR'}
                 </button>
               </div>
             </div>
 
             {/* Right Column: QR Code or Code Entry */}
-            <div className="w-72 flex flex-col items-center justify-center bg-[#1A1A22] border border-[#2A2A38] rounded-2xl p-6 shadow-xl flex-shrink-0">
+            <div className="w-72 flex flex-col items-center justify-center bg-white/[0.03] border border-white/[0.06] rounded-xl p-5 shadow-inner flex-shrink-0">
               {linkMode === 'qr' ? (
                 <>
-                  {/* QR Card */}
-                  <div className="relative w-52 h-52 bg-white rounded-2xl p-3 shadow-2xl flex items-center justify-center overflow-hidden">
+                  <div className="relative w-48 h-48 bg-white rounded-xl p-2.5 shadow-xl flex items-center justify-center overflow-hidden">
                     {loading ? (
-                      <RefreshCw size={28} className="animate-spin text-gray-600" />
+                      <RefreshCw size={24} className="animate-spin text-gray-500" />
                     ) : session?.qrSvg ? (
                       <div
                         className="w-full h-full [&>svg]:w-full [&>svg]:h-full"
                         dangerouslySetInnerHTML={{ __html: session.qrSvg }}
                       />
                     ) : (
-                      <QrCode size={120} className="text-black" />
+                      <QrCode size={110} className="text-black" />
                     )}
 
-                    {/* Center badge */}
                     <div
-                      className="absolute w-8 h-8 rounded-lg flex items-center justify-center text-white shadow-md border-2 border-white pointer-events-none"
+                      className="absolute w-7 h-7 rounded-md flex items-center justify-center text-white shadow-md border-2 border-white pointer-events-none"
                       style={{ background: activeAccent.hex }}
                     >
-                      <span className="font-black text-xs">H</span>
+                      <span className="font-bold text-[10px]">H</span>
                     </div>
                   </div>
 
-                  {/* 6-digit Code under QR */}
                   {session?.pairingCode && (
-                    <div className="mt-4 flex items-center gap-2">
-                      <div className="px-3 py-1 bg-[#121216] border border-[#2E2E3C] rounded-lg font-mono text-sm font-bold text-white tracking-wider">
+                    <div className="mt-3.5 flex items-center gap-1.5">
+                      <div className="px-2.5 py-1 bg-white/[0.06] border border-white/[0.08] rounded-md font-mono text-xs font-semibold text-white tracking-wider">
                         {session.pairingCode}
                       </div>
                       <button
                         type="button"
                         onClick={handleCopyCode}
-                        className="p-1.5 rounded-lg bg-[#22222E] hover:bg-[#2C2C3A] text-gray-300 hover:text-white transition-colors cursor-pointer"
-                        title="Copy pairing code"
+                        className="p-1 rounded-md bg-white/[0.06] hover:bg-white/[0.12] text-white/70 hover:text-white transition-colors cursor-pointer"
+                        title="Copy code"
                       >
-                        {copiedCode ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
+                        {copiedCode ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
                       </button>
                     </div>
                   )}
 
-                  {/* Refresh Button */}
                   <button
                     type="button"
                     onClick={initSession}
                     disabled={loading}
-                    className="mt-3 flex items-center gap-1.5 text-[11px] text-gray-400 hover:text-white transition-colors cursor-pointer"
+                    className="mt-2.5 flex items-center gap-1 text-[11px] text-white/40 hover:text-white transition-colors cursor-pointer"
                   >
-                    <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
+                    <RefreshCw size={11} className={loading ? 'animate-spin' : ''} />
                     <span>Refresh Code</span>
                   </button>
                 </>
               ) : (
-                /* Manual Code Entry Form */
-                <form onSubmit={handleManualCodeSubmit} className="w-full space-y-4">
+                <form onSubmit={handleManualCodeSubmit} className="w-full space-y-3.5">
                   <div className="text-center">
-                    <KeyRound size={24} style={{ color: activeAccent.hex }} className="mx-auto mb-2" />
-                    <div className="font-bold text-xs text-white">Enter Pairing Code</div>
-                    <div className="text-[11px] text-gray-400 mt-0.5">
+                    <KeyRound size={20} style={{ color: activeAccent.hex }} className="mx-auto mb-1.5" />
+                    <div className="font-semibold text-xs text-white">Enter Pairing Code</div>
+                    <div className="text-[11px] text-white/40 mt-0.5">
                       Enter the code shown on your phone
                     </div>
                   </div>
@@ -313,13 +306,13 @@ export default function LinkedDevicesModal({ onClose, onOpenEmailAuth }) {
                     value={manualCode}
                     onChange={(e) => setManualCode(e.target.value.toUpperCase())}
                     placeholder="HX-123-456"
-                    className="w-full h-11 bg-[#121216] border border-[#2E2E3C] focus:border-red-500 rounded-xl text-center font-mono text-base font-bold text-white tracking-widest outline-none"
+                    className="w-full h-10 bg-white/[0.06] border border-white/[0.08] focus:border-white/[0.24] rounded-lg text-center font-mono text-sm font-semibold text-white tracking-widest outline-none"
                   />
 
                   <button
                     type="submit"
                     disabled={busyCode || !manualCode.trim()}
-                    className="w-full h-10 rounded-xl text-xs font-bold text-white shadow-xl transition-all hover:scale-105 active:scale-95 disabled:opacity-50 cursor-pointer"
+                    className="w-full h-9 rounded-lg text-xs font-semibold text-white shadow-xs transition-all hover:brightness-110 active:scale-95 disabled:opacity-40 cursor-pointer"
                     style={{ background: activeAccent.hex }}
                   >
                     {busyCode ? 'Connecting...' : 'Link Device'}

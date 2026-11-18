@@ -1,6 +1,6 @@
 [package]
 name = "harmonix-desktop"
-version = "2.4.0"
+version = "2.5.0"
 description = "Multi-Source HD Music Streaming · Synced Live Lyrics · AI Sing-Along · Offline Downloads"
 authors = ["Nandi Vardhan <nandivardhan2007@gmail.com>"]
 edition = "2021"

@@ -380,7 +380,7 @@ export default function App() {
   };
 
   return (
-    <div className="flex flex-col h-screen w-screen overflow-hidden bg-[#121212] select-none text-white">
+    <div className="flex flex-col h-screen w-screen overflow-hidden bg-[#141416] select-none text-white">
       {/* Title Bar */}
       <TitleBar />
 
@@ -394,7 +394,7 @@ export default function App() {
         />
 
         {/* Center Main Stage */}
-        <div className="flex-1 flex flex-col overflow-hidden min-w-0 bg-[#121212] relative">
+        <div className="flex-1 flex flex-col overflow-hidden min-w-0 bg-[#141416] relative">
           {/* Top Bar */}
           <TopBar
             onSearch={handleSearchSubmit}

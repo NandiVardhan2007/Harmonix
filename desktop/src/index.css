@@ -1,55 +1,72 @@
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400;1,600&family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400;1,600&family=JetBrains+Mono:wght@400;500;600&display=swap');
 @import "tailwindcss";
 
 @theme {
-  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-display: 'Outfit', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Plus Jakarta Sans", "Helvetica Neue", Roboto, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Plus Jakarta Sans", "Helvetica Neue", sans-serif;
+  --font-mono: -apple-system-monospaced, "SF Mono", "JetBrains Mono", monospace;
 }
 
 :root {
-  --bg-base: #121212;
-  --bg-surface: #181818;
-  --bg-elevated: #282828;
-  --border-subtle: #333333;
+  /* Apple Dark Mode Palette */
+  --bg-base: #141416;
+  --bg-sidebar: rgba(26, 26, 30, 0.78);
+  --bg-surface: #1C1C20;
+  --bg-surface-hover: #26262B;
+  --bg-elevated: #2C2C32;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  
+  /* Apple Typography Colors */
   --text-primary: #FFFFFF;
-  --text-secondary: #B3B3B3;
-  --text-muted: #7F7F7F;
-  --accent: #FF0033;
-  --accent-warm: #E50914;
-  --accent-glow: rgba(255, 0, 51, 0.4);
-  --ambient-art: rgba(255, 0, 51, 0.15);
+  --text-secondary: rgba(235, 235, 245, 0.65);
+  --text-tertiary: rgba(235, 235, 245, 0.38);
+  --text-quaternary: rgba(235, 235, 245, 0.20);
+  
+  /* Apple Music Signature Accent (Crimson) */
+  --accent: #FA2D48;
+  --accent-warm: #E02038;
+  --accent-glow: rgba(250, 45, 72, 0.35);
+  --ambient-art: rgba(250, 45, 72, 0.16);
+
+  /* Materials */
+  --material-ultra-thin: rgba(255, 255, 255, 0.04);
+  --material-thin: rgba(255, 255, 255, 0.08);
+  --material-medium: rgba(255, 255, 255, 0.12);
+  --material-thick: rgba(255, 255, 255, 0.18);
 }
 
 @layer base {
   *, ::before, ::after {
     box-sizing: border-box;
     user-select: none;
-  }
-
-  html, body, #root {
-    font-family: var(--font-sans);
-    letter-spacing: -0.011em;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
+  html, body, #root {
+    font-family: var(--font-sans);
+    letter-spacing: -0.012em;
+    background-color: var(--bg-base);
+    color: var(--text-primary);
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+  }
+
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
-    letter-spacing: -0.025em;
+    letter-spacing: -0.024em;
+    font-weight: 700;
+  }
+
+  /* Optical alignment & Tabular numbers for music metadata */
+  .tabular-nums, .num, .font-mono {
+    font-feature-settings: "tnum" 1, "cv05" 1;
   }
 }
 
-body {
-  background-color: var(--bg-base);
-  color: var(--text-primary);
-  font-family: var(--font-sans);
-  overflow: hidden;
-  height: 100vh;
-  width: 100vw;
-}
-
-/* Accessible Keyboard Focus Visible (suppress on mouse click) */
+/* Accessible Apple-style Focus Ring */
 :focus:not(:focus-visible) {
   outline: none;
 }
@@ -57,45 +74,43 @@ body {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+  border-radius: 8px;
 }
 
-button:focus-visible,
-input:focus-visible,
-a:focus-visible,
-[tabindex]:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-/* Custom Scrollbar */
+/* Apple Native Sleek Scrollbars */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
+
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+
 ::-webkit-scrollbar-thumb {
-  background: #2E2E38;
-  border-radius: 4px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #3F3F4E;
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 9999px;
+  transition: background 0.2s ease;
 }
 
-/* Range Slider */
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+/* Apple Music Scrubber Slider */
 input[type="range"] {
   -webkit-appearance: none;
-  background: #333333;
+  background: rgba(255, 255, 255, 0.14);
   height: 4px;
-  border-radius: 2px;
+  border-radius: 9999px;
   outline: none;
   cursor: pointer;
-  transition: height 0.15s ease;
+  transition: height 0.15s ease, background 0.15s ease;
 }
 
 input[type="range"]:hover {
   height: 6px;
+  background: rgba(255, 255, 255, 0.20);
 }
 
 input[type="range"]::-webkit-slider-thumb {
@@ -106,29 +121,30 @@ input[type="range"]::-webkit-slider-thumb {
   background: #FFFFFF;
   cursor: pointer;
   opacity: 0;
-  transition: opacity 0.15s ease, transform 0.15s ease;
-  box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+  transition: opacity 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
 }
 
 input[type="range"]:hover::-webkit-slider-thumb {
   opacity: 1;
-  transform: scale(1.15);
+  transform: scale(1.1);
 }
 
 .range-accent::-webkit-slider-thumb {
   background: var(--accent) !important;
   opacity: 1 !important;
+  box-shadow: 0 0 8px var(--accent-glow) !important;
 }
 
 .eq-slider::-webkit-slider-thumb {
   opacity: 1 !important;
   width: 14px;
   height: 14px;
-  background: var(--accent) !important;
-  box-shadow: 0 0 10px var(--accent-glow);
+  background: #FFFFFF !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
 }
 
-/* Window Drag Region */
+/* Window Drag Regions */
 .titlebar-drag-region {
   -webkit-app-region: drag;
 }
@@ -137,26 +153,54 @@ input[type="range"]:hover::-webkit-slider-thumb {
   -webkit-app-region: no-drag;
 }
 
-/* Glassmorphism */
-.glass-panel {
-  background: rgba(24, 24, 28, 0.85);
+/* Apple Vibrancy & Translucency Materials */
+.apple-glass-sidebar {
+  background: var(--bg-sidebar);
+  backdrop-filter: blur(48px) saturate(190%);
+  -webkit-backdrop-filter: blur(48px) saturate(190%);
+}
+
+.apple-glass-header {
+  background: rgba(20, 20, 24, 0.82);
+  backdrop-filter: blur(36px) saturate(180%);
+  -webkit-backdrop-filter: blur(36px) saturate(180%);
+}
+
+.apple-glass-player {
+  background: rgba(26, 26, 30, 0.88);
+  backdrop-filter: blur(48px) saturate(200%);
+  -webkit-backdrop-filter: blur(48px) saturate(200%);
+}
+
+.apple-glass-card {
+  background: rgba(255, 255, 255, 0.04);
   backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  transition: background 0.2s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.glass-modal {
-  background: rgba(18, 18, 22, 0.95);
-  backdrop-filter: blur(32px);
+.apple-glass-card:hover {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.12);
+  transform: translateY(-2px);
+}
+
+.apple-glass-modal {
+  background: rgba(28, 28, 32, 0.94);
+  backdrop-filter: blur(48px) saturate(190%);
+  -webkit-backdrop-filter: blur(48px) saturate(190%);
   border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 24px 64px -12px rgba(0, 0, 0, 0.65);
 }
 
-/* Ambient artwork gradient mesh */
+/* Ambient Artwork Mesh Gradient */
 .ambient-gradient {
-  background: radial-gradient(circle at 50% 20%, var(--ambient-art) 0%, transparent 70%),
-              radial-gradient(circle at 80% 80%, rgba(20, 20, 28, 0.95) 0%, #121212 100%);
+  background: radial-gradient(circle at 50% 15%, var(--ambient-art) 0%, transparent 65%),
+              radial-gradient(circle at 85% 85%, rgba(20, 20, 26, 0.95) 0%, #141416 100%);
 }
 
-/* Shimmer animation */
+/* Shimmer animation for skeletons */
 @keyframes shimmer {
   0% { transform: translateX(-100%); }
   100% { transform: translateX(100%); }
@@ -166,7 +210,7 @@ input[type="range"]:hover::-webkit-slider-thumb {
   animation: shimmer 1.5s infinite;
 }
 
-/* Marquee / Text truncation */
+/* Text Truncation */
 .truncate-multiline {
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -174,18 +218,18 @@ input[type="range"]:hover::-webkit-slider-thumb {
   overflow: hidden;
 }
 
-/* Equalizer Visualizer Bars */
+/* Apple Equalizer Waveform Bars */
 @keyframes eqBarPulse {
-  0%, 100% { height: 4px; }
-  50% { height: 18px; }
+  0%, 100% { height: 3px; }
+  50% { height: 14px; }
 }
 
-.eq-bar-1 { animation: eqBarPulse 0.8s ease-in-out infinite; }
-.eq-bar-2 { animation: eqBarPulse 0.5s ease-in-out infinite 0.2s; }
-.eq-bar-3 { animation: eqBarPulse 0.9s ease-in-out infinite 0.4s; }
+.eq-bar-1 { animation: eqBarPulse 0.75s ease-in-out infinite; }
+.eq-bar-2 { animation: eqBarPulse 0.5s ease-in-out infinite 0.15s; }
+.eq-bar-3 { animation: eqBarPulse 0.85s ease-in-out infinite 0.3s; }
 .eq-bar-4 { animation: eqBarPulse 0.6s ease-in-out infinite 0.1s; }
 
-/* Custom smooth horizontal shelf scroll utilities */
+/* Hide Scrollbar Utility */
 .scrollbar-none::-webkit-scrollbar {
   display: none !important;
   width: 0 !important;
@@ -195,4 +239,3 @@ input[type="range"]:hover::-webkit-slider-thumb {
   -ms-overflow-style: none !important;
   scrollbar-width: none !important;
 }
-

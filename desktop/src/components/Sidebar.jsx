@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Home,
+  Compass,
   Search,
-  Library,
+  Music,
   Radio,
   Sparkles,
   BarChart2,
@@ -10,12 +10,11 @@ import {
   Settings,
   Heart,
   Download,
-  PlusCircle,
-  Music,
+  Plus,
   Headphones,
   Cloud,
-  User,
   QrCode,
+  ListMusic,
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { usePlayer } from '../context/PlayerContext';
@@ -61,203 +60,220 @@ export default function Sidebar({ currentTab, setTab, onSelectPlaylist }) {
     if (onSelectPlaylist) onSelectPlaylist(created);
   };
 
-  const navItems = [
-    { id: 'home', label: 'Listen', icon: Home },
-    { id: 'discover', label: 'Discover', icon: Search },
-    { id: 'library', label: 'Your Library', icon: Library },
+  const listenNowItems = [
+    { id: 'home', label: 'Listen Now', icon: Compass },
+    { id: 'discover', label: 'Browse', icon: Search },
+    { id: 'radio', label: 'Radio', icon: Radio },
+  ];
+
+  const libraryItems = [
+    { id: 'library', label: 'Songs', icon: Music },
+    { id: 'liked', label: 'Liked Songs', icon: Heart, isLiked: true, count: likedCount },
+    { id: 'downloads', label: 'Downloaded', icon: Download, count: downloadsCount },
   ];
 
   const exploreItems = [
-    { id: 'podcasts', label: 'Podcasts & Shows', icon: Headphones },
-    { id: 'radio', label: 'FM Radio Tuner', icon: Radio },
-    { id: 'ai', label: 'AI Playlist Maker', icon: Sparkles, badge: 'AI' },
-    { id: 'stats', label: 'Harmonix Wrapped', icon: BarChart2 },
+    { id: 'ai', label: 'AI Sing-Along', icon: Sparkles, badge: 'AI' },
+    { id: 'podcasts', label: 'Podcasts', icon: Headphones },
+    { id: 'stats', label: 'Replay \'26', icon: BarChart2 },
   ];
 
   return (
-    <aside className="w-64 bg-[#0F0F13] border-r border-[#1E1E26] flex flex-col h-full flex-shrink-0 select-none overflow-hidden">
-      {/* Navigation */}
-      <div className="p-3.5 space-y-1">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const isActive = currentTab === item.id;
-          return (
-            <button
-              key={item.id}
-              onClick={() => setTab(item.id)}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 cursor-pointer ${
-                isActive
-                  ? 'bg-[#1E1E28] text-white shadow-sm'
-                  : 'text-gray-400 hover:text-white hover:bg-[#161620]'
-              }`}
-            >
-              <Icon
-                size={19}
-                style={{ color: isActive ? activeAccent.hex : undefined }}
-              />
-              <span className="truncate">{item.label}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="px-5 py-1">
-        <div className="h-[1px] bg-[#1A1A22]" />
-      </div>
-
-      {/* Special Features */}
-      <div className="px-3.5 py-2 space-y-1">
-        <div className="px-3 pb-1.5 text-[10px] font-bold tracking-wider text-gray-500 uppercase">
-          Explore & Studio
-        </div>
-        {exploreItems.map((item) => {
-          const Icon = item.icon;
-          const isActive = currentTab === item.id;
-          return (
-            <button
-              key={item.id}
-              onClick={() => setTab(item.id)}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                isActive
-                  ? 'bg-[#1E1E28] text-white'
-                  : 'text-gray-400 hover:text-white hover:bg-[#161620]'
-              }`}
-            >
-              <div className="flex items-center gap-2.5 truncate min-w-0">
-                <Icon
-                  size={16}
-                  className="flex-shrink-0"
-                  style={{ color: isActive ? activeAccent.hex : undefined }}
-                />
-                <span className="truncate">{item.label}</span>
-              </div>
-              {item.badge && (
-                <span
-                  className="text-[9px] px-1.5 py-0.5 rounded font-black tracking-wider text-white flex-shrink-0 ml-1.5"
-                  style={{ background: activeAccent.hex }}
+    <aside className="w-60 apple-glass-sidebar border-r border-white/[0.06] flex flex-col h-full flex-shrink-0 select-none overflow-hidden">
+      {/* Scrollable Navigation Area */}
+      <div className="flex-1 overflow-y-auto px-3 py-3.5 space-y-5 scrollbar-none">
+        {/* Section 1: Apple Music / Listen Now */}
+        <div>
+          <div className="px-2.5 pb-1 text-[11px] font-semibold tracking-normal text-white/40">
+            Harmonix Music
+          </div>
+          <div className="space-y-0.5">
+            {listenNowItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = currentTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => setTab(item.id)}
+                  className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150 cursor-pointer ${
+                    isActive
+                      ? 'bg-white/[0.12] text-white shadow-xs'
+                      : 'text-white/70 hover:text-white hover:bg-white/[0.05]'
+                  }`}
                 >
-                  {item.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="px-5 py-1">
-        <div className="h-[1px] bg-[#1A1A22]" />
-      </div>
-
-      {/* Library Playlists */}
-      <div className="flex-1 overflow-y-auto px-3.5 py-2 space-y-1">
-        <div className="flex items-center justify-between px-3 pb-1.5">
-          <span className="text-[10px] font-bold tracking-wider text-gray-500 uppercase">
-            Library
-          </span>
-          <button
-            onClick={() => setIsCreating(true)}
-            className="text-gray-400 hover:text-white transition-colors cursor-pointer"
-            title="Create Playlist"
-          >
-            <PlusCircle size={15} />
-          </button>
+                  <Icon
+                    size={17}
+                    style={{ color: isActive ? activeAccent.hex : undefined }}
+                    className={isActive ? '' : 'text-white/60'}
+                  />
+                  <span className="truncate">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {/* Create playlist input */}
-        {isCreating && (
-          <form onSubmit={handleCreatePlaylist} className="px-2 pb-2">
-            <input
-              type="text"
-              autoFocus
-              value={newPlaylistName}
-              onChange={(e) => setNewPlaylistName(e.target.value)}
-              onBlur={() => !newPlaylistName && setIsCreating(false)}
-              placeholder="Playlist name..."
-              className="w-full bg-[#181822] border border-[#2E2E3C] rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-red-500"
-            />
-          </form>
-        )}
-
-        {/* Liked Songs Item */}
-        <button
-          onClick={() => setTab('liked')}
-          className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-            currentTab === 'liked'
-              ? 'bg-[#1E1E28] text-white'
-              : 'text-gray-400 hover:text-white hover:bg-[#161620]'
-          }`}
-        >
-          <div className="flex items-center gap-2.5 truncate">
-            <div className="w-5 h-5 rounded-md bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center text-white flex-shrink-0 shadow-sm">
-              <Heart size={10} fill="white" />
-            </div>
-            <span className="truncate">Liked Songs</span>
+        {/* Section 2: Library */}
+        <div>
+          <div className="px-2.5 pb-1 text-[11px] font-semibold tracking-normal text-white/40">
+            Library
           </div>
-          <span className="text-[11px] text-gray-500 tabular-nums ml-2 font-mono">{likedCount}</span>
-        </button>
-
-        {/* Downloads Item */}
-        <button
-          onClick={() => setTab('downloads')}
-          className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-            currentTab === 'downloads'
-              ? 'bg-[#1E1E28] text-white'
-              : 'text-gray-400 hover:text-white hover:bg-[#161620]'
-          }`}
-        >
-          <div className="flex items-center gap-2.5 truncate">
-            <div className="w-5 h-5 rounded-md bg-[#22222E] flex items-center justify-center text-emerald-400 flex-shrink-0">
-              <Download size={11} />
-            </div>
-            <span className="truncate">Downloads</span>
+          <div className="space-y-0.5">
+            {libraryItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = currentTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => setTab(item.id)}
+                  className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150 cursor-pointer ${
+                    isActive
+                      ? 'bg-white/[0.12] text-white shadow-xs'
+                      : 'text-white/70 hover:text-white hover:bg-white/[0.05]'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 truncate">
+                    {item.isLiked ? (
+                      <div className="w-4 h-4 rounded-[4px] bg-gradient-to-tr from-[#FA2D48] to-[#FF5E7E] flex items-center justify-center text-white flex-shrink-0 shadow-xs">
+                        <Heart size={10} fill="white" strokeWidth={0} />
+                      </div>
+                    ) : (
+                      <Icon
+                        size={17}
+                        style={{ color: isActive ? activeAccent.hex : undefined }}
+                        className={isActive ? '' : 'text-white/60 flex-shrink-0'}
+                      />
+                    )}
+                    <span className="truncate">{item.label}</span>
+                  </div>
+                  {item.count !== undefined && item.count > 0 && (
+                    <span className="text-[11px] text-white/40 tabular-nums ml-2 font-mono">
+                      {item.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
-          <span className="text-[11px] text-gray-500 tabular-nums ml-2 font-mono">{downloadsCount}</span>
-        </button>
+        </div>
 
-        {/* Custom Playlists list */}
-        {playlists.map((pl) => (
-          <button
-            key={pl.id}
-            onClick={() => {
-              if (onSelectPlaylist) onSelectPlaylist(pl);
-              setTab('playlist-detail');
-            }}
-            className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-gray-400 hover:text-white hover:bg-[#161620] transition-colors truncate cursor-pointer"
-          >
-            <div className="flex items-center gap-2.5 truncate min-w-0">
-              <Music size={14} className="text-gray-500 flex-shrink-0" />
-              <span className="truncate">{pl.name}</span>
-            </div>
-            <span className="text-[10px] text-gray-600 ml-2 tabular-nums font-mono">
-              {pl.tracks?.length || 0}
+        {/* Section 3: Explore & Made For You */}
+        <div>
+          <div className="px-2.5 pb-1 text-[11px] font-semibold tracking-normal text-white/40">
+            Special Features
+          </div>
+          <div className="space-y-0.5">
+            {exploreItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = currentTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => setTab(item.id)}
+                  className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150 cursor-pointer ${
+                    isActive
+                      ? 'bg-white/[0.12] text-white shadow-xs'
+                      : 'text-white/70 hover:text-white hover:bg-white/[0.05]'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 truncate">
+                    <Icon
+                      size={17}
+                      style={{ color: isActive ? activeAccent.hex : undefined }}
+                      className={isActive ? '' : 'text-white/60 flex-shrink-0'}
+                    />
+                    <span className="truncate">{item.label}</span>
+                  </div>
+                  {item.badge && (
+                    <span
+                      className="text-[9px] px-1.5 py-0.2 rounded-full font-bold tracking-wide text-white flex-shrink-0"
+                      style={{ background: activeAccent.hex }}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Section 4: Playlists with Apple-style + button */}
+        <div>
+          <div className="flex items-center justify-between px-2.5 pb-1">
+            <span className="text-[11px] font-semibold tracking-normal text-white/40">
+              Playlists
             </span>
-          </button>
-        ))}
+            <button
+              onClick={() => setIsCreating(true)}
+              className="text-white/40 hover:text-white transition-colors cursor-pointer p-0.5 rounded-md hover:bg-white/[0.08]"
+              title="New Playlist"
+            >
+              <Plus size={14} />
+            </button>
+          </div>
+
+          {/* Create playlist input */}
+          {isCreating && (
+            <form onSubmit={handleCreatePlaylist} className="px-1 py-1">
+              <input
+                type="text"
+                autoFocus
+                value={newPlaylistName}
+                onChange={(e) => setNewPlaylistName(e.target.value)}
+                onBlur={() => !newPlaylistName && setIsCreating(false)}
+                placeholder="Playlist Name"
+                className="w-full bg-white/[0.08] border border-white/[0.16] rounded-md px-2 py-1 text-xs text-white outline-none focus:border-[#FA2D48]"
+              />
+            </form>
+          )}
+
+          <div className="space-y-0.5 mt-0.5">
+            {playlists.map((pl) => (
+              <button
+                key={pl.id}
+                onClick={() => {
+                  if (onSelectPlaylist) onSelectPlaylist(pl);
+                  setTab('playlist-detail');
+                }}
+                className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] font-medium text-white/70 hover:text-white hover:bg-white/[0.05] transition-all cursor-pointer group"
+              >
+                <div className="flex items-center gap-2.5 truncate min-w-0">
+                  <ListMusic size={15} className="text-white/40 group-hover:text-white/70 flex-shrink-0" />
+                  <span className="truncate">{pl.name}</span>
+                </div>
+                <span className="text-[11px] text-white/30 ml-2 tabular-nums font-mono">
+                  {pl.tracks?.length || 0}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
-      {/* Cloud Sync & Auth banner if not signed in */}
+      {/* Cloud Sync & Linked Device Banner */}
       {!isAuthenticated && (
-        <div className="mx-3 mb-2 p-3 rounded-xl bg-gradient-to-br from-[#1C1C26] to-[#161620] border border-[#2A2A3A] space-y-2.5">
-          <div className="flex items-center gap-2 text-xs font-bold text-white">
+        <div className="mx-2.5 mb-2.5 p-3 rounded-xl bg-white/[0.04] border border-white/[0.08] space-y-2">
+          <div className="flex items-center gap-2 text-xs font-semibold text-white">
             <Cloud size={14} style={{ color: activeAccent.hex }} />
             <span>Harmonix Cloud Sync</span>
           </div>
-          <p className="text-[11px] text-gray-400 leading-tight">
-            Connect your phone to sync playlists & liked songs in real time.
+          <p className="text-[11px] text-white/60 leading-tight">
+            Sync your library and playlists seamlessly with Harmonix Mobile.
           </p>
-          <div className="grid grid-cols-2 gap-1.5">
+          <div className="grid grid-cols-2 gap-1.5 pt-0.5">
             <button
               onClick={openLinkedDevicesModal}
-              className="py-1.5 px-2 rounded-lg text-[11px] font-bold text-white shadow-md flex items-center justify-center gap-1.5 transition-all duration-150 hover:brightness-110 active:scale-[0.98] cursor-pointer"
+              className="py-1.5 px-2 rounded-lg text-xs font-semibold text-white flex items-center justify-center gap-1.5 transition-all hover:brightness-110 active:scale-[0.98] cursor-pointer shadow-sm"
               style={{ background: activeAccent.hex }}
-              title="Scan QR code with mobile app"
+              title="Scan QR Code"
             >
-              <QrCode size={12} />
-              <span>Scan QR</span>
+              <QrCode size={13} />
+              <span>Pair</span>
             </button>
             <button
               onClick={openAuthModal}
-              className="py-1.5 px-2 rounded-lg text-[11px] font-bold text-gray-200 bg-[#242432] hover:bg-[#2E2E40] border border-[#38384C] transition-all duration-150 hover:brightness-110 active:scale-[0.98] cursor-pointer text-center"
+              className="py-1.5 px-2 rounded-lg text-xs font-semibold text-white/80 bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.08] transition-all active:scale-[0.98] cursor-pointer text-center"
             >
               Sign In
             </button>
@@ -265,20 +281,20 @@ export default function Sidebar({ currentTab, setTab, onSelectPlaylist }) {
         </div>
       )}
 
-      {/* Footer controls */}
-      <div className="p-2.5 border-t border-[#1E1E26] flex items-center justify-between text-gray-400 bg-[#0B0B0E]">
+      {/* Footer Controls */}
+      <div className="p-2 border-t border-white/[0.06] flex items-center justify-between text-white/60 bg-black/10">
         <button
           onClick={() => setIsEqualizerOpen(true)}
-          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-[#1A1A24] hover:text-white text-xs font-medium transition-colors cursor-pointer"
+          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md hover:bg-white/[0.06] hover:text-white text-xs font-medium transition-colors cursor-pointer"
         >
-          <Sliders size={15} />
+          <Sliders size={14} />
           <span>Equalizer</span>
         </button>
         <button
           onClick={() => setTab('settings')}
-          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-[#1A1A24] hover:text-white text-xs font-medium transition-colors cursor-pointer"
+          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md hover:bg-white/[0.06] hover:text-white text-xs font-medium transition-colors cursor-pointer"
         >
-          <Settings size={15} />
+          <Settings size={14} />
           <span>Settings</span>
         </button>
       </div>

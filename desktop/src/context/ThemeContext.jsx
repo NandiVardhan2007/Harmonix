@@ -2,17 +2,17 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { StorageService } from '../services/storage';
 
 export const ACCENT_PALETTES = [
+  { name: 'Apple Music Crimson', hex: '#FA2D48', warm: '#E02038', glow: 'rgba(250, 45, 72, 0.4)' },
   { name: 'Harmonix Red', hex: '#FF0033', warm: '#E50914', glow: 'rgba(255, 0, 51, 0.4)' },
+  { name: 'Pacific Blue', hex: '#0A84FF', warm: '#0071E3', glow: 'rgba(10, 132, 255, 0.4)' },
+  { name: 'Mint Green', hex: '#30D158', warm: '#28CD41', glow: 'rgba(48, 209, 88, 0.4)' },
+  { name: 'Amber Gold', hex: '#FF9F0A', warm: '#FF9500', glow: 'rgba(255, 159, 10, 0.4)' },
+  { name: 'Electric Purple', hex: '#BF5AF2', warm: '#AF52DE', glow: 'rgba(191, 90, 242, 0.4)' },
   { name: 'Spotify Green', hex: '#1ED760', warm: '#169C46', glow: 'rgba(30, 215, 96, 0.4)' },
-  { name: 'Electric Cyan', hex: '#00E5FF', warm: '#00B4D8', glow: 'rgba(0, 229, 255, 0.4)' },
-  { name: 'Emerald Wave', hex: '#00E676', warm: '#00C853', glow: 'rgba(0, 230, 118, 0.4)' },
-  { name: 'Solar Amber', hex: '#FFD600', warm: '#FFAB00', glow: 'rgba(255, 214, 0, 0.4)' },
-  { name: 'Neon Rose', hex: '#FF4081', warm: '#F50057', glow: 'rgba(255, 64, 129, 0.4)' },
-  { name: 'Royal Violet', hex: '#7C4DFF', warm: '#651FFF', glow: 'rgba(124, 77, 255, 0.4)' },
 ];
 
 export const FONT_OPTIONS = [
-  { id: 'default', name: 'Default (Plus Jakarta & Outfit)', family: "'Plus Jakarta Sans', 'Outfit', sans-serif" },
+  { id: 'default', name: 'SF Pro (Apple System)', family: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Plus Jakarta Sans', sans-serif" },
   { id: 'montserrat', name: 'Montserrat (Clean & Geometric)', family: "'Montserrat', sans-serif", googleFont: 'Montserrat:wght@400;500;600;700' },
   { id: 'syne', name: 'Syne (Avant-Garde & Stylish)', family: "'Syne', sans-serif", googleFont: 'Syne:wght@500;700;800' },
   { id: 'caveat', name: 'Caveat (Playful & Handwritten)', family: "'Caveat', cursive", googleFont: 'Caveat:wght@500;700' },

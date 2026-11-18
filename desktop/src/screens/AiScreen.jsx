@@ -1,16 +1,16 @@
 import React, { useState } from 'react';
-import { Sparkles, Wand2, Play, Music, Loader2, ArrowRight } from 'lucide-react';
+import { Sparkles, Play, Loader2, ArrowRight } from 'lucide-react';
 import { usePlayer } from '../context/PlayerContext';
 import { useTheme } from '../context/ThemeContext';
 import { AiService } from '../services/ai';
 import TrackRow from '../components/TrackRow';
 
 const PROMPT_IDEAS = [
-  'Rainy night highway long drive in Hyderabad with nostalgic Telugu melodies',
-  'High-voltage hero intro mass tracks & Telugu/Tamil dance beats for gym workout',
-  'Soothing acoustic Malayalam coffee shop melodies for peaceful reading',
-  'Golden 2000s Tollywood nostalgic feel-good hits by DSP, Harris Jayaraj & Mani Sharma',
-  'Late night soulful love songs by Sid Sriram, Anurag Kulkarni & Pradeep Kumar',
+  'Rainy night highway drive in Hyderabad with nostalgic Telugu melodies',
+  'High-voltage hero intro mass tracks & dance beats for workout',
+  'Soothing acoustic Malayalam coffee shop melodies for reading',
+  'Golden 2000s Tollywood nostalgic feel-good hits by DSP & Mani Sharma',
+  'Late night soulful love songs by Sid Sriram & Anurag Kulkarni',
   'Upbeat Telugu celebration and wedding party chartbusters',
 ];
 
@@ -40,55 +40,58 @@ export default function AiScreen() {
   };
 
   return (
-    <div className="flex-1 overflow-y-auto px-8 py-7 pb-36 space-y-7 select-none">
+    <div className="flex-1 overflow-y-auto px-7 lg:px-9 py-6 pb-28 space-y-7 select-none scrollbar-none">
       {/* Header */}
-      <div className="max-w-2xl">
-        <div className="flex items-center gap-2 mb-2">
-          <Sparkles size={24} style={{ color: activeAccent.hex }} />
-          <h1 className="text-3xl font-extrabold text-white tracking-tight">
-            AI Playlist Generator
-          </h1>
-        </div>
-        <p className="text-xs text-gray-400">
-          Describe any mood, scenario, memory, or combination of artists in plain English. Harmonix AI will curate an authentic tracklist and resolve HD audio streams automatically.
+      <div className="max-w-2xl border-b border-white/[0.06] pb-5">
+        <h1 className="text-2xl lg:text-3xl font-bold text-white tracking-tight">
+          AI Playlist Maker
+        </h1>
+        <p className="text-[12px] text-white/50 mt-0.5">
+          Describe any vibe, memory, or artist combination to generate a custom lossless soundtrack.
         </p>
       </div>
 
       {/* Input Box */}
-      <div className="max-w-3xl bg-[#181820] border border-[#2A2A38] focus-within:border-red-500 rounded-2xl p-4 shadow-xl transition-all">
+      <div className="max-w-3xl bg-white/[0.03] border border-white/[0.08] focus-within:border-white/[0.22] rounded-2xl p-4 shadow-sm transition-all space-y-3">
         <textarea
           rows={3}
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
-          placeholder="e.g. Sunset terrace coffee in Bangalore listening to soothing Telugu and Tamil acoustic guitar melodies..."
-          className="w-full bg-transparent text-sm text-white placeholder-gray-500 outline-none resize-none leading-relaxed"
+          placeholder="e.g. Acoustic rainy evening songs with soft acoustic guitar and soothing Telugu vocals..."
+          className="w-full bg-transparent text-sm text-white placeholder-white/40 outline-none resize-none leading-relaxed"
         />
-        <div className="flex items-center justify-between pt-3 border-t border-[#262632]">
-          <span className="text-[11px] text-gray-500">
-            Powered by {settings.aiProvider.toUpperCase()} AI Intelligence
+
+        <div className="flex items-center justify-between pt-2 border-t border-white/[0.06]">
+          <span className="text-[11px] text-white/40">
+            Powered by Groq, OpenRouter &amp; Harmonix AI
           </span>
           <button
             onClick={() => handleGenerate()}
             disabled={loading || !prompt.trim()}
-            className="flex items-center gap-2 px-6 py-2 rounded-xl text-xs font-bold text-white shadow-lg transition-all hover:scale-105 active:scale-95 disabled:opacity-50"
+            className="flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-semibold text-white shadow-xs transition-all hover:brightness-110 active:scale-95 disabled:opacity-40 cursor-pointer"
             style={{ background: activeAccent.hex }}
           >
             {loading ? (
-              <Loader2 size={15} className="animate-spin text-white" />
+              <>
+                <Loader2 size={13} className="animate-spin" />
+                <span>Curating...</span>
+              </>
             ) : (
-              <Wand2 size={15} />
+              <>
+                <Sparkles size={13} />
+                <span>Generate</span>
+              </>
             )}
-            <span>{loading ? 'Curating Tracks...' : 'Generate Playlist'}</span>
           </button>
         </div>
       </div>
 
-      {/* Quick Prompt Ideas */}
-      <div className="space-y-3 max-w-3xl">
-        <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
-          Inspiration & Quick Curations
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+      {/* Suggested Inspiration Chips */}
+      <div className="space-y-2.5 max-w-3xl">
+        <span className="text-[11px] font-semibold text-white/40 uppercase tracking-wider">
+          Suggested Prompts
+        </span>
+        <div className="flex flex-wrap gap-2">
           {PROMPT_IDEAS.map((idea, i) => (
             <button
               key={i}
@@ -96,34 +99,38 @@ export default function AiScreen() {
                 setPrompt(idea);
                 handleGenerate(idea);
               }}
-              className="p-3 text-left rounded-xl bg-[#1A1A22] hover:bg-[#22222E] border border-[#282836] hover:border-[#383848] text-xs text-gray-300 hover:text-white transition-all flex items-center justify-between group"
+              className="px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.06] text-xs font-normal text-white/70 hover:text-white transition-all text-left flex items-center gap-1.5 cursor-pointer shadow-xs"
             >
-              <span className="truncate pr-2">{idea}</span>
-              <ArrowRight size={13} className="text-gray-500 group-hover:text-white flex-shrink-0" />
+              <span>{idea}</span>
+              <ArrowRight size={11} className="text-white/40 flex-shrink-0" />
             </button>
           ))}
         </div>
       </div>
 
-      {/* Generated Tracklist Section */}
+      {/* Generated Results Table */}
       {generatedTracks.length > 0 && (
-        <section className="space-y-4 max-w-3xl">
+        <div className="space-y-3">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-lg font-bold text-white tracking-tight">Curated Tracklist</h2>
-              <p className="text-xs text-gray-400 mt-0.5">"{currentPrompt}"</p>
+              <h2 className="text-[17px] font-semibold text-white tracking-tight">
+                Curated Tracklist
+              </h2>
+              <p className="text-[11px] text-white/50 truncate max-w-xl">
+                "{currentPrompt}"
+              </p>
             </div>
             <button
               onClick={() => playQueue(generatedTracks, 0)}
-              className="flex items-center gap-2 px-5 py-2 rounded-full text-xs font-bold text-white shadow transition-all hover:scale-105"
+              className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold text-white shadow-xs hover:brightness-110 active:scale-95 transition-all cursor-pointer"
               style={{ background: activeAccent.hex }}
             >
-              <Play size={14} fill="white" />
+              <Play size={13} fill="white" strokeWidth={0} />
               <span>Play All</span>
             </button>
           </div>
 
-          <div className="bg-[#16161C] border border-[#262632] rounded-2xl overflow-hidden divide-y divide-[#22222E]">
+          <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-1.5 divide-y divide-white/[0.04]">
             {generatedTracks.map((track, i) => (
               <TrackRow
                 key={track.id || i}
@@ -133,7 +140,7 @@ export default function AiScreen() {
               />
             ))}
           </div>
-        </section>
+        </div>
       )}
     </div>
   );

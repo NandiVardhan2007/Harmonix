@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Search,
   Film,
@@ -9,8 +9,6 @@ import {
   X,
   Play,
   Loader2,
-  TrendingUp,
-  SlidersHorizontal,
 } from 'lucide-react';
 import { usePlayer } from '../context/PlayerContext';
 import { useTheme } from '../context/ThemeContext';
@@ -22,14 +20,14 @@ import ShelfCard from '../components/ShelfCard';
 import HorizontalShelf from '../components/HorizontalShelf';
 
 const GENRE_CARDS = [
-  { name: 'Telugu Blockbusters', color: 'from-red-600 to-rose-900', query: 'telugu hits' },
-  { name: 'Tamil Mass & Melody', color: 'from-orange-600 to-amber-900', query: 'tamil hits' },
-  { name: 'Tollywood 2026', color: 'from-emerald-600 to-teal-900', query: 'telugu songs 2026' },
-  { name: 'Bollywood Top Hits', color: 'from-indigo-600 to-blue-900', query: 'bollywood hits' },
-  { name: 'Malayalam Magic', color: 'from-purple-600 to-pink-900', query: 'malayalam hits' },
-  { name: 'Kannada Chartbusters', color: 'from-yellow-600 to-orange-900', query: 'kannada hits' },
-  { name: 'Chill & Acoustic', color: 'from-teal-600 to-emerald-950', query: 'acoustic chill' },
-  { name: 'Lofi Midnight', color: 'from-blue-600 to-slate-900', query: 'lofi beats' },
+  { name: 'Telugu Blockbusters', color: 'from-rose-800/80 to-red-950/90', query: 'telugu hits' },
+  { name: 'Tamil Mass & Melody', color: 'from-orange-800/80 to-amber-950/90', query: 'tamil hits' },
+  { name: 'Tollywood 2026', color: 'from-emerald-800/80 to-teal-950/90', query: 'telugu songs 2026' },
+  { name: 'Bollywood Top Hits', color: 'from-blue-800/80 to-indigo-950/90', query: 'bollywood hits' },
+  { name: 'Malayalam Magic', color: 'from-purple-800/80 to-pink-950/90', query: 'malayalam hits' },
+  { name: 'Kannada Chartbusters', color: 'from-amber-700/80 to-orange-950/90', query: 'kannada hits' },
+  { name: 'Chill & Acoustic', color: 'from-teal-800/80 to-emerald-950/90', query: 'acoustic chill' },
+  { name: 'Lofi Midnight', color: 'from-slate-800/80 to-zinc-950/90', query: 'lofi beats' },
 ];
 
 export default function DiscoverScreen({
@@ -43,13 +41,11 @@ export default function DiscoverScreen({
   const [query, setQuery] = useState(initialQuery);
   const [filter, setFilter] = useState('ALL'); // 'ALL' | 'SONGS' | 'ALBUMS' | 'PLAYLISTS' | 'YOUTUBE' | 'AUDIUS'
 
-  // Discover feed data (live songs & albums shown immediately)
   const [trendingSongs, setTrendingSongs] = useState([]);
   const [popularAlbums, setPopularAlbums] = useState([]);
   const [featuredPlaylists, setFeaturedPlaylists] = useState([]);
   const [loadingFeed, setLoadingFeed] = useState(true);
 
-  // Search results data
   const [tracks, setTracks] = useState([]);
   const [albums, setAlbums] = useState([]);
   const [playlists, setPlaylists] = useState([]);
@@ -57,7 +53,6 @@ export default function DiscoverScreen({
   const [audiusTracks, setAudiusTracks] = useState([]);
   const [loadingSearch, setLoadingSearch] = useState(false);
 
-  // Load live discover feed on mount
   useEffect(() => {
     let isMounted = true;
     const loadDiscoverFeed = async () => {
@@ -92,7 +87,6 @@ export default function DiscoverScreen({
     };
   }, []);
 
-  // Sync with initialQuery when prop updates
   useEffect(() => {
     if (initialQuery !== undefined && initialQuery !== query) {
       setQuery(initialQuery);
@@ -169,49 +163,44 @@ export default function DiscoverScreen({
   const hasSearchQuery = query.trim().length > 0;
 
   return (
-    <div className="flex-1 overflow-y-auto px-8 py-7 pb-36 space-y-7 select-none">
-      {/* 1. Header & Dedicated Search Input Bar */}
+    <div className="flex-1 overflow-y-auto px-7 lg:px-9 py-6 pb-28 space-y-7 select-none scrollbar-none">
+      {/* 1. Header & Dedicated Search Input */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-extrabold text-white tracking-tight">
-              Discover & Search
-            </h1>
-            <p className="text-xs text-gray-400 mt-0.5 font-medium">
-              Explore 320kbps HD music across JioSaavn, YouTube & Audius
-            </p>
-          </div>
+        <div>
+          <h1 className="text-2xl lg:text-3xl font-bold text-white tracking-tight">
+            Browse
+          </h1>
+          <p className="text-[12px] text-white/50 mt-0.5">
+            Discover music across Lossless JioSaavn, YouTube &amp; Audius
+          </p>
         </div>
 
-        {/* In-Page Interactive Search Input */}
+        {/* Search Field */}
         <div className="relative max-w-2xl">
-          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
-            <Search size={18} />
+          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-white/40">
+            <Search size={16} />
           </div>
           <input
             type="text"
             value={query}
             onChange={handleInputChange}
             onKeyDown={handleKeyDown}
-            placeholder="Search songs, albums, artists, soundtracks or paste YouTube links..."
-            className="w-full bg-[#181824] hover:bg-[#1E1E2C] focus:bg-[#202030] text-sm text-white placeholder-gray-500 rounded-xl pl-11 pr-24 py-3 border border-[#2A2A3C] focus:border-red-500/80 outline-none transition-all shadow-inner"
-            style={{
-              borderColor: hasSearchQuery ? activeAccent.hex : undefined,
-            }}
+            placeholder="Search songs, albums, artists, or paste links..."
+            className="w-full bg-white/[0.06] hover:bg-white/[0.09] focus:bg-white/[0.12] text-sm text-white placeholder-white/40 rounded-xl pl-10 pr-24 py-2.5 border border-white/[0.08] focus:border-white/[0.24] outline-none transition-all"
           />
-          <div className="absolute inset-y-0 right-0 pr-2.5 flex items-center gap-1.5">
+          <div className="absolute inset-y-0 right-0 pr-2 flex items-center gap-1">
             {hasSearchQuery && (
               <button
                 onClick={handleClear}
-                className="p-1 rounded-full text-gray-400 hover:text-white hover:bg-white/10 transition cursor-pointer"
+                className="p-1 rounded-full text-white/40 hover:text-white transition cursor-pointer"
                 title="Clear"
               >
-                <X size={15} />
+                <X size={14} />
               </button>
             )}
             <button
               onClick={() => executeSearch(query)}
-              className="px-3 py-1.5 rounded-lg text-xs font-bold text-white shadow transition cursor-pointer"
+              className="px-3 py-1 rounded-lg text-xs font-semibold text-white shadow-xs transition hover:brightness-110 active:scale-95 cursor-pointer"
               style={{ background: activeAccent.hex }}
             >
               Search
@@ -219,57 +208,50 @@ export default function DiscoverScreen({
           </div>
         </div>
 
-        {/* Filter Pills with Horizontal Smooth Scrolling */}
+        {/* Filter Segmented Control */}
         {hasSearchQuery && (
-          <HorizontalShelf innerClassName="flex items-center gap-2">
+          <div className="p-0.5 rounded-lg bg-white/[0.06] border border-white/[0.06] inline-flex items-center overflow-x-auto max-w-full scrollbar-none">
             {['ALL', 'SONGS', 'ALBUMS', 'PLAYLISTS', 'YOUTUBE', 'AUDIUS'].map((f) => (
               <button
                 key={f}
                 onClick={() => setFilter(f)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all flex-shrink-0 cursor-pointer ${
+                className={`px-3 py-1 rounded-md text-xs font-medium transition-all flex-shrink-0 cursor-pointer ${
                   filter === f
-                    ? 'bg-white text-black shadow-md'
-                    : 'bg-[#1C1C26] text-gray-400 hover:text-white hover:bg-[#282836] border border-[#2A2A38]'
+                    ? 'bg-white text-black font-semibold shadow-xs'
+                    : 'text-white/60 hover:text-white'
                 }`}
               >
                 {f}
               </button>
             ))}
-          </HorizontalShelf>
+          </div>
         )}
       </div>
 
       {/* 2. Loading State */}
       {loadingSearch ? (
-        <div className="flex flex-col items-center justify-center py-20 text-gray-400 gap-3">
-          <Loader2 size={32} className="animate-spin" style={{ color: activeAccent.hex }} />
-          <div className="text-sm font-medium">Searching high-fidelity tracks across all platforms...</div>
+        <div className="flex flex-col items-center justify-center py-20 text-white/50 gap-3">
+          <Loader2 size={28} className="animate-spin" style={{ color: activeAccent.hex }} />
+          <div className="text-xs font-medium">Searching music across sources...</div>
         </div>
       ) : !hasSearchQuery ? (
-        /* 3. DISCOVER FEED (When search query is empty) */
-        <div className="space-y-9">
-          {/* A. Trending Songs Right Now */}
-          <section className="space-y-4">
+        /* 3. BROWSE FEED */
+        <div className="space-y-8">
+          {/* Trending Songs Table */}
+          <section className="space-y-3">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <Flame size={20} className="text-orange-500" />
-                <div>
-                  <h2 className="text-xl font-bold text-white tracking-tight">
-                    Trending Songs Right Now
-                  </h2>
-                  <p className="text-xs text-gray-400">
-                    Most played tracks streaming in lossless 320kbps
-                  </p>
-                </div>
+              <div className="flex items-center gap-2">
+                <Flame size={18} className="text-orange-500" />
+                <h2 className="text-[17px] font-semibold text-white tracking-tight">
+                  Top Trending Right Now
+                </h2>
               </div>
               {trendingSongs.length > 0 && (
                 <button
                   onClick={() => playQueue(trendingSongs, 0)}
-                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold text-white shadow-md hover:scale-105 active:scale-95 transition cursor-pointer"
-                  style={{ background: activeAccent.hex }}
+                  className="text-xs font-medium text-white/50 hover:text-white transition-colors cursor-pointer"
                 >
-                  <Play size={13} fill="white" />
-                  <span>Play All</span>
+                  Play All
                 </button>
               )}
             </div>
@@ -277,12 +259,12 @@ export default function DiscoverScreen({
             {loadingFeed ? (
               <div className="space-y-2">
                 {[...Array(5)].map((_, i) => (
-                  <div key={i} className="h-14 bg-[#181824] rounded-xl animate-pulse" />
+                  <div key={i} className="h-12 bg-white/[0.04] rounded-lg animate-pulse" />
                 ))}
               </div>
             ) : trendingSongs.length > 0 ? (
-              <div className="bg-[#14141C] border border-[#222230] rounded-2xl p-2 divide-y divide-[#1F1F2C] shadow-lg">
-                {trendingSongs.slice(0, 12).map((track, i) => (
+              <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-1.5 divide-y divide-white/[0.04]">
+                {trendingSongs.slice(0, 10).map((track, i) => (
                   <TrackRow
                     key={track.id || i}
                     track={track}
@@ -292,19 +274,19 @@ export default function DiscoverScreen({
                 ))}
               </div>
             ) : (
-              <div className="text-center py-8 text-gray-500 text-sm">
-                Connect to internet to load real-time trending tracks.
+              <div className="text-center py-8 text-white/40 text-xs">
+                No connection to load trending tracks.
               </div>
             )}
           </section>
 
-          {/* B. Popular Soundtracks & Movie Albums (Horizontal Shelf) */}
+          {/* Popular Soundtracks Shelf */}
           {popularAlbums.length > 0 && (
-            <section className="space-y-3.5">
+            <section className="space-y-3">
               <div className="flex items-center gap-2">
-                <Film size={20} style={{ color: activeAccent.hex }} />
-                <h2 className="text-xl font-bold text-white tracking-tight">
-                  Popular Soundtracks & Full Movie Albums
+                <Film size={18} style={{ color: activeAccent.hex }} />
+                <h2 className="text-[17px] font-semibold text-white tracking-tight">
+                  Popular Soundtracks &amp; Albums
                 </h2>
               </div>
               <HorizontalShelf>
@@ -321,26 +303,23 @@ export default function DiscoverScreen({
             </section>
           )}
 
-          {/* C. Browse Categories & Genres Grid */}
-          <section className="space-y-4">
-            <div className="flex items-center gap-2">
-              <Sparkles size={18} style={{ color: activeAccent.hex }} />
-              <h2 className="text-xl font-bold text-white tracking-tight">
-                Browse All Genres & Moods
-              </h2>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+          {/* Browse Genres & Moods Grid */}
+          <section className="space-y-3">
+            <h2 className="text-[17px] font-semibold text-white tracking-tight">
+              Browse by Category
+            </h2>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
               {GENRE_CARDS.map((card) => (
                 <div
                   key={card.name}
                   onClick={() => handleGenreClick(card.query)}
-                  className={`h-28 rounded-2xl p-4 bg-gradient-to-br ${card.color} hover:scale-[1.03] active:scale-95 transition-all duration-200 cursor-pointer shadow-lg flex flex-col justify-between border border-white/10`}
+                  className={`h-24 rounded-xl p-3.5 bg-gradient-to-br ${card.color} hover:scale-[1.02] active:scale-95 transition-all duration-200 cursor-pointer shadow-sm flex flex-col justify-between border border-white/[0.08]`}
                 >
-                  <div className="font-extrabold text-base text-white tracking-tight leading-snug">
+                  <div className="font-semibold text-sm text-white tracking-tight leading-snug">
                     {card.name}
                   </div>
-                  <div className="text-[11px] font-bold text-white/80 flex items-center justify-between">
-                    <span>Explore songs</span>
+                  <div className="text-[11px] font-medium text-white/70 flex items-center justify-between">
+                    <span>Explore</span>
                     <span>→</span>
                   </div>
                 </div>
@@ -348,13 +327,13 @@ export default function DiscoverScreen({
             </div>
           </section>
 
-          {/* D. Featured Playlists & Charts (Horizontal Shelf) */}
+          {/* Featured Playlists Shelf */}
           {featuredPlaylists.length > 0 && (
-            <section className="space-y-3.5">
+            <section className="space-y-3">
               <div className="flex items-center gap-2">
-                <Disc size={20} style={{ color: activeAccent.hex }} />
-                <h2 className="text-xl font-bold text-white tracking-tight">
-                  Featured Playlists & Global Charts
+                <Disc size={18} style={{ color: activeAccent.hex }} />
+                <h2 className="text-[17px] font-semibold text-white tracking-tight">
+                  Curated Playlists
                 </h2>
               </div>
               <HorizontalShelf>
@@ -372,17 +351,14 @@ export default function DiscoverScreen({
           )}
         </div>
       ) : (
-        /* 4. SEARCH RESULTS (When user searched for something) */
-        <div className="space-y-8">
-          {/* Top Movie Albums Section */}
+        /* 4. SEARCH RESULTS */
+        <div className="space-y-7">
+          {/* Albums Section */}
           {(filter === 'ALL' || filter === 'ALBUMS') && albums.length > 0 && (
-            <section className="space-y-3.5">
-              <div className="flex items-center gap-2">
-                <Film size={20} style={{ color: activeAccent.hex }} />
-                <h2 className="text-xl font-bold text-white tracking-tight">
-                  Full Movie Soundtracks & Albums
-                </h2>
-              </div>
+            <section className="space-y-3">
+              <h2 className="text-[17px] font-semibold text-white tracking-tight">
+                Albums &amp; Soundtracks
+              </h2>
               <HorizontalShelf>
                 {albums.map((album) => (
                   <ShelfCard
@@ -399,22 +375,19 @@ export default function DiscoverScreen({
 
           {/* Songs Results */}
           {(filter === 'ALL' || filter === 'SONGS') && tracks.length > 0 && (
-            <section className="space-y-4">
+            <section className="space-y-3">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Music size={20} style={{ color: activeAccent.hex }} />
-                  <h2 className="text-xl font-bold text-white tracking-tight">Songs (JioSaavn HD)</h2>
-                </div>
+                <h2 className="text-[17px] font-semibold text-white tracking-tight">
+                  Songs (JioSaavn HD)
+                </h2>
                 <button
                   onClick={() => playQueue(tracks, 0)}
-                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold text-white shadow-md hover:scale-105 active:scale-95 transition cursor-pointer"
-                  style={{ background: activeAccent.hex }}
+                  className="text-xs font-medium text-white/50 hover:text-white transition-colors cursor-pointer"
                 >
-                  <Play size={13} fill="white" />
-                  <span>Play All</span>
+                  Play All
                 </button>
               </div>
-              <div className="bg-[#14141C] border border-[#222230] rounded-2xl p-2 divide-y divide-[#1F1F2C] shadow-lg">
+              <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-1.5 divide-y divide-white/[0.04]">
                 {tracks.map((track, i) => (
                   <TrackRow
                     key={track.id || i}
@@ -429,11 +402,10 @@ export default function DiscoverScreen({
 
           {/* Playlists Results */}
           {(filter === 'ALL' || filter === 'PLAYLISTS') && playlists.length > 0 && (
-            <section className="space-y-3.5">
-              <div className="flex items-center gap-2">
-                <Disc size={20} style={{ color: activeAccent.hex }} />
-                <h2 className="text-xl font-bold text-white tracking-tight">Curated Playlists</h2>
-              </div>
+            <section className="space-y-3">
+              <h2 className="text-[17px] font-semibold text-white tracking-tight">
+                Playlists
+              </h2>
               <HorizontalShelf>
                 {playlists.map((pl) => (
                   <ShelfCard
@@ -450,21 +422,19 @@ export default function DiscoverScreen({
 
           {/* YouTube Results */}
           {(filter === 'ALL' || filter === 'YOUTUBE') && ytTracks.length > 0 && (
-            <section className="space-y-4">
+            <section className="space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-xl font-bold text-white tracking-tight flex items-center gap-2">
-                  <span className="text-red-500 font-black">▶</span> YouTube Music Streams
+                <h2 className="text-[17px] font-semibold text-white tracking-tight flex items-center gap-2">
+                  <span className="text-red-500">▶</span> YouTube Music
                 </h2>
                 <button
                   onClick={() => playQueue(ytTracks, 0)}
-                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold text-white shadow-md hover:scale-105 active:scale-95 transition cursor-pointer"
-                  style={{ background: activeAccent.hex }}
+                  className="text-xs font-medium text-white/50 hover:text-white transition-colors cursor-pointer"
                 >
-                  <Play size={13} fill="white" />
-                  <span>Play All</span>
+                  Play All
                 </button>
               </div>
-              <div className="bg-[#14141C] border border-[#222230] rounded-2xl p-2 divide-y divide-[#1F1F2C] shadow-lg">
+              <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-1.5 divide-y divide-white/[0.04]">
                 {ytTracks.map((track, i) => (
                   <TrackRow
                     key={track.id || i}
@@ -479,21 +449,19 @@ export default function DiscoverScreen({
 
           {/* Audius Results */}
           {(filter === 'ALL' || filter === 'AUDIUS') && audiusTracks.length > 0 && (
-            <section className="space-y-4">
+            <section className="space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-xl font-bold text-white tracking-tight flex items-center gap-2">
-                  <span className="text-purple-400 font-black">◈</span> Audius Decentralized Tracks
+                <h2 className="text-[17px] font-semibold text-white tracking-tight flex items-center gap-2">
+                  <span className="text-purple-400">◈</span> Audius Music
                 </h2>
                 <button
                   onClick={() => playQueue(audiusTracks, 0)}
-                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold text-white shadow-md hover:scale-105 active:scale-95 transition cursor-pointer"
-                  style={{ background: activeAccent.hex }}
+                  className="text-xs font-medium text-white/50 hover:text-white transition-colors cursor-pointer"
                 >
-                  <Play size={13} fill="white" />
-                  <span>Play All</span>
+                  Play All
                 </button>
               </div>
-              <div className="bg-[#14141C] border border-[#222230] rounded-2xl p-2 divide-y divide-[#1F1F2C] shadow-lg">
+              <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-1.5 divide-y divide-white/[0.04]">
                 {audiusTracks.map((track, i) => (
                   <TrackRow
                     key={track.id || i}
@@ -506,16 +474,16 @@ export default function DiscoverScreen({
             </section>
           )}
 
-          {/* Empty search results fallback */}
+          {/* Empty fallback */}
           {tracks.length === 0 &&
             albums.length === 0 &&
             playlists.length === 0 &&
             ytTracks.length === 0 &&
             audiusTracks.length === 0 && (
-              <div className="text-center py-16 text-gray-400 space-y-2">
-                <div className="text-lg font-bold text-white">No results found for "{query}"</div>
-                <div className="text-xs text-gray-500">
-                  Try checking your spelling, searching another artist name, or explore one of the genres above.
+              <div className="text-center py-16 text-white/50 space-y-1.5">
+                <div className="text-base font-semibold text-white">No results found for "{query}"</div>
+                <div className="text-xs text-white/40">
+                  Try checking your spelling or searching for another artist or song.
                 </div>
               </div>
             )}

@@ -4,8 +4,8 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 export default function HorizontalShelf({
   children,
   className = '',
-  innerClassName = 'flex items-center gap-4',
-  step = 420,
+  innerClassName = 'flex items-center gap-3',
+  step = 440,
 }) {
   const containerRef = useRef(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -25,7 +25,6 @@ export default function HorizontalShelf({
 
     checkScroll();
 
-    // Attach non-passive wheel listener to allow horizontal mouse-wheel scrolling on Windows
     const onWheel = (e) => {
       if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
         const atLeft = el.scrollLeft <= 0;
@@ -49,7 +48,6 @@ export default function HorizontalShelf({
     };
   }, [checkScroll]);
 
-  // Re-check when children update
   useEffect(() => {
     const timer = setTimeout(checkScroll, 150);
     return () => clearTimeout(timer);
@@ -68,18 +66,18 @@ export default function HorizontalShelf({
       {canScrollLeft && (
         <button
           onClick={() => scrollBy(-step)}
-          className="absolute -left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-[#181824]/90 hover:bg-[#282838] border border-white/20 text-white shadow-2xl flex items-center justify-center transition-all opacity-0 group-hover/shelf:opacity-100 hover:scale-110 active:scale-95 cursor-pointer backdrop-blur-md"
-          title="Scroll left"
-          aria-label="Scroll left"
+          className="absolute -left-2 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full apple-glass-modal border border-white/10 text-white shadow-xl flex items-center justify-center transition-all opacity-0 group-hover/shelf:opacity-100 hover:scale-105 active:scale-95 cursor-pointer backdrop-blur-xl"
+          title="Previous"
+          aria-label="Previous"
         >
-          <ChevronLeft size={20} />
+          <ChevronLeft size={16} />
         </button>
       )}
 
       {/* Horizontal Scroll Area */}
       <div
         ref={containerRef}
-        className="overflow-x-auto scroll-smooth pb-2 pt-1 scrollbar-none"
+        className="overflow-x-auto scroll-smooth pb-1 pt-0.5 scrollbar-none"
         style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
       >
         <div className={innerClassName}>
@@ -91,11 +89,11 @@ export default function HorizontalShelf({
       {canScrollRight && (
         <button
           onClick={() => scrollBy(step)}
-          className="absolute -right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-[#181824]/90 hover:bg-[#282838] border border-white/20 text-white shadow-2xl flex items-center justify-center transition-all opacity-0 group-hover/shelf:opacity-100 hover:scale-110 active:scale-95 cursor-pointer backdrop-blur-md"
-          title="Scroll right"
-          aria-label="Scroll right"
+          className="absolute -right-2 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full apple-glass-modal border border-white/10 text-white shadow-xl flex items-center justify-center transition-all opacity-0 group-hover/shelf:opacity-100 hover:scale-105 active:scale-95 cursor-pointer backdrop-blur-xl"
+          title="Next"
+          aria-label="Next"
         >
-          <ChevronRight size={20} />
+          <ChevronRight size={16} />
         </button>
       )}
     </div>

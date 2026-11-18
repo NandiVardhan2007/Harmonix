@@ -5,6 +5,7 @@ import { usePlayer } from '../context/PlayerContext';
 
 export default function TitleBar() {
   const [isMax, setIsMax] = useState(false);
+  const [trafficHover, setTrafficHover] = useState(false);
   const { activeAccent } = useTheme();
   const { currentTrack, isPlaying, togglePlay, currentLyricLine, setIsLyricsOpen } = usePlayer();
 
@@ -35,28 +36,74 @@ export default function TitleBar() {
   };
 
   return (
-    <div className="titlebar-drag-region h-9 w-full bg-[#0B0B0E] border-b border-[#1E1E26] flex items-center justify-between px-3 select-none z-50 text-xs text-gray-400">
-      {/* App Branding */}
-      <div className="flex items-center gap-2">
-        <svg viewBox="20 23 60 54" className="w-4 h-3.5 flex-shrink-0" fill="none">
-          <rect x="20" y="23" width="14" height="54" rx="7" fill="#FFFFFF" />
-          <rect x="66" y="23" width="14" height="54" rx="7" fill="#FFFFFF" />
-          <path d="M40 37L40 63L60 50Z" fill="#FF0033" stroke="#FF0033" strokeWidth="4" strokeLinejoin="round" />
-        </svg>
-        <span className="font-bold text-white text-[11px] tracking-wider font-display">HARMONIX</span>
-        <span className="text-[9px] px-1.5 py-0.2 rounded bg-white/10 text-emerald-400 font-mono ml-1 font-semibold">v2.4.0</span>
+    <header className="titlebar-drag-region h-10 w-full bg-[#141416]/95 border-b border-white/[0.06] flex items-center justify-between px-3.5 select-none z-50 text-xs backdrop-blur-md">
+      {/* Left: macOS Native Traffic Lights & App Title */}
+      <div className="flex items-center gap-3.5">
+        {/* Apple macOS Traffic Lights */}
+        <div
+          className="no-drag flex items-center gap-2 group/lights py-1"
+          onMouseEnter={() => setTrafficHover(true)}
+          onMouseLeave={() => setTrafficHover(false)}
+        >
+          {/* Close */}
+          <button
+            onClick={handleClose}
+            className="w-3 h-3 rounded-full bg-[#FF5F56] border border-[#E0443E] flex items-center justify-center transition-transform duration-100 hover:scale-105 active:brightness-90 cursor-pointer"
+            title="Close"
+          >
+            <X
+              size={7}
+              className={`text-[#4C0002] transition-opacity duration-150 ${trafficHover ? 'opacity-100' : 'opacity-0'}`}
+              strokeWidth={3}
+            />
+          </button>
+
+          {/* Minimize */}
+          <button
+            onClick={handleMinimize}
+            className="w-3 h-3 rounded-full bg-[#FFBD2E] border border-[#DEA123] flex items-center justify-center transition-transform duration-100 hover:scale-105 active:brightness-90 cursor-pointer"
+            title="Minimize"
+          >
+            <Minus
+              size={7}
+              className={`text-[#5B3C00] transition-opacity duration-150 ${trafficHover ? 'opacity-100' : 'opacity-0'}`}
+              strokeWidth={3}
+            />
+          </button>
+
+          {/* Maximize / Zoom */}
+          <button
+            onClick={handleMaximize}
+            className="w-3 h-3 rounded-full bg-[#27C93F] border border-[#1AAB29] flex items-center justify-center transition-transform duration-100 hover:scale-105 active:brightness-90 cursor-pointer"
+            title={isMax ? 'Restore' : 'Maximize'}
+          >
+            <PlusIcon
+              className={`w-1.5 h-1.5 text-[#0A4D14] transition-opacity duration-150 ${trafficHover ? 'opacity-100' : 'opacity-0'}`}
+            />
+          </button>
+        </div>
+
+        {/* Apple Music Brand Wordmark */}
+        <div className="flex items-center gap-2 pl-1 border-l border-white/[0.08]">
+          <div className="w-5 h-5 rounded-md bg-gradient-to-tr from-[#FA2D48] to-[#FF4565] flex items-center justify-center shadow-sm">
+            <svg viewBox="0 0 24 24" className="w-3 h-3 text-white fill-current">
+              <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" />
+            </svg>
+          </div>
+          <span className="font-semibold text-white/90 text-xs tracking-tight">Harmonix</span>
+        </div>
       </div>
 
-      {/* Center Dynamic Island / Live Synced Lyrics Capsule */}
+      {/* Center: Apple Music Dynamic Status Island */}
       <div className="no-drag flex items-center justify-center">
         {currentTrack ? (
           <div
             onClick={() => setIsLyricsOpen?.((prev) => !prev)}
-            title="Click to toggle Full Synced Lyrics"
-            className="group flex items-center gap-2 px-3 py-1 bg-[#14141B]/90 hover:bg-[#1C1C24] border border-white/10 hover:border-white/20 rounded-full transition-all duration-300 shadow-md shadow-black/40 cursor-pointer max-w-[420px] lg:max-w-[560px]"
+            title="Click to toggle Synced Lyrics"
+            className="group flex items-center gap-2.5 px-3 py-1 bg-white/[0.05] hover:bg-white/[0.08] border border-white/[0.08] hover:border-white/[0.16] rounded-full transition-all duration-200 shadow-sm cursor-pointer max-w-[420px] lg:max-w-[540px]"
           >
-            {/* Album Art / Music Icon */}
-            <div className="relative w-4 h-4 rounded-full overflow-hidden flex-shrink-0 bg-white/5 border border-white/10 flex items-center justify-center">
+            {/* Artwork Squircle */}
+            <div className="relative w-4 h-4 rounded-[4px] overflow-hidden flex-shrink-0 bg-white/10 flex items-center justify-center shadow-xs">
               {currentTrack.imageUrl ? (
                 <img
                   src={currentTrack.imageUrl}
@@ -64,83 +111,89 @@ export default function TitleBar() {
                   className="w-full h-full object-cover"
                 />
               ) : (
-                <Music size={10} className="text-gray-400" />
+                <Music size={9} className="text-white/60" />
               )}
             </div>
 
-            {/* Equalizer animation bars */}
-            <div className="flex items-end gap-0.5 h-3 flex-shrink-0">
-              <span className={`w-0.5 rounded-full bg-emerald-400 ${isPlaying ? 'animate-pulse h-2.5' : 'h-1'}`} />
-              <span className={`w-0.5 rounded-full bg-emerald-400 ${isPlaying ? 'animate-pulse h-3 delay-75' : 'h-1.5'}`} />
-              <span className={`w-0.5 rounded-full bg-emerald-400 ${isPlaying ? 'animate-pulse h-2 delay-150' : 'h-1'}`} />
+            {/* Apple Equalizer Waveform */}
+            <div className="flex items-end gap-[1.5px] h-2.5 flex-shrink-0">
+              <span
+                className={`w-[2px] rounded-full transition-all duration-200 ${
+                  isPlaying ? 'eq-bar-1' : 'h-1'
+                }`}
+                style={{ background: activeAccent.hex }}
+              />
+              <span
+                className={`w-[2px] rounded-full transition-all duration-200 ${
+                  isPlaying ? 'eq-bar-2' : 'h-1.5'
+                }`}
+                style={{ background: activeAccent.hex }}
+              />
+              <span
+                className={`w-[2px] rounded-full transition-all duration-200 ${
+                  isPlaying ? 'eq-bar-3' : 'h-1'
+                }`}
+                style={{ background: activeAccent.hex }}
+              />
             </div>
 
-            {/* Live Lyric Line or Track Info */}
-            <div className="flex items-center gap-1.5 overflow-hidden text-[11px]">
+            {/* Live Synced Lyric or Track Information */}
+            <div className="flex items-center gap-1.5 overflow-hidden text-xs">
               {currentLyricLine ? (
                 <div className="flex items-center gap-1.5 overflow-hidden">
-                  <Mic2 size={11} className="text-emerald-400 flex-shrink-0 animate-pulse" />
-                  <span className="font-medium text-emerald-300 truncate max-w-[280px] lg:max-w-[400px]">
+                  <Mic2 size={11} className="flex-shrink-0" style={{ color: activeAccent.hex }} />
+                  <span className="font-medium text-white/95 truncate max-w-[280px] lg:max-w-[380px]">
                     {currentLyricLine}
                   </span>
                 </div>
               ) : (
-                <div className="flex items-center gap-1.5 overflow-hidden text-gray-300">
-                  <span className="font-medium text-white truncate max-w-[160px] lg:max-w-[240px]">
+                <div className="flex items-center gap-1.5 overflow-hidden text-white/80">
+                  <span className="font-semibold text-white truncate max-w-[150px] lg:max-w-[220px]">
                     {currentTrack.title}
                   </span>
-                  <span className="text-gray-500">•</span>
-                  <span className="text-gray-400 truncate max-w-[120px] lg:max-w-[180px]">
+                  <span className="text-white/30 text-[10px]">•</span>
+                  <span className="text-white/60 truncate max-w-[120px] lg:max-w-[180px]">
                     {currentTrack.artist}
                   </span>
                 </div>
               )}
             </div>
 
-            {/* Quick Play/Pause Control inside Island */}
+            {/* Quick Play/Pause Button */}
             <button
               onClick={(e) => {
                 e.stopPropagation();
                 togglePlay?.();
               }}
-              className="p-0.5 rounded-full hover:bg-white/10 text-gray-400 hover:text-white transition-colors ml-0.5 flex-shrink-0"
+              className="p-1 rounded-full hover:bg-white/10 text-white/70 hover:text-white transition-colors ml-0.5 flex-shrink-0"
               title={isPlaying ? 'Pause' : 'Play'}
             >
-              {isPlaying ? <Pause size={11} /> : <Play size={11} />}
+              {isPlaying ? <Pause size={10} fill="currentColor" /> : <Play size={10} fill="currentColor" />}
             </button>
           </div>
         ) : (
-          <div className="text-[11px] text-gray-500 font-medium tracking-wide hidden lg:flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-white/[0.03] border border-white/5">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span>Harmonix Studio • Rust &amp; C++ Engine • 320kbps HD</span>
+          <div className="text-[11px] text-white/40 font-medium tracking-normal hidden md:flex items-center gap-2 px-3 py-0.5 rounded-full bg-white/[0.03] border border-white/[0.05]">
+            <span className="w-1.5 h-1.5 rounded-full" style={{ background: activeAccent.hex }} />
+            <span>Lossless Audio Engine • 320kbps</span>
           </div>
         )}
       </div>
 
-      {/* Window Controls */}
-      <div className="no-drag flex items-center -mr-3">
-        <button
-          onClick={handleMinimize}
-          className="w-11 h-9 flex items-center justify-center hover:bg-white/10 text-gray-400 hover:text-white transition-colors cursor-pointer"
-          title="Minimize"
-        >
-          <Minus size={14} />
-        </button>
-        <button
-          onClick={handleMaximize}
-          className="w-11 h-9 flex items-center justify-center hover:bg-white/10 text-gray-400 hover:text-white transition-colors cursor-pointer"
-          title={isMax ? 'Restore' : 'Maximize'}
-        >
-          {isMax ? <Copy size={11} /> : <Square size={11} />}
-        </button>
-        <button
-          onClick={handleClose}
-          className="w-11 h-9 flex items-center justify-center hover:bg-[#E81123] text-gray-400 hover:text-white transition-colors cursor-pointer"
-          title="Close"
-        >
-          <X size={14} />
-        </button>
+      {/* Right: Audio Engine / App Status */}
+      <div className="no-drag flex items-center gap-2 text-[11px] text-white/40">
+        <span className="px-2 py-0.5 rounded-full bg-white/[0.04] border border-white/[0.06] text-white/60 font-mono text-[10px]">
+          v2.5.0
+        </span>
       </div>
-    </div>
+    </header>
+  );
+}
+
+function PlusIcon({ className }) {
+  return (
+    <svg viewBox="0 0 6 6" className={className} fill="currentColor">
+      <path d="M2.5 0h1v6h-1z" />
+      <path d="M0 2.5h6v1h-6z" />
+    </svg>
   );
 }

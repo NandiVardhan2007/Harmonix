@@ -32,6 +32,14 @@ function formatTime(seconds) {
   return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
 }
 
+function formatRemainingTime(currentTime, duration) {
+  if (isNaN(currentTime) || isNaN(duration) || duration <= 0) return '-0:00';
+  const remaining = Math.max(0, duration - currentTime);
+  const mins = Math.floor(remaining / 60);
+  const secs = Math.floor(remaining % 60);
+  return `-${mins}:${secs < 10 ? '0' : ''}${secs}`;
+}
+
 export default function MiniPlayer() {
   const {
     currentTrack,
@@ -63,7 +71,7 @@ export default function MiniPlayer() {
     setIsFullScreenNowPlaying,
   } = usePlayer();
 
-  const { isAuthenticated, triggerAuthRequired } = useAuth();
+  const { isAuthenticated } = useAuth();
   const { activeAccent } = useTheme();
   const [isLiked, setIsLiked] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
@@ -106,36 +114,29 @@ export default function MiniPlayer() {
   const displayArtist =
     currentTrack?.artist ||
     (isAuthenticated
-      ? 'Select any track from Home, Discover or Library to listen'
-      : 'Connect your phone or sign in to stream lossless audio & lyrics');
+      ? 'Select any song to listen'
+      : 'Connect your phone or sign in to stream lossless audio');
 
   return (
-    <footer className="h-20 bg-[#101014]/98 backdrop-blur-2xl border-t border-[#1E1E26] px-4 md:px-6 flex items-center justify-between z-40 select-none relative shadow-2xl">
-      {/* Pinned Android-style Linear Progress Indicator */}
-      <div className="absolute top-0 left-0 right-0 h-[2.5px] bg-[#1E1E28] overflow-hidden">
+    <footer className="h-[76px] apple-glass-player border-t border-white/[0.08] px-5 flex items-center justify-between z-40 select-none relative shadow-xl">
+      {/* Top Hairline Accent Indicator */}
+      <div className="absolute top-0 left-0 right-0 h-[2px] bg-white/[0.04]">
         <div
           className="h-full transition-all duration-150"
           style={{
             width: `${progressPercent}%`,
             background: activeAccent.hex,
-            boxShadow: `0 0 10px ${activeAccent.hex}80`,
+            boxShadow: `0 0 8px ${activeAccent.glow}`,
           }}
         />
       </div>
 
-      {/* Dynamic ambient highlight glow */}
-      <div
-        className="absolute top-[2.5px] left-0 right-0 h-[1px] opacity-30 pointer-events-none"
-        style={{
-          background: `linear-gradient(90deg, transparent 0%, ${activeAccent.hex} 50%, transparent 100%)`,
-        }}
-      />
-
       {/* Left: Track Info & Quick Actions */}
-      <div className="flex items-center gap-3.5 w-1/4 min-w-[220px]">
+      <div className="flex items-center gap-3 w-1/4 min-w-[210px] max-w-[320px]">
+        {/* Album Artwork Squircle */}
         <div
           onClick={() => hasTrack && setIsFullScreenNowPlaying(true)}
-          className={`relative w-12 h-12 rounded-xl overflow-hidden flex-shrink-0 group shadow-md ${
+          className={`relative w-12 h-12 rounded-lg overflow-hidden flex-shrink-0 group shadow-md border border-white/[0.08] bg-white/[0.04] ${
             hasTrack ? 'cursor-pointer' : 'cursor-default'
           }`}
         >
@@ -143,47 +144,49 @@ export default function MiniPlayer() {
             <img
               src={currentTrack.imageUrl}
               alt={displayTitle}
-              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+              className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
             />
           ) : (
             <div
-              className="w-full h-full flex items-center justify-center text-white/80 shadow-inner"
-              style={{ background: `linear-gradient(135deg, ${activeAccent.hex}40, #181822)` }}
+              className="w-full h-full flex items-center justify-center text-white/50"
+              style={{ background: `linear-gradient(135deg, ${activeAccent.hex}30, #1C1C20)` }}
             >
               <Music size={18} style={{ color: activeAccent.hex }} />
             </div>
           )}
           {hasTrack && (
             <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-              <Maximize2 size={16} className="text-white" />
+              <Maximize2 size={15} className="text-white" />
             </div>
           )}
         </div>
 
+        {/* Title & Artist */}
         <div className="truncate flex-1 min-w-0">
           <div
             onClick={() => hasTrack && setIsFullScreenNowPlaying(true)}
-            className={`font-bold text-xs text-white truncate ${
+            className={`font-semibold text-[13px] text-white truncate ${
               hasTrack ? 'hover:underline cursor-pointer' : ''
             }`}
             title={displayTitle}
           >
             {displayTitle}
           </div>
-          <div className="text-[11px] text-gray-400 truncate mt-0.5" title={displayArtist}>
+          <div className="text-[12px] text-white/60 truncate mt-0.5" title={displayArtist}>
             {displayArtist}
           </div>
         </div>
 
+        {/* Like & Download Actions */}
         {hasTrack && (
-          <>
+          <div className="flex items-center gap-1 flex-shrink-0">
             <button
               onClick={handleToggleLike}
-              className="p-1.5 rounded-full hover:bg-[#20202A] text-gray-400 hover:text-white transition-colors cursor-pointer"
-              title={isLiked ? 'Remove from Liked Songs' : 'Save to Liked Songs'}
+              className="p-1.5 rounded-full hover:bg-white/[0.08] text-white/50 hover:text-white transition-all cursor-pointer active:scale-90"
+              title={isLiked ? 'Remove from Liked' : 'Add to Liked'}
             >
               <Heart
-                size={17}
+                size={16}
                 style={{
                   color: isLiked ? activeAccent.hex : undefined,
                   fill: isLiked ? activeAccent.hex : 'transparent',
@@ -194,20 +197,20 @@ export default function MiniPlayer() {
             <button
               onClick={handleDownload}
               disabled={isDownloading}
-              className="p-1.5 rounded-full hover:bg-[#20202A] text-gray-400 hover:text-white transition-colors hidden sm:block cursor-pointer"
-              title="Download 320kbps MP3 + LRC"
+              className="p-1.5 rounded-full hover:bg-white/[0.08] text-white/50 hover:text-white transition-all hidden xl:block cursor-pointer"
+              title="Download Lossless MP3"
             >
               {isDownloading ? (
-                <Loader2 size={15} className="animate-spin text-gray-300" />
+                <Loader2 size={15} className="animate-spin text-white/80" />
               ) : (
                 <Download size={15} />
               )}
             </button>
-          </>
+          </div>
         )}
       </div>
 
-      {/* Center: Playback Controls & Progress Bar */}
+      {/* Center: Playback Controls & Scrubber */}
       <div className="flex flex-col items-center justify-center w-2/4 max-w-xl px-4">
         {/* Buttons */}
         <div className="flex items-center gap-4 mb-1">
@@ -215,8 +218,8 @@ export default function MiniPlayer() {
           <button
             onClick={toggleShuffle}
             disabled={!hasTrack}
-            className={`p-1.5 rounded-full transition-colors relative cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-              shuffleMode !== SHUFFLE_MODES.OFF ? 'text-white' : 'text-gray-400 hover:text-white'
+            className={`p-1.5 rounded-full transition-colors relative cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
+              shuffleMode !== SHUFFLE_MODES.OFF ? 'text-white' : 'text-white/50 hover:text-white'
             }`}
             title={`Shuffle: ${shuffleMode}`}
           >
@@ -224,32 +227,38 @@ export default function MiniPlayer() {
               size={15}
               style={{ color: shuffleMode !== SHUFFLE_MODES.OFF ? activeAccent.hex : undefined }}
             />
+            {shuffleMode !== SHUFFLE_MODES.OFF && (
+              <span
+                className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full"
+                style={{ background: activeAccent.hex }}
+              />
+            )}
           </button>
 
           {/* Previous Button */}
           <button
             onClick={prev}
             disabled={!hasTrack}
-            className="p-1.5 rounded-full text-gray-300 hover:text-white hover:bg-[#20202A] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className="p-1.5 rounded-full text-white/80 hover:text-white hover:bg-white/[0.08] transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed active:scale-95"
             title="Previous (Ctrl+Left)"
           >
-            <SkipBack size={19} />
+            <SkipBack size={18} fill="currentColor" />
           </button>
 
-          {/* Play / Pause with dynamic spinner when buffering */}
+          {/* Primary Play/Pause Button */}
           <button
             onClick={togglePlay}
             disabled={isLoading && !isPlaying}
-            className="w-9 h-9 rounded-full flex items-center justify-center text-white shadow-xl transition-all duration-150 hover:brightness-110 active:scale-[0.96] cursor-pointer"
+            className="w-9 h-9 rounded-full flex items-center justify-center text-white shadow-md transition-all hover:scale-105 active:scale-95 cursor-pointer"
             style={{ background: activeAccent.hex }}
             title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
           >
             {isLoading ? (
-              <Loader2 size={17} className="animate-spin text-white" />
+              <Loader2 size={16} className="animate-spin text-white" />
             ) : isPlaying ? (
-              <Pause size={17} fill="white" />
+              <Pause size={16} fill="white" strokeWidth={0} />
             ) : (
-              <Play size={17} fill="white" className="ml-0.5" />
+              <Play size={16} fill="white" strokeWidth={0} className="ml-0.5" />
             )}
           </button>
 
@@ -257,18 +266,18 @@ export default function MiniPlayer() {
           <button
             onClick={next}
             disabled={!hasTrack}
-            className="p-1.5 rounded-full text-gray-300 hover:text-white hover:bg-[#20202A] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className="p-1.5 rounded-full text-white/80 hover:text-white hover:bg-white/[0.08] transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed active:scale-95"
             title="Next (Ctrl+Right)"
           >
-            <SkipForward size={19} />
+            <SkipForward size={18} fill="currentColor" />
           </button>
 
           {/* Repeat Button */}
           <button
             onClick={toggleRepeat}
             disabled={!hasTrack}
-            className={`p-1.5 rounded-full transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-              repeatMode !== REPEAT_MODES.OFF ? 'text-white' : 'text-gray-400 hover:text-white'
+            className={`p-1.5 rounded-full transition-colors relative cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
+              repeatMode !== REPEAT_MODES.OFF ? 'text-white' : 'text-white/50 hover:text-white'
             }`}
             title={`Repeat: ${repeatMode}`}
           >
@@ -280,12 +289,18 @@ export default function MiniPlayer() {
                 style={{ color: repeatMode === REPEAT_MODES.ALL ? activeAccent.hex : undefined }}
               />
             )}
+            {repeatMode !== REPEAT_MODES.OFF && (
+              <span
+                className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full"
+                style={{ background: activeAccent.hex }}
+              />
+            )}
           </button>
         </div>
 
-        {/* Progress Bar with timestamps */}
-        <div className="w-full flex items-center gap-2.5 text-[10px] text-gray-400 font-mono">
-          <span className="w-8 text-right tabular-nums">{formatTime(currentTime)}</span>
+        {/* Apple Scrubber Bar with Elapsed & Remaining Time */}
+        <div className="w-full flex items-center gap-2.5 text-[11px] text-white/40 font-mono">
+          <span className="w-9 text-right tabular-nums">{formatTime(currentTime)}</span>
           <div className="relative flex-1 flex items-center group py-1">
             <input
               type="range"
@@ -294,18 +309,18 @@ export default function MiniPlayer() {
               value={currentTime}
               disabled={!hasTrack}
               onChange={(e) => seek(parseFloat(e.target.value))}
-              className="w-full h-1 bg-[#242430] rounded-full outline-none cursor-pointer range-accent disabled:opacity-50"
+              className="w-full h-1 bg-white/[0.12] rounded-full outline-none cursor-pointer range-accent disabled:opacity-30"
               style={{
-                background: `linear-gradient(to right, ${activeAccent.hex} 0%, ${activeAccent.hex} ${progressPercent}%, #242430 ${progressPercent}%, #242430 100%)`,
+                background: `linear-gradient(to right, ${activeAccent.hex} 0%, ${activeAccent.hex} ${progressPercent}%, rgba(255, 255, 255, 0.12) ${progressPercent}%, rgba(255, 255, 255, 0.12) 100%)`,
               }}
             />
           </div>
-          <span className="w-8 text-left tabular-nums">{formatTime(duration)}</span>
+          <span className="w-9 text-left tabular-nums">{formatRemainingTime(currentTime, duration)}</span>
         </div>
       </div>
 
-      {/* Right: Auxiliary Controls (Lyrics, Queue, EQ, Timer, Volume, Fullscreen) */}
-      <div className="flex items-center justify-end gap-2 w-1/4 min-w-[200px]">
+      {/* Right: Auxiliary Controls */}
+      <div className="flex items-center justify-end gap-1.5 w-1/4 min-w-[200px]">
         {/* Synced Lyrics toggle */}
         <button
           onClick={() => {
@@ -314,15 +329,15 @@ export default function MiniPlayer() {
               return !prev;
             });
           }}
-          className={`p-2 rounded-full transition-colors cursor-pointer ${
-            isLyricsOpen ? 'bg-[#282834] text-white' : 'text-gray-400 hover:text-white hover:bg-[#1E1E24]'
+          className={`p-2 rounded-lg transition-all cursor-pointer ${
+            isLyricsOpen ? 'bg-white/[0.14] text-white' : 'text-white/50 hover:text-white hover:bg-white/[0.06]'
           }`}
-          title="Live Synced Lyrics & AI Sing-Along"
+          title="Synced Lyrics"
         >
-          <Mic2 size={17} style={{ color: isLyricsOpen ? activeAccent.hex : undefined }} />
+          <Mic2 size={16} style={{ color: isLyricsOpen ? activeAccent.hex : undefined }} />
         </button>
 
-        {/* Queue toggle */}
+        {/* Play Queue toggle */}
         <button
           onClick={() => {
             setIsQueueOpen((prev) => {
@@ -330,38 +345,38 @@ export default function MiniPlayer() {
               return !prev;
             });
           }}
-          className={`p-2 rounded-full transition-colors cursor-pointer ${
-            isQueueOpen ? 'bg-[#282834] text-white' : 'text-gray-400 hover:text-white hover:bg-[#1E1E24]'
+          className={`p-2 rounded-lg transition-all cursor-pointer ${
+            isQueueOpen ? 'bg-white/[0.14] text-white' : 'text-white/50 hover:text-white hover:bg-white/[0.06]'
           }`}
-          title="Play Queue"
+          title="Playing Next Queue"
         >
-          <ListMusic size={17} style={{ color: isQueueOpen ? activeAccent.hex : undefined }} />
+          <ListMusic size={16} style={{ color: isQueueOpen ? activeAccent.hex : undefined }} />
         </button>
 
         {/* Equalizer toggle */}
         <button
           onClick={() => setIsEqualizerOpen(!isEqualizerOpen)}
-          className={`p-2 rounded-full transition-colors cursor-pointer ${
-            isEqualizerOpen ? 'bg-[#282834] text-white' : 'text-gray-400 hover:text-white hover:bg-[#1E1E24]'
+          className={`p-2 rounded-lg transition-all cursor-pointer ${
+            isEqualizerOpen ? 'bg-white/[0.14] text-white' : 'text-white/50 hover:text-white hover:bg-white/[0.06]'
           }`}
-          title="10-Band Equalizer & Bass Boost"
+          title="Equalizer"
         >
-          <Sliders size={17} style={{ color: isEqualizerOpen ? activeAccent.hex : undefined }} />
+          <Sliders size={16} style={{ color: isEqualizerOpen ? activeAccent.hex : undefined }} />
         </button>
 
         {/* Sleep Timer toggle */}
         <button
           onClick={() => setIsSleepTimerOpen(!isSleepTimerOpen)}
-          className={`p-2 rounded-full transition-colors relative cursor-pointer ${
-            sleepTimerRemaining !== null ? 'text-white' : 'text-gray-400 hover:text-white hover:bg-[#1E1E24]'
+          className={`p-2 rounded-lg transition-all relative cursor-pointer ${
+            sleepTimerRemaining !== null ? 'text-white bg-white/[0.14]' : 'text-white/50 hover:text-white hover:bg-white/[0.06]'
           }`}
           title={
             sleepTimerRemaining !== null
-              ? `Sleep timer active: ${Math.ceil(sleepTimerRemaining / 60)} min`
+              ? `Sleep Timer: ${Math.ceil(sleepTimerRemaining / 60)}m`
               : 'Sleep Timer'
           }
         >
-          <Moon size={17} style={{ color: sleepTimerRemaining !== null ? activeAccent.hex : undefined }} />
+          <Moon size={16} style={{ color: sleepTimerRemaining !== null ? activeAccent.hex : undefined }} />
           {sleepTimerRemaining !== null && (
             <span
               className="absolute -top-1 -right-1 text-[8px] font-bold px-1 rounded-full text-white"
@@ -372,19 +387,19 @@ export default function MiniPlayer() {
           )}
         </button>
 
-        {/* Volume Controls */}
+        {/* Volume Slider with Apple style */}
         <div className="flex items-center gap-1.5 ml-1">
           <button
             onClick={toggleMute}
-            className="p-1.5 text-gray-400 hover:text-white transition-colors cursor-pointer"
+            className="p-1.5 text-white/50 hover:text-white transition-colors cursor-pointer"
             title={isMuted ? 'Unmute' : 'Mute'}
           >
             {isMuted || volume === 0 ? (
-              <VolumeX size={17} />
+              <VolumeX size={16} />
             ) : volume < 0.5 ? (
-              <Volume1 size={17} />
+              <Volume1 size={16} />
             ) : (
-              <Volume2 size={17} />
+              <Volume2 size={16} />
             )}
           </button>
           <input
@@ -394,22 +409,22 @@ export default function MiniPlayer() {
             step={0.01}
             value={isMuted ? 0 : volume}
             onChange={(e) => setVolume(parseFloat(e.target.value))}
-            className="w-16 h-1 bg-[#2C2C35] rounded-full outline-none cursor-pointer"
+            className="w-16 h-1 bg-white/[0.12] rounded-full outline-none cursor-pointer"
             style={{
-              background: `linear-gradient(to right, ${activeAccent.hex} 0%, ${activeAccent.hex} ${
+              background: `linear-gradient(to right, #FFFFFF 0%, #FFFFFF ${
                 (isMuted ? 0 : volume) * 100
-              }%, #2C2C35 ${(isMuted ? 0 : volume) * 100}%, #2C2C35 100%)`,
+              }%, rgba(255, 255, 255, 0.12) ${(isMuted ? 0 : volume) * 100}%, rgba(255, 255, 255, 0.12) 100%)`,
             }}
           />
         </div>
 
-        {/* Fullscreen Expand */}
+        {/* Fullscreen Player toggle */}
         <button
           onClick={() => setIsFullScreenNowPlaying(true)}
-          className="p-2 text-gray-400 hover:text-white hover:bg-[#1E1E24] rounded-full transition-colors ml-1 cursor-pointer"
-          title="Full Screen Now Playing"
+          className="p-2 text-white/50 hover:text-white hover:bg-white/[0.06] rounded-lg transition-colors ml-0.5 cursor-pointer"
+          title="Full Screen View"
         >
-          <Maximize2 size={16} />
+          <Maximize2 size={15} />
         </button>
       </div>
     </footer>

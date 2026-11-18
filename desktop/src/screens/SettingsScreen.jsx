@@ -214,25 +214,25 @@ export default function SettingsScreen() {
   const selectedFont = FONT_OPTIONS.find((f) => f.id === (settings.fontStyle || 'default')) || FONT_OPTIONS[0];
 
   return (
-    <div className="flex-1 overflow-y-auto px-8 py-7 pb-36 select-none bg-gradient-to-b from-[#161622]/40 via-transparent to-transparent">
+    <div className="flex-1 overflow-y-auto px-7 lg:px-9 py-6 pb-28 select-none scrollbar-none">
       {/* Top Header */}
-      <header className="mb-6">
-        <h1 className="text-3xl font-extrabold text-white tracking-tight">Harmonix Settings</h1>
-        <p className="text-xs text-gray-400 mt-1">
-          Customize typography, audio processing, offline storage, AI providers, and cloud synchronization
+      <header className="mb-5 border-b border-white/[0.06] pb-4">
+        <h1 className="text-2xl lg:text-3xl font-bold text-white tracking-tight">Settings</h1>
+        <p className="text-[12px] text-white/50 mt-0.5">
+          Audio processing, typography, offline downloads, AI providers, and cloud synchronization
         </p>
       </header>
 
-      {/* Category Filter Pills */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-6 border-b border-[#242430]">
+      {/* Category Filter Pills (Apple Segmented Control) */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-4 mb-6 border-b border-white/[0.06] scrollbar-none">
         {[
-          { id: 'ALL', label: 'All Settings' },
-          { id: 'APPEARANCE', label: 'Appearance & Font' },
-          { id: 'AUDIO', label: 'Audio & Playback' },
-          { id: 'DOWNLOADS', label: 'Downloads & Storage' },
-          { id: 'AI', label: 'AI & Scrobble' },
-          { id: 'BACKUP', label: 'Backup & Restore' },
-          { id: 'UPDATES', label: 'Updates & About' },
+          { id: 'ALL', label: 'All' },
+          { id: 'APPEARANCE', label: 'Appearance' },
+          { id: 'AUDIO', label: 'Audio & Quality' },
+          { id: 'DOWNLOADS', label: 'Storage' },
+          { id: 'AI', label: 'AI Services' },
+          { id: 'BACKUP', label: 'Backup' },
+          { id: 'UPDATES', label: 'About & Updates' },
         ].map((cat) => {
           const isSelected = activeCategory === cat.id;
           return (
@@ -240,15 +240,11 @@ export default function SettingsScreen() {
               key={cat.id}
               type="button"
               onClick={() => setActiveCategory(cat.id)}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+              className={`px-3 py-1 rounded-md text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
                 isSelected
-                  ? 'text-white shadow-lg'
-                  : 'bg-[#181820] text-gray-400 hover:text-white border border-[#282836] hover:bg-[#20202C]'
+                  ? 'bg-white text-black font-semibold shadow-xs'
+                  : 'bg-white/[0.06] text-white/60 hover:text-white hover:bg-white/[0.10]'
               }`}
-              style={{
-                background: isSelected ? activeAccent.hex : undefined,
-                borderColor: isSelected ? activeAccent.hex : undefined,
-              }}
             >
               {cat.label}
             </button>
@@ -259,8 +255,8 @@ export default function SettingsScreen() {
       <form onSubmit={handleSave} className="space-y-6 max-w-4xl">
         {/* Cloud Sync & Account Bar */}
         {(activeCategory === 'ALL' || activeCategory === 'UPDATES') && (
-          <div className="bg-[#181820] border border-[#282836] rounded-2xl p-6 shadow-sm">
-            <div className="flex items-center justify-between border-b border-[#242430] pb-4 mb-4">
+          <div className="bg-white/[0.04] border border-white/[0.08] rounded-2xl p-6 shadow-sm">
+            <div className="flex items-center justify-between border-b border-white/[0.06] pb-4 mb-4">
               <div className="flex items-center gap-3">
                 <div
                   className="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold"
@@ -269,8 +265,8 @@ export default function SettingsScreen() {
                   <Cloud size={20} />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-white">Cloud Library & Device Sync</h3>
-                  <div className="text-xs text-gray-400 mt-0.5">
+                  <h3 className="text-sm font-semibold text-white">Cloud Library & Device Sync</h3>
+                  <div className="text-xs text-white/50 mt-0.5">
                     {isAuthenticated ? (
                       <span className="flex items-center gap-1.5 text-emerald-400 font-medium">
                         <CheckCircle2 size={13} />
@@ -290,7 +286,7 @@ export default function SettingsScreen() {
                       type="button"
                       onClick={handleManualSync}
                       disabled={isSyncing}
-                      className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white shadow-md transition-all hover:scale-105 active:scale-95 disabled:opacity-50 cursor-pointer"
+                      className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold text-white shadow-xs transition-all hover:scale-105 active:scale-95 disabled:opacity-50 cursor-pointer"
                       style={{ background: activeAccent.hex }}
                     >
                       <RefreshCw size={13} className={isSyncing ? 'animate-spin' : ''} />
@@ -299,7 +295,7 @@ export default function SettingsScreen() {
                     <button
                       type="button"
                       onClick={openAccountModal}
-                      className="px-4 py-2 bg-[#22222E] hover:bg-[#2C2C3A] text-white rounded-xl text-xs font-semibold cursor-pointer"
+                      className="px-3.5 py-1.5 bg-white/[0.08] hover:bg-white/[0.12] text-white rounded-lg text-xs font-medium cursor-pointer transition-all"
                     >
                       Manage Account
                     </button>
@@ -308,7 +304,7 @@ export default function SettingsScreen() {
                   <button
                     type="button"
                     onClick={openAuthModal}
-                    className="px-5 py-2.5 rounded-xl text-xs font-bold text-white shadow-lg transition-all hover:scale-105 active:scale-95 cursor-pointer"
+                    className="px-4 py-1.5 rounded-lg text-xs font-semibold text-white shadow-xs transition-all hover:scale-105 active:scale-95 cursor-pointer"
                     style={{ background: activeAccent.hex }}
                   >
                     Connect Account
@@ -319,22 +315,22 @@ export default function SettingsScreen() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
               <div>
-                <label className="text-gray-400 font-semibold block mb-1.5">Display Name</label>
+                <label className="text-white/60 font-medium block mb-1.5">Display Name</label>
                 <input
                   type="text"
                   value={userName}
                   onChange={(e) => setUserName(e.target.value)}
                   placeholder="Enter your name"
-                  className="w-full bg-[#141418] border border-[#2E2E3C] rounded-lg px-3 py-2 text-white outline-none focus:border-red-500"
+                  className="w-full bg-white/[0.06] border border-white/[0.08] rounded-lg px-3 py-2 text-white outline-none focus:border-white/[0.24]"
                 />
               </div>
               <div>
-                <label className="text-gray-400 font-semibold block mb-1.5">Country / Region</label>
+                <label className="text-white/60 font-medium block mb-1.5">Country / Region</label>
                 <input
                   type="text"
                   disabled
                   value={settings.userCountry || 'India'}
-                  className="w-full bg-[#141418]/60 border border-[#2E2E3C] rounded-lg px-3 py-2 text-gray-400 cursor-not-allowed"
+                  className="w-full bg-white/[0.03] border border-white/[0.06] rounded-lg px-3 py-2 text-white/40 cursor-not-allowed"
                 />
               </div>
             </div>
@@ -343,22 +339,22 @@ export default function SettingsScreen() {
 
         {/* 1. Typography & Font Style (Matching Android) */}
         {(activeCategory === 'ALL' || activeCategory === 'APPEARANCE') && (
-          <div className="bg-[#181820] border border-[#282836] rounded-2xl p-6 space-y-4 shadow-sm">
-            <div className="flex items-center justify-between border-b border-[#242430] pb-3">
-              <div className="flex items-center gap-2.5 font-bold text-sm text-white">
+          <div className="bg-white/[0.04] border border-white/[0.08] rounded-2xl p-6 space-y-4 shadow-sm">
+            <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
+              <div className="flex items-center gap-2.5 font-semibold text-sm text-white">
                 <Type size={18} style={{ color: activeAccent.hex }} />
                 <span>Typography & Font Style</span>
               </div>
-              <span className="text-xs font-semibold text-gray-400 bg-[#141418] px-3 py-1 rounded-full border border-[#282836]">
+              <span className="text-xs font-medium text-white/60 bg-white/[0.06] px-3 py-0.5 rounded-full border border-white/[0.08]">
                 Current: {selectedFont.name.split(' (')[0]}
               </span>
             </div>
 
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-white/50">
               Select your preferred typeface. Changes are applied instantaneously across the entire desktop interface.
             </p>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 max-h-72 overflow-y-auto p-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 max-h-72 overflow-y-auto p-1 scrollbar-none">
               {FONT_OPTIONS.map((font) => {
                 const isSelected = (settings.fontStyle || 'default') === font.id;
                 return (
@@ -368,12 +364,12 @@ export default function SettingsScreen() {
                     onClick={() => updateSettings({ fontStyle: font.id })}
                     className={`p-3 rounded-xl border text-left flex flex-col justify-between transition-all cursor-pointer ${
                       isSelected
-                        ? 'bg-[#22222E] border-white/50 shadow-md scale-[1.02]'
-                        : 'bg-[#141418] border-[#2E2E3C] hover:bg-[#1E1E26]'
+                        ? 'bg-white/[0.12] border-white/40 shadow-xs'
+                        : 'bg-white/[0.04] border-white/[0.06] hover:bg-white/[0.08]'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-xs font-bold text-white truncate">{font.name}</span>
+                      <span className="text-xs font-semibold text-white truncate">{font.name}</span>
                       {isSelected && (
                         <div
                           className="w-4 h-4 rounded-full flex items-center justify-center text-white"
@@ -384,7 +380,7 @@ export default function SettingsScreen() {
                       )}
                     </div>
                     <div
-                      className="text-xs text-gray-400 truncate opacity-90"
+                      className="text-xs text-white/50 truncate"
                       style={{ fontFamily: font.family }}
                     >
                       Harmonix Music Engine • 320kbps Lossless

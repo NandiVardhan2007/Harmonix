@@ -96,7 +96,6 @@ export default function HomeScreen({
     }
   };
 
-  // Dynamic Spotify-style 6 Shortcuts Grid items matching Android rotation logic
   const shortcuts = useMemo(() => {
     if (history.length >= 6 && refreshKey === 0) {
       return history.slice(0, 6);
@@ -115,7 +114,6 @@ export default function HomeScreen({
     return history.slice(0, 6);
   }, [history, newReleases, trendingTracks, refreshKey]);
 
-  // Quick picks: diverse dynamic mixed tracks matching Android HomeViewModel
   const quickPicks = useMemo(() => {
     const nr = newReleases || [];
     const tr = trendingTracks || [];
@@ -139,7 +137,6 @@ export default function HomeScreen({
     return list.length >= 6 ? list.slice(0, 12) : [...nr, ...tr].slice(0, 12);
   }, [newReleases, trendingTracks, refreshKey]);
 
-  // Dynamic greeting based on current local hour
   const hour = new Date().getHours();
   const greetingText =
     hour < 12
@@ -149,84 +146,125 @@ export default function HomeScreen({
       : 'Good evening';
   const userGreetingName = currentUser?.displayName || settings.userName || '';
 
+  // Apple Music Featured Hero Item
+  const heroFeatured = featuredPlaylists[0] || trendingTracks[0] || null;
+
   return (
-    <div className="flex-1 overflow-y-auto px-8 py-7 pb-36 select-none bg-gradient-to-b from-[#161622]/50 via-transparent to-transparent">
-      {/* 1. Header & Filters */}
-      <header className="mb-7">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h1 className="text-3xl font-extrabold text-white tracking-tight">
-              {greetingText}{userGreetingName ? `, ${userGreetingName}` : ''}
-            </h1>
-            <p className="text-xs text-gray-400 mt-1 font-medium">
-              320kbps Lossless Stream • Synced Lyrics • DES Decryption Active
-            </p>
+    <div className="flex-1 overflow-y-auto px-7 lg:px-9 py-6 pb-28 select-none scrollbar-none space-y-7">
+      {/* 1. Header with Apple greeting and Segmented Control */}
+      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/[0.06] pb-5">
+        <div>
+          <h1 className="text-2xl lg:text-3xl font-bold text-white tracking-tight">
+            {greetingText}{userGreetingName ? `, ${userGreetingName}` : ''}
+          </h1>
+          <p className="text-[12px] text-white/50 mt-0.5 font-normal">
+            Lossless Audio • Synced Live Lyrics • Pure High Fidelity
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          {/* Apple Segmented Control */}
+          <div className="p-0.5 rounded-lg bg-white/[0.06] border border-white/[0.06] inline-flex items-center">
+            {[
+              { id: 'ALL', label: 'All' },
+              { id: 'MUSIC', label: 'Music' },
+              { id: 'PODCASTS', label: 'Podcasts' },
+            ].map((cat) => (
+              <button
+                key={cat.id}
+                onClick={() => setActiveFilter(cat.id)}
+                className={`px-3 py-1 rounded-md text-xs font-medium transition-all cursor-pointer ${
+                  activeFilter === cat.id
+                    ? 'bg-white text-black shadow-sm font-semibold'
+                    : 'text-white/60 hover:text-white'
+                }`}
+              >
+                {cat.label}
+              </button>
+            ))}
           </div>
 
           <button
             onClick={handleRefresh}
             disabled={refreshing}
-            className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#181822] hover:bg-[#22222E] border border-[#282838] text-xs font-semibold text-gray-300 hover:text-white transition-all cursor-pointer shadow-sm active:scale-95"
-            title="Refresh feed"
+            className="p-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.10] border border-white/[0.06] text-white/60 hover:text-white transition-all cursor-pointer active:scale-95"
+            title="Refresh"
           >
-            <RefreshCw size={13} className={refreshing ? 'animate-spin text-amber-400' : ''} />
-            <span>Refresh</span>
+            <RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} style={{ color: refreshing ? activeAccent.hex : undefined }} />
           </button>
-        </div>
-
-        {/* Category Pills: All | Music | Podcasts */}
-        <div className="flex items-center gap-2.5">
-          {[
-            { id: 'ALL', label: 'All' },
-            { id: 'MUSIC', label: 'Music' },
-            { id: 'PODCASTS', label: 'Podcasts' },
-          ].map((cat) => (
-            <button
-              key={cat.id}
-              onClick={() => setActiveFilter(cat.id)}
-              className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer flex-shrink-0 ${
-                activeFilter === cat.id
-                  ? 'bg-white text-black shadow-md'
-                  : 'bg-[#181822] text-gray-400 hover:text-white hover:bg-[#22222E] border border-[#262634]'
-              }`}
-            >
-              {cat.label}
-            </button>
-          ))}
         </div>
       </header>
 
       {/* Loading Skeleton */}
       {loading && (
-        <div className="space-y-8 animate-pulse">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        <div className="space-y-6 animate-pulse">
+          <div className="h-44 bg-white/[0.04] rounded-2xl border border-white/[0.06]" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {[...Array(6)].map((_, i) => (
-              <div key={i} className="h-16 bg-[#161620] rounded-xl border border-[#22222E]" />
+              <div key={i} className="h-14 bg-white/[0.04] rounded-xl border border-white/[0.06]" />
             ))}
-          </div>
-          <div className="space-y-3">
-            <div className="h-6 w-48 bg-[#1E1E28] rounded-md" />
-            <div className="flex gap-4">
-              {[...Array(6)].map((_, i) => (
-                <div key={i} className="w-44 h-56 bg-[#161620] rounded-2xl flex-shrink-0 border border-[#22222E]" />
-              ))}
-            </div>
           </div>
         </div>
       )}
 
-      {/* 2. Quick Play 6-Item Shortcuts Grid */}
+      {/* Apple Music Editorial Featured Banner */}
+      {!loading && heroFeatured && activeFilter !== 'PODCASTS' && (
+        <section className="relative rounded-2xl overflow-hidden bg-gradient-to-r from-white/[0.08] to-white/[0.02] border border-white/[0.08] p-6 flex flex-col md:flex-row items-center justify-between gap-6 shadow-sm">
+          <div className="space-y-2 max-w-xl text-center md:text-left">
+            <span className="text-[10px] font-semibold tracking-wider text-white/50 uppercase">
+              Featured On Harmonix
+            </span>
+            <h2 className="text-2xl md:text-3xl font-bold text-white tracking-tight">
+              {heroFeatured.title || heroFeatured.name}
+            </h2>
+            <p className="text-xs text-white/60 line-clamp-2">
+              {heroFeatured.subtitle || heroFeatured.artist || 'Curated high-fidelity soundtrack streamed in lossless audio.'}
+            </p>
+            <div className="pt-2 flex items-center justify-center md:justify-start gap-3">
+              <button
+                onClick={() => {
+                  if (heroFeatured.tracks) {
+                    onSelectPlaylist(heroFeatured);
+                  } else {
+                    playTrack(heroFeatured);
+                  }
+                }}
+                className="px-4 py-2 rounded-lg text-xs font-semibold text-white shadow-sm flex items-center gap-2 hover:scale-105 active:scale-95 transition-all cursor-pointer"
+                style={{ background: activeAccent.hex }}
+              >
+                <Play size={13} fill="white" strokeWidth={0} />
+                <span>Listen Now</span>
+              </button>
+            </div>
+          </div>
+
+          {heroFeatured.imageUrl && (
+            <div className="w-36 h-36 md:w-44 md:h-44 rounded-xl overflow-hidden shadow-2xl flex-shrink-0 border border-white/[0.12]">
+              <img
+                src={heroFeatured.imageUrl}
+                alt=""
+                className="w-full h-full object-cover"
+              />
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* 2. Quick Picks 6-Item Grid */}
       {!loading && shortcuts.length > 0 && activeFilter !== 'PODCASTS' && (
-        <section className="mb-8">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        <section className="space-y-3">
+          <h2 className="text-[17px] font-semibold text-white tracking-tight">
+            Top Picks
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
             {shortcuts.map((track, i) => (
               <div
                 key={track.id || i}
                 onClick={() => playQueue(shortcuts, i)}
-                className="group flex items-center justify-between bg-[#15151E] hover:bg-[#1E1E2A] rounded-xl overflow-hidden border border-[#20202C] hover:border-[#323246] transition-all duration-200 cursor-pointer shadow-sm hover:shadow-lg pr-4 h-16"
+                className="group flex items-center justify-between bg-white/[0.04] hover:bg-white/[0.08] rounded-xl overflow-hidden border border-white/[0.06] hover:border-white/[0.12] transition-all duration-200 cursor-pointer pr-3.5 h-14"
               >
-                <div className="flex items-center gap-3.5 truncate min-w-0">
-                  <div className="w-16 h-16 bg-black/60 flex-shrink-0 overflow-hidden">
+                <div className="flex items-center gap-3 truncate min-w-0">
+                  <div className="w-14 h-14 bg-white/[0.06] flex-shrink-0 overflow-hidden">
                     {track.imageUrl ? (
                       <img
                         src={track.imageUrl}
@@ -235,16 +273,16 @@ export default function HomeScreen({
                         loading="lazy"
                       />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center text-gray-500">
-                        <Music size={18} />
+                      <div className="w-full h-full flex items-center justify-center text-white/40">
+                        <Music size={16} />
                       </div>
                     )}
                   </div>
-                  <div className="truncate pr-2">
-                    <div className="font-bold text-xs text-white truncate group-hover:text-white">
+                  <div className="truncate pr-1">
+                    <div className="font-medium text-xs text-white truncate">
                       {track.title}
                     </div>
-                    <div className="text-[11px] text-gray-400 truncate mt-0.5">
+                    <div className="text-[11px] text-white/50 truncate mt-0.5">
                       {track.artist}
                     </div>
                   </div>
@@ -255,11 +293,11 @@ export default function HomeScreen({
                     e.stopPropagation();
                     playQueue(shortcuts, i);
                   }}
-                  className="w-9 h-9 rounded-full flex items-center justify-center text-white opacity-0 group-hover:opacity-100 shadow-xl hover:scale-110 active:scale-95 transition-all flex-shrink-0 cursor-pointer"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-white opacity-0 group-hover:opacity-100 shadow-md hover:scale-105 active:scale-95 transition-all flex-shrink-0 cursor-pointer"
                   style={{ background: activeAccent.hex }}
                   title="Play"
                 >
-                  <Play size={14} fill="white" className="ml-0.5" />
+                  <Play size={12} fill="white" strokeWidth={0} className="ml-0.5" />
                 </button>
               </div>
             ))}
@@ -267,15 +305,15 @@ export default function HomeScreen({
         </section>
       )}
 
-      {/* 3. Explore Genres & Moods Chips Carousel */}
+      {/* 3. Genres & Moods Chips */}
       {!loading && activeFilter !== 'PODCASTS' && collections.length > 0 && (
-        <section className="mb-8">
+        <section>
           <HorizontalShelf innerClassName="flex items-center gap-2">
             {collections.map((c) => (
               <button
                 key={c.id}
                 onClick={() => onOpenCollection(c.id)}
-                className="px-3.5 py-1.5 rounded-full bg-[#161620] hover:bg-[#20202C] border border-[#262636] hover:border-gray-500 text-xs font-semibold text-gray-300 hover:text-white transition-all flex-shrink-0 cursor-pointer shadow-sm"
+                className="px-3 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.06] text-xs font-medium text-white/70 hover:text-white transition-all flex-shrink-0 cursor-pointer"
               >
                 {c.title}
               </button>
@@ -286,12 +324,14 @@ export default function HomeScreen({
 
       {/* PODCASTS VIEW */}
       {activeFilter === 'PODCASTS' && (
-        <section className="space-y-4 mb-8">
+        <section className="space-y-4">
           <div className="flex items-center gap-2">
-            <Headphones size={20} style={{ color: activeAccent.hex }} />
-            <h2 className="text-xl font-bold text-white tracking-tight">Popular Podcasts & Shows</h2>
+            <Headphones size={18} style={{ color: activeAccent.hex }} />
+            <h2 className="text-[17px] font-semibold text-white tracking-tight">
+              Popular Podcasts &amp; Shows
+            </h2>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
             {featuredPodcasts.map((pod) => (
               <ShelfCard
                 key={pod.id}
@@ -307,17 +347,14 @@ export default function HomeScreen({
 
       {/* ALL & MUSIC VIEWS */}
       {activeFilter !== 'PODCASTS' && (
-        <div className="space-y-8">
-          {/* 4. Featured Playlists Shelf */}
+        <div className="space-y-7">
+          {/* Featured Playlists Shelf */}
           {featuredPlaylists.length > 0 && (
-            <section>
-              <div className="flex items-center justify-between mb-3.5">
-                <div className="flex items-center gap-2">
-                  <Disc size={18} style={{ color: activeAccent.hex }} />
-                  <h2 className="text-xl font-bold text-white tracking-tight">
-                    Featured Playlists & Charts
-                  </h2>
-                </div>
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-[17px] font-semibold text-white tracking-tight">
+                  Featured Playlists
+                </h2>
               </div>
               <HorizontalShelf>
                 {featuredPlaylists.map((pl) => (
@@ -333,19 +370,16 @@ export default function HomeScreen({
             </section>
           )}
 
-          {/* Quick Picks Shelf (Dynamic Rotating Mix) */}
+          {/* Quick Picks Shelf */}
           {quickPicks.length > 0 && (
-            <section>
-              <div className="flex items-center justify-between mb-3.5">
-                <div className="flex items-center gap-2">
-                  <Zap size={18} style={{ color: activeAccent.hex }} />
-                  <h2 className="text-xl font-bold text-white tracking-tight">
-                    Quick Picks
-                  </h2>
-                </div>
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-[17px] font-semibold text-white tracking-tight">
+                  Quick Picks
+                </h2>
                 <button
                   onClick={() => playQueue(quickPicks, 0)}
-                  className="text-xs font-semibold text-gray-400 hover:text-white transition-colors cursor-pointer"
+                  className="text-xs font-medium text-white/50 hover:text-white transition-colors cursor-pointer"
                 >
                   Play All
                 </button>
@@ -365,19 +399,16 @@ export default function HomeScreen({
             </section>
           )}
 
-          {/* Recently Played Shelf (Only if listening history exists) */}
+          {/* Recently Played Shelf */}
           {history.length > 0 && (
-            <section>
-              <div className="flex items-center justify-between mb-3.5">
-                <div className="flex items-center gap-2">
-                  <Clock size={18} style={{ color: activeAccent.hex }} />
-                  <h2 className="text-xl font-bold text-white tracking-tight">
-                    Recently Played
-                  </h2>
-                </div>
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-[17px] font-semibold text-white tracking-tight">
+                  Recently Played
+                </h2>
                 <button
                   onClick={() => playQueue(history, 0)}
-                  className="text-xs font-semibold text-gray-400 hover:text-white transition-colors cursor-pointer"
+                  className="text-xs font-medium text-white/50 hover:text-white transition-colors cursor-pointer"
                 >
                   Play All
                 </button>
@@ -397,19 +428,16 @@ export default function HomeScreen({
             </section>
           )}
 
-          {/* 5. Fresh Hits & New Releases Shelf */}
+          {/* Fresh Hits & New Releases Shelf */}
           {newReleases.length > 0 && (
-            <section>
-              <div className="flex items-center justify-between mb-3.5">
-                <div className="flex items-center gap-2">
-                  <Sparkles size={18} style={{ color: activeAccent.hex }} />
-                  <h2 className="text-xl font-bold text-white tracking-tight">
-                    Fresh Hits & New Releases
-                  </h2>
-                </div>
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-[17px] font-semibold text-white tracking-tight">
+                  New Releases
+                </h2>
                 <button
                   onClick={() => playQueue(newReleases, 0)}
-                  className="text-xs font-semibold text-gray-400 hover:text-white transition-colors cursor-pointer"
+                  className="text-xs font-medium text-white/50 hover:text-white transition-colors cursor-pointer"
                 >
                   Play All
                 </button>
@@ -429,19 +457,16 @@ export default function HomeScreen({
             </section>
           )}
 
-          {/* 6. Trending Now Shelf */}
+          {/* Trending Now Shelf */}
           {trendingTracks.length > 0 && (
-            <section>
-              <div className="flex items-center justify-between mb-3.5">
-                <div className="flex items-center gap-2">
-                  <Flame size={18} className="text-orange-500" />
-                  <h2 className="text-xl font-bold text-white tracking-tight">
-                    Trending Now (Top 50 Superhits)
-                  </h2>
-                </div>
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-[17px] font-semibold text-white tracking-tight">
+                  Trending Now
+                </h2>
                 <button
                   onClick={() => playQueue(trendingTracks, 0)}
-                  className="text-xs font-semibold text-gray-400 hover:text-white transition-colors cursor-pointer"
+                  className="text-xs font-medium text-white/50 hover:text-white transition-colors cursor-pointer"
                 >
                   Play All
                 </button>
@@ -461,17 +486,12 @@ export default function HomeScreen({
             </section>
           )}
 
-          {/* 7. Curated Collections Spotlight */}
-          <section>
-            <div className="flex items-center justify-between mb-3.5">
-              <div className="flex items-center gap-2">
-                <Compass size={18} style={{ color: activeAccent.hex }} />
-                <h2 className="text-xl font-bold text-white tracking-tight">
-                  Curated South Spotlight & Artists
-                </h2>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+          {/* Curated Collections Spotlight */}
+          <section className="space-y-3">
+            <h2 className="text-[17px] font-semibold text-white tracking-tight">
+              Curated Spotlight
+            </h2>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
               {collections.map((col) => (
                 <ShelfCard
                   key={col.id}

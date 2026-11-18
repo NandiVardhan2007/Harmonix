@@ -7,7 +7,6 @@ import {
   Plus,
   RefreshCw,
   X,
-  Sparkles,
   AlertCircle,
 } from 'lucide-react';
 import { usePlayer } from '../context/PlayerContext';
@@ -18,7 +17,7 @@ import LyricsQuoteCardModal from './LyricsQuoteCardModal';
 
 export default function LyricsPanel({ onClose }) {
   const { currentTrack, currentTime, seek } = usePlayer();
-  const { activeAccent, settings, updateSettings } = useTheme();
+  const { activeAccent, settings, updateSettings, ambientColor } = useTheme();
 
   const [lyricsData, setLyricsData] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -33,7 +32,6 @@ export default function LyricsPanel({ onClose }) {
   const activeLineRef = useRef(null);
   const containerRef = useRef(null);
 
-  // Fetch lyrics whenever current track changes
   useEffect(() => {
     if (!currentTrack) {
       setLyricsData(null);
@@ -55,7 +53,6 @@ export default function LyricsPanel({ onClose }) {
       });
   }, [currentTrack]);
 
-  // Transliterate lyrics when language changes or lyrics arrive
   useEffect(() => {
     if (!lyricsData || !lyricsData.lines || lyricsData.lines.length === 0) {
       setTransliteratedLines([]);
@@ -82,7 +79,6 @@ export default function LyricsPanel({ onClose }) {
     });
   }, [lyricsData, targetLang]);
 
-  // Find active line index based on currentTime in milliseconds
   const currentMs = currentTime * 1000;
   let activeIndex = -1;
   if (transliteratedLines.length > 0) {
@@ -95,7 +91,6 @@ export default function LyricsPanel({ onClose }) {
     }
   }
 
-  // Smooth auto-scroll to keep active line centered
   useEffect(() => {
     if (activeLineRef.current && containerRef.current) {
       activeLineRef.current.scrollIntoView({
@@ -111,7 +106,6 @@ export default function LyricsPanel({ onClose }) {
     setOffsetMs(newOffset);
     LyricsService.setOffset(currentTrack.artist, currentTrack.title, newOffset);
 
-    // Re-shift existing lines
     if (lyricsData && lyricsData.lines) {
       const shifted = lyricsData.lines.map((l) => ({
         ...l,
@@ -140,15 +134,25 @@ export default function LyricsPanel({ onClose }) {
   };
 
   return (
-    <div className="w-full md:w-96 lg:w-[420px] bg-[#16161A]/95 backdrop-blur-2xl border-l border-[#262632] flex flex-col h-full flex-shrink-0 z-30 select-none animate-in slide-in-from-right duration-200">
-      {/* Top Header */}
-      <div className="h-14 px-4 border-b border-[#262632] flex items-center justify-between">
+    <div className="w-full md:w-96 lg:w-[420px] apple-glass-sidebar border-l border-white/[0.08] flex flex-col h-full flex-shrink-0 z-30 select-none animate-in slide-in-from-right duration-200 relative overflow-hidden">
+      {/* Dynamic ambient blur background */}
+      <div
+        className="absolute inset-0 opacity-20 pointer-events-none blur-3xl transition-all duration-700"
+        style={{
+          background: ambientColor
+            ? `radial-gradient(circle at 50% 30%, ${ambientColor} 0%, transparent 70%)`
+            : `radial-gradient(circle at 50% 30%, ${activeAccent.hex} 0%, transparent 70%)`,
+        }}
+      />
+
+      {/* Header */}
+      <div className="h-13 px-4 border-b border-white/[0.06] flex items-center justify-between z-10">
         <div className="flex items-center gap-2">
-          <Mic2 size={18} style={{ color: activeAccent.hex }} />
-          <span className="font-bold text-sm text-white">Live Lyrics</span>
+          <Mic2 size={16} style={{ color: activeAccent.hex }} />
+          <span className="font-semibold text-sm text-white">Live Lyrics</span>
           {lyricsData?.isSynced && (
             <span
-              className="text-[9px] font-bold px-1.5 py-0.5 rounded text-white"
+              className="text-[9px] font-bold px-1.5 py-0.2 rounded-full text-white"
               style={{ background: activeAccent.hex }}
             >
               SYNCED
@@ -159,34 +163,34 @@ export default function LyricsPanel({ onClose }) {
         <div className="flex items-center gap-1">
           <button
             onClick={handleOpenQuoteCard}
-            className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-[#252530] transition-colors cursor-pointer"
-            title="Create Lyric Quote Card"
+            className="p-1.5 rounded-lg text-white/60 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
+            title="Create Lyrics Card"
           >
-            <Share2 size={16} />
+            <Share2 size={15} />
           </button>
           {onClose && (
             <button
               onClick={onClose}
-              className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-[#252530] transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg text-white/60 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
             >
-              <X size={16} />
+              <X size={15} />
             </button>
           )}
         </div>
       </div>
 
       {/* Toolbar: Language selector & timing calibration */}
-      <div className="p-3 bg-[#1B1B22] border-b border-[#262632] flex items-center justify-between gap-2 text-xs">
-        {/* Language dropdown */}
+      <div className="px-3.5 py-2 bg-white/[0.03] border-b border-white/[0.06] flex items-center justify-between gap-2 text-xs z-10">
+        {/* Language selector */}
         <div className="flex items-center gap-1.5 flex-1 min-w-0">
-          <Globe size={14} className="text-gray-400 flex-shrink-0" />
+          <Globe size={13} className="text-white/40 flex-shrink-0" />
           <select
             value={targetLang}
             onChange={(e) => handleLanguageChange(e.target.value)}
-            className="bg-[#24242E] text-gray-200 hover:text-white text-xs rounded px-2 py-1 outline-none border border-[#333342] cursor-pointer truncate w-full"
+            className="bg-white/[0.06] text-white/80 hover:text-white text-xs rounded-md px-2 py-1 outline-none border border-white/[0.08] cursor-pointer truncate w-full"
           >
             {SUPPORTED_LANGUAGES.map((lang) => (
-              <option key={lang.code} value={lang.code}>
+              <option key={lang.code} value={lang.code} className="bg-[#1C1C20] text-white">
                 {lang.native} ({lang.name})
               </option>
             ))}
@@ -194,63 +198,56 @@ export default function LyricsPanel({ onClose }) {
         </div>
 
         {/* Sync Offset Calibration */}
-        <div className="flex items-center gap-1 flex-shrink-0 bg-[#24242E] rounded px-1.5 py-0.5 border border-[#333342]">
+        <div className="flex items-center gap-1 flex-shrink-0 bg-white/[0.06] rounded-md px-1.5 py-0.5 border border-white/[0.08]">
           <button
             onClick={() => handleAdjustOffset(-100)}
-            className="p-1 text-gray-400 hover:text-white cursor-pointer"
+            className="p-0.5 text-white/60 hover:text-white cursor-pointer"
             title="Delay lyrics (-100ms)"
           >
-            <Minus size={12} />
+            <Minus size={11} />
           </button>
-          <span className="font-mono text-[10px] text-gray-300 w-11 text-center">
+          <span className="font-mono text-[10px] text-white/70 w-11 text-center">
             {offsetMs > 0 ? `+${offsetMs}` : offsetMs}ms
           </span>
           <button
             onClick={() => handleAdjustOffset(100)}
-            className="p-1 text-gray-400 hover:text-white cursor-pointer"
-            title="Speed up lyrics (+100ms)"
+            className="p-0.5 text-white/60 hover:text-white cursor-pointer"
+            title="Advance lyrics (+100ms)"
           >
-            <Plus size={12} />
+            <Plus size={11} />
           </button>
         </div>
       </div>
 
-      {/* Lyrics Content */}
-      <div ref={containerRef} className="flex-1 overflow-y-auto px-6 py-12 space-y-6">
+      {/* Lyrics Content Stream */}
+      <div ref={containerRef} className="flex-1 overflow-y-auto px-6 py-12 space-y-6 scrollbar-none z-10">
         {loading ? (
-          <div className="flex flex-col items-center justify-center h-full text-gray-500 gap-3">
-            <RefreshCw size={24} className="animate-spin text-gray-400" />
-            <div className="text-xs">Finding synchronized lyrics...</div>
+          <div className="flex flex-col items-center justify-center h-full text-white/40 gap-3">
+            <RefreshCw size={22} className="animate-spin" style={{ color: activeAccent.hex }} />
+            <div className="text-xs">Connecting to synced lyrics...</div>
           </div>
         ) : !lyricsData || transliteratedLines.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full text-center text-gray-500 gap-3">
-            <AlertCircle size={28} className="text-gray-600" />
-            <div className="text-sm font-semibold text-gray-400">No Lyrics Available</div>
-            <div className="text-xs text-gray-600 max-w-xs">
-              We couldn't find synchronized lyrics for this song. Try another track or check back later.
+          <div className="flex flex-col items-center justify-center h-full text-center text-white/40 gap-2.5">
+            <AlertCircle size={26} className="text-white/30" />
+            <div className="text-sm font-semibold text-white/70">No Lyrics Available</div>
+            <div className="text-xs text-white/40 max-w-xs">
+              Synchronized lyrics could not be found for this track.
             </div>
           </div>
         ) : (
           transliteratedLines.map((line, idx) => {
             const isActive = idx === activeIndex;
-            const isPast = idx < activeIndex;
 
             return (
               <div
                 key={idx}
                 ref={isActive ? activeLineRef : null}
                 onClick={() => handleLineClick(line)}
-                className={`cursor-pointer transition-all duration-300 font-semibold leading-relaxed ${
+                className={`cursor-pointer transition-all duration-300 leading-snug tracking-tight ${
                   isActive
-                    ? 'text-white text-xl scale-105 origin-left'
-                    : isPast
-                    ? 'text-gray-500 text-base hover:text-gray-300'
-                    : 'text-gray-600 text-base hover:text-gray-400'
+                    ? 'text-white text-2xl font-bold scale-[1.02] origin-left opacity-100'
+                    : 'text-white/30 text-lg font-medium hover:text-white/60 opacity-60 hover:opacity-100'
                 }`}
-                style={{
-                  color: isActive ? '#FFFFFF' : undefined,
-                  textShadow: isActive ? `0 0 20px ${activeAccent.hex}88` : 'none',
-                }}
               >
                 {line.displayText}
               </div>
