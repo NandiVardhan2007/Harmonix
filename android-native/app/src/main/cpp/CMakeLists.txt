@@ -32,3 +32,24 @@ target_link_options(
     -Wl,--strip-all
     -Wl,--exclude-libs,ALL
 )
+
+# ── Audiophile Native Audio Engine (AutoMix & 15-Band Parametric EQ) ───
+add_library(
+    harmonix_audio
+    SHARED
+    audio_bridge.cpp
+    automix/LinkwitzRileyCrossover.cpp
+    eq/ParametricEq.cpp
+)
+
+target_link_libraries(
+    harmonix_audio
+    ${log-lib}
+)
+
+target_compile_options(
+    harmonix_audio
+    PRIVATE
+    -O3
+    -std=c++20
+)

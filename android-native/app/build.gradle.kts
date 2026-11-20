@@ -18,15 +18,15 @@ android {
         applicationId = "com.nandu.harmonix"
         minSdk = 24
         targetSdk = 35
-        versionCode = 53
-        versionName = "2.5.0"
+        versionCode = 54
+        versionName = "2.6.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
 
         externalNativeBuild {
             cmake {
-                cppFlags += "-std=c++17"
+                cppFlags += "-std=c++20"
                 arguments += listOf("-DANDROID_STL=c++_static")
             }
         }
@@ -164,6 +164,7 @@ dependencies {
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
+    implementation(libs.material)
     implementation(libs.androidx.ui.text.google.fonts)
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.androidx.navigation.compose)
@@ -212,4 +213,7 @@ dependencies {
 
     // Java 8+ desugaring (for NewPipe on minSdk 24)
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.3")
+
+    // Testing
+    testImplementation("junit:junit:4.13.2")
 }

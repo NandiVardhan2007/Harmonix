@@ -75,4 +75,7 @@ node_modules/
 test-screenshots/
 artifacts/
 
+# Internal documentation and agent plans (keep only README & copyright in Git)
+docs/
+
 

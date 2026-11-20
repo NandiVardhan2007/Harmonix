@@ -1,9 +1,11 @@
 package com.nandu.harmonix.ui.theme
 
 import android.app.Activity
+import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -17,6 +19,47 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+
+private const val THEME_TRANSITION_MS = 600
+
+/**
+ * Interpolates every ColorScheme token over a 600ms tween for smooth
+ * track-to-track and theme-to-theme transitions.
+ */
+@Composable
+fun animateColorScheme(target: ColorScheme): ColorScheme {
+    @Composable
+    fun a(color: Color) = animateColorAsState(color, tween(THEME_TRANSITION_MS), label = "themeColor").value
+    return target.copy(
+        primary = a(target.primary),
+        onPrimary = a(target.onPrimary),
+        primaryContainer = a(target.primaryContainer),
+        onPrimaryContainer = a(target.onPrimaryContainer),
+        inversePrimary = a(target.inversePrimary),
+        secondary = a(target.secondary),
+        onSecondary = a(target.onSecondary),
+        secondaryContainer = a(target.secondaryContainer),
+        onSecondaryContainer = a(target.onSecondaryContainer),
+        tertiary = a(target.tertiary),
+        onTertiary = a(target.onTertiary),
+        tertiaryContainer = a(target.tertiaryContainer),
+        onTertiaryContainer = a(target.onTertiaryContainer),
+        background = a(target.background),
+        onBackground = a(target.onBackground),
+        surface = a(target.surface),
+        onSurface = a(target.onSurface),
+        surfaceVariant = a(target.surfaceVariant),
+        onSurfaceVariant = a(target.onSurfaceVariant),
+        surfaceTint = a(target.surfaceTint),
+        surfaceContainerLowest = a(target.surfaceContainerLowest),
+        surfaceContainerLow = a(target.surfaceContainerLow),
+        surfaceContainer = a(target.surfaceContainer),
+        surfaceContainerHigh = a(target.surfaceContainerHigh),
+        surfaceContainerHighest = a(target.surfaceContainerHighest),
+        outline = a(target.outline),
+        outlineVariant = a(target.outlineVariant),
+    )
+}
 
 
 private fun darkScheme(accent: Color, accentBright: Color) = darkColorScheme(
@@ -104,17 +147,30 @@ fun HarmonixTheme(
         )
     }
 
-    val colorScheme = if (darkTheme) darkScheme(animatedAccent, animatedBright) else lightScheme(animatedAccent, animatedDeep)
+    val rawScheme = if (darkTheme) {
+        darkScheme(targetAccent, targetBright)
+    } else {
+        lightScheme(targetAccent, targetDeep)
+    }
+    val animatedM3Scheme = animateColorScheme(rawScheme)
     val typography = remember(fontStyle) { getHarmonixTypography(fontStyle) }
 
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
-            val window = (view.context as Activity).window
-            WindowCompat.setDecorFitsSystemWindows(window, false)
-            val controller = WindowCompat.getInsetsController(window, view)
-            controller.isAppearanceLightStatusBars = !darkTheme
-            controller.isAppearanceLightNavigationBars = !darkTheme
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            runCatching {
+                window.statusBarColor = android.graphics.Color.TRANSPARENT
+                window.navigationBarColor = android.graphics.Color.TRANSPARENT
+                WindowCompat.setDecorFitsSystemWindows(window, false)
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = !darkTheme
+                controller.isAppearanceLightNavigationBars = !darkTheme
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    window.isStatusBarContrastEnforced = false
+                    window.isNavigationBarContrastEnforced = false
+                }
+            }
         }
     }
 
@@ -122,7 +178,7 @@ fun HarmonixTheme(
         LocalHarmonixColors provides dynamicColors,
     ) {
         MaterialTheme(
-            colorScheme = colorScheme,
+            colorScheme = animatedM3Scheme,
             typography = typography,
             content = content,
         )

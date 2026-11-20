@@ -2,6 +2,7 @@ import { config, assertConfig } from './config.js';
 import { connectDb, closeDb } from './db.js';
 import { createApp } from './app.js';
 import { initFirebase } from './firebase.js';
+import { setupJamWebSocket } from './jam/jamServer.js';
 
 /** Boot: validate config → init Firebase → connect Mongo → listen. */
 async function main() {
@@ -15,6 +16,9 @@ async function main() {
   const server = app.listen(config.port, () => {
     console.log(`Harmonix backend listening on :${config.port}`);
   });
+
+  // Attach Jam (Listen Together) WebSocket handler on /ws
+  setupJamWebSocket(server);
 
   // A listen() failure (e.g. EADDRINUSE) is emitted on the server, not thrown into
   // main(), so catch it here and exit cleanly instead of hanging with Mongo connected.

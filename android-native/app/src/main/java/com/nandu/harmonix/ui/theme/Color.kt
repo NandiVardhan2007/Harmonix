@@ -63,6 +63,38 @@ object HarmonixColors {
     val Card = Surface
     val CardBorder = Gray20
 
+    // ── LastWave Deep Obsidian Elevation Tokens ─────────────────────────
+    val ObsidianBackground = Color(0xFF0C0C0E)
+    val ObsidianSurface = Color(0xFF0C0C0E)
+    val ObsidianSurfaceDim = Color(0xFF0C0C0E)
+    val ObsidianContainerLowest = Color(0xFF070709)
+    val ObsidianContainerLow = Color(0xFF111113)
+    val ObsidianContainer = Color(0xFF161619)
+    val ObsidianContainerHigh = Color(0xFF1C1C20)
+    val ObsidianContainerHighest = Color(0xFF232328)
+    val ObsidianSurfaceVariant = Color(0xFF1E1E23)
+    val ObsidianSurfaceBright = Color(0xFF2A2A30)
+
+    // ── Pure AMOLED Elevation Tokens ────────────────────────────────────
+    val AmoledBlack = Color(0xFF000000)
+    val AmoledContainerLow = Color(0xFF070707)
+    val AmoledContainer = Color(0xFF0D0D0D)
+    val AmoledContainerHigh = Color(0xFF141414)
+    val AmoledContainerHighest = Color(0xFF1A1A1A)
+    val AmoledSurfaceVariant = Color(0xFF141414)
+    val AmoledSurfaceBright = Color(0xFF222222)
+
+    // ── LastWave Signature & Curated Preset Accents ─────────────────────
+    val LastWaveBrandLime = Color(0xFFC9FB00)
+    val LastWaveDarkTeal = Color(0xFF012226)
+    val LastWaveDeepTeal = Color(0xFF01181B)
+    val PresetCrimson = Color(0xFFE03030)
+    val PresetViolet = Color(0xFF7C4DFF)
+    val PresetOcean = Color(0xFF2196C6)
+    val PresetSage = Color(0xFF6B9E6B)
+    val PresetAmber = Color(0xFFE0A030)
+    val PresetRose = Color(0xFFE0507A)
+
     // Spotify Brand Accent (Spotify Green 157)
     val SpotifyGreen = Color(0xFF1ED760)
     val SpotifyGreenDark = Color(0xFF169C46) // pressed state
@@ -93,6 +125,7 @@ object HarmonixColors {
 
     // Neutrals
     val White = Color(0xFFFFFFFF)
+    val White85 = Gray85
     val White70 = Gray70
     val White40 = Color(0x66B3B3B3)
     val Subtle = Gray70
