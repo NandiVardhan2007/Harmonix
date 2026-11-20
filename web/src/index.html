@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0C0C0E">
-  <meta name="description" content="Harmonix — Multi-Source HD Music Streaming, Synced Live Lyrics, Audiophile C++20 DSP Engine, and Harmonix Jam listen together. Available for Android, Windows, and Linux.">
+  <meta name="theme-color" content="#08080A">
+  <meta name="description" content="Harmonix — The audiophile multi-source music player with 320kbps lossless streaming, hardware DES decryption, C++20 NDK DSP pipeline, TTML word-by-word karaoke, and private real-time Jam rooms.">
   <meta property="og:title" content="Harmonix — Your Music. In Absolute Harmony.">
-  <meta property="og:description" content="Multi-source 320kbps streaming, TTML syllable-synced lyrics, C++20 parametric EQ, and real-time Jam listening rooms. Zero ads, zero telemetry.">
+  <meta property="og:description" content="Stream 320kbps studio masters with hardware DES-ECB decryption, Audius, and YouTube Music. Powered by a C++20 DSP engine, 15-band parametric EQ, Linkwitz-Riley AutoMix, and private Jam listening rooms. Zero telemetry.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://raw.githubusercontent.com/NandiVardhan2007/Harmonix/main/branding/logos/app-icon/harmonix-app-icon-red.svg">
   <meta name="twitter:card" content="summary_large_image">
@@ -25,7 +25,8 @@
   <script src="github-stats.js?v=20261120" defer></script>
 </head>
 <body>
-  <svg class="icon-definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <!-- Global SVG Symbols -->
+  <svg class="icon-definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position: absolute; width: 0; height: 0; overflow: hidden;">
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
     <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
@@ -44,35 +45,40 @@
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
     <symbol id="i-tune" viewBox="0 0 24 24"><path d="M5 3v4m0 4v10M12 3v10m0 4v4M19 3v2m0 4v12M2 7h6m1 10h6m1-12h6"/></symbol>
     <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3L3 9.6l6.2-.9L12 3Z"/></symbol>
-    <symbol id="i-telegram-logo" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></symbol>
-    <symbol id="i-discord" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></symbol>
     <symbol id="i-code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></symbol>
     <symbol id="i-server" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
   </svg>
 
-  <a class="skip-link" href="#main">Skip to content</a>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <!-- FROSTED LIQUID HEADER -->
   <header class="site-header liquid-header">
     <div class="container header-inner">
-      <a class="brand" href="#" aria-label="Harmonix home">
-        <img src="assets/harmonix-icon.png" width="36" height="36" alt="Harmonix">
+      <a class="brand" href="#" aria-label="Harmonix Home">
+        <img src="assets/harmonix-icon.png" width="34" height="34" alt="Harmonix">
         <span>harmonix<span class="brand-dot">.</span></span>
       </a>
-      <button class="menu-toggle" aria-expanded="false" aria-controls="site-navigation" aria-label="Open navigation" hidden><span></span><span></span></button>
-      <nav class="site-navigation" id="site-navigation" aria-label="Main navigation">
-        <a href="#sound">Audio Engine</a>
+      <button class="menu-toggle" aria-expanded="false" aria-controls="site-navigation" aria-label="Open navigation" hidden>
+        <span></span><span></span>
+      </button>
+      <nav class="site-navigation" id="site-navigation" aria-label="Primary Navigation">
+        <a href="#pipeline">DSP Pipeline</a>
         <a href="#features">Features</a>
-        <a href="#experience">Android</a>
-        <a href="#desktop">Desktop</a>
         <a href="#jam">Harmonix Jam</a>
+        <a href="#android">Android</a>
+        <a href="#desktop">Desktop</a>
         <a href="docs.html">Developer Docs</a>
       </nav>
       <div class="header-actions">
-        <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Dark mode" aria-pressed="false" hidden>
+        <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle Dark Mode" aria-pressed="false" hidden>
           <svg class="icon theme-sun" aria-hidden="true"><use href="#i-sun"/></svg>
           <svg class="icon theme-moon" aria-hidden="true"><use href="#i-moon"/></svg>
           <span class="theme-label">Light</span>
         </button>
-        <a class="github-link" href="https://github.com/NandiVardhan2007/Harmonix" target="_blank" rel="noopener noreferrer" aria-label="Harmonix on GitHub">
+        <a class="github-link" href="https://github.com/NandiVardhan2007/Harmonix" target="_blank" rel="noopener noreferrer" aria-label="Harmonix Source on GitHub">
           <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>
         </a>
       </div>
@@ -80,466 +86,615 @@
   </header>
 
   <main id="main">
-    <!-- HERO SECTION -->
+    <!-- BESPOKE HERO SECTION -->
     <section class="hero container" aria-labelledby="hero-title">
       <div class="hero-copy">
-        <p class="eyebrow"><span class="status-dot"></span> MULTI-SOURCE · 320KBPS LOSSLESS · C++20 ACCELERATED</p>
-        <h1 id="hero-title">Your music.<br>In <em>harmony.</em><span class="heading-star" aria-hidden="true">✳</span></h1>
-        <p class="hero-description">Aggregating JioSaavn 320kbps, Audius, and YouTube Music into a unified, pure liquid glass experience. Backed by an audiophile C++20 DSP engine, word-by-word TTML karaoke, and real-time Jam listening rooms.</p>
+        <p class="eyebrow"><span class="status-dot"></span> HARMONIX v2.6.0 · AUDIOPHILE C++20 ENGINE · LOSSLESS</p>
+        <h1 id="hero-title">Your Music.<br>In <em>Harmony.</em></h1>
+        <p class="hero-description">Aggregating JioSaavn 320kbps with hardware DES-ECB decryption, decentralized Audius streams, and YouTube Music. Powered by a native C++20 DSP engine, word-synchronized TTML karaoke, and private real-time Jam rooms.</p>
+        
         <div class="hero-highlights">
-          <span><svg class="icon" aria-hidden="true"><use href="#i-wave"/></svg> 320kbps Lossless</span>
-          <span><svg class="icon" aria-hidden="true"><use href="#i-headphones"/></svg> C++20 AutoMix</span>
-          <span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Zero Telemetry</span>
+          <span class="hero-pill"><svg class="icon" aria-hidden="true"><use href="#i-wave"/></svg> 320kbps Lossless Stream</span>
+          <span class="hero-pill"><svg class="icon" aria-hidden="true"><use href="#i-tune"/></svg> 15-Band Parametric EQ</span>
+          <span class="hero-pill"><svg class="icon" aria-hidden="true"><use href="#i-headphones"/></svg> Linkwitz-Riley AutoMix</span>
+          <span class="hero-pill"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg> Zero Telemetry</span>
         </div>
+
         <div class="hero-actions">
-          <a class="button button-dark" href="https://github.com/NandiVardhan2007/Harmonix-Releases/releases/latest/download/Harmonix-Android.apk" target="_blank" rel="noopener noreferrer">
-            <svg class="icon" aria-hidden="true"><use href="#i-android"/></svg> Get Android APK <svg class="icon" aria-hidden="true"><use href="#i-arrow-up"/></svg>
+          <a class="btn btn-crimson" href="https://github.com/NandiVardhan2007/Harmonix-Releases/releases/latest/download/Harmonix-Android.apk" target="_blank" rel="noopener noreferrer">
+            <svg class="icon" aria-hidden="true"><use href="#i-android"/></svg> Download Android APK (v2.6.0) <svg class="icon" aria-hidden="true"><use href="#i-arrow-up"/></svg>
           </a>
-          <a class="button button-glass" href="#desktop">
-            <svg class="icon" aria-hidden="true"><use href="#i-desktop"/></svg> Meet Desktop <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
+          <a class="btn btn-glass" href="#desktop">
+            <svg class="icon" aria-hidden="true"><use href="#i-desktop"/></svg> Meet Desktop Canvas <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
+          </a>
+          <a class="btn btn-outline" href="https://github.com/NandiVardhan2007/Harmonix" target="_blank" rel="noopener noreferrer">
+            <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg> GitHub
           </a>
         </div>
+
         <div class="hero-footnote">
-          <span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Free &amp; Open Source</span>
+          <span><svg class="icon" aria-hidden="true" style="width: 14px; height: 14px; color: var(--accent);"><use href="#i-check"/></svg> Free &amp; Open Source</span>
           <span class="footnote-dot">·</span>
-          <span>Android (Media3) + Desktop (Tauri/Rust)</span>
+          <span>Android 7.0+ (ARM64/v7) · Windows 10/11 · Linux</span>
         </div>
       </div>
 
-      <div class="hero-art" role="group" aria-label="Harmonix app preview">
-        <div class="orbit orbit-one" aria-hidden="true"></div>
-        <div class="orbit orbit-two" aria-hidden="true"></div>
-        <div class="lime-disc" aria-hidden="true" style="background: radial-gradient(circle, #FF0033 0%, #B30024 100%);"><div class="disc-inner"></div></div>
-        <div class="hero-backdrop" aria-hidden="true"><img src="assets/desktop screen shots/bg image/photo_2026-10-25_20-14-54.jpg" width="1918" height="1008" alt="" fetchpriority="high" decoding="async"></div>
-        <span class="art-spark art-spark-one" aria-hidden="true" style="color: #FF0033;">✳</span>
-        <span class="art-spark art-spark-two" aria-hidden="true" style="color: #FF0033;">+</span>
-        <div class="phone phone-back"><img src="assets/playlist.jpg" width="704" height="1568" alt="Harmonix playlist queue" fetchpriority="high"></div>
-        <div class="phone phone-front"><img src="assets/player.jpg" width="461" height="1024" alt="Harmonix Now Playing screen" fetchpriority="high"></div>
-        <div class="floating-tag">
-          <svg class="icon" aria-hidden="true"><use href="#i-headphones"/></svg>
-          <span>Nothing between<br><strong>you and the music.</strong></span>
+      <!-- Hero Visual Device Stage -->
+      <div class="hero-stage" role="group" aria-label="Harmonix App Preview Showcase">
+        <div class="hero-aura" aria-hidden="true"></div>
+        <div class="hero-squircle-ring" aria-hidden="true"></div>
+        
+        <!-- Floating Telemetry Pills -->
+        <div class="floating-badge floating-badge-dsp">
+          <div class="mini-indicator" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+          <span>C++20 NDK DSP · 15-Band EQ</span>
         </div>
-        <div class="quality-tag">
-          <span class="mini-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-          <span><strong>HD 320K</strong><small>PURE AUDIO.</small></span>
+
+        <div class="floating-badge floating-badge-lossless">
+          <svg class="icon" aria-hidden="true" style="width: 16px; height: 16px; color: var(--accent);"><use href="#i-wave"/></svg>
+          <span>320kbps · Bit-Perfect Stream</span>
         </div>
-        <div class="art-caption"><span class="caption-line" aria-hidden="true"></span><span>PURE LIQUID GLASS &amp; OBSIDIAN</span><span class="caption-line" aria-hidden="true"></span></div>
+
+        <div class="hero-phone-back">
+          <img src="assets/playlist.jpg" width="704" height="1568" alt="Harmonix lossless playlist queue" fetchpriority="high">
+        </div>
+        <div class="hero-phone-front">
+          <img src="assets/player.jpg" width="461" height="1024" alt="Harmonix Now Playing screen with AGSL fluid shader" fetchpriority="high">
+        </div>
       </div>
     </section>
 
-    <!-- MANIFESTO INFINITE SCROLL STRIP -->
-    <div class="manifesto-strip manifesto-strips" role="group" aria-label="Harmonix Core Capabilities">
-      <div class="strip-row">
-        <div class="strip-track">
-          <div class="strip-group">
-            <span>MULTI-SOURCE 320KBPS.</span><span class="dot" aria-hidden="true">&#10035;</span>
-            <span>C++20 NDK ENGINE.</span><span class="dot" aria-hidden="true">&#10035;</span>
-            <span>15-BAND PARAMETRIC EQ.</span><span class="dot" aria-hidden="true">&#10035;</span>
-            <span>LINKWITZ-RILEY AUTOMIX.</span><span class="dot" aria-hidden="true">&#10035;</span>
-            <span>100HZ MUSIC HAPTICS.</span><span class="dot" aria-hidden="true">&#10035;</span>
-            <span>WORD-SYNCED KARAOKE.</span><span class="dot" aria-hidden="true">&#10035;</span>
-            <span>AGSL FLUID SHADER.</span><span class="dot" aria-hidden="true">&#10035;</span>
-            <span>HARMONIX JAM.</span><span class="dot" aria-hidden="true">&#10035;</span>
-            <span>OBSIDIAN 6-TIER BLACK.</span><span class="dot" aria-hidden="true">&#10035;</span>
-          </div>
-          <div class="strip-group" aria-hidden="true">
-            <span>MULTI-SOURCE 320KBPS.</span><span class="dot" aria-hidden="true">&#10035;</span>
-            <span>C++20 NDK ENGINE.</span><span class="dot" aria-hidden="true">&#10035;</span>
-            <span>15-BAND PARAMETRIC EQ.</span><span class="dot" aria-hidden="true">&#10035;</span>
-            <span>LINKWITZ-RILEY AUTOMIX.</span><span class="dot" aria-hidden="true">&#10035;</span>
-            <span>100HZ MUSIC HAPTICS.</span><span class="dot" aria-hidden="true">&#10035;</span>
-            <span>WORD-SYNCED KARAOKE.</span><span class="dot" aria-hidden="true">&#10035;</span>
-            <span>AGSL FLUID SHADER.</span><span class="dot" aria-hidden="true">&#10035;</span>
-            <span>HARMONIX JAM.</span><span class="dot" aria-hidden="true">&#10035;</span>
-            <span>OBSIDIAN 6-TIER BLACK.</span><span class="dot" aria-hidden="true">&#10035;</span>
-          </div>
+    <!-- INFINITE CAPABILITIES MARQUEE -->
+    <div class="ticker-wrap" role="group" aria-label="Harmonix Technical Architecture Highlights">
+      <div class="ticker-track">
+        <div class="ticker-group">
+          <span class="ticker-item">MULTI-SOURCE 320KBPS</span><span class="ticker-dot">&#10035;</span>
+          <span class="ticker-item">HARDWARE DES-ECB DECRYPTION</span><span class="ticker-dot">&#10035;</span>
+          <span class="ticker-item">C++20 NDK AUDIO PIPELINE</span><span class="ticker-dot">&#10035;</span>
+          <span class="ticker-item">15-BAND PARAMETRIC BIQUAD EQ</span><span class="ticker-dot">&#10035;</span>
+          <span class="ticker-item">LINKWITZ-RILEY AUTOMIX CROSSOVER</span><span class="ticker-dot">&#10035;</span>
+          <span class="ticker-item">100HZ REAL-TIME MUSIC HAPTICS</span><span class="ticker-dot">&#10035;</span>
+          <span class="ticker-item">WORD-BY-WORD TTML KARAOKE</span><span class="ticker-dot">&#10035;</span>
+          <span class="ticker-item">20 NATIVE PHONETIC SCRIPTS</span><span class="ticker-dot">&#10035;</span>
+          <span class="ticker-item">PRIVATE HARMONIX JAM</span><span class="ticker-dot">&#10035;</span>
+          <span class="ticker-item">ZERO TELEMETRY</span><span class="ticker-dot">&#10035;</span>
+        </div>
+        <div class="ticker-group" aria-hidden="true">
+          <span class="ticker-item">MULTI-SOURCE 320KBPS</span><span class="ticker-dot">&#10035;</span>
+          <span class="ticker-item">HARDWARE DES-ECB DECRYPTION</span><span class="ticker-dot">&#10035;</span>
+          <span class="ticker-item">C++20 NDK AUDIO PIPELINE</span><span class="ticker-dot">&#10035;</span>
+          <span class="ticker-item">15-BAND PARAMETRIC BIQUAD EQ</span><span class="ticker-dot">&#10035;</span>
+          <span class="ticker-item">LINKWITZ-RILEY AUTOMIX CROSSOVER</span><span class="ticker-dot">&#10035;</span>
+          <span class="ticker-item">100HZ REAL-TIME MUSIC HAPTICS</span><span class="ticker-dot">&#10035;</span>
+          <span class="ticker-item">WORD-BY-WORD TTML KARAOKE</span><span class="ticker-dot">&#10035;</span>
+          <span class="ticker-item">20 NATIVE PHONETIC SCRIPTS</span><span class="ticker-dot">&#10035;</span>
+          <span class="ticker-item">PRIVATE HARMONIX JAM</span><span class="ticker-dot">&#10035;</span>
+          <span class="ticker-item">ZERO TELEMETRY</span><span class="ticker-dot">&#10035;</span>
         </div>
       </div>
     </div>
 
-    <!-- AUDIO ENGINE SECTION -->
-    <section class="sound-section section container" id="sound" aria-labelledby="sound-title">
-      <div class="sound-card reveal">
-        <div class="sound-copy">
-          <p class="eyebrow">01 / AUDIOPHILE C++20 DSP PIPELINE</p>
-          <h2 id="sound-title">Every detail.<br>Every <em>transient.</em></h2>
-          <p>Built on <code>libharmonix_audio.so</code> compiled with modern C++20. Features a 15-band Direct Form II transposed parametric EQ with lock-free atomic sync, a 4th-order Linkwitz-Riley Tri-Band AutoMix crossover, and a 100Hz real-time transient detector for synchronized Music Haptics.</p>
-          <a class="text-link" href="docs.html#cpp-engine">Explore C++20 Audio Architecture <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
-          <p class="support-note">Supports direct bit-perfect USB DAC output, JioSaavn hardware DES-ECB 320kbps streams, Audius decentralized nodes, and YouTube Music.</p>
-          <a class="text-link" href="docs.html">Developer &amp; Addon Reference <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
-        </div>
-        <div class="sound-visual">
-          <div class="sound-visual-top"><span><span class="status-dot"></span> AUDIOPHILE ENGINE</span><svg class="icon" aria-hidden="true"><use href="#i-wave"/></svg></div>
-          <div class="sound-format"><strong>C++20<span aria-hidden="true">✳</span></strong><span>PARAMETRIC DSP</span></div>
-          <div class="sound-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-          <div class="sound-specs"><span>LINKWITZ-RILEY <strong>4th-Order 24dB/oct</strong></span><span>15-Band Transposed Biquad</span></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- CORE FEATURES GRID -->
-    <section class="features section container" id="features" aria-labelledby="features-title">
+    <!-- 01: AUDIOPHILE C++20 DSP PIPELINE -->
+    <section class="section container signal-section" id="pipeline" aria-labelledby="pipeline-title">
       <div class="section-heading reveal">
         <div>
-          <p class="eyebrow">02 / THE HARMONIX EXPERIENCE</p>
-          <h2 id="features-title">A little less ordinary.<br>A lot more <em>you.</em></h2>
+          <p class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-tune"/></svg> 01 / C++20 NDK DSP PIPELINE</p>
+          <h2 id="pipeline-title">Every bit decoded in C++20.<br>Every transient <em>felt.</em></h2>
         </div>
-        <p>Crafted with continuous curvature squircles, Liquid Glass physics,<br>and microsecond-precise syllable-by-syllable lyrics.</p>
-      </div>
-      <div class="feature-grid">
-        <article class="feature-card feature-discovery reveal">
-          <span class="feature-icon"><svg class="icon"><use href="#i-sparkles"/></svg></span>
-          <div class="discovery-art" aria-hidden="true"><div class="record"><div class="record-label" style="background:#FF0033;"><svg class="icon" style="color:#FFF;"><use href="#i-wave"/></svg></div></div><span class="record-note">TASTE MIXES.<br>ON REPEAT.</span><span class="record-star" style="color:#FF0033;">✳</span></div>
-          <div class="feature-copy">
-            <span class="small-label">MULTI-SOURCE STREAMING</span>
-            <h3>JioSaavn, Audius &amp;<br>YouTube in One.</h3>
-            <p>Seamlessly stream 320kbps studio masters with automated hardware decryption, decentralized Audius tracks, and full YouTube catalogs with zero ads.</p>
-          </div>
-        </article>
-        <article class="feature-card feature-lyrics reveal">
-          <span class="feature-icon"><svg class="icon"><use href="#i-lyrics"/></svg></span>
-          <div class="lyrics-art" aria-hidden="true">
-            <span>Feel every syllable</span>
-            <strong style="color: #FF2E51;">Live TTML Karaoke.</strong>
-            <span>Fluid feathered reveal</span>
-            <div class="lyrics-progress"><i style="background:#FF0033;"></i></div>
-            <span class="lyrics-tag">20 NATIVE PHONETIC SCRIPTS <svg class="icon"><use href="#i-wave"/></svg></span>
-          </div>
-          <div class="feature-copy">
-            <span class="small-label" style="color: #FF2E51;">WORD-BY-WORD LYRICS</span>
-            <h3>Sing every word.<br>Exactly in time.</h3>
-            <p>Hardware-accelerated syllable lift and <code>DST_IN</code> feathered gradient reveal masks. Transliterates songs into Telugu, Hindi, Tamil, and 17 other native languages.</p>
-          </div>
-        </article>
-        <article class="feature-card feature-offline reveal">
-          <span class="feature-icon"><svg class="icon"><use href="#i-download"/></svg></span>
-          <div class="offline-art" aria-hidden="true">
-            <svg class="icon"><use href="#i-download"/></svg>
-            <span class="offline-check" style="background:#FF0033; color:#FFF;"><svg class="icon"><use href="#i-check"/></svg></span>
-            <div class="offline-lines"><i></i><i></i><i style="background:#FF0033;"></i></div>
-          </div>
-          <div class="feature-copy">
-            <span class="small-label">OFFLINE DOWNLOADS</span>
-            <h3>Pure 320kbps.<br>Anywhere, anytime.</h3>
-            <p>Save tracks with embedded cover art, synchronized LRC lyrics, and lossless metadata tags. Completely playable offline without network connectivity.</p>
-          </div>
-        </article>
+        <p>Compiled natively into <code>libharmonix_audio.so</code>. Zero GC pauses, lock-free parameter sync, and microsecond-precise audio rendering.</p>
       </div>
 
-      <div class="feature-groups reveal">
-        <div class="feature-group" id="fg-audio">
-          <span class="small-label">01 / AUDIO ENGINE</span>
-          <div class="feature-line"><svg class="icon" aria-hidden="true"><use href="#i-headphones"/></svg><span><strong>C++20 NDK DSP</strong>Direct native biquad IIR filters compiled into libharmonix_audio.so.</span></div>
-          <div class="feature-line"><svg class="icon" aria-hidden="true"><use href="#i-tune"/></svg><span><strong>15-Band Parametric EQ</strong>Precision Q-factor controls, AutoEQ targets, and TPDF dither.</span></div>
-          <div class="feature-line"><svg class="icon" aria-hidden="true"><use href="#i-wave"/></svg><span><strong>Linkwitz-Riley AutoMix</strong>4th-order Tri-band crossover with sub-bass swapping and smooth soft limiter.</span></div>
+      <!-- 5-Stage Signal Chain Flow -->
+      <div class="signal-pipeline-grid reveal">
+        <div class="pipeline-step">
+          <span class="pipeline-step-number">STAGE 01</span>
+          <h3>Multi-Source Stream Ingestion</h3>
+          <p>Direct hardware DES-ECB decrypted 320kbps MP4/M4A streams from JioSaavn, Audius nodes, and YouTube.</p>
+          <span class="pipeline-step-badge">320kbps / 48kHz</span>
         </div>
-        <div class="feature-group" id="fg-lyrics">
-          <span class="small-label">02 / LYRICS &amp; VISUALS</span>
-          <div class="feature-line"><svg class="icon" aria-hidden="true"><use href="#i-lyrics"/></svg><span><strong>TTML Syllable Lift</strong>Microsecond-accurate syllable animation with glowing text reveal.</span></div>
-          <div class="feature-line"><svg class="icon" aria-hidden="true"><use href="#i-sparkles"/></svg><span><strong>AGSL Fluid Mesh Shader</strong>Android 13+ GPU quadratic twist distortion for dynamic artwork canvas.</span></div>
-          <div class="feature-line"><svg class="icon" aria-hidden="true"><use href="#i-android"/></svg><span><strong>Long Wing Home Widget</strong>Auto-adjusting responsive launcher widget with real-time live lyrics.</span></div>
+
+        <div class="pipeline-step">
+          <span class="pipeline-step-number">STAGE 02</span>
+          <h3>Media3 &amp; JNI Zero-Copy Bridge</h3>
+          <p>PCM circular ring buffer delivers raw audio bytes across the JNI bridge with zero memory copies.</p>
+          <span class="pipeline-step-badge">Lock-Free Atomic Ring</span>
         </div>
-        <div class="feature-group" id="fg-jam">
-          <span class="small-label">03 / HARMONIX JAM</span>
-          <div class="feature-line"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span><strong>Listen Together</strong>Real-time WebSocket multi-user rooms with 0ms drift compensation.</span></div>
-          <div class="feature-line"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg><span><strong>In-Room Live Chat</strong>Instant messaging with Host, Co-Host, and Listener role badges.</span></div>
-          <div class="feature-line"><svg class="icon" aria-hidden="true"><use href="#i-sparkles"/></svg><span><strong>QR Code Room Sharing</strong>Instant room entry by scanning the host's QR code.</span></div>
+
+        <div class="pipeline-step">
+          <span class="pipeline-step-number">STAGE 03</span>
+          <h3>15-Band Transposed Biquad EQ</h3>
+          <p>Direct Form II transposed IIR biquad filters with precision Q-factors and AutoEQ 5,000+ headphone curve matching.</p>
+          <span class="pipeline-step-badge">TPDF Dithering</span>
         </div>
-        <div class="feature-group" id="fg-security">
-          <span class="small-label">04 / PRIVACY &amp; SYNC</span>
-          <div class="feature-line"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span><strong>Zero Telemetry</strong>No Google Analytics, Firebase Analytics, Sentry, or behavioural tracking.</span></div>
-          <div class="feature-line"><svg class="icon" aria-hidden="true"><use href="#i-server"/></svg><span><strong>Encrypted MongoDB Cloud Sync</strong>Bidirectional playlist, history, and favorites sync authenticated by Firebase.</span></div>
-          <div class="feature-line"><svg class="icon" aria-hidden="true"><use href="#i-desktop"/></svg><span><strong>Multi-Device Session Control</strong>Inspect and remotely sign out active devices with 1 tap.</span></div>
+
+        <div class="pipeline-step">
+          <span class="pipeline-step-number">STAGE 04</span>
+          <h3>Linkwitz-Riley AutoMix Crossover</h3>
+          <p>4th-order (24dB/oct) Tri-Band crossover split at 120Hz &amp; 3800Hz. Sub-bass swapping seamlessly transitions tracks.</p>
+          <span class="pipeline-step-badge">Zero Phase Distortion</span>
+        </div>
+
+        <div class="pipeline-step">
+          <span class="pipeline-step-number">STAGE 05</span>
+          <h3>Transient Haptics &amp; DAC Output</h3>
+          <p>100Hz real-time sub-bass transient synthesis drives phone haptic motors, while bit-perfect soft limiter feeds USB DACs.</p>
+          <span class="pipeline-step-badge">100Hz Haptics + DAC</span>
         </div>
       </div>
-    </section>
 
-    <!-- ANDROID EXPERIENCE -->
-    <section class="desktop-section android-section section" id="experience" aria-labelledby="experience-title">
-      <div class="container">
-        <div class="desktop-heading reveal">
-          <div>
-            <p class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-android"/></svg> 03 / HARMONIX FOR ANDROID</p>
-            <h2 id="experience-title">In your pocket.<br>In pure <em>motion.</em><span class="desktop-heading-star" aria-hidden="true">&#10035;</span></h2>
-          </div>
-          <div class="desktop-intro">
-            <p>Crafted with Jetpack Compose, Material 3, and G2 squircle continuous curvature ($k = 1.528665f$). Features 6-tier Obsidian surfaces and Pure AMOLED zero-power black.</p>
-            <a class="button button-dark" href="https://github.com/NandiVardhan2007/Harmonix-Releases/releases/latest/download/Harmonix-Android.apk" target="_blank" rel="noopener noreferrer">
-              <svg class="icon" aria-hidden="true"><use href="#i-android"/></svg> Download APK (v2.6.0) <svg class="icon" aria-hidden="true"><use href="#i-arrow-up"/></svg>
-            </a>
-            <span class="platform-availability">Android 7.0+ (API 24+) · SHA-256 Auto-Updater</span>
-          </div>
-        </div>
-        <div class="desktop-stage reveal">
-          <div class="desktop-halo" aria-hidden="true" style="background: radial-gradient(ellipse at 25% 40%, rgba(255, 0, 51, 0.2), transparent 62%);"></div>
-          <div class="desktop-window" id="android-panel" role="tabpanel" aria-labelledby="tab-android-player" tabindex="0">
-            <div class="desktop-window-bar">
-              <span class="window-brand"><img src="assets/harmonix-icon.png" width="19" height="19" alt=""> Harmonix <span>/ ANDROID</span></span>
-              <span id="android-view-label">The Player</span>
-            </div>
-            <div class="android-showcase">
-              <figure class="android-slide is-active" data-android-screen="player">
-                <img src="assets/player.jpg" width="461" height="1024" alt="Harmonix player screen" loading="lazy" decoding="async">
-              </figure>
-              <figure class="android-slide" data-android-screen="playlist">
-                <img src="assets/playlist.jpg" width="704" height="1568" alt="Harmonix playlist queue" loading="lazy" decoding="async">
-              </figure>
-              <figure class="android-slide" data-android-screen="home">
-                <img src="assets/home.jpg" width="461" height="1024" alt="Harmonix discover screen" loading="lazy" decoding="async">
-              </figure>
-              <figure class="android-slide" data-android-screen="lyrics">
-                <img src="assets/lyrics.jpg" width="1080" height="2408" alt="Harmonix word-synced lyrics" loading="lazy" decoding="async">
-              </figure>
-              <figure class="android-slide" data-android-screen="autoeq">
-                <img src="assets/autoeq.jpg" width="461" height="1024" alt="Harmonix AutoEQ and C++20 Parametric EQ" loading="lazy" decoding="async">
-              </figure>
-              <span class="tour-sticker" aria-hidden="true" style="background:#FF0033; color:#FFF;">C++20 NDK.<br>G2 SQUIRCLE. <span>&#8599;</span></span>
-            </div>
-            <div class="desktop-caption">
-              <span class="screenshot-note"><span class="status-dot"></span> NATIVE JETPACK COMPOSE</span>
-              <p id="android-description">Full-screen fluid cover art powered by GPU AGSL shaders, Liquid Glass playback sheet, and 6-tier Obsidian surfaces.</p>
-            </div>
-          </div>
-        </div>
-        <div class="android-tabs" role="tablist" aria-label="Explore Harmonix for Android" hidden id="android-tabs">
-          <button class="android-tab is-active" id="tab-android-player" role="tab" aria-controls="android-panel" aria-selected="true" data-android-screen="player"><span>01</span> The Player</button>
-          <button class="android-tab" id="tab-android-playlist" role="tab" aria-controls="android-panel" aria-selected="false" tabindex="-1" data-android-screen="playlist"><span>02</span> Playlists</button>
-          <button class="android-tab" id="tab-android-home" role="tab" aria-controls="android-panel" aria-selected="false" tabindex="-1" data-android-screen="home"><span>03</span> Discover</button>
-          <button class="android-tab" id="tab-android-lyrics" role="tab" aria-controls="android-panel" aria-selected="false" tabindex="-1" data-android-screen="lyrics"><span>04</span> TTML Karaoke</button>
-          <button class="android-tab" id="tab-android-autoeq" role="tab" aria-controls="android-panel" aria-selected="false" tabindex="-1" data-android-screen="autoeq"><span>05</span> C++20 EQ</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- DESKTOP SECTION -->
-    <section class="desktop-section section" id="desktop" aria-labelledby="desktop-title">
-      <div class="container">
-        <div class="desktop-heading reveal">
-          <div>
-            <p class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-desktop"/></svg> 04 / HARMONIX FOR DESKTOP</p>
-            <h2 id="desktop-title">A bigger canvas.<br>The same <em>fidelity.</em><span class="desktop-heading-star" aria-hidden="true">✳</span></h2>
-          </div>
-          <div class="desktop-intro">
-            <p>Accelerated with Tauri v2 and Rust 2024. Frameless glassmorphic design, system media key controls, camera QR pairing, and 10-band hardware EQ.</p>
-            <a class="button button-dark" href="https://github.com/NandiVardhan2007/Harmonix-Releases/releases/latest" target="_blank" rel="noopener noreferrer">
-              <svg class="icon" aria-hidden="true"><use href="#i-desktop"/></svg> Get for Desktop <svg class="icon" aria-hidden="true"><use href="#i-arrow-up"/></svg>
-            </a>
-            <span class="platform-availability">Windows (Setup.exe) · Linux (AppImage &amp; .deb)</span>
-          </div>
-        </div>
-        <div class="desktop-stage reveal">
-          <div class="desktop-window" id="desktop-panel" role="tabpanel" tabindex="0">
-            <div class="desktop-window-bar">
-              <span class="window-brand"><img src="assets/harmonix-icon.png" width="19" height="19" alt=""> Harmonix <span>/ DESKTOP</span></span>
-              <span id="desktop-view-label">Studio Canvas</span>
-            </div>
-            <div class="desktop-image-wrap">
-              <img id="desktop-image" src="assets/desktop screen shots/photo_2026-10-25_19-17-18.jpg" width="1918" height="1008" alt="Harmonix Desktop music player" loading="lazy" decoding="async">
-            </div>
-            <div class="desktop-caption">
-              <span class="screenshot-note"><span class="status-dot"></span> RUST &amp; TAURI ACCELERATED</span>
-              <p id="desktop-description">Spacious studio canvas with horizontal smooth scrolling, system media integration, and QR mobile pairing.</p>
-            </div>
-          </div>
-        </div>
-        <div class="desktop-details reveal" style="margin-top: 36px;">
-          <div><svg class="icon" aria-hidden="true"><use href="#i-wave"/></svg><span><strong>Bit-Perfect Audio</strong>Studio 320kbps playback directly at your desk.</span></div>
-          <div><svg class="icon" aria-hidden="true"><use href="#i-tune"/></svg><span><strong>Hardware Web Audio DSP</strong>10-band parametric equalizer and -14 LUFS limiter.</span></div>
-          <div><svg class="icon" aria-hidden="true"><use href="#i-lyrics"/></svg><span><strong>Synced Lyrics Island</strong>Live millisecond-synced lyrics with Romanization and native scripts.</span></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- HARMONIX JAM -->
-    <section class="jam-section section container" id="jam" aria-labelledby="jam-title">
-      <div class="jam-card reveal">
-        <div class="jam-copy">
-          <p class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg> HARMONIX JAM</p>
-          <h2 id="jam-title">Listen together.<br>In <em>perfect sync.</em></h2>
-          <p>Harmonix Jam connects friends across Android and Desktop in real time over high-speed WebSockets. Listen simultaneously with sub-millisecond drift compensation, collaborative queue control, and built-in live chat.</p>
-          <ul class="jam-points">
-            <li>Cross-platform synchronization between Android and Desktop</li>
-            <li>Sub-millisecond drift compensation with instant seek propagation</li>
-            <li>In-room live chat with Host, Co-Host, and Listener role badges</li>
-            <li>Collaborative or Host-Only room permissions with instant QR sharing</li>
-          </ul>
-          <a class="button button-dark" href="docs.html#jam-protocol">
-            <svg class="icon" aria-hidden="true"><use href="#i-server"/></svg> Jam Protocol Specs <svg class="icon" aria-hidden="true"><use href="#i-arrow-up"/></svg>
+      <!-- DSP Specification Banner -->
+      <div class="dsp-spec-banner reveal">
+        <div class="dsp-spec-copy">
+          <p class="eyebrow"><span class="status-dot"></span> PURE HARDWARE ARCHITECTURE</p>
+          <h3>Engineered without compromises.</h3>
+          <p>Unlike standard players that run slow Java/Kotlin audio callbacks, Harmonix runs native compiled C++20 directly inside the low-level audio render thread. Experience audiophile transient response, zero clipping, and studio-grade stereo separation.</p>
+          <a class="btn btn-crimson" href="docs.html#cpp-engine">
+            <svg class="icon" aria-hidden="true"><use href="#i-code"/></svg> Explore C++ Engine Architecture <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
           </a>
         </div>
-        <div class="jam-rooms">
-          <p class="jam-rooms-title">ALWAYS-ON PUBLIC ROOMS</p>
-          <div class="jam-room reveal">
-            <span class="jam-live"><i></i> ALWAYS ON</span>
-            <strong class="jam-code">INDIA</strong>
-            <span class="jam-name">For India</span>
-            <p>Open 24/7 collaborative session playing trending hits from Saavn and YouTube Music.</p>
+        <div class="dsp-metrics-grid">
+          <div class="dsp-metric-box">
+            <strong>15 Bands</strong>
+            <span>Parametric Transposed DF-II</span>
           </div>
-          <div class="jam-room reveal">
-            <span class="jam-live"><i></i> ALWAYS ON</span>
-            <strong class="jam-code">WORLD</strong>
-            <span class="jam-name">International</span>
-            <p>Shared global queue connecting listeners worldwide in real time.</p>
+          <div class="dsp-metric-box">
+            <strong>24 dB/oct</strong>
+            <span>Linkwitz-Riley Crossover</span>
+          </div>
+          <div class="dsp-metric-box">
+            <strong>100 Hz</strong>
+            <span>Sub-Bass Transient Detector</span>
+          </div>
+          <div class="dsp-metric-box">
+            <strong>&lt; 1.2 ms</strong>
+            <span>JNI Internal Pipeline Latency</span>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- GET STARTED & ONE-LINE INSTALLERS -->
-    <section class="start-section section container" id="get-started" aria-labelledby="start-title">
+    <!-- 02: CORE FEATURES PILLARS -->
+    <section class="section container" id="features" aria-labelledby="features-title">
       <div class="section-heading reveal">
         <div>
-          <p class="eyebrow">05 / GET STARTED</p>
-          <h2 id="start-title">One click.<br>Be listening in <em>seconds.</em></h2>
+          <p class="eyebrow">02 / THE HARMONIX ADVANTAGE</p>
+          <h2 id="features-title">Engineered for fidelity.<br>Crafted for <em>intuition.</em></h2>
+        </div>
+        <p>Combining the massive catalog of multi-source streaming with precision audiophile engineering and deep acoustic personalization.</p>
+      </div>
+
+      <div class="feature-pillars-grid reveal">
+        <article class="pillar-card">
+          <div class="pillar-icon-box"><svg class="icon"><use href="#i-headphones"/></svg></div>
+          <h3>Multi-Source Streaming</h3>
+          <p>JioSaavn 320kbps with automated hardware DES decryption, decentralized Audius catalog, and YouTube Music in one unified interface. Never hit a dead end.</p>
+          <div class="pillar-tags">
+            <span class="pillar-tag">DES-ECB 320K</span>
+            <span class="pillar-tag">Audius Web3</span>
+            <span class="pillar-tag">YouTube Audio</span>
+          </div>
+        </article>
+
+        <article class="pillar-card">
+          <div class="pillar-icon-box"><svg class="icon"><use href="#i-lyrics"/></svg></div>
+          <h3>TTML Word-by-Word Lyrics</h3>
+          <p>Microsecond-accurate syllable animation with glowing text reveal and feathered <code>DST_IN</code> masks. Transliterates songs into Telugu, Hindi, Tamil, and 17 other native languages.</p>
+          <div class="pillar-tags">
+            <span class="pillar-tag">Syllable Lift</span>
+            <span class="pillar-tag">20 Indian Scripts</span>
+            <span class="pillar-tag">AGSL Mesh Shader</span>
+          </div>
+        </article>
+
+        <article class="pillar-card">
+          <div class="pillar-icon-box"><svg class="icon"><use href="#i-tune"/></svg></div>
+          <h3>AutoEQ &amp; DSP Studio</h3>
+          <p>Over 5,000 headphone calibration profiles built right in. Parametric Q-factor manipulation, AutoMix intelligent transition curves, and TPDF high-frequency dithering.</p>
+          <div class="pillar-tags">
+            <span class="pillar-tag">AutoEQ 5000+</span>
+            <span class="pillar-tag">AutoMix</span>
+            <span class="pillar-tag">Direct Form II</span>
+          </div>
+        </article>
+
+        <article class="pillar-card">
+          <div class="pillar-icon-box"><svg class="icon"><use href="#i-shield"/></svg></div>
+          <h3>Zero Telemetry &amp; Privacy</h3>
+          <p>Zero Google Analytics, Firebase Analytics, Sentry, or tracking beacons. Your library, listening habits, and downloaded tracks stay strictly on your device.</p>
+          <div class="pillar-tags">
+            <span class="pillar-tag">Zero Trackers</span>
+            <span class="pillar-tag">Local First</span>
+            <span class="pillar-tag">Encrypted Sync</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 03: HARMONIX JAM (COMPLETELY BESPOKE PRIVATE ROOM ARCHITECTURE) -->
+    <section class="section container jam-section" id="jam" aria-labelledby="jam-title">
+      <div class="jam-layout reveal">
+        <div class="jam-copy">
+          <p class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg> 03 / HARMONIX JAM</p>
+          <h2 id="jam-title">Listen together.<br>In <em>sub-millisecond sync.</em></h2>
+          <p>Harmonix Jam turns music into a shared real-time experience. Create a private room in seconds and share your 6-character room code or QR code with friends across Android and Desktop. Our native WebSocket engine ensures everyone hears the exact same millisecond with zero audio drift.</p>
+          
+          <ul class="jam-feature-list">
+            <li>
+              <svg class="icon"><use href="#i-check"/></svg>
+              <span><strong>Sub-Millisecond Clock Sync:</strong> Continuous drift compensation adjusts playback clocks within &plusmn;0.8ms.</span>
+            </li>
+            <li>
+              <svg class="icon"><use href="#i-check"/></svg>
+              <span><strong>Instant 6-Character Room Codes &amp; QR:</strong> Host creates room <code>HMX-7429</code>; guests join in 1 tap.</span>
+            </li>
+            <li>
+              <svg class="icon"><use href="#i-check"/></svg>
+              <span><strong>In-Room Live Chat &amp; Role Badges:</strong> Chat with fellow listeners while seeing Host, Co-Host, and Listener roles.</span>
+            </li>
+            <li>
+              <svg class="icon"><use href="#i-check"/></svg>
+              <span><strong>Host Playback Lock:</strong> Host controls seek, track skips, and queue order with instant broadcast propagation.</span>
+            </li>
+          </ul>
+
+          <div style="display: flex; gap: 14px; flex-wrap: wrap;">
+            <a class="btn btn-crimson" href="docs.html#jam-protocol">
+              <svg class="icon" aria-hidden="true"><use href="#i-server"/></svg> Jam Protocol Specs <svg class="icon" aria-hidden="true"><use href="#i-arrow-up"/></svg>
+            </a>
+            <a class="btn btn-glass" href="https://github.com/NandiVardhan2007/Harmonix/blob/main/app/src/main/java/com/harmonix/service/JamWebSocketServer.kt" target="_blank" rel="noopener noreferrer">
+              <svg class="icon" aria-hidden="true"><use href="#i-code"/></svg> View WebSocket Source
+            </a>
+          </div>
+        </div>
+
+        <!-- Interactive Jam Live Room Preview Card -->
+        <div class="jam-live-card reveal">
+          <div class="jam-card-header">
+            <span class="jam-live-badge">
+              <span class="jam-pulse-dot" aria-hidden="true"></span> LIVE JAM SESSION
+            </span>
+            <span class="jam-room-code-tag">ROOM: HMX-7429</span>
+          </div>
+
+          <div class="jam-card-body">
+            <!-- Currently Playing Track -->
+            <div class="jam-track-now">
+              <div class="jam-album-art">
+                <img src="assets/home.jpg" width="60" height="60" alt="Currently playing track in Jam">
+              </div>
+              <div class="jam-track-meta">
+                <strong>Bad Karma</strong>
+                <span>Axel Thesleff · JioSaavn 320kbps</span>
+                <div><span class="jam-quality-badge">320KBPS LOSSLESS · C++20 EQ</span></div>
+              </div>
+            </div>
+
+            <!-- Synchronized Timeline & Telemetry -->
+            <div class="jam-progress-wrap">
+              <div class="jam-progress-bar">
+                <div class="jam-progress-fill"></div>
+              </div>
+              <div class="jam-progress-labels">
+                <span>02:41</span>
+                <span class="jam-drift-pill">● Clock Drift: 0.2ms · 18ms ping</span>
+                <span>04:15</span>
+              </div>
+            </div>
+
+            <!-- Participants Row -->
+            <div class="jam-participants-row">
+              <span class="jam-avatar-pill is-host">
+                <span class="status-dot"></span>
+                <span>Nandi Vardhan</span>
+                <span class="host-badge">[HOST]</span>
+              </span>
+              <span class="jam-avatar-pill">
+                <span>Sarah K.</span>
+                <span style="font-size: 10px; color: var(--accent);">[SYNCED]</span>
+              </span>
+              <span class="jam-avatar-pill">
+                <span>Alex Chen</span>
+                <span style="font-size: 10px; color: var(--accent);">[SYNCED]</span>
+              </span>
+              <span class="jam-avatar-pill">
+                <span>Rohan M.</span>
+                <span style="font-size: 10px; color: var(--accent);">[SYNCED]</span>
+              </span>
+            </div>
+
+            <!-- Real-time In-Room Chat Preview -->
+            <div class="jam-chat-bubble">
+              <strong>Sarah K:</strong> "The Linkwitz-Riley crossover transition at 02:15 was completely seamless 🔥"
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04: HARMONIX FOR ANDROID -->
+    <section class="section container platforms-section" id="android" aria-labelledby="android-title">
+      <div class="section-heading reveal">
+        <div>
+          <p class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-android"/></svg> 04 / HARMONIX FOR ANDROID</p>
+          <h2 id="android-title">In your pocket.<br>In pure fluid <em>motion.</em></h2>
+        </div>
+        <div>
+          <p style="margin-bottom: 16px;">Built natively with Jetpack Compose, Material 3, and continuous G2 squircle curvature. Features full-screen fluid AGSL mesh shaders and 6-tier Obsidian AMOLED black.</p>
+          <a class="btn btn-crimson" href="https://github.com/NandiVardhan2007/Harmonix-Releases/releases/latest/download/Harmonix-Android.apk" target="_blank" rel="noopener noreferrer">
+            <svg class="icon" aria-hidden="true"><use href="#i-android"/></svg> Download APK (v2.6.0) <svg class="icon" aria-hidden="true"><use href="#i-arrow-up"/></svg>
+          </a>
+        </div>
+      </div>
+
+      <div class="desktop-stage reveal">
+        <div class="desktop-halo" aria-hidden="true"></div>
+        <div class="desktop-window" id="android-panel" role="tabpanel" aria-labelledby="tab-android-player" tabindex="0">
+          <div class="desktop-window-bar">
+            <span class="window-brand"><img src="assets/harmonix-icon.png" width="20" height="20" alt=""> Harmonix <span>/ ANDROID STUDIO</span></span>
+            <span id="android-view-label">The Player</span>
+          </div>
+
+          <div class="android-showcase">
+            <span class="android-badge-sticker">C++20 NDK · G2 SQUIRCLE</span>
+            <figure class="android-slide is-active" data-android-screen="player">
+              <img src="assets/player.jpg" width="461" height="1024" alt="Harmonix Android Player Now Playing screen" loading="lazy">
+            </figure>
+            <figure class="android-slide" data-android-screen="playlist">
+              <img src="assets/playlist.jpg" width="704" height="1568" alt="Harmonix lossless queue management" loading="lazy">
+            </figure>
+            <figure class="android-slide" data-android-screen="home">
+              <img src="assets/home.jpg" width="461" height="1024" alt="Harmonix multi-source discovery screen" loading="lazy">
+            </figure>
+            <figure class="android-slide" data-android-screen="lyrics">
+              <img src="assets/lyrics.jpg" width="1080" height="2408" alt="Harmonix word-by-word TTML karaoke screen" loading="lazy">
+            </figure>
+            <figure class="android-slide" data-android-screen="autoeq">
+              <img src="assets/autoeq.jpg" width="461" height="1024" alt="Harmonix 15-band parametric equalizer and AutoEQ" loading="lazy">
+            </figure>
+          </div>
+
+          <div class="desktop-caption">
+            <span class="screenshot-note"><span class="status-dot"></span> JETPACK COMPOSE &amp; AGSL FLUID SHADER</span>
+            <p id="android-description">Full-screen fluid cover art with GPU AGSL mesh shaders, Liquid Glass playback sheet, and 6-tier Obsidian surfaces.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="android-tabs" role="tablist" aria-label="Explore Harmonix for Android Features" id="android-tabs">
+        <button class="android-tab is-active" id="tab-android-player" role="tab" aria-controls="android-panel" aria-selected="true" data-android-screen="player"><span>01</span> The Player</button>
+        <button class="android-tab" id="tab-android-playlist" role="tab" aria-controls="android-panel" aria-selected="false" tabindex="-1" data-android-screen="playlist"><span>02</span> Playlists</button>
+        <button class="android-tab" id="tab-android-home" role="tab" aria-controls="android-panel" aria-selected="false" tabindex="-1" data-android-screen="home"><span>03</span> Discover</button>
+        <button class="android-tab" id="tab-android-lyrics" role="tab" aria-controls="android-panel" aria-selected="false" tabindex="-1" data-android-screen="lyrics"><span>04</span> TTML Karaoke</button>
+        <button class="android-tab" id="tab-android-autoeq" role="tab" aria-controls="android-panel" aria-selected="false" tabindex="-1" data-android-screen="autoeq"><span>05</span> C++20 EQ</button>
+      </div>
+    </section>
+
+    <!-- 05: HARMONIX FOR DESKTOP -->
+    <section class="section container platforms-section" id="desktop" aria-labelledby="desktop-title">
+      <div class="section-heading reveal">
+        <div>
+          <p class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-desktop"/></svg> 05 / HARMONIX FOR DESKTOP</p>
+          <h2 id="desktop-title">A studio canvas.<br>For your <em>workspace.</em></h2>
+        </div>
+        <div>
+          <p style="margin-bottom: 16px;">Built on Tauri v2 and Rust 2024. Ultra-lightweight footprint (&lt;60MB RAM), system media controls, mobile QR pairing, and 10-band hardware Web Audio DSP.</p>
+          <a class="btn btn-crimson" href="https://github.com/NandiVardhan2007/Harmonix-Releases/releases/latest" target="_blank" rel="noopener noreferrer">
+            <svg class="icon" aria-hidden="true"><use href="#i-desktop"/></svg> Get for Windows / Linux <svg class="icon" aria-hidden="true"><use href="#i-arrow-up"/></svg>
+          </a>
+        </div>
+      </div>
+
+      <div class="desktop-stage reveal">
+        <div class="desktop-window" id="desktop-panel" role="tabpanel" tabindex="0">
+          <div class="desktop-window-bar">
+            <span class="window-brand"><img src="assets/harmonix-icon.png" width="20" height="20" alt=""> Harmonix <span>/ DESKTOP STUDIO</span></span>
+            <span id="desktop-view-label">Studio Canvas</span>
+          </div>
+          <div class="desktop-image-wrap">
+            <img id="desktop-image" src="assets/desktop screen shots/photo_2026-10-25_19-17-18.jpg" width="1918" height="1008" alt="Harmonix Desktop music player interface" loading="lazy">
+          </div>
+          <div class="desktop-caption">
+            <span class="screenshot-note"><span class="status-dot"></span> TAURI v2 &amp; RUST 2024</span>
+            <p id="desktop-description">Spacious studio canvas with horizontal smooth scrolling, system media integration, and QR mobile pairing.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="desktop-details reveal">
+        <div>
+          <svg class="icon" aria-hidden="true"><use href="#i-wave"/></svg>
+          <span><strong>Bit-Perfect Audio</strong>Studio-quality 320kbps playback directly at your desk.</span>
+        </div>
+        <div>
+          <svg class="icon" aria-hidden="true"><use href="#i-tune"/></svg>
+          <span><strong>Hardware Web Audio DSP</strong>10-band parametric equalizer and -14 LUFS limiter.</span>
+        </div>
+        <div>
+          <svg class="icon" aria-hidden="true"><use href="#i-lyrics"/></svg>
+          <span><strong>Synced Lyrics Island</strong>Live millisecond-synced lyrics with Romanization and native scripts.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 06: GET STARTED & ONE-LINE INSTALLERS -->
+    <section class="section container" id="get-started" aria-labelledby="install-title">
+      <div class="section-heading reveal">
+        <div>
+          <p class="eyebrow">06 / GET STARTED</p>
+          <h2 id="install-title">One click.<br>Be listening in <em>seconds.</em></h2>
         </div>
         <p>Official release builds verified by SHA-256 signatures.<br>Free, open source, zero trackers.</p>
       </div>
 
-      <div class="install-grid">
-        <a class="support-card install-card reveal" href="https://github.com/NandiVardhan2007/Harmonix-Releases/releases/latest/download/Harmonix-Android.apk" target="_blank" rel="noopener noreferrer">
-          <div class="support-card-top"><span class="support-icon"><svg class="icon" aria-hidden="true"><use href="#i-android"/></svg></span><span class="small-label">ANDROID</span><span class="support-arrow" aria-hidden="true">&#8599;</span></div>
+      <div class="download-cards-grid reveal">
+        <a class="download-card" href="https://github.com/NandiVardhan2007/Harmonix-Releases/releases/latest/download/Harmonix-Android.apk" target="_blank" rel="noopener noreferrer">
+          <div class="download-card-top">
+            <div class="download-icon"><svg class="icon"><use href="#i-android"/></svg></div>
+            <span class="status-dot"></span>
+          </div>
           <strong>Android APK (v2.6.0)</strong>
-          <p>Android 7.0+ (ARM64, ARMv7, x86_64)</p>
+          <span>Android 7.0+ (ARM64, ARMv7, x86_64)</span>
+          <span class="btn btn-crimson"><svg class="icon"><use href="#i-download"/></svg> Download APK</span>
         </a>
-        <a class="support-card install-card reveal" href="https://github.com/NandiVardhan2007/Harmonix-Releases/releases/latest/download/Harmonix-Setup.exe" target="_blank" rel="noopener noreferrer">
-          <div class="support-card-top"><span class="support-icon"><svg class="icon" aria-hidden="true"><use href="#i-desktop"/></svg></span><span class="small-label">WINDOWS</span><span class="support-arrow" aria-hidden="true">&#8599;</span></div>
-          <strong>Windows Installer</strong>
-          <p>Windows 10 &amp; 11 (Harmonix-Setup.exe)</p>
+
+        <a class="download-card" href="https://github.com/NandiVardhan2007/Harmonix-Releases/releases/latest/download/Harmonix-Setup.exe" target="_blank" rel="noopener noreferrer">
+          <div class="download-card-top">
+            <div class="download-icon"><svg class="icon"><use href="#i-desktop"/></svg></div>
+            <span class="status-dot"></span>
+          </div>
+          <strong>Windows Setup.exe</strong>
+          <span>Windows 10 &amp; 11 (Tauri x64)</span>
+          <span class="btn btn-crimson"><svg class="icon"><use href="#i-download"/></svg> Download Windows</span>
         </a>
-        <a class="support-card install-card reveal" href="https://github.com/NandiVardhan2007/Harmonix-Releases/releases/latest/download/Harmonix-Linux.AppImage" target="_blank" rel="noopener noreferrer">
-          <div class="support-card-top"><span class="support-icon"><svg class="icon" aria-hidden="true"><use href="#i-desktop"/></svg></span><span class="small-label">LINUX APPIMAGE</span><span class="support-arrow" aria-hidden="true">&#8599;</span></div>
+
+        <a class="download-card" href="https://github.com/NandiVardhan2007/Harmonix-Releases/releases/latest/download/Harmonix-Linux.AppImage" target="_blank" rel="noopener noreferrer">
+          <div class="download-card-top">
+            <div class="download-icon"><svg class="icon"><use href="#i-desktop"/></svg></div>
+            <span class="status-dot"></span>
+          </div>
           <strong>Linux AppImage</strong>
-          <p>Universal standalone executable</p>
+          <span>Universal standalone executable</span>
+          <span class="btn btn-crimson"><svg class="icon"><use href="#i-download"/></svg> Download AppImage</span>
         </a>
-        <a class="support-card install-card reveal" href="https://github.com/NandiVardhan2007/Harmonix-Releases/releases/latest/download/Harmonix-Linux.deb" target="_blank" rel="noopener noreferrer">
-          <div class="support-card-top"><span class="support-icon"><svg class="icon" aria-hidden="true"><use href="#i-desktop"/></svg></span><span class="small-label">DEBIAN / UBUNTU</span><span class="support-arrow" aria-hidden="true">&#8599;</span></div>
-          <strong>Linux .deb Package</strong>
-          <p>Native package with desktop launcher</p>
+
+        <a class="download-card" href="https://github.com/NandiVardhan2007/Harmonix-Releases/releases/latest/download/Harmonix-Linux.deb" target="_blank" rel="noopener noreferrer">
+          <div class="download-card-top">
+            <div class="download-icon"><svg class="icon"><use href="#i-desktop"/></svg></div>
+            <span class="status-dot"></span>
+          </div>
+          <strong>Debian / Ubuntu (.deb)</strong>
+          <span>Native package with desktop launcher</span>
+          <span class="btn btn-crimson"><svg class="icon"><use href="#i-download"/></svg> Download .deb</span>
         </a>
       </div>
 
-      <div class="terminal-install-box reveal" style="margin-top: 32px; padding: 24px; border: 1px solid var(--line); border-radius: 20px; background: var(--glass);">
-        <p class="small-label" style="margin-bottom: 12px;">ONE-LINE TERMINAL INSTALLERS</p>
-        <div style="margin-bottom: 16px;">
-          <strong style="font-size: 13px; display: block; margin-bottom: 6px;">Windows PowerShell:</strong>
-          <code style="display: block; padding: 12px 16px; border-radius: 8px; background: var(--dark); color: #FFF; font-family: monospace; font-size: 13px; overflow-x: auto;">irm https://raw.githubusercontent.com/NandiVardhan2007/Harmonix-Releases/main/install.ps1 | iex</code>
-        </div>
-        <div>
-          <strong style="font-size: 13px; display: block; margin-bottom: 6px;">Linux Terminal:</strong>
-          <code style="display: block; padding: 12px 16px; border-radius: 8px; background: var(--dark); color: #FFF; font-family: monospace; font-size: 13px; overflow-x: auto;">curl -fsSL https://raw.githubusercontent.com/NandiVardhan2007/Harmonix-Releases/main/install.sh | bash</code>
+      <!-- One-Line Terminal Installers -->
+      <div class="terminal-box reveal">
+        <div class="terminal-header">ONE-LINE TERMINAL INSTALLERS</div>
+        <div class="terminal-commands">
+          <div class="terminal-block">
+            <strong>Windows PowerShell:</strong>
+            <div class="terminal-code">
+              <code>irm https://raw.githubusercontent.com/NandiVardhan2007/Harmonix-Releases/main/install.ps1 | iex</code>
+            </div>
+          </div>
+          <div class="terminal-block">
+            <strong>Linux Terminal:</strong>
+            <div class="terminal-code">
+              <code>curl -fsSL https://raw.githubusercontent.com/NandiVardhan2007/Harmonix-Releases/main/install.sh | bash</code>
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- LIVE GITHUB STATS -->
-    <section class="github-stats-section container" id="github-stats" aria-labelledby="github-stats-title">
-      <div class="github-stats-heading">
+    <!-- 07: LIVE GITHUB STATS -->
+    <section class="section container" id="github-stats" aria-labelledby="stats-title">
+      <div class="section-heading reveal">
         <div>
-          <p class="eyebrow">OPEN SOURCE · BUILT WITH PASSION</p>
-          <h2 id="github-stats-title">Growing in <em>harmony.</em><span aria-hidden="true">↗</span></h2>
+          <p class="eyebrow">07 / OPEN SOURCE &amp; COMMUNITY</p>
+          <h2 id="stats-title">Growing in <em>harmony.</em></h2>
         </div>
-        <p>Every download, star, and contribution helps<br>keep Harmonix independent and ad-free.</p>
+        <p>Every download, star, and issue helps keep Harmonix independent, open, and free of advertisements.</p>
       </div>
-      <div class="github-stats-grid">
-        <div class="github-stat github-stat-downloads">
-          <div class="github-stat-top">
-            <span class="github-stat-icon"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg></span>
-            <span class="small-label">TOTAL RELEASE DOWNLOADS</span>
-            <span class="stat-orbit" aria-hidden="true">↗</span>
+
+      <div class="stats-grid reveal">
+        <div class="stat-box">
+          <div class="stat-box-top">
+            <p class="eyebrow" style="margin: 0;"><svg class="icon"><use href="#i-download"/></svg> TOTAL RELEASE DOWNLOADS</p>
+            <span class="status-dot"></span>
           </div>
-          <strong class="github-stat-number" id="github-downloads">—</strong>
-          <span class="github-stat-name">Active installations across Mobile &amp; Desktop</span>
-          <div class="github-download-breakdown">
-            <a href="https://github.com/NandiVardhan2007/Harmonix-Releases/releases" target="_blank" rel="noopener noreferrer">
-              <svg class="icon" aria-hidden="true"><use href="#i-android"/></svg><span>Android <strong id="github-android-downloads">—</strong></span>
-            </a>
-            <a href="https://github.com/NandiVardhan2007/Harmonix-Releases/releases" target="_blank" rel="noopener noreferrer">
-              <svg class="icon" aria-hidden="true"><use href="#i-desktop"/></svg><span>Desktop <strong id="github-desktop-downloads">—</strong></span>
-            </a>
+          <strong class="stat-number" id="github-downloads">—</strong>
+          <span class="stat-label">Active installations across Android, Windows, and Linux</span>
+          <div class="stat-breakdown">
+            <span>Android: <strong id="github-android-downloads">—</strong></span>
+            <span>Desktop: <strong id="github-desktop-downloads">—</strong></span>
           </div>
         </div>
-        <a class="github-stat github-stat-stars" href="https://github.com/NandiVardhan2007/Harmonix" target="_blank" rel="noopener noreferrer">
-          <div class="github-stat-top">
-            <span class="github-stat-icon"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg></span>
-            <span class="small-label">GITHUB REPOSITORY</span>
-            <svg class="icon github-stat-arrow" aria-hidden="true"><use href="#i-arrow-up"/></svg>
+
+        <a class="stat-box" href="https://github.com/NandiVardhan2007/Harmonix" target="_blank" rel="noopener noreferrer">
+          <div class="stat-box-top">
+            <p class="eyebrow" style="margin: 0;"><svg class="icon"><use href="#i-star"/></svg> GITHUB STARS</p>
+            <svg class="icon" style="color: var(--accent);"><use href="#i-arrow-up"/></svg>
           </div>
-          <strong class="github-stat-number" id="github-android-stars">—</strong>
-          <span class="github-stat-name"><svg class="icon github-star" aria-hidden="true"><use href="#i-star"/></svg> Stars on GitHub</span>
-          <span class="github-stat-link">Star on GitHub <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></span>
+          <strong class="stat-number" id="github-android-stars">—</strong>
+          <span class="stat-label">Stars on official Harmonix repository</span>
+          <div class="stat-breakdown">
+            <span id="github-stats-status">Synced live from GitHub API</span>
+          </div>
         </a>
-      </div>
-      <div class="github-stats-footnote">
-        <p><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg><span id="github-stats-status" role="status">Synced directly from GitHub Releases API.</span></p>
-        <span id="github-stats-updated">Public release asset downloads</span>
       </div>
     </section>
 
-    <!-- DEVELOPER DOCUMENTATION CTA -->
+    <!-- 08: DEVELOPER HUB CTA -->
     <section class="section container reveal">
-      <div style="padding: clamp(32px, 5vw, 64px); border: 1px solid var(--line); border-radius: 28px; background: radial-gradient(ellipse at 100% 0%, rgba(255, 0, 51, 0.12), transparent 60%), var(--glass); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 32px;">
+      <div style="padding: clamp(32px, 5vw, 64px); border-radius: var(--radius-xl); background: radial-gradient(ellipse at 100% 0%, var(--brand-glow), transparent 60%), var(--bg-card); border: 1px solid var(--border-medium); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 32px;">
         <div style="max-width: 580px;">
-          <p class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-code"/></svg> FOR DEVELOPERS &amp; AUDIO ENGINEERS</p>
-          <h2 style="font-size: clamp(32px, 4vw, 48px); margin: 0 0 16px;">Dive into the <em>architecture.</em></h2>
-          <p style="color: var(--muted); font-size: 15px; line-height: 1.8; margin: 0;">Learn how the C++20 Linkwitz-Riley AutoMix crossover is built, inspect JNI bindings in libharmonix_audio.so, or connect external clients to the Harmonix Jam WebSocket protocol.</p>
+          <p class="eyebrow"><svg class="icon"><use href="#i-code"/></svg> FOR DEVELOPERS &amp; AUDIO ENGINEERS</p>
+          <h2 style="font-size: clamp(32px, 4vw, 48px); margin: 0 0 16px; font-weight: 850; letter-spacing: -1.5px;">Dive into the <em>architecture.</em></h2>
+          <p style="color: var(--text-secondary); font-size: 15px; line-height: 1.8; margin: 0;">Learn how the C++20 Linkwitz-Riley AutoMix crossover is built, inspect JNI bindings in libharmonix_audio.so, or connect external clients to the Harmonix Jam WebSocket protocol.</p>
         </div>
         <div style="display: flex; gap: 16px; flex-wrap: wrap;">
-          <a class="button button-dark" href="docs.html">
-            <svg class="icon" aria-hidden="true"><use href="#i-code"/></svg> Open Architecture Docs <svg class="icon" aria-hidden="true"><use href="#i-arrow-up"/></svg>
+          <a class="btn btn-crimson" href="docs.html">
+            <svg class="icon"><use href="#i-code"/></svg> Open Architecture Docs <svg class="icon"><use href="#i-arrow-up"/></svg>
           </a>
-          <a class="button button-glass" href="https://github.com/NandiVardhan2007/Harmonix" target="_blank" rel="noopener noreferrer">
-            <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg> View Repository
+          <a class="btn btn-glass" href="https://github.com/NandiVardhan2007/Harmonix" target="_blank" rel="noopener noreferrer">
+            <svg class="icon"><use href="#i-github"/></svg> View Repository
           </a>
         </div>
       </div>
     </section>
 
-    <!-- FAQ -->
-    <section class="faq section container" id="faq" aria-labelledby="faq-title">
-      <div class="faq-heading reveal">
-        <p class="eyebrow">COMMON QUESTIONS</p>
-        <h2 id="faq-title">Before you<br>press <em>play.</em></h2>
-        <p>Curious about sources, audio pipelines, or privacy?<br>
-          <a class="text-link" href="https://github.com/NandiVardhan2007/Harmonix/discussions" target="_blank" rel="noopener noreferrer">Join Discussions <svg class="icon"><use href="#i-arrow-up"/></svg></a>
+    <!-- 09: FAQ ACCORDION -->
+    <section class="section container" id="faq" aria-labelledby="faq-title">
+      <div class="section-heading reveal">
+        <div>
+          <p class="eyebrow">COMMON QUESTIONS</p>
+          <h2 id="faq-title">Frequently asked <em>questions.</em></h2>
+        </div>
+        <p>Curious about audio pipelines, sources, or privacy?<br>
+          <a class="text-link" href="https://github.com/NandiVardhan2007/Harmonix/discussions" target="_blank" rel="noopener noreferrer">Join GitHub Discussions <svg class="icon"><use href="#i-arrow-up"/></svg></a>
         </p>
       </div>
+
       <div class="faq-list reveal">
-        <details open>
+        <details class="faq-item" open>
           <summary>What sources does Harmonix support?<svg class="icon"><use href="#i-plus"/></svg></summary>
           <p>Harmonix aggregates 320kbps studio masters from JioSaavn (with hardware DES-ECB decryption), Audius decentralized discovery nodes, and YouTube Music. It automatically falls back to alternative sources if a specific track is unavailable.</p>
         </details>
-        <details>
+        <details class="faq-item">
           <summary>How does the C++20 DSP pipeline work?<svg class="icon"><use href="#i-plus"/></svg></summary>
           <p>The audio engine uses native C++20 code compiled via the Android NDK into <code>libharmonix_audio.so</code>. It processes PCM audio in real time using 15 transposed Direct Form II biquad IIR filter stages, a 4th-order (24dB/oct) Linkwitz-Riley crossover at 120Hz and 3800Hz with sub-bass swapping, and a 100Hz transient detector for synchronized Music Haptics.</p>
         </details>
-        <details>
+        <details class="faq-item">
           <summary>What is Harmonix Jam and how do I use it?<svg class="icon"><use href="#i-plus"/></svg></summary>
-          <p>Jam allows you to host or join live collaborative listening rooms with friends over WebSockets. The host's playback (track changes, play, pause, seek) is synchronized with sub-millisecond drift compensation. Guests can join by room code or scanning the host's QR code.</p>
+          <p>Jam allows you to host or join live collaborative listening rooms with friends over WebSockets. The host's playback (track changes, play, pause, seek) is synchronized with sub-millisecond drift compensation. Guests can join by entering the 6-character room code or scanning the host's QR code.</p>
         </details>
-        <details>
-          <summary>Is Harmonix really private?<svg class="icon"><use href="#i-plus"/></svg></summary>
+        <details class="faq-item">
+          <summary>Is Harmonix really private and free of tracking?<svg class="icon"><use href="#i-plus"/></svg></summary>
           <p>Yes. Harmonix contains zero third-party analytics SDKs, trackers, or telemetry. What you stream and download stays strictly on your device. Cloud sync for favorites and playlists is encrypted and accessible only with your authenticated account.</p>
         </details>
       </div>
     </section>
   </main>
 
+  <!-- SITE FOOTER -->
   <footer class="site-footer container">
     <div class="footer-top">
       <div class="footer-brand">
-        <a class="brand" href="#" aria-label="Harmonix home">
+        <a class="brand" href="#" aria-label="Harmonix Home">
           <img src="assets/harmonix-icon.png" width="34" height="34" alt="Harmonix">
           <span>harmonix<span class="brand-dot">.</span></span>
         </a>
-        <p>Your music. In absolute harmony.</p>
+        <p>Your music. In absolute harmony.<br>Audiophile multi-source streaming for Android and Desktop.</p>
       </div>
       <nav class="footer-col" aria-label="Explore">
         <h3>Explore</h3>
-        <a href="#sound">Audio Engine</a>
+        <a href="#pipeline">DSP Pipeline</a>
         <a href="#features">Features</a>
-        <a href="#experience">Android</a>
-        <a href="#desktop">Desktop</a>
         <a href="#jam">Harmonix Jam</a>
+        <a href="#android">Android App</a>
+        <a href="#desktop">Desktop Studio</a>
       </nav>
       <nav class="footer-col" aria-label="Developers">
         <h3>Developers</h3>
@@ -559,7 +714,7 @@
       <span>Developed with passion by <a href="https://github.com/NandiVardhan2007" target="_blank" rel="noopener noreferrer">Nandi Vardhan</a>.</span>
       <span>Harmonix v2.6.0 · Proprietary &amp; Open Ecosystem</span>
     </div>
-    <p class="disclaimer">Harmonix is an independent, non-commercial music platform. It is not affiliated with JioSaavn, YouTube, Google, Audius, or Spotify. All audio metadata, album covers, and trademarks belong to their respective copyright holders.</p>
+    <p class="footer-disclaimer">Harmonix is an independent, non-commercial music platform. It is not affiliated with JioSaavn, YouTube, Google, Audius, or Spotify. All audio metadata, album covers, and trademarks belong to their respective copyright holders.</p>
   </footer>
 </body>
 </html>

@@ -149,33 +149,33 @@
   const desktopScreens = {
     player: {
       src: 'assets/desktop%20screen%20shots/photo_2026-10-25_19-17-18.jpg',
-      label: 'The player',
-      alt: 'LastWave Desktop full-screen player with album artwork, playback controls, and a soft green background',
-      description: 'Let the album art take the room. A spacious player keeps your music front and center.'
+      label: 'Studio Canvas',
+      alt: 'Harmonix Desktop full-screen player with album artwork, playback controls, and glassmorphic canvas',
+      description: 'Spacious studio canvas with horizontal smooth scrolling, system media integration, and QR mobile pairing.'
     },
     lyrics: {
       src: 'assets/desktop%20screen%20shots/photo_2026-10-25_19-17-06.jpg',
-      label: 'Synced lyrics',
-      alt: 'LastWave Desktop player with album artwork alongside large synchronized lyrics',
-      description: 'Every word gets its moment, with synced lyrics beside your album artwork.'
+      label: 'Syllable Lyrics',
+      alt: 'Harmonix Desktop player with album artwork alongside live synchronized TTML lyrics',
+      description: 'Microsecond-precise syllable sync with feathered DST_IN masks and transliteration for 20 native scripts.'
     },
     sound: {
       src: 'assets/desktop%20screen%20shots/photo_2026-10-25_19-17-09.jpg',
-      label: 'Your sound',
-      alt: 'LastWave Desktop sound settings with a ten-band equalizer and audio presets',
-      description: 'Find your sweet spot. Shape your listening with the ten-band equalizer and audio presets.'
+      label: 'Hardware DSP & EQ',
+      alt: 'Harmonix Desktop sound settings with a ten-band hardware equalizer and audio presets',
+      description: 'Precision Web Audio DSP engine with 10-band parametric equalization and -14 LUFS broadcast mastering limiter.'
     },
     home: {
       src: 'assets/desktop%20screen%20shots/photo_2026-10-25_19-17-22.jpg',
-      label: 'Discover more',
-      alt: 'LastWave Desktop dark home screen with album shelves and music recommendations',
-      description: 'A little space for discovery. Browse album shelves and find the next thing you will love.'
+      label: 'Multi-Source Discover',
+      alt: 'Harmonix Desktop dark discovery screen with lossless recommendations and charts',
+      description: 'Stream 320kbps studio masters with automated DES-ECB hardware decryption, Audius, and YouTube catalogs.'
     },
     playlists: {
       src: 'assets/desktop%20screen%20shots/photo_2026-10-25_19-17-26.jpg',
-      label: 'Your playlists',
-      alt: 'LastWave Desktop dark playlist screen showing cover artwork and a track list',
-      description: 'All your favorites, with room to grow. Explore playlists in a clear, comfortable desktop layout.'
+      label: 'Queues & Offline',
+      alt: 'Harmonix Desktop dark playlist screen showing cover artwork and a track list',
+      description: 'Seamless offline caching, encrypted MongoDB library sync, and lossless metadata tags.'
     }
   };
 
