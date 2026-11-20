@@ -1,0 +1,9 @@
+{
+  "name": "harmonix-website",
+  "version": "2.6.0",
+  "private": true,
+  "description": "Harmonix official landing website, showcase, and developer architecture docs",
+  "scripts": {
+    "build": "node build.js"
+  }
+}

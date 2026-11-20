@@ -75,6 +75,9 @@ node_modules/
 test-screenshots/
 artifacts/
 
+# Web website build artifacts
+web/dist/
+
 # Internal documentation and agent plans (keep only README & copyright in Git)
 docs/
 
