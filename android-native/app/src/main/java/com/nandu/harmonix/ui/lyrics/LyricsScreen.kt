@@ -92,8 +92,10 @@ import com.nandu.harmonix.ui.components.CoverImage
 import com.nandu.harmonix.ui.components.PressableScale
 import com.nandu.harmonix.ui.home.Async
 import com.nandu.harmonix.ui.player.PlayerViewModel
+import com.nandu.harmonix.ui.player.WaveformSlider
 import com.nandu.harmonix.ui.theme.AppMotion
 import com.nandu.harmonix.ui.theme.HarmonixColors
+import com.nandu.harmonix.ui.theme.LyricsLeadFontFamily
 import kotlinx.coroutines.delay
 
 /**
@@ -495,23 +497,22 @@ private fun SpotifyLyricsFooter(
             .padding(horizontal = 24.dp)
             .padding(bottom = 36.dp, top = 12.dp),
     ) {
-        // Track seekbar scrubber (track_seekbar).
-        Slider(
-            value = fraction,
+        // Track seekbar scrubber with animated waveform
+        WaveformSlider(
+            value = effectivePos.toFloat(),
+            valueRange = 0f..safeDuration.toFloat(),
             onValueChange = { f ->
                 isScrubbing = true
-                scrubPos = f * safeDuration
+                scrubPos = f
             },
             onValueChangeFinished = {
                 onSeek(scrubPos.toLong())
                 isScrubbing = false
             },
-            colors = SliderDefaults.colors(
-                thumbColor = Color.White,
-                activeTrackColor = HarmonixColors.Accent,
-                inactiveTrackColor = Color.White.copy(alpha = 0.2f),
-            ),
-            modifier = Modifier.fillMaxWidth().height(24.dp),
+            isPlaying = isPlaying,
+            primaryColor = HarmonixColors.Accent,
+            trackHeight = 32.dp,
+            modifier = Modifier.fillMaxWidth(),
         )
 
         // Elapsed and total duration timestamps.
@@ -689,6 +690,7 @@ private fun LyricRow(
         ) {
             Text(
                 text = text,
+                fontFamily = LyricsLeadFontFamily,
                 color = if (isActive) Color.White else Color.White.copy(alpha = 0.38f),
                 fontSize = if (isActive) 29.sp else 23.sp,
                 fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.SemiBold,

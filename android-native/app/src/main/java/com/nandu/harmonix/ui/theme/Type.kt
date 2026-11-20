@@ -11,21 +11,6 @@ import androidx.compose.ui.text.googlefonts.GoogleFont
 import androidx.compose.ui.unit.sp
 import com.nandu.harmonix.R
 
-/**
- * Type scale: Outfit (display/headline/title) + Plus Jakarta Sans (body/label), delivered
- * via Google Fonts **downloadable fonts** (no bundled .ttf). While a face is fetched the
- * system font renders, so text is never blank.
- *
- * Tracking is size-specific (Apple "The Details of UI Typography"): large display text uses
- * NEGATIVE letter-spacing (letters read too far apart as they grow), headings tighten
- * slightly, body sits near zero, and small labels get a touch of positive tracking for
- * legibility. Leading is tight on big text and looser on body.
- *
- * NOTE: downloadable fonts require res/values/font_certs.xml to hold the real Google Play
- * Services certificate arrays. If the custom faces don't appear, that file still has
- * placeholder certs — regenerate it (Android Studio: res ▸ New ▸ Font ▸ a downloadable
- * Google font) and the families below pick them up automatically.
- */
 private val provider = GoogleFont.Provider(
     providerAuthority = "com.google.android.gms.fonts",
     providerPackage = "com.google.android.gms",
@@ -147,7 +132,7 @@ val PlayfairFamily = FontFamily(
     Font(GoogleFont("Playfair Display"), provider, FontWeight.Bold),
 )
 
-fun getHarmonixTypography(fontStyle: String): Typography {
+fun getHarmonixTypography(fontStyle: String = "default"): Typography {
     val (displayFont, bodyFont) = when (fontStyle.lowercase().trim()) {
         "ubuntu" -> UbuntuFamily to UbuntuFamily
         "dynapuff" -> DynaPuffFamily to DynaPuffFamily
@@ -218,10 +203,6 @@ fun getFontFamilyPreview(fontStyle: String): FontFamily = when (fontStyle.lowerc
     else -> Display
 }
 
-/**
- * Spotify Circular Type Scale (Section 3.1 of UI/UX Design System Specification).
- * Dynamically resolves against the active MaterialTheme font family.
- */
 object SpotifyType {
     val DisplayTitle1: TextStyle
         @Composable
@@ -252,3 +233,151 @@ object SpotifyType {
         get() = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.5.sp, fontWeight = FontWeight.Bold)
 }
 
+// --- Variable Font & Lyrics typography cuts ---
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+private fun gsFlex(
+    weight: Float,
+    width: Float = 100f,
+    round: Float = 0f,
+    opticalSize: Float,
+    grade: Float = 0f,
+): FontFamily = FontFamily(
+    androidx.compose.ui.text.font.Font(
+        R.font.google_sans_flex,
+        weight = when {
+            weight >= 700f -> FontWeight.Bold
+            weight >= 600f -> FontWeight.SemiBold
+            weight >= 500f -> FontWeight.Medium
+            else -> FontWeight.Normal
+        },
+        variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(
+            androidx.compose.ui.text.font.FontVariation.weight(weight.toInt().coerceIn(1, 1000)),
+            androidx.compose.ui.text.font.FontVariation.width(width),
+            androidx.compose.ui.text.font.FontVariation.Setting("ROND", round),
+            androidx.compose.ui.text.font.FontVariation.Setting("opsz", opticalSize),
+            androidx.compose.ui.text.font.FontVariation.Setting("GRAD", grade),
+        ),
+    ),
+)
+
+const val BOLD_FONT_BOOST = 120f
+
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+private fun lyricsFamilyWithWeights(
+    boldWeight: Float,
+    extraBoldWeight: Float,
+    width: Float = 100f,
+    opticalSize: Float,
+): FontFamily = FontFamily(
+    androidx.compose.ui.text.font.Font(
+        R.font.google_sans_flex,
+        weight = FontWeight.Normal,
+        variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(
+            androidx.compose.ui.text.font.FontVariation.weight((boldWeight - 200f).toInt().coerceIn(1, 1000)),
+            androidx.compose.ui.text.font.FontVariation.width(width),
+            androidx.compose.ui.text.font.FontVariation.Setting("ROND", 0f),
+            androidx.compose.ui.text.font.FontVariation.Setting("opsz", opticalSize),
+        ),
+    ),
+    androidx.compose.ui.text.font.Font(
+        R.font.google_sans_flex,
+        weight = FontWeight.Bold,
+        variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(
+            androidx.compose.ui.text.font.FontVariation.weight(boldWeight.toInt().coerceIn(1, 1000)),
+            androidx.compose.ui.text.font.FontVariation.width(width),
+            androidx.compose.ui.text.font.FontVariation.Setting("ROND", 0f),
+            androidx.compose.ui.text.font.FontVariation.Setting("opsz", opticalSize),
+        ),
+    ),
+    androidx.compose.ui.text.font.Font(
+        R.font.google_sans_flex,
+        weight = FontWeight.ExtraBold,
+        variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(
+            androidx.compose.ui.text.font.FontVariation.weight((extraBoldWeight + 50f).toInt().coerceIn(1, 1000)),
+            androidx.compose.ui.text.font.FontVariation.width(width),
+            androidx.compose.ui.text.font.FontVariation.Setting("ROND", 0f),
+            androidx.compose.ui.text.font.FontVariation.Setting("opsz", opticalSize),
+        ),
+    ),
+)
+
+internal val LyricsLeadFontFamily: FontFamily = lyricsFamilyWithWeights(boldWeight = 760f, extraBoldWeight = 850f, width = 100f, opticalSize = 40f)
+internal val LyricsBackingFontFamily: FontFamily = lyricsFamilyWithWeights(boldWeight = 700f, extraBoldWeight = 780f, width = 100f, opticalSize = 24f)
+internal val LyricsSubLineFontFamily: FontFamily = gsFlex(weight = 560f, width = 100f, round = 0f, opticalSize = 16f)
+internal val LyricsLeadBoldFontFamily: FontFamily = lyricsFamilyWithWeights(
+    boldWeight = (760f + BOLD_FONT_BOOST).coerceAtMost(1000f),
+    extraBoldWeight = (850f + BOLD_FONT_BOOST).coerceAtMost(1000f),
+    width = 100f,
+    opticalSize = 40f,
+)
+internal val LyricsBackingBoldFontFamily: FontFamily = lyricsFamilyWithWeights(
+    boldWeight = (700f + BOLD_FONT_BOOST).coerceAtMost(1000f),
+    extraBoldWeight = (780f + BOLD_FONT_BOOST).coerceAtMost(1000f),
+    width = 100f,
+    opticalSize = 24f,
+)
+internal val LyricsSubLineBoldFontFamily: FontFamily = gsFlex(weight = (560f + BOLD_FONT_BOOST).coerceAtMost(1000f), width = 100f, round = 0f, opticalSize = 16f)
+
+fun lyricsLeadFontFamily(bold: Boolean): FontFamily = if (bold) LyricsLeadBoldFontFamily else LyricsLeadFontFamily
+fun lyricsBackingFontFamily(bold: Boolean): FontFamily = if (bold) LyricsBackingBoldFontFamily else LyricsBackingFontFamily
+fun lyricsSubLineFontFamily(bold: Boolean): FontFamily = if (bold) LyricsSubLineBoldFontFamily else LyricsSubLineFontFamily
+
+private fun lastWaveTypography(boost: Float) = Typography(
+    displayLarge = TextStyle(fontFamily = gsFlex(weight = (760f + boost).coerceAtMost(1000f), width = 122f, round = 42f, opticalSize = 57f), fontWeight = if (boost > 0f) FontWeight.ExtraBold else FontWeight.Bold, fontSize = 57.sp, lineHeight = 64.sp),
+    displayMedium = TextStyle(fontFamily = gsFlex(weight = (740f + boost).coerceAtMost(1000f), width = 120f, round = 40f, opticalSize = 45f), fontWeight = if (boost > 0f) FontWeight.ExtraBold else FontWeight.Bold, fontSize = 45.sp, lineHeight = 52.sp),
+    displaySmall = TextStyle(fontFamily = gsFlex(weight = (720f + boost).coerceAtMost(1000f), width = 118f, round = 38f, opticalSize = 36f), fontWeight = if (boost > 0f) FontWeight.ExtraBold else FontWeight.Bold, fontSize = 36.sp, lineHeight = 44.sp),
+    headlineLarge = TextStyle(fontFamily = gsFlex(weight = (800f + boost).coerceAtMost(1000f), width = 122f, round = 40f, opticalSize = 32f), fontWeight = if (boost > 0f) FontWeight.ExtraBold else FontWeight.Bold, fontSize = 32.sp, lineHeight = 40.sp),
+    headlineMedium = TextStyle(fontFamily = gsFlex(weight = (780f + boost).coerceAtMost(1000f), width = 120f, round = 38f, opticalSize = 28f), fontWeight = if (boost > 0f) FontWeight.ExtraBold else FontWeight.Bold, fontSize = 28.sp, lineHeight = 36.sp),
+    headlineSmall = TextStyle(fontFamily = gsFlex(weight = (760f + boost).coerceAtMost(1000f), width = 116f, round = 36f, opticalSize = 24f), fontWeight = if (boost > 0f) FontWeight.ExtraBold else FontWeight.Bold, fontSize = 24.sp, lineHeight = 32.sp),
+    titleLarge = TextStyle(fontFamily = gsFlex(weight = (640f + boost).coerceAtMost(1000f), width = 110f, round = 30f, opticalSize = 22f), fontWeight = if (boost > 0f) FontWeight.Bold else FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 28.sp),
+    titleMedium = TextStyle(fontFamily = gsFlex(weight = (600f + boost).coerceAtMost(1000f), width = 106f, round = 28f, opticalSize = 16f), fontWeight = if (boost > 0f) FontWeight.Bold else FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 24.sp),
+    titleSmall = TextStyle(fontFamily = gsFlex(weight = (580f + boost).coerceAtMost(1000f), width = 105f, round = 26f, opticalSize = 14f), fontWeight = if (boost > 0f) FontWeight.SemiBold else FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp),
+    bodyLarge = TextStyle(fontFamily = gsFlex(weight = (440f + boost).coerceAtMost(1000f), width = 102f, round = 18f, opticalSize = 16f), fontWeight = if (boost > 0f) FontWeight.Medium else FontWeight.Normal, fontSize = 16.sp, lineHeight = 24.sp),
+    bodyMedium = TextStyle(fontFamily = gsFlex(weight = (430f + boost).coerceAtMost(1000f), width = 102f, round = 18f, opticalSize = 15f), fontWeight = if (boost > 0f) FontWeight.Medium else FontWeight.Normal, fontSize = 15.sp, lineHeight = 22.sp),
+    bodySmall = TextStyle(fontFamily = gsFlex(weight = (420f + boost).coerceAtMost(1000f), width = 100f, round = 16f, opticalSize = 13f), fontWeight = if (boost > 0f) FontWeight.Medium else FontWeight.Normal, fontSize = 13.sp, lineHeight = 18.sp),
+    labelLarge = TextStyle(fontFamily = gsFlex(weight = (680f + boost).coerceAtMost(1000f), width = 108f, round = 46f, opticalSize = 14f), fontWeight = if (boost > 0f) FontWeight.ExtraBold else FontWeight.Bold, fontSize = 14.sp, lineHeight = 20.sp),
+    labelMedium = TextStyle(fontFamily = gsFlex(weight = (660f + boost).coerceAtMost(1000f), width = 108f, round = 44f, opticalSize = 12f), fontWeight = if (boost > 0f) FontWeight.Bold else FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 16.sp),
+    labelSmall = TextStyle(fontFamily = gsFlex(weight = (660f + boost).coerceAtMost(1000f), width = 108f, round = 44f, opticalSize = 11f), fontWeight = if (boost > 0f) FontWeight.Bold else FontWeight.SemiBold, fontSize = 11.sp, lineHeight = 16.sp),
+)
+
+const val REGULAR_FONT_TRIM = -60f
+val LastWaveTypography = lastWaveTypography(REGULAR_FONT_TRIM)
+val LastWaveBoldTypography = lastWaveTypography(BOLD_FONT_BOOST)
+val LastWaveThinTypography = LastWaveTypography
+val HarmonixBoldTypography = LastWaveBoldTypography
+
+val SystemTypography = Typography(
+    displayLarge = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Normal, fontSize = 57.sp, lineHeight = 64.sp),
+    displayMedium = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Normal, fontSize = 45.sp, lineHeight = 52.sp),
+    displaySmall = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Normal, fontSize = 36.sp, lineHeight = 44.sp),
+    headlineLarge = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Bold, fontSize = 32.sp, lineHeight = 40.sp),
+    headlineMedium = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 36.sp),
+    headlineSmall = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, lineHeight = 32.sp),
+    titleLarge = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium, fontSize = 22.sp, lineHeight = 28.sp),
+    titleMedium = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 24.sp),
+    titleSmall = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp),
+    bodyLarge = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 24.sp),
+    bodyMedium = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 22.sp),
+    bodySmall = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 18.sp),
+    labelLarge = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp),
+    labelMedium = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp),
+    labelSmall = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 16.sp),
+)
+
+val SystemBoldTypography = Typography(
+    displayLarge = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Bold, fontSize = 57.sp, lineHeight = 64.sp),
+    displayMedium = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Bold, fontSize = 45.sp, lineHeight = 52.sp),
+    displaySmall = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Bold, fontSize = 36.sp, lineHeight = 44.sp),
+    headlineLarge = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.ExtraBold, fontSize = 32.sp, lineHeight = 40.sp),
+    headlineMedium = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.ExtraBold, fontSize = 28.sp, lineHeight = 36.sp),
+    headlineSmall = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 32.sp),
+    titleLarge = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 28.sp),
+    titleMedium = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 24.sp),
+    titleSmall = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp),
+    bodyLarge = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 24.sp),
+    bodyMedium = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 22.sp),
+    bodySmall = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp),
+    labelLarge = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 20.sp),
+    labelMedium = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Bold, fontSize = 12.sp, lineHeight = 16.sp),
+    labelSmall = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Bold, fontSize = 11.sp, lineHeight = 16.sp),
+)

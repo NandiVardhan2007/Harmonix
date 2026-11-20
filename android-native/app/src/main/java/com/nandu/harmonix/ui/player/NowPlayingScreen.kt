@@ -179,6 +179,7 @@ fun NowPlayingScreen(
     var showSpeedSheet by remember { mutableStateOf(false) }
     var showShareSheet by remember { mutableStateOf(false) }
     var showAiInsightsSheet by remember { mutableStateOf(false) }
+    var showSignalPathDialog by remember { mutableStateOf(false) }
 
     val coroutineScope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
@@ -561,6 +562,7 @@ fun NowPlayingScreen(
                 durationMs = durationMs,
                 isPlaying = state.isPlaying,
                 onSeek = { player.seekTo(it) },
+                artTint = artTint,
             )
 
             // Crossfade indicator
@@ -777,6 +779,24 @@ fun NowPlayingScreen(
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Audiophile Signal Path Inspector
+                    PressableScale(onTap = { showSignalPathDialog = true }, haptic = false) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(HarmonixColors.Accent.copy(alpha = 0.18f))
+                                .padding(horizontal = 7.dp, vertical = 3.dp),
+                        ) {
+                            Text(
+                                text = "320K • C++20",
+                                color = HarmonixColors.Accent,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(4.dp))
+
                     // AI Song Insights deep dive
                     PressableScale(onTap = { showAiInsightsSheet = true }, haptic = false) {
                         Box(Modifier.padding(6.dp)) {
@@ -942,81 +962,54 @@ fun NowPlayingScreen(
                 onDismiss = { showAiInsightsSheet = false },
             )
         }
+        if (showSignalPathDialog) {
+            val report = remember(track, state.isPlaying, state.crossfadeSeconds) {
+                val src = if (track.source == com.nandu.harmonix.data.model.Track.SOURCE_LOCAL) "Local Lossless FLAC / WAV" else "JioSaavn 320kbps (DES-ECB Decrypted)"
+                com.nandu.harmonix.playback.SignalPathReport.buildDefault(
+                    source = src,
+                    sampleRate = 44100,
+                    bitDepth = 16,
+                    eqEnabled = true,
+                    autoMixEnabled = state.crossfadeSeconds > 0,
+                    isPlaying = state.isPlaying,
+                )
+            }
+            SignalPathDialog(report = report, onDismiss = { showSignalPathDialog = false })
+        }
     }
 }
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun ProgressBar(positionMs: Long, durationMs: Long, isPlaying: Boolean, onSeek: (Long) -> Unit) {
+private fun ProgressBar(
+    positionMs: Long,
+    durationMs: Long,
+    isPlaying: Boolean,
+    onSeek: (Long) -> Unit,
+    artTint: Color = HarmonixColors.Accent,
+) {
     val max = durationMs.coerceAtLeast(0L).toFloat()
-    val haptics = LocalHapticFeedback.current
-    val reducedMotion = LocalReducedMotion.current
-    val d = LocalDensity.current
-    var dragFrac by remember { mutableStateOf<Float?>(null) }
-    var barWidthPx by remember { mutableIntStateOf(0) }
-    val posFrac = if (max > 0f) (positionMs.toFloat() / max).coerceIn(0f, 1f) else 0f
-    val smoothed by animateFloatAsState(posFrac, tween(500, easing = LinearEasing), label = "pos")
-    val frac = (dragFrac ?: smoothed).coerceIn(0f, 1f)
-    // Wave animates only while actually playing; flattens on pause / scrub / reduced-motion.
-    val waveOn = isPlaying && dragFrac == null && !reducedMotion && max > 0f
-    val amp by animateFloatAsState(if (waveOn) 1f else 0f, tween(450), label = "amp")
-    val phase by rememberInfiniteTransition(label = "w").animateFloat(0f, (2f * PI).toFloat(), infiniteRepeatable(tween(1100, easing = LinearEasing), androidx.compose.animation.core.RepeatMode.Restart), label = "ph")
-    val dotR by animateFloatAsState(if (dragFrac != null) 7f else 5f, label = "dot")
-    val ampPx = with(d) { 3.dp.toPx() }
-    val waveLen = with(d) { 18.dp.toPx() }
-    val strokePx = with(d) { 3.dp.toPx() }
-    val dotPx = with(d) { dotR.dp.toPx() }
+    val pos = positionMs.coerceIn(0L, durationMs.coerceAtLeast(0L)).toFloat()
+    val safeMax = if (max <= 0f) 1f else max
+
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            Canvas(
-                modifier = Modifier.fillMaxWidth().height(28.dp)
-                    .onSizeChanged { barWidthPx = it.width }
-                    .pointerInput(max) {
-                        if (max <= 0f) return@pointerInput
-                        detectTapGestures { off -> onSeek(((off.x / size.width).coerceIn(0f, 1f) * max).toLong()) }
-                    }
-                    .pointerInput(max) {
-                        if (max <= 0f) return@pointerInput
-                        detectHorizontalDragGestures(
-                            onDragStart = { off ->
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                dragFrac = (off.x / size.width).coerceIn(0f, 1f)
-                            },
-                            onHorizontalDrag = { c, _ -> dragFrac = (c.position.x / size.width).coerceIn(0f, 1f) },
-                            onDragEnd = { dragFrac?.let { onSeek((it * max).toLong()); dragFrac = null } },
-                            onDragCancel = { dragFrac = null },
-                        )
-                    },
-            ) {
-                drawWave(frac, phase, amp, ampPx, waveLen, strokePx, dotPx)
-            }
-            // Scrub preview bubble — floats above the bar and tracks the finger while dragging.
-            if (dragFrac != null && barWidthPx > 0) {
-                val half = 24.dp
-                val maxX = (with(d) { barWidthPx.toDp() } - half * 2).coerceAtLeast(0.dp)
-                val bubbleX = (with(d) { (frac * barWidthPx).toDp() } - half).coerceIn(0.dp, maxX)
-                Box(
-                    modifier = Modifier
-                        .offset(x = bubbleX, y = (-32).dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color.White)
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                ) {
-                    Text(
-                        formatMs((frac * max).toLong()),
-                        color = Color.Black,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
-        }
+        WaveformSlider(
+            value = pos,
+            valueRange = 0f..safeMax,
+            onValueChange = { onSeek(it.toLong()) },
+            onValueChangeFinished = null,
+            isPlaying = isPlaying,
+            primaryColor = if (artTint != Color.Transparent) artTint else HarmonixColors.Accent,
+            secondaryColor = (if (artTint != Color.Transparent) artTint else HarmonixColors.Accent).copy(alpha = 0.65f),
+            trackHeight = 36.dp,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(4.dp))
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(formatMs((frac * max).toLong()), color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
-            Text("-${formatMs((max - frac * max).toLong())}", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+            Text(formatMs(pos.toLong()), color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+            Text("-${formatMs((max - pos).coerceAtLeast(0f).toLong())}", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
         }
     }
 }
@@ -1069,31 +1062,6 @@ private fun PlayPauseMorph(playing: Boolean, tint: Color, modifier: Modifier = M
     }
 }
 
-/** Draws the wavy active segment + flat remainder + playhead for [ProgressBar]. */
-private fun DrawScope.drawWave(
-    frac: Float, phase: Float, amp: Float,
-    ampPx: Float, waveLen: Float, strokePx: Float, dotPx: Float,
-) {
-    val cy = size.height / 2f
-    val headX = (frac * size.width).coerceIn(0f, size.width)
-    if (headX > 1f) {
-        val path = Path().apply {
-            moveTo(0f, cy)
-            var x = 0f
-            while (x <= headX) {
-                lineTo(x, cy + sin((x / waveLen) * 2f * PI.toFloat() + phase) * ampPx * amp)
-                x += 2f
-            }
-        }
-        drawPath(path, Color.White, style = Stroke(width = strokePx, cap = StrokeCap.Round))
-    }
-    drawLine(
-        Color.White.copy(alpha = 0.24f),
-        Offset(headX, cy), Offset(size.width, cy),
-        strokeWidth = strokePx, cap = StrokeCap.Round,
-    )
-    drawCircle(Color.White, radius = dotPx, center = Offset(headX, cy))
-}
 
 @Composable
 private fun CircleControl(

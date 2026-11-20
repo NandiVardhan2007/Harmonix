@@ -5,20 +5,27 @@ import android.content.Context
 import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,29 +35,175 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastFirstOrNull
 import androidx.compose.ui.util.lerp
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlin.math.sign
+import androidx.compose.foundation.interaction.MutableInteractionSource
 
-/** Shared toggle for Liquid Glass materials. Enabled by default. */
-val LocalLiquidGlassEnabled = staticCompositionLocalOf { true }
+interface Backdrop
+class LayerBackdrop : Backdrop
+
+class Highlight(val width: Dp = 1.dp, val color: Color = Color.White.copy(alpha = 0.15f)) {
+    companion object {
+        val Default = Highlight()
+    }
+}
+
+class EffectsScope(val size: Size, d: androidx.compose.ui.unit.Density) : androidx.compose.ui.unit.Density by d {
+    fun colorControls(brightness: Float = 0f, contrast: Float = 1f, saturation: Float = 1f) {}
+    fun blur(radiusPx: Float) {}
+    fun lens(heightPx: Float, amountPx: Float, invert: Boolean = false) {}
+}
+
+fun Modifier.drawBackdrop(
+    backdrop: Backdrop?,
+    shape: () -> Shape,
+    highlight: () -> Highlight = { Highlight.Default },
+    effects: (EffectsScope.() -> Unit)? = null,
+    onDrawBackdrop: (() -> Unit) -> Unit = { it() },
+    onDrawSurface: DrawScope.() -> Unit = {},
+    layerBlock: (androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit)? = null,
+): Modifier {
+    val graphicsMod = if (layerBlock != null) Modifier.graphicsLayer(layerBlock) else Modifier
+    return this
+        .then(graphicsMod)
+        .clip(shape())
+        .drawBehind {
+            if (effects != null) {
+                EffectsScope(size, this).effects()
+            }
+            onDrawBackdrop { }
+            onDrawSurface()
+            val hl = highlight()
+            if (hl.width > 0.dp) {
+                val outline = shape().createOutline(size, layoutDirection, this)
+                when (outline) {
+                    is Outline.Rectangle -> drawRect(
+                        brush = Brush.verticalGradient(0f to Color.White.copy(alpha = 0.18f), 0.6f to Color.Transparent),
+                        style = Stroke(width = hl.width.toPx()),
+                    )
+                    is Outline.Rounded -> drawRoundRect(
+                        brush = Brush.verticalGradient(0f to Color.White.copy(alpha = 0.18f), 0.6f to Color.Transparent),
+                        cornerRadius = outline.roundRect.topLeftCornerRadius,
+                        style = Stroke(width = hl.width.toPx()),
+                    )
+                    is Outline.Generic -> drawPath(
+                        path = outline.path,
+                        brush = Brush.verticalGradient(0f to Color.White.copy(alpha = 0.18f), 0.6f to Color.Transparent),
+                        style = Stroke(width = hl.width.toPx()),
+                    )
+                }
+            }
+        }
+}
+
+fun Modifier.layerBackdrop(backdrop: LayerBackdrop?): Modifier = this
+fun Modifier.nativeBackdrop(backdrop: LayerBackdrop?): Modifier = this
+
+/** Shared opt-in flag for Settings > Experimental > Liquid Glass. */
+val LocalLiquidGlass = staticCompositionLocalOf { false }
+
+/** Shared toggle for classic Material 3 full-width bottom navigation bar. */
+val LocalMd3NavBar = staticCompositionLocalOf { false }
+
+/** Background-only source for surfaces inside the captured scrolling content. */
+val LocalLiquidGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
+
+/** Separate source for overlays; kept for call-site compat, same type as backdrop. */
+val LocalLiquidGlassOverlayBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
+
+/** Content-brightness hint, kept for compat (native recipe does not need it). */
+val LocalLiquidGlassContentBrightness = compositionLocalOf { 0f }
+
+@Composable
+fun rememberLayerBackdrop(
+    onDraw: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit = { drawContent() },
+): LayerBackdrop? = remember { LayerBackdrop() }
+
+/** Marks a composable as the source layer that sibling glass surfaces refract. */
+fun Modifier.layerBackdropCompat(backdrop: LayerBackdrop): Modifier = this
+
+/** Remember a backdrop that draws a flat color + content. */
+@Composable
+fun rememberBackdrop(color: Color): LayerBackdrop? =
+    rememberLayerBackdrop {
+        drawRect(color)
+        drawContent()
+    }
+
+/** Keeps glass inside Material's visual bounds while retaining its outer touch target. */
+@Composable
+fun LiquidGlassSurface(
+    onClick: () -> Unit,
+    glassModifier: Modifier,
+    modifier: Modifier = Modifier,
+    shape: Shape = RectangleShape,
+    color: Color = MaterialTheme.colorScheme.surface,
+    contentColor: Color = contentColorFor(color),
+    tonalElevation: Dp = 0.dp,
+    shadowElevation: Dp = 0.dp,
+    border: BorderStroke? = null,
+    interactionSource: MutableInteractionSource? = null,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = shape,
+        color = color,
+        contentColor = contentColor,
+        tonalElevation = tonalElevation,
+        shadowElevation = shadowElevation,
+        border = border,
+        interactionSource = interactionSource,
+        enabled = enabled,
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize().then(glassModifier),
+            contentAlignment = Alignment.Center,
+        ) {
+            content()
+        }
+    }
+}
+
+// ── Interactive liquid glass core ──────────────────────────────────────────────
+// No custom RuntimeShader, no ambient infiniteTransition, no haptics,
+// no progressive blur, no always-on chromatic aberration.
+// Effect stack is drawInteractiveGlass.
 
 @Composable
 fun isDeviceGlassCapable(): Boolean {
@@ -67,12 +220,34 @@ fun isDeviceGlassCapable(): Boolean {
 }
 
 @Composable
-fun isLiquidGlassSupported(): Boolean =
-    LocalLiquidGlassEnabled.current && isDeviceGlassCapable()
+fun isLiquidGlassBackdropSupported(): Boolean =
+    LocalLiquidGlass.current && isDeviceGlassCapable()
+
+@Composable
+fun Modifier.liquidGlassSource(
+    backdrop: LayerBackdrop?,
+): Modifier {
+    if (backdrop == null) return this
+    if (!isLiquidGlassBackdropSupported()) return this
+    return this.layerBackdrop(backdrop)
+}
+
+@Composable
+fun liquidGlassContainerColor(
+    color: Color,
+    enabled: Boolean = LocalLiquidGlass.current,
+    backdrop: Backdrop? = LocalLiquidGlassBackdrop.current,
+): Color = if (enabled && isLiquidGlassBackdropSupported() && backdrop != null) {
+    if (color.isSpecified && color.alpha < 0.95f) color else Color.Transparent
+} else color
+
+@Composable
+fun isLiquidGlassEnabled(): Boolean = LocalLiquidGlass.current
 
 /**
  * Press/hold state holder for a single liquid-glass surface.
- * Responsive spring press 0 -> 1, observe-only drag so click actions persist.
+ * Responsive GlassInteraction: spring press 0→1,
+ * observe-only drag so wrapped clicks keep working.
  */
 class GlassInteraction(
     private val animationScope: CoroutineScope,
@@ -80,32 +255,24 @@ class GlassInteraction(
     private val pressSpec = spring(dampingRatio = 0.5f, stiffness = 300f, visibilityThreshold = 0.001f)
     private val pressAnimation = Animatable(0f, 0.001f)
 
-    /** 0f at rest, animating to 1f while pressed. */
+    /** 0f at rest, animating to 1f while pressed. Read in draw/effect/layer blocks. */
     val pressProgress: Float get() = pressAnimation.value
 
-    /** Local-space touch point used as the center of the specular glow. */
+    /** Local-space touch point used as the centre of the press glow. */
     var touchPosition by mutableStateOf(Offset.Zero)
         private set
 
     suspend fun detectPress(pointer: PointerInputScope) =
         with(pointer) {
-            awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false)
-                touchPosition = down.position
-                animationScope.launch { pressAnimation.animateTo(1f, pressSpec) }
-
-                var pointerId = down.id
-                while (true) {
-                    val event = awaitPointerEvent()
-                    val change = event.changes.fastFirstOrNull { it.id == pointerId } ?: break
-                    if (change.changedToUpIgnoreConsumed()) {
-                        animationScope.launch { pressAnimation.animateTo(0f, pressSpec) }
-                        break
-                    }
-                    if (change.positionChange() != Offset.Zero) {
-                        touchPosition = change.position
-                    }
-                }
+            inspectDragGestures(
+                onDragStart = { down ->
+                    touchPosition = down.position
+                    animationScope.launch { pressAnimation.animateTo(1f, pressSpec) }
+                },
+                onDragEnd = { animationScope.launch { pressAnimation.animateTo(0f, pressSpec) } },
+                onDragCancel = { animationScope.launch { pressAnimation.animateTo(0f, pressSpec) } },
+            ) { change, _ ->
+                touchPosition = change.position
             }
         }
 }
@@ -116,89 +283,517 @@ fun rememberGlassInteraction(): GlassInteraction {
     return remember(scope) { GlassInteraction(scope) }
 }
 
-object GlassRecipe {
+/**
+ * Shared frosted-glass recipe. Single source of truth for every liquid-glass
+ * surface: nav bar, dock, FAB, mini-player, player controls, pills and icon
+ * buttons all funnel through [drawInteractiveGlass], so the frost level is
+ * defined here once and cannot drift between the two [liquidGlass] overloads.
+ */
+private object GlassRecipe {
+    const val BLUR_BASE_DP = 12f
+    const val BLUR_BRIGHT_DP = 20f
+    const val BLUR_DARK_DP = 6f
+
+    const val BRIGHTNESS = 0.05f
+    const val CONTRAST = 1f
+    const val SATURATION = 1.1f
+
+    const val LENS_DIVISOR = 6f
+
     const val MIN_SCRIM = 0.18f
     const val MAX_SCRIM = 0.56f
-    const val DEFAULT_PRESSED_SCALE = 1.04f
+
+    const val PRESS_BLUR_DP = 2f
 }
 
 /**
- * Interactive liquid-glass surface modifier with specular glow and elastic deformation.
+ * Interactive liquid glass drawing modifier.
+ * Element MUST be a sibling of the backdrop source, never inside it.
  */
-@Composable
-fun Modifier.liquidGlassSurface(
-    shape: Shape = SquircleMedium,
-    isDark: Boolean = true,
-    interactive: Boolean = true,
-    pressedScale: Float = GlassRecipe.DEFAULT_PRESSED_SCALE,
-): Modifier {
-    if (!isLiquidGlassSupported()) {
-        return this
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f))
-    }
-
-    val interaction = if (interactive) rememberGlassInteraction() else null
-
-    return this
-        .clip(shape)
-        .graphicsLayer {
-            if (interaction != null) {
-                val scale = lerp(1f, pressedScale, interaction.pressProgress)
-                scaleX = scale
-                scaleY = scale
-            }
-        }
-        .drawBehind {
-            // Base scrim layer
-            val scrimColor = if (isDark) Color(0xFF141416) else Color(0xFFF0F0F4)
-            drawRect(scrimColor.copy(alpha = 0.72f))
-
-            // Specular sheen light reflection
-            val press = interaction?.pressProgress ?: 0f
-            if (press > 0f) {
-                drawRect(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.22f * press),
-                            Color.Transparent,
-                        ),
-                        center = interaction?.touchPosition ?: Offset(size.width / 2f, size.height / 2f),
-                        radius = size.minDimension * 1.2f,
-                    ),
-                    blendMode = BlendMode.Plus,
+fun Modifier.drawInteractiveGlass(
+    isDark: Boolean,
+    backdrop: Backdrop,
+    luminanceAnimation: Float,
+    shape: Shape,
+    interaction: GlassInteraction?,
+    pressedScale: Float = 1.12f,
+    highlight: Highlight = Highlight.Default,
+    blurScale: Float = 1f,
+    minScrim: Float = GlassRecipe.MIN_SCRIM,
+    maxScrim: Float = GlassRecipe.MAX_SCRIM,
+): Modifier =
+    this
+        .drawBackdrop(
+            backdrop = backdrop,
+            shape = { lensSafeGlassShape(shape) },
+            highlight = { highlight },
+            effects = {
+                val l = (luminanceAnimation * 2f - 1f).let { sign(it) * it * it }
+                val press = interaction?.pressProgress ?: 0f
+                colorControls(
+                    brightness = GlassRecipe.BRIGHTNESS,
+                    contrast = GlassRecipe.CONTRAST,
+                    saturation = GlassRecipe.SATURATION,
                 )
-            }
-
-            // Top specular rim sheen
-            drawRect(
-                brush = Brush.verticalGradient(
-                    0f to Color.White.copy(alpha = if (isDark) 0.12f else 0.25f),
-                    0.4f to Color.Transparent,
-                ),
-            )
-        }
-        .then(
+                blur(
+                    (
+                        if (l > 0f) {
+                            lerp(
+                                GlassRecipe.BLUR_BASE_DP.dp.toPx(),
+                                GlassRecipe.BLUR_BRIGHT_DP.dp.toPx(),
+                                l,
+                            )
+                        } else {
+                            lerp(
+                                GlassRecipe.BLUR_BASE_DP.dp.toPx(),
+                                GlassRecipe.BLUR_DARK_DP.dp.toPx(),
+                                -l,
+                            )
+                        }
+                    ) * blurScale + GlassRecipe.PRESS_BLUR_DP.dp.toPx() * press,
+                )
+                lens(
+                    size.minDimension / GlassRecipe.LENS_DIVISOR +
+                        GlassRecipe.PRESS_BLUR_DP.dp.toPx() * press,
+                    size.minDimension / 2f,
+                    false,
+                )
+            },
+            onDrawBackdrop = { drawBackdrop ->
+                drawBackdrop()
+            },
+            onDrawSurface = {
+                val darken = lerp(minScrim, maxScrim, ((luminanceAnimation - 0.3f) / 0.5f).coerceIn(0f, 1f))
+                drawRect((if (isDark) Color.Black else Color.White).copy(alpha = darken))
+                val press = interaction?.pressProgress ?: 0f
+                if (press > 0f) {
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.18f * press),
+                                Color.Transparent,
+                            ),
+                            center = interaction?.touchPosition ?: Offset(size.width / 2f, size.height / 2f),
+                            radius = size.minDimension * 1.2f,
+                        ),
+                        blendMode = BlendMode.Plus,
+                    )
+                }
+            },
+            layerBlock =
+                if (interaction != null) {
+                    {
+                        val scale = lerp(1f, pressedScale, interaction.pressProgress)
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                } else {
+                    null
+                },
+        ).then(
             if (interaction != null) {
                 Modifier.pointerInput(interaction) { interaction.detectPress(this) }
             } else {
                 Modifier
             },
         )
+
+/**
+ * Top app bar glass. The pill recipe above is tuned for small floating
+ * controls (heavy 18-56% scrim, press scaling); stretched across a
+ * full-width bar it read as a flat tinted slab. Bars want what iOS/visionOS
+ * bars do: a deep frost so text stays legible over busy covers, boosted
+ * saturation so the colours behind glow through (vibrancy), a light tint
+ * instead of a scrim, a soft sheen on top and a thin bright rim along the
+ * curved bottom edge, plus a gentle lens so that edge bends the content
+ * passing under it. Static: no pointer input, no animation, no per-frame
+ * state, so it costs one blur pass like the nav bar.
+ *
+ * Element MUST be a sibling of the backdrop source, never inside it.
+ */
+@Composable
+fun Modifier.headerLiquidGlass(
+    backdrop: Backdrop,
+    shape: Shape,
+): Modifier {
+    if (!LocalLiquidGlass.current || !isLiquidGlassBackdropSupported()) return this
+    val isDark = LocalIsDarkTheme.current
+    return this.drawBackdrop(
+        backdrop = backdrop,
+        shape = { lensSafeGlassShape(shape) },
+        highlight = { HeaderGlassRecipe.RIM },
+        effects = {
+            colorControls(
+                brightness = if (isDark) HeaderGlassRecipe.BRIGHTNESS_DARK else HeaderGlassRecipe.BRIGHTNESS_LIGHT,
+                contrast = 1f,
+                saturation = HeaderGlassRecipe.SATURATION,
+            )
+            blur(HeaderGlassRecipe.BLUR_DP.dp.toPx())
+            lens(
+                HeaderGlassRecipe.LENS_HEIGHT_DP.dp.toPx().coerceAtMost(size.minDimension / 3f),
+                HeaderGlassRecipe.LENS_AMOUNT_DP.dp.toPx().coerceAtMost(size.minDimension / 2f),
+                false,
+            )
+        },
+        onDrawBackdrop = { drawBackdrop -> drawBackdrop() },
+        onDrawSurface = {
+            drawRect(
+                (if (isDark) Color.Black else Color.White).copy(
+                    alpha = if (isDark) HeaderGlassRecipe.TINT_DARK else HeaderGlassRecipe.TINT_LIGHT,
+                ),
+            )
+            // Sheen: light catching the top of the pane.
+            drawRect(
+                brush = Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = if (isDark) 0.07f else 0.16f),
+                    0.55f to Color.Transparent,
+                ),
+            )
+        },
+    )
+}
+
+private object HeaderGlassRecipe {
+    const val BLUR_DP = 24f
+    const val SATURATION = 1.6f
+    const val BRIGHTNESS_DARK = 0f
+    const val BRIGHTNESS_LIGHT = 0.04f
+    const val TINT_DARK = 0.30f
+    const val TINT_LIGHT = 0.46f
+    const val LENS_HEIGHT_DP = 14f
+    const val LENS_AMOUNT_DP = 28f
+    val RIM = Highlight(width = 1.dp)
 }
 
 /**
- * Floating action pill hosting controls in a Liquid Glass shell.
+ * lens-safe shape guard: kyant's lens effect (used by every interactive
+ * glass surface) only accepts corner-based shapes — its SDF shader throws
+ * "Only RoundedRectangularShape or CornerBasedShape is supported" for a
+ * plain [RectangleShape], which took the render pass down with it (the
+ * MD3 navigation bar's glass chrome). Square shapes map to a zero-radius
+ * [RoundedCornerShape]: identical rectangle visuals, valid lens input.
  */
+internal fun lensSafeGlassShape(shape: Shape): Shape =
+    if (shape == RectangleShape) RoundedCornerShape(0.dp) else shape
+
+/** Interactive liquidGlass: static surfaces use fixed mid-luminance. */
+@Composable
+fun Modifier.liquidGlass(
+    backdrop: Backdrop,
+    shape: Shape = CircleShape,
+    interactive: Boolean = true,
+    highlight: Highlight = Highlight.Default,
+    forceDark: Boolean = false,
+): Modifier {
+    if (!LocalLiquidGlass.current) {
+        return this
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.8f))
+    }
+    if (!isLiquidGlassBackdropSupported()) {
+        return this
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.8f))
+    }
+    val isDark = forceDark || LocalIsDarkTheme.current
+    val interaction = rememberGlassInteraction()
+    return this.drawInteractiveGlass(
+        isDark = isDark,
+        backdrop = backdrop,
+        luminanceAnimation = 0.5f,
+        shape = shape,
+        interaction = if (interactive) interaction else null,
+        highlight = highlight,
+    )
+}
+
+/** Interactive liquidGlass overload for luminance-sampling surfaces (MiniPlayer, nav capsule). */
+@Composable
+fun Modifier.liquidGlass(
+    backdrop: Backdrop,
+    luminanceAnimation: Float,
+    shape: Shape = CircleShape,
+    interactive: Boolean = true,
+    blurScale: Float = 1f,
+    minScrim: Float = GlassRecipe.MIN_SCRIM,
+    maxScrim: Float = GlassRecipe.MAX_SCRIM,
+    forceDark: Boolean = false,
+): Modifier {
+    if (!LocalLiquidGlass.current || !isLiquidGlassBackdropSupported()) {
+        return this
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.8f))
+    }
+    val isDark = forceDark || LocalIsDarkTheme.current
+    val interaction = rememberGlassInteraction()
+    return this.drawInteractiveGlass(
+        isDark = isDark,
+        backdrop = backdrop,
+        luminanceAnimation = luminanceAnimation,
+        shape = shape,
+        interaction = if (interactive) interaction else null,
+        pressedScale = 1.04f,
+        blurScale = blurScale,
+        minScrim = minScrim,
+        maxScrim = maxScrim,
+    )
+}
+
+@Composable
+fun LiquidGlassContainer(
+    backdrop: Backdrop?,
+    modifier: Modifier = Modifier,
+    shape: Shape = CircleShape,
+    interactive: Boolean = true,
+    highlight: Highlight = Highlight.Default,
+    contentAlignment: Alignment = Alignment.Center,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    if (backdrop == null || !isLiquidGlassBackdropSupported()) {
+        Box(
+            modifier = modifier
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.8f)),
+            contentAlignment = contentAlignment,
+            content = content,
+        )
+        return
+    }
+    Box(
+        modifier = modifier.liquidGlass(backdrop, shape, interactive, highlight),
+        contentAlignment = contentAlignment,
+        content = content,
+    )
+}
+
+/** Floating action pill hosting icon buttons in a liquid glass shell. */
 @Composable
 fun LiquidGlassActionPill(
+    backdrop: Backdrop?,
     modifier: Modifier = Modifier,
-    shape: Shape = SquirclePill,
+    shape: Shape = RoundedCornerShape(24.dp),
     content: @Composable RowScope.() -> Unit,
 ) {
+    if (backdrop == null || !isLiquidGlassBackdropSupported()) {
+        Row(
+            modifier = modifier
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.8f)),
+            verticalAlignment = Alignment.CenterVertically,
+            content = content,
+        )
+        return
+    }
     Row(
-        modifier = modifier.liquidGlassSurface(shape = shape),
+        modifier = modifier.liquidGlass(backdrop, shape, true, Highlight.Default),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )
+}
+
+/** LiquidGlassIconButton: ImageVector version, small circles use narrow highlight. */
+@Composable
+fun LiquidGlassIconButton(
+    backdrop: Backdrop?,
+    imageVector: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier.size(48.dp),
+    shape: Shape = CircleShape,
+    tint: Color = Color.White,
+    interactive: Boolean = true,
+    highlight: Highlight = Highlight(width = 1.dp),
+) {
+    LiquidGlassContainer(
+        backdrop = backdrop,
+        modifier = modifier,
+        shape = shape,
+        interactive = interactive,
+        highlight = highlight,
+    ) {
+        Icon(
+            imageVector = imageVector,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(24.dp).clickable(onClick = onClick),
+        )
+    }
+}
+
+/** Compat overload: Painter version (existing LastWave call sites). */
+@Composable
+fun LiquidGlassIconButton(
+    backdrop: Backdrop?,
+    painter: Painter,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier.size(48.dp),
+    shape: Shape = CircleShape,
+    tint: Color = MaterialTheme.colorScheme.onSurface,
+    contentDescription: String? = null,
+) {
+    LiquidGlassContainer(
+        backdrop = backdrop,
+        modifier = modifier,
+        shape = shape,
+        interactive = true,
+        highlight = Highlight(width = 1.dp),
+    ) {
+        Icon(
+            painter = painter,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(24.dp).clickable(onClick = onClick),
+        )
+    }
+}
+
+// ── Compat shims: keep old symbols compiling, route to interactive liquid glass ──
+
+/** Kept for call-site compat; values are ignored — recipe is fixed. */
+enum class LiquidGlassPreset {
+    BottomNavigation,
+    MiniPlayer,
+    PlayerControls,
+    FloatingControls,
+    Header,
+    ModalSheet,
+    ContextMenu,
+    Overlay,
+    Card,
+    Button,
+}
+
+private fun LiquidGlassPreset.isGlassTarget(): Boolean = when (this) {
+    LiquidGlassPreset.BottomNavigation,
+    LiquidGlassPreset.MiniPlayer,
+    LiquidGlassPreset.PlayerControls,
+    LiquidGlassPreset.FloatingControls,
+    LiquidGlassPreset.Header -> true
+    LiquidGlassPreset.ModalSheet,
+    LiquidGlassPreset.ContextMenu,
+    LiquidGlassPreset.Overlay,
+    LiquidGlassPreset.Card,
+    LiquidGlassPreset.Button -> false
+}
+
+/**
+ * Compat shim: old liquidGlassChrome now delegates to drawInteractiveGlass
+ * for allowed targets only; all other presets return unmodified (opaque fallback).
+ */
+@Composable
+fun Modifier.liquidGlassChrome(
+    shape: Shape,
+    enabled: Boolean = true,
+    preset: LiquidGlassPreset = LiquidGlassPreset.Card,
+    backdrop: Backdrop? = LocalLiquidGlassBackdrop.current,
+    interactionSource: MutableInteractionSource? = null,
+    exportedBackdrop: LayerBackdrop? = null,
+    ambientMotion: Boolean = false,
+    contentBrightness: Float = 0f,
+    onPointerPosition: ((Offset?) -> Unit)? = null,
+    forceDark: Boolean = false,
+): Modifier {
+    if (!enabled || !preset.isGlassTarget() || backdrop == null || !isLiquidGlassBackdropSupported()) {
+        return this
+    }
+    // PlayerControls and FloatingControls in Now Playing always use dark-glass
+    // styling matching dark mode so they remain crisp and legible against immersive media backdrops.
+    val shouldForceDark = forceDark ||
+        preset == LiquidGlassPreset.PlayerControls ||
+        preset == LiquidGlassPreset.FloatingControls
+    return this.liquidGlass(
+        backdrop = backdrop,
+        shape = shape,
+        interactive = preset != LiquidGlassPreset.BottomNavigation && preset != LiquidGlassPreset.Header,
+        highlight = Highlight.Default,
+        forceDark = shouldForceDark,
+    )
+}
+
+/**
+ * Crash-free stub: old BackdropBlur did a full-screen 36dp sibling blur inside
+ * its own capture (self-capture loop). Now draws only a veil, no backdrop.
+ */
+@Composable
+fun BackdropBlur(
+    radius: Dp,
+    modifier: Modifier = Modifier,
+    veil: Color = Color.Unspecified,
+    veilAlpha: Float = 0.74f,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val resolvedVeil = if (veil == Color.Unspecified) MaterialTheme.colorScheme.surface else veil
+    Box(modifier) {
+        Box(Modifier.matchParentSize(), content = content)
+        Box(Modifier.matchParentSize().background(resolvedVeil.copy(alpha = veilAlpha)))
+    }
+}
+
+/**
+ * Observe-only drag/press recogniser (Kyant catalog DragGestureInspector).
+ * Never consumes events, so glass reacts while wrapped buttons keep their taps.
+ */
+internal suspend fun PointerInputScope.inspectDragGestures(
+    onDragStart: (down: PointerInputChange) -> Unit = {},
+    onDragEnd: (change: PointerInputChange) -> Unit = {},
+    onDragCancel: () -> Unit = {},
+    onDrag: (change: PointerInputChange, dragAmount: Offset) -> Unit,
+) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        val down = awaitFirstDown(requireUnconsumed = false)
+        onDragStart(down)
+        onDrag(down, Offset.Zero)
+        val upEvent = drag(
+            pointerId = down.id,
+            onDrag = { onDrag(it, it.positionChange()) },
+        )
+        if (upEvent == null) {
+            onDragCancel()
+        } else {
+            onDragEnd(upEvent)
+        }
+    }
+}
+
+private suspend inline fun AwaitPointerEventScope.drag(
+    pointerId: PointerId,
+    onDrag: (PointerInputChange) -> Unit,
+): PointerInputChange? {
+    val isPointerUp = currentEvent.changes.fastFirstOrNull { it.id == pointerId }?.pressed != true
+    if (isPointerUp) {
+        return null
+    }
+    var pointer = pointerId
+    while (true) {
+        val change = awaitDragOrUp(pointer) ?: return null
+        if (change.isConsumed) {
+            return null
+        }
+        if (change.changedToUpIgnoreConsumed()) {
+            return change
+        }
+        onDrag(change)
+        pointer = change.id
+    }
+}
+
+private suspend inline fun AwaitPointerEventScope.awaitDragOrUp(pointerId: PointerId): PointerInputChange? {
+    var pointer = pointerId
+    while (true) {
+        val event = awaitPointerEvent()
+        val dragEvent = event.changes.fastFirstOrNull { it.id == pointer } ?: return null
+        if (dragEvent.changedToUpIgnoreConsumed()) {
+            val otherDown = event.changes.fastFirstOrNull { it.pressed }
+            if (otherDown == null) {
+                return dragEvent
+            } else {
+                pointer = otherDown.id
+            }
+        } else {
+            val hasDragged = dragEvent.previousPosition != dragEvent.position
+            if (hasDragged) {
+                return dragEvent
+            }
+        }
+    }
 }

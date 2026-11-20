@@ -58,6 +58,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.nandu.harmonix.ui.theme.LiquidGlassPreset
+import com.nandu.harmonix.ui.theme.LocalLiquidGlass
+import com.nandu.harmonix.ui.theme.liquidGlassChrome
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -747,9 +750,13 @@ private fun HistoryTab(history: List<Track>, player: PlayerViewModel, onClear: (
 
 @Composable
 private fun FilterChip(label: String, selected: Boolean, onTap: () -> Unit) {
+    val glass = LocalLiquidGlass.current
+    val shape = RoundedCornerShape(AppRadius.full)
     // Fill + label crossfade instead of snapping; the active chip sits slightly larger.
     val bg by animateColorAsState(
-        if (selected) HarmonixColors.White else HarmonixColors.SurfaceHi,
+        if (selected) HarmonixColors.White
+        else if (glass) androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f)
+        else HarmonixColors.SurfaceHi,
         label = "chipBg",
     )
     val fg by animateColorAsState(
@@ -761,7 +768,11 @@ private fun FilterChip(label: String, selected: Boolean, onTap: () -> Unit) {
         Box(
             modifier = Modifier
                 .graphicsLayer { scaleX = scale; scaleY = scale }
-                .clip(RoundedCornerShape(AppRadius.full))
+                .clip(shape)
+                .then(
+                    if (glass && !selected) Modifier.liquidGlassChrome(shape, glass, LiquidGlassPreset.Button)
+                    else Modifier
+                )
                 .background(bg)
                 .padding(horizontal = AppSpacing.md, vertical = 8.dp),
         ) {
@@ -937,13 +948,21 @@ private fun PlaylistRow(
 
 @Composable
 private fun PillButton(icon: ImageVector, label: String, filled: Boolean = false, onTap: () -> Unit) {
-    val bg = if (filled) HarmonixColors.Accent else HarmonixColors.SurfaceHi
+    val glass = LocalLiquidGlass.current
+    val shape = RoundedCornerShape(AppRadius.full)
+    val bg = if (filled) HarmonixColors.Accent
+    else if (glass) androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f)
+    else HarmonixColors.SurfaceHi
     val fg = if (filled) Color.White else HarmonixColors.White
     val iconTint = if (filled) Color.White else HarmonixColors.Accent
     PressableScale(onTap = onTap, pressedScale = 0.92f) {
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(AppRadius.full))
+                .clip(shape)
+                .then(
+                    if (glass && !filled) Modifier.liquidGlassChrome(shape, glass, LiquidGlassPreset.Button)
+                    else Modifier
+                )
                 .background(bg)
                 .padding(horizontal = AppSpacing.md, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,

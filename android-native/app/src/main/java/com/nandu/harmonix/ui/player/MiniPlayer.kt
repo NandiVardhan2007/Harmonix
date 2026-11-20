@@ -56,8 +56,12 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import androidx.compose.material3.MaterialTheme
 import com.nandu.harmonix.ui.components.LocalReducedMotion
 import com.nandu.harmonix.ui.components.PressableScale
+import com.nandu.harmonix.ui.theme.LiquidGlassPreset
+import com.nandu.harmonix.ui.theme.LocalLiquidGlass
+import com.nandu.harmonix.ui.theme.liquidGlassChrome
 import com.nandu.harmonix.ui.library.LibraryViewModel
 import com.nandu.harmonix.ui.theme.AppRadius
 import com.nandu.harmonix.ui.theme.AppSpacing
@@ -132,12 +136,18 @@ fun MiniPlayer(
                 vertical = AppSpacing.miniPlayerMarginBottom,
             ),
     ) {
+        val miniPlayerShape = RoundedCornerShape(22.dp)
+        val glass = LocalLiquidGlass.current
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .shadow(elevation = 10.dp, shape = RoundedCornerShape(AppRadius.miniPlayer))
-                .clip(RoundedCornerShape(AppRadius.miniPlayer))
-                .background(HarmonixColors.Gray15)
+                .shadow(elevation = 16.dp, shape = miniPlayerShape, spotColor = Color.Black.copy(alpha = 0.6f))
+                .clip(miniPlayerShape)
+                .then(
+                    if (glass) Modifier.liquidGlassChrome(miniPlayerShape, glass, LiquidGlassPreset.MiniPlayer)
+                    else Modifier
+                )
+                .background(if (glass) MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f) else HarmonixColors.Gray15)
                 .clickable(onClick = onExpand),
         ) {
             Row(

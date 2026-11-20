@@ -38,7 +38,11 @@ import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import com.nandu.harmonix.ui.theme.LiquidGlassPreset
+import com.nandu.harmonix.ui.theme.LocalLiquidGlass
+import com.nandu.harmonix.ui.theme.liquidGlassChrome
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.runtime.getValue
@@ -283,12 +287,18 @@ private fun SearchField(
     onSubmit: () -> Unit,
     onVoice: () -> Unit,
 ) {
+    val glass = LocalLiquidGlass.current
+    val shape = RoundedCornerShape(AppRadius.md)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(AppSpacing.md)
-            .clip(RoundedCornerShape(AppRadius.md))
-            .background(HarmonixColors.Gray15)
+            .clip(shape)
+            .then(
+                if (glass) Modifier.liquidGlassChrome(shape, glass, LiquidGlassPreset.Card)
+                else Modifier
+            )
+            .background(if (glass) MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.75f) else HarmonixColors.Gray15)
             .padding(horizontal = AppSpacing.sm, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

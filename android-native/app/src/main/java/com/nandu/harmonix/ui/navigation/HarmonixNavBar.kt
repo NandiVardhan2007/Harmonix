@@ -34,10 +34,16 @@ import androidx.compose.ui.unit.dp
 import com.nandu.harmonix.ui.theme.AppSpacing
 import com.nandu.harmonix.ui.theme.HarmonixColors
 
+import androidx.compose.foundation.layout.Box
+import com.nandu.harmonix.ui.shell.LiquidNavigationBar
+import com.nandu.harmonix.ui.shell.LiquidNavigationItem
+import com.nandu.harmonix.ui.shell.LiquidNavigationStyle
+import com.nandu.harmonix.ui.shell.rememberLiquidState
+
 /**
- * Flat, solid YouTube-Music-style bottom bar — a direct port of the flattened
- * `harmonix_nav_bar.dart`: solid background + hairline top border, filled white
- * icon + bold label when active, grey when inactive. No glass, no accent capsule.
+ * Liquid Glass Floating Navigation Dock.
+ * Direct port of the LastWave fluid liquid navigation dock with elastic lens scrubbing,
+ * spring inertia, and convex bubble highlights.
  */
 @Composable
 fun HarmonixNavBar(
@@ -45,31 +51,31 @@ fun HarmonixNavBar(
     onSelect: (TopLevelDestination) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(HarmonixColors.Gray10)
-            .drawBehind {
-                drawLine(
-                    color = HarmonixColors.Gray20,
-                    start = Offset(0f, 0f),
-                    end = Offset(size.width, 0f),
-                    strokeWidth = 1f,
-                )
-            }
-            .navigationBarsPadding()
-            .height(AppSpacing.navBarHeight),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        TopLevelDestination.entries.forEach { dest ->
-            NavBarTab(
-                dest = dest,
-                selected = dest == current,
-                onClick = { onSelect(dest) },
-                modifier = Modifier.weight(1f),
+    val items = remember {
+        TopLevelDestination.entries.map {
+            LiquidNavigationItem(
+                label = it.label,
+                icon = it.selectedIcon,
             )
         }
+    }
+    val selectedIndex = TopLevelDestination.entries.indexOf(current).coerceAtLeast(0)
+    val liquidState = rememberLiquidState()
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding(),
+        contentAlignment = Alignment.Center,
+    ) {
+        LiquidNavigationBar(
+            liquidState = liquidState,
+            items = items,
+            selectedIndex = selectedIndex,
+            onSelect = { onSelect(TopLevelDestination.entries[it]) },
+            onScrubSelect = { onSelect(TopLevelDestination.entries[it]) },
+            style = LiquidNavigationStyle.Tabs,
+        )
     }
 }
 

@@ -31,8 +31,12 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import com.nandu.harmonix.ui.theme.LiquidGlassPreset
+import com.nandu.harmonix.ui.theme.LocalLiquidGlass
+import com.nandu.harmonix.ui.theme.liquidGlassChrome
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -603,13 +607,19 @@ private fun ShortcutCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val glass = LocalLiquidGlass.current
+    val shape = RoundedCornerShape(8.dp)
     PressableScale(onTap = onClick, pressedScale = 0.96f, modifier = modifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .background(HarmonixColors.Gray15),
+                .clip(shape)
+                .then(
+                    if (glass) Modifier.liquidGlassChrome(shape, glass, LiquidGlassPreset.Card)
+                    else Modifier
+                )
+                .background(if (glass) MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.70f) else HarmonixColors.Gray15),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CoverImage(
@@ -636,12 +646,18 @@ private fun ShortcutCard(
 
 @Composable
 private fun MoodChip(title: String, onTap: () -> Unit) {
+    val glass = LocalLiquidGlass.current
+    val shape = RoundedCornerShape(AppRadius.full)
     PressableScale(onTap = onTap, pressedScale = 0.94f) {
         Box(
             modifier = Modifier
                 .height(38.dp)
-                .clip(RoundedCornerShape(AppRadius.full))
-                .background(HarmonixColors.SurfaceHi)
+                .clip(shape)
+                .then(
+                    if (glass) Modifier.liquidGlassChrome(shape, glass, LiquidGlassPreset.Button)
+                    else Modifier
+                )
+                .background(if (glass) MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f) else HarmonixColors.SurfaceHi)
                 .padding(horizontal = AppSpacing.md),
             contentAlignment = Alignment.Center,
         ) {
@@ -832,11 +848,21 @@ private fun HomePill(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
+    val glass = LocalLiquidGlass.current
+    val shape = RoundedCornerShape(AppRadius.full)
     PressableScale(onTap = onClick, haptic = false) {
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(AppRadius.full))
-                .background(if (selected) HarmonixColors.Accent else HarmonixColors.Gray20)
+                .clip(shape)
+                .then(
+                    if (glass && !selected) Modifier.liquidGlassChrome(shape, glass, LiquidGlassPreset.Button)
+                    else Modifier
+                )
+                .background(
+                    if (selected) HarmonixColors.Accent
+                    else if (glass) MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.60f)
+                    else HarmonixColors.Gray20
+                )
                 .padding(horizontal = 16.dp, vertical = 7.dp),
             contentAlignment = Alignment.Center,
         ) {
