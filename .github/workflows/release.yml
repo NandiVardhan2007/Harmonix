@@ -225,11 +225,15 @@ jobs:
           cp install.sh /tmp/harmonix-releases/install.sh
           cp install.cmd /tmp/harmonix-releases/install.cmd
           chmod +x /tmp/harmonix-releases/install.sh
+          cp LICENSE /tmp/harmonix-releases/LICENSE
           cp README.md /tmp/harmonix-releases/README.md
+          rm -rf /tmp/harmonix-releases/branding
+          cp -r branding /tmp/harmonix-releases/branding
           cd /tmp/harmonix-releases
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          if ! git diff --quiet; then
-            git commit -am "chore(release): sync installers and docs for ${{ steps.vars.outputs.tag }}"
+          git add -A
+          if ! git diff --staged --quiet; then
+            git commit -m "chore(release): sync installers, branding, and docs for ${{ steps.vars.outputs.tag }}"
             git push origin main
           fi
