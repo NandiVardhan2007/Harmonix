@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package com.nandu.harmonix.ui.theme
 
 import android.app.Activity

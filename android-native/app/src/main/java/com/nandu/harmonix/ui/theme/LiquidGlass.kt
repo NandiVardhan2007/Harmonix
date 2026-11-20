@@ -150,14 +150,14 @@ val LocalLiquidGlassContentBrightness = compositionLocalOf { 0f }
 @Composable
 fun rememberLayerBackdrop(
     onDraw: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit = { drawContent() },
-): LayerBackdrop? = remember { LayerBackdrop() }
+): LayerBackdrop = remember { LayerBackdrop() }
 
 /** Marks a composable as the source layer that sibling glass surfaces refract. */
 fun Modifier.layerBackdropCompat(backdrop: LayerBackdrop): Modifier = this
 
 /** Remember a backdrop that draws a flat color + content. */
 @Composable
-fun rememberBackdrop(color: Color): LayerBackdrop? =
+fun rememberBackdrop(color: Color): LayerBackdrop =
     rememberLayerBackdrop {
         drawRect(color)
         drawContent()

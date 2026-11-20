@@ -99,7 +99,7 @@ fun ExpressiveHeader(
     }
 
     val effectiveBackdrop = backdrop ?: headerBackdrop
-    val useGlass = isGlass && !isCustomColor && effectiveBackdrop != null
+    val useGlass = isGlass && !isCustomColor
 
     val resolvedContainerColor = when {
         isCustomColor -> containerColor
@@ -108,7 +108,7 @@ fun ExpressiveHeader(
     }
 
     Box(modifier.fillMaxWidth().zIndex(1f)) {
-        if (useGlass && backdrop == null && headerBackdrop != null) {
+        if (useGlass && backdrop == null) {
             Box(
                 Modifier
                     .matchParentSize()
@@ -127,7 +127,7 @@ fun ExpressiveHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(
-                    if (useGlass && effectiveBackdrop != null) {
+                    if (useGlass) {
                         Modifier.headerLiquidGlass(
                             backdrop = effectiveBackdrop,
                             shape = HeaderShape,

@@ -46,7 +46,7 @@ fun GlassHeaderLayout(
         drawRect(wash, size = Size(size.width, headerHeightPx.toFloat()))
         drawContent()
     }
-    val glass = isLiquidGlassBackdropSupported() && backdrop != null
+    val glass = isLiquidGlassBackdropSupported()
     val headerHeight = with(LocalDensity.current) { headerHeightPx.toDp() }
     Box(modifier) {
         Box(
