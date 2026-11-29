@@ -1,6 +1,6 @@
 import { SaavnService } from './saavn';
 
-const DEFAULT_GROQ_KEY = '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';
+const ENV_GROQ_KEY = import.meta.env?.VITE_GROQ_KEY || '';
 
 export const AiService = {
   async generatePlaylist(prompt, settings = {}) {
@@ -8,7 +8,7 @@ export const AiService = {
 
     const provider = settings.aiProvider || 'groq';
     let endpoint = 'https://api.groq.com/openai/v1/chat/completions';
-    let apiKey = settings.groqKey?.trim() || DEFAULT_GROQ_KEY;
+    let apiKey = settings.groqKey?.trim() || ENV_GROQ_KEY;
     let model = 'llama-3.3-70b-versatile';
 
     if (provider === 'openrouter') {
@@ -23,6 +23,11 @@ export const AiService = {
       endpoint = settings.customAiEndpoint?.trim() || endpoint;
       apiKey = settings.customAiKey?.trim() || '';
       model = settings.customAiModel || model;
+    }
+
+    if (!apiKey) {
+      console.warn('AI API key is not configured; falling back to direct search.');
+      return SaavnService.search(prompt, 12);
     }
 
     const systemPrompt = `You are Harmonix AI, an elite music curator specializing in Indian cinema (Telugu, Tamil, Hindi, Malayalam, Kannada) and international music.
@@ -81,7 +86,8 @@ Example format:
 
   async getSongInsight(track, settings = {}) {
     if (!track) return null;
-    const apiKey = settings.groqKey?.trim() || DEFAULT_GROQ_KEY;
+    const apiKey = settings.groqKey?.trim() || ENV_GROQ_KEY;
+    if (!apiKey) return null;
 
     const systemPrompt = `You are a musicologist and lyric analyst for Harmonix.
 Analyze this song: "${track.title}" by "${track.artist}" (Album: "${track.album || ''}").
