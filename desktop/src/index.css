@@ -1,35 +1,38 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400;1,600&family=JetBrains+Mono:wght@400;500;600&display=swap');
 @import "tailwindcss";
 
 @theme {
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Plus Jakarta Sans", "Helvetica Neue", Roboto, sans-serif;
-  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Plus Jakarta Sans", "Helvetica Neue", sans-serif;
-  --font-mono: -apple-system-monospaced, "SF Mono", "JetBrains Mono", monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 }
 
 :root {
-  /* Apple Dark Mode Palette */
+  color-scheme: dark;
+  /* Harmonix dark listening palette. Artwork carries most of the color. */
   --bg-base: #141416;
   --bg-sidebar: rgba(26, 26, 30, 0.78);
   --bg-surface: #1C1C20;
   --bg-surface-hover: #26262B;
-  --bg-elevated: #2C2C32;
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.14);
+  --bg-elevated: #26262B;
+  --border-subtle: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.16);
   
-  /* Apple Typography Colors */
-  --text-primary: #FFFFFF;
-  --text-secondary: rgba(235, 235, 245, 0.65);
-  --text-tertiary: rgba(235, 235, 245, 0.38);
-  --text-quaternary: rgba(235, 235, 245, 0.20);
+  --text-primary: #F7F7FA;
+  --text-secondary: #B9B9C2;
+  --text-tertiary: #92929D;
+  --text-quaternary: #70707B;
   
-  /* Apple Music Signature Accent (Crimson) */
+  /* Harmonix signature coral */
   --accent: #FA2D48;
-  --accent-warm: #E02038;
+  --accent-warm: #DC1F3A;
   --accent-glow: rgba(250, 45, 72, 0.35);
-  --ambient-art: rgba(250, 45, 72, 0.16);
+  --ambient-art: rgba(250, 45, 72, 0.12);
+  --focus-ring: #FF7183;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --motion-fast: 140ms;
+  --motion-normal: 220ms;
 
-  /* Materials */
+  /* Materials are reserved for chrome and overlays. */
   --material-ultra-thin: rgba(255, 255, 255, 0.04);
   --material-thin: rgba(255, 255, 255, 0.08);
   --material-medium: rgba(255, 255, 255, 0.12);
@@ -39,9 +42,12 @@
 @layer base {
   *, ::before, ::after {
     box-sizing: border-box;
-    user-select: none;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  button, [role="button"], .select-none {
+    user-select: none;
   }
 
   html, body, #root {
@@ -56,8 +62,7 @@
 
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
-    letter-spacing: -0.024em;
-    font-weight: 700;
+    letter-spacing: -0.02em;
   }
 
   /* Optical alignment & Tabular numbers for music metadata */
@@ -72,9 +77,22 @@
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
   border-radius: 8px;
+}
+
+/* Keep legacy white-opacity utilities on the same readable semantic scale. */
+.text-white\/90 { color: var(--text-primary); }
+.text-white\/80 { color: #E5E5EA; }
+.text-white\/70,
+.text-white\/60 { color: var(--text-secondary); }
+.text-white\/50,
+.text-white\/40 { color: var(--text-tertiary); }
+
+::selection {
+  color: #FFFFFF;
+  background: rgba(250, 45, 72, 0.55);
 }
 
 /* Apple Native Sleek Scrollbars */
@@ -105,11 +123,10 @@ input[type="range"] {
   border-radius: 9999px;
   outline: none;
   cursor: pointer;
-  transition: height 0.15s ease, background 0.15s ease;
+  transition: background var(--motion-fast) var(--ease-standard);
 }
 
 input[type="range"]:hover {
-  height: 6px;
   background: rgba(255, 255, 255, 0.20);
 }
 
@@ -156,40 +173,37 @@ input[type="range"]:hover::-webkit-slider-thumb {
 /* Apple Vibrancy & Translucency Materials */
 .apple-glass-sidebar {
   background: var(--bg-sidebar);
-  backdrop-filter: blur(48px) saturate(190%);
-  -webkit-backdrop-filter: blur(48px) saturate(190%);
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
 }
 
 .apple-glass-header {
-  background: rgba(20, 20, 24, 0.82);
-  backdrop-filter: blur(36px) saturate(180%);
-  -webkit-backdrop-filter: blur(36px) saturate(180%);
+  background: rgba(20, 20, 24, 0.94);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
 }
 
 .apple-glass-player {
-  background: rgba(26, 26, 30, 0.88);
-  backdrop-filter: blur(48px) saturate(200%);
-  -webkit-backdrop-filter: blur(48px) saturate(200%);
+  background: rgba(26, 26, 30, 0.96);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
 }
 
 .apple-glass-card {
-  background: rgba(255, 255, 255, 0.04);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  transition: background 0.2s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  background: rgba(35, 35, 40, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: background var(--motion-normal) var(--ease-standard), transform var(--motion-normal) var(--ease-standard), border-color var(--motion-normal) var(--ease-standard);
 }
 
 .apple-glass-card:hover {
-  background: rgba(255, 255, 255, 0.07);
-  border-color: rgba(255, 255, 255, 0.12);
-  transform: translateY(-2px);
+  background: rgba(43, 43, 49, 0.9);
+  border-color: rgba(255, 255, 255, 0.13);
 }
 
 .apple-glass-modal {
   background: rgba(28, 28, 32, 0.94);
-  backdrop-filter: blur(48px) saturate(190%);
-  -webkit-backdrop-filter: blur(48px) saturate(190%);
+  backdrop-filter: blur(32px) saturate(160%);
+  -webkit-backdrop-filter: blur(32px) saturate(160%);
   border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow: 0 24px 64px -12px rgba(0, 0, 0, 0.65);
 }
@@ -228,6 +242,15 @@ input[type="range"]:hover::-webkit-slider-thumb {
 .eq-bar-2 { animation: eqBarPulse 0.5s ease-in-out infinite 0.15s; }
 .eq-bar-3 { animation: eqBarPulse 0.85s ease-in-out infinite 0.3s; }
 .eq-bar-4 { animation: eqBarPulse 0.6s ease-in-out infinite 0.1s; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
 
 /* Hide Scrollbar Utility */
 .scrollbar-none::-webkit-scrollbar {

@@ -215,7 +215,7 @@ fun NowPlayingScreen(
     // Reduced motion holds it at full size (no pulse).
     val artScale by animateFloatAsState(
         targetValue = if (state.isPlaying || reducedMotion) 1f else 0.82f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessLow),
+        animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMediumLow),
         label = "artScale",
     )
 

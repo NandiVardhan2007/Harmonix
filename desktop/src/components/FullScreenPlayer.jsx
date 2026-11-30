@@ -8,6 +8,7 @@ import {
   Shuffle,
   Repeat,
   Repeat1,
+  Loader2,
   Volume2,
   VolumeX,
   Volume1,
@@ -33,6 +34,8 @@ export default function FullScreenPlayer({ onClose }) {
   const {
     currentTrack,
     isPlaying,
+    isLoading,
+    playbackError,
     currentTime,
     duration,
     volume,
@@ -41,6 +44,7 @@ export default function FullScreenPlayer({ onClose }) {
     shuffleMode,
     repeatMode,
     togglePlay,
+    retryCurrentTrack,
     seek,
     setVolume,
     toggleMute,
@@ -179,6 +183,19 @@ export default function FullScreenPlayer({ onClose }) {
               <p className="text-sm md:text-base text-white/60 font-medium truncate mt-0.5">
                 {currentTrack.artist}
               </p>
+              {playbackError && (
+                <div role="alert" aria-live="assertive" className="flex items-center gap-2 mt-2 text-xs text-[#FF8794]">
+                  <span className="truncate" title={playbackError}>{playbackError}</span>
+                  <button
+                    type="button"
+                    onClick={retryCurrentTrack}
+                    className="min-w-[44px] h-8 px-2 rounded-md text-[11px] font-semibold text-white bg-white/[0.10] hover:bg-white/[0.16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7183]"
+                    aria-label="Retry playback"
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
               {currentTrack.year && (
                 <span className="text-xs text-white/40 font-mono mt-0.5 inline-block">
                   {currentTrack.year}
@@ -283,11 +300,15 @@ export default function FullScreenPlayer({ onClose }) {
 
             <button
               onClick={togglePlay}
+              disabled={isLoading && !isPlaying}
               className="w-13 h-13 rounded-full flex items-center justify-center text-white shadow-xl hover:scale-105 active:scale-95 transition-all cursor-pointer"
               style={{ background: activeAccent.hex }}
               title={isPlaying ? 'Pause' : 'Play'}
+              aria-label={isPlaying ? 'Pause playback' : playbackError ? 'Retry playback' : 'Start playback'}
             >
-              {isPlaying ? (
+              {isLoading ? (
+                <Loader2 size={24} className="animate-spin text-white" />
+              ) : isPlaying ? (
                 <Pause size={24} fill="white" strokeWidth={0} />
               ) : (
                 <Play size={24} fill="white" strokeWidth={0} className="ml-0.5" />

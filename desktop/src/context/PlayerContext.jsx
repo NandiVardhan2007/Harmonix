@@ -32,6 +32,7 @@ export function PlayerProvider({ children }) {
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [playbackError, setPlaybackError] = useState(null);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [bufferedTime, setBufferedTime] = useState(0);
@@ -58,6 +59,9 @@ export function PlayerProvider({ children }) {
   const currentLyricLineRef = useRef('');
 
   const audioRef = useRef(null);
+  const playbackRequestRef = useRef(0);
+  const activeAudioRequestRef = useRef(0);
+  const activePlaybackRef = useRef({ requestId: 0, track: null, allowFreshRetry: true });
   const sleepTimerRef = useRef(null);
   const prefetchCache = useRef(new Map());
 
@@ -108,7 +112,9 @@ export function PlayerProvider({ children }) {
     audioRef.current = audio;
 
     const handlePlay = () => {
+      if (activeAudioRequestRef.current !== playbackRequestRef.current) return;
       setIsPlaying(true);
+      setPlaybackError(null);
       if (EqualizerEngine.isInitialized) {
         EqualizerEngine.resume();
       }
@@ -118,6 +124,7 @@ export function PlayerProvider({ children }) {
     };
 
     const handlePause = () => {
+      if (activeAudioRequestRef.current !== playbackRequestRef.current) return;
       setIsPlaying(false);
       if ('mediaSession' in navigator) {
         navigator.mediaSession.playbackState = 'paused';
@@ -126,6 +133,7 @@ export function PlayerProvider({ children }) {
 
     let lastEndedTime = 0;
     const handleEnded = () => {
+      if (activeAudioRequestRef.current !== playbackRequestRef.current) return;
       const now = Date.now();
       if (now - lastEndedTime < 800) return;
       lastEndedTime = now;
@@ -138,6 +146,7 @@ export function PlayerProvider({ children }) {
 
     let lastPositionUpdate = 0;
     const handleTimeUpdate = () => {
+      if (activeAudioRequestRef.current !== playbackRequestRef.current) return;
       setCurrentTime(audio.currentTime);
       if (audio.buffered.length > 0) {
         setBufferedTime(audio.buffered.end(audio.buffered.length - 1));
@@ -189,6 +198,7 @@ export function PlayerProvider({ children }) {
     };
 
     const handleLoadedMetadata = () => {
+      if (activeAudioRequestRef.current !== playbackRequestRef.current) return;
       const dur = audio.duration || 0;
       setDuration(dur);
       setIsLoading(false);
@@ -203,14 +213,31 @@ export function PlayerProvider({ children }) {
       }
     };
 
-    const handleWaiting = () => setIsLoading(true);
-    const handleCanPlay = () => setIsLoading(false);
+    const handleWaiting = () => {
+      if (activeAudioRequestRef.current === playbackRequestRef.current) setIsLoading(true);
+    };
+    const handleCanPlay = () => {
+      if (activeAudioRequestRef.current === playbackRequestRef.current) setIsLoading(false);
+    };
     const handleError = (e) => {
       console.warn('Audio playback error:', e);
+      if (activeAudioRequestRef.current !== playbackRequestRef.current) return;
+      const active = activePlaybackRef.current;
+      if (active.requestId !== playbackRequestRef.current || !active.track) return;
+
       setIsLoading(false);
-      setTimeout(() => {
-        if (nextRef.current) nextRef.current();
-      }, 500);
+      setIsPlaying(false);
+
+      // Signed CDN URLs can expire between search and playback. Refresh one time for the
+      // same selection, then leave retry/skip in the user's hands instead of auto-skipping.
+      if (active.allowFreshRetry) {
+        activePlaybackRef.current = { ...active, allowFreshRetry: false };
+        prefetchCache.current.delete(active.track.id);
+        playTrackInternal({ ...active.track, streamUrl: null }, false, true);
+        return;
+      }
+
+      setPlaybackError(`Could not play “${active.track.title || 'this track'}”. Retry or choose another song.`);
     };
 
     audio.addEventListener('play', handlePlay);
@@ -223,6 +250,9 @@ export function PlayerProvider({ children }) {
     audio.addEventListener('error', handleError);
 
     return () => {
+      playbackRequestRef.current += 1;
+      activeAudioRequestRef.current = 0;
+      activePlaybackRef.current = { requestId: playbackRequestRef.current, track: null, allowFreshRetry: false };
       audio.removeEventListener('play', handlePlay);
       audio.removeEventListener('pause', handlePause);
       audio.removeEventListener('timeupdate', handleTimeUpdate);
@@ -245,11 +275,7 @@ export function PlayerProvider({ children }) {
 
     try {
       navigator.mediaSession.setActionHandler('play', () => {
-        if (audioRef.current && audioRef.current.paused) {
-          audioRef.current.play().catch(() => {});
-        } else if (togglePlayRef.current) {
-          togglePlayRef.current();
-        }
+        if (togglePlayRef.current) togglePlayRef.current();
       });
       navigator.mediaSession.setActionHandler('pause', () => {
         if (audioRef.current && !audioRef.current.paused) {
@@ -424,9 +450,9 @@ export function PlayerProvider({ children }) {
     }
   }, [currentIndex, queue]);
 
-  const resolveTrack = async (track) => {
+  const resolveTrack = async (track, forceFresh = false) => {
     if (!track) return track;
-    if (prefetchCache.current.has(track.id)) {
+    if (!forceFresh && prefetchCache.current.has(track.id)) {
       return { ...track, streamUrl: prefetchCache.current.get(track.id) };
     }
     if (track.source === 'audius') {
@@ -442,50 +468,73 @@ export function PlayerProvider({ children }) {
     return true;
   };
 
-  const playTrackInternal = async (track) => {
+  const playTrackInternal = async (track, allowFreshRetry = true, forceFreshResolve = false) => {
     if (!track) return;
+    const requestId = ++playbackRequestRef.current;
+    activePlaybackRef.current = { requestId, track, allowFreshRetry };
+    if (audioRef.current) {
+      audioRef.current.pause();
+      activeAudioRequestRef.current = 0;
+      audioRef.current.removeAttribute('src');
+      audioRef.current.load();
+    }
     setIsLoading(true);
+    setIsPlaying(false);
+    setPlaybackError(null);
+    setCurrentTime(0);
+    setDuration(0);
+    setBufferedTime(0);
     setCurrentTrack(track);
     currentTrackRef.current = track;
 
     try {
-      const resolved = await resolveTrack(track);
+      const resolved = await resolveTrack(track, forceFreshResolve);
+      if (requestId !== playbackRequestRef.current) return;
       setCurrentTrack(resolved);
       currentTrackRef.current = resolved;
 
       if (resolved && resolved.streamUrl && audioRef.current) {
-        audioRef.current.src = resolved.streamUrl;
-        audioRef.current.playbackRate = speedRef.current || 1.0;
-        audioRef.current
-          .play()
-          .then(() => {
-            setIsLoading(false);
-            setIsPlaying(true);
-            if ('mediaSession' in navigator) {
-              navigator.mediaSession.playbackState = 'playing';
-            }
-          })
-          .catch((err) => {
-            console.warn('Playback start error:', err);
-            setIsLoading(false);
-            setTimeout(() => {
-              if (nextRef.current) nextRef.current();
-            }, 800);
-          });
+        activePlaybackRef.current = { requestId, track: resolved, allowFreshRetry };
+        const audio = audioRef.current;
+        audio.pause();
+        audio.src = resolved.streamUrl;
+        audio.playbackRate = speedRef.current || 1.0;
+        activeAudioRequestRef.current = requestId;
+        audio.load();
+        try {
+          await audio.play();
+          if (requestId !== playbackRequestRef.current) return;
+          setIsLoading(false);
+          setIsPlaying(true);
+          setPlaybackError(null);
+          if ('mediaSession' in navigator) {
+            navigator.mediaSession.playbackState = 'playing';
+          }
+        } catch (err) {
+          if (requestId !== playbackRequestRef.current) return;
+          console.warn('Playback start error:', err);
+          setIsLoading(false);
+          setIsPlaying(false);
+          setPlaybackError('Playback could not start. Check your connection and retry.');
+        }
       } else {
         console.warn('Playback error: missing streamUrl for', track?.title);
         setIsLoading(false);
-        setTimeout(() => {
-          if (nextRef.current) nextRef.current();
-        }, 800);
+        setPlaybackError(`Could not find a playable stream for “${track.title || 'this track'}”. Retry or choose another source.`);
       }
     } catch (err) {
+      if (requestId !== playbackRequestRef.current) return;
       console.warn('Track resolution error:', err);
       setIsLoading(false);
-      setTimeout(() => {
-        if (nextRef.current) nextRef.current();
-      }, 800);
+      setPlaybackError(`Could not load “${track.title || 'this track'}”. Check your connection and retry.`);
     }
+  };
+
+  const retryCurrentTrack = () => {
+    const track = currentTrackRef.current;
+    if (!track) return;
+    prefetchCache.current.delete(track.id);
+    playTrackInternal({ ...track, streamUrl: null }, true, true);
   };
 
   const playTrack = (track) => {
@@ -526,11 +575,20 @@ export function PlayerProvider({ children }) {
     if (!audioRef.current) return;
     if (isPlaying) {
       audioRef.current.pause();
+    } else if (playbackError && currentTrackRef.current) {
+      retryCurrentTrack();
     } else {
       if (!audioRef.current.src && currentTrackRef.current) {
-        playTrackInternal(currentTrackRef.current);
+        retryCurrentTrack();
       } else {
-        audioRef.current.play().catch(() => {});
+        const requestId = activeAudioRequestRef.current;
+        audioRef.current.play().catch((err) => {
+          if (requestId !== playbackRequestRef.current) return;
+          console.warn('Playback resume error:', err);
+          setIsLoading(false);
+          setIsPlaying(false);
+          setPlaybackError('Playback could not resume. Check your connection and retry.');
+        });
       }
     }
   };
@@ -772,6 +830,7 @@ export function PlayerProvider({ children }) {
         currentIndex,
         isPlaying,
         isLoading,
+        playbackError,
         currentTime,
         duration,
         bufferedTime,
@@ -783,6 +842,7 @@ export function PlayerProvider({ children }) {
         playTrack,
         playQueue,
         togglePlay,
+        retryCurrentTrack,
         seek,
         setVolume,
         toggleMute,

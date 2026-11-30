@@ -26,6 +26,7 @@ export default function ShelfCard({
   imageUrl,
   onClick,
   onPlay,
+  layout = 'shelf', // 'shelf' keeps a fixed width; 'grid' fills its responsive column.
   aspectRatio = 'square', // 'square' | 'video'
 }) {
   const { activeAccent } = useTheme();
@@ -40,7 +41,7 @@ export default function ShelfCard({
   return (
     <div
       onClick={onClick}
-      className="group relative p-2.5 rounded-2xl transition-all duration-200 cursor-pointer flex flex-col select-none flex-shrink-0 w-44 hover:bg-white/[0.04]"
+      className={`group relative p-2.5 rounded-2xl transition-all duration-200 cursor-pointer flex flex-col select-none hover:bg-white/[0.04] ${layout === 'grid' ? 'min-w-0 w-full' : 'flex-shrink-0 w-44'}`}
     >
       {/* Artwork with floating play button */}
       <div

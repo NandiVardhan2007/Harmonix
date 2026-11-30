@@ -62,7 +62,7 @@ private fun rememberFittedDensity(): Density {
     }
 }
 
-private const val THEME_TRANSITION_MS = 600
+private const val THEME_TRANSITION_MS = 220
 
 /**
  * Interpolates every ColorScheme token over a 600ms tween for smooth

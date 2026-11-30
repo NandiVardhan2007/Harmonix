@@ -45,7 +45,7 @@ fun PressableScale(
         // Physics spring: low damping gives a subtle bounce-back on release; medium-high
         // stiffness keeps press-down snappy so feedback still lands within ~100ms.
         animationSpec = spring(
-            dampingRatio = 0.55f,
+            dampingRatio = 0.82f,
             stiffness = Spring.StiffnessMediumLow,
         ),
         label = "pressableScale",

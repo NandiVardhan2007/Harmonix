@@ -1507,7 +1507,7 @@ private fun AccountStat(label: String, value: String, icon: ImageVector, color: 
 private val QUALITY_OPTIONS = listOf(320 to "320 kbps (Lossless Studio HD)", 160 to "160 kbps (Standard)", 96 to "96 kbps (Data Saver)")
 
 private val FONT_OPTIONS = listOf(
-    "default" to "Default (Outfit & Jakarta)",
+    "default" to "System Sans (Platform Default)",
     "montserrat" to "Montserrat (Clean & Geometric)",
     "syne" to "Syne (Avant-Garde & Stylish)",
     "caveat" to "Caveat (Playful & Handwritten)",
@@ -1549,17 +1549,17 @@ private fun fontLabel(key: String): String = when (key.lowercase().trim()) {
     "black_ops_one", "black ops one" -> "Black Ops One (Heavy Stencil)"
     "creepster" -> "Creepster (Spooky Expressive)"
     "henny_penny", "henny penny" -> "Henny Penny (Whimsical Carnival)"
-    else -> "Default (Outfit & Jakarta)"
+    else -> "System Sans (Platform Default)"
 }
 
 private val ACCENT_OPTIONS = listOf(
-    0 to "Spotify Green",
-    1 to "YouTube Red",
-    2 to "Electric Cyan",
-    3 to "Electric Seafoam",
-    4 to "Energy Orange",
-    5 to "Chill Salmon",
-    6 to "Soft Lavender",
+    0 to "Harmonix Coral",
+    1 to "Harmonix Red",
+    2 to "Pacific Blue",
+    3 to "Mint Green",
+    4 to "Amber Gold",
+    5 to "Electric Purple",
+    6 to "Spotify Green",
     7 to "Pearl White",
     8 to "Deep Violet",
     9 to "Amber Gold",
@@ -1567,18 +1567,18 @@ private val ACCENT_OPTIONS = listOf(
 )
 
 private fun accentLabel(idx: Int): String = when (idx) {
-    0 -> "Spotify Green"
-    1 -> "YouTube Red"
-    2 -> "Electric Cyan"
-    3 -> "Electric Seafoam"
-    4 -> "Energy Orange"
-    5 -> "Chill Salmon"
-    6 -> "Soft Lavender"
+    0 -> "Harmonix Coral"
+    1 -> "Harmonix Red"
+    2 -> "Pacific Blue"
+    3 -> "Mint Green"
+    4 -> "Amber Gold"
+    5 -> "Electric Purple"
+    6 -> "Spotify Green"
     7 -> "Pearl White"
     8 -> "Deep Violet"
     9 -> "Amber Gold"
     10 -> "Neon Pink"
-    else -> "Spotify Green"
+    else -> "Harmonix Coral"
 }
 
 private fun qualityLabel(kbps: Int): String = when (kbps) {

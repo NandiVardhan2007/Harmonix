@@ -17,21 +17,10 @@ private val provider = GoogleFont.Provider(
     certificates = R.array.com_google_android_gms_fonts_certs,
 )
 
-private val OutfitGf = GoogleFont("Outfit")
-private val JakartaGf = GoogleFont("Plus Jakarta Sans")
-
-private val Display = FontFamily(
-    Font(OutfitGf, provider, FontWeight.Medium),
-    Font(OutfitGf, provider, FontWeight.SemiBold),
-    Font(OutfitGf, provider, FontWeight.Bold),
-    Font(OutfitGf, provider, FontWeight.ExtraBold),
-)
-private val Body = FontFamily(
-    Font(JakartaGf, provider, FontWeight.Normal),
-    Font(JakartaGf, provider, FontWeight.Medium),
-    Font(JakartaGf, provider, FontWeight.SemiBold),
-    Font(JakartaGf, provider, FontWeight.Bold),
-)
+// Keep default type native and available offline. Optional user-selected display faces
+// below remain available as explicit customizations.
+private val Display = FontFamily.SansSerif
+private val Body = FontFamily.SansSerif
 
 val UbuntuFamily = FontFamily(
     androidx.compose.ui.text.font.Font(R.font.ubuntu_regular, FontWeight.Normal),
@@ -200,13 +189,13 @@ fun getFontFamilyPreview(fontStyle: String): FontFamily = when (fontStyle.lowerc
     "rubik_glitch", "rubik glitch" -> RubikGlitchFamily
     "bungee" -> BungeeFamily
     "playfair", "playfair display" -> PlayfairFamily
-    else -> Display
+    else -> FontFamily.SansSerif
 }
 
 object SpotifyType {
     val DisplayTitle1: TextStyle
         @Composable
-        get() = MaterialTheme.typography.headlineLarge.copy(fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = (-0.5).sp, fontWeight = FontWeight.Black)
+        get() = MaterialTheme.typography.headlineLarge.copy(fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = (-0.5).sp, fontWeight = FontWeight.Bold)
 
     val DisplayTitle2: TextStyle
         @Composable

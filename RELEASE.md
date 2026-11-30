@@ -3,7 +3,7 @@
 This document describes how a signed Harmonix release is cut and published. Releases
 are **fully automated through GitHub Actions** — you do not build or upload APKs by hand.
 
-- **Current version**: `versionName 2.7.0` / `versionCode 55` ([android-native/app/build.gradle.kts](android-native/app/build.gradle.kts))
+- **Current version**: `versionName 2.8.0` / `versionCode 56` ([android-native/app/build.gradle.kts](android-native/app/build.gradle.kts))
 - **Application ID**: `com.nandu.harmonix`
 - **Source repo**: `NandiVardhan2007/Harmonix`
 - **Public download repo (mirror)**: `NandiVardhan2007/Harmonix-Releases`
@@ -47,7 +47,7 @@ keystore or `keystore.b64`** — both are covered by `.gitignore`.
 
 ## 2. Cut a release
 
-1. **Bump the version** in [android-native/app/build.gradle.kts](android-native/app/build.gradle.kts):
+1. **Bump the version across platforms** in [android-native/app/build.gradle.kts](android-native/app/build.gradle.kts), `desktop/package.json`, `desktop/src-tauri/Cargo.toml`, and `desktop/src-tauri/tauri.conf.json`:
    - `versionCode` → +1 (must strictly increase for every release; Android rejects a
      lower/equal code on update).
    - `versionName` → the human version, e.g. `2.1.2`.
@@ -72,14 +72,17 @@ supplying the tag name as an input.
 
 ## 3. What the workflow does
 
-`release.yml` runs on any `v*` tag push (or manual dispatch):
+`release.yml` runs on any `v*` tag push (or manual dispatch). Each platform job uploads
+its completed installer directly to a draft GitHub Release, so release builds do not rely
+on GitHub Actions artifact storage. The release is published only after every platform
+build has succeeded.
 
 1. **build-android** — checks out, sets up JDK 17, decodes `KEYSTORE_BASE64` to
    `$RUNNER_TEMP/release.keystore`, and runs `./gradlew :app:assembleRelease` with the
    signing env vars. Output: `app/build/outputs/apk/release/app-release.apk`, renamed to
    `Harmonix-Android.apk`.
-2. **publish-release** — downloads the artifact and creates a GitHub Release on the source
-   repo with auto-generated notes, attaching `Harmonix-Android.apk`.
+2. **publish-release** — attaches the installer scripts, publishes the source-repo release,
+   and mirrors the finished release to the public downloads repo when the PAT is configured.
 3. **mirror** — if `GH_RELEASE_TOKEN` is set, publishes the same release to the public
    `Harmonix-Releases` repo (the URL the in-app updater and the README download button
    point at).
@@ -153,14 +156,14 @@ Harmonix Desktop is built and packaged using `electron-builder`:
    - `release/win-unpacked/Harmonix.exe`: Unpacked binary for validation.
 
 4. **Attach to GitHub Release**:
-   The workflow automatically builds and attaches `Harmonix-Android.apk`, `Harmonix-Setup.exe`, `Harmonix-Linux.AppImage`, `Harmonix-Linux.deb`, `install.ps1`, and `install.sh` to the GitHub release. The desktop application's built-in updater queries GitHub Releases API, checks the version, downloads the matching OS installer/AppImage, and updates with 1 click.
+   The workflow automatically builds and attaches `Harmonix-Android.apk`, `Harmonix-Setup.exe`, `Harmonix-Linux.AppImage`, `Harmonix-Linux.deb`, and the installer scripts to the GitHub release. The desktop application's built-in updater queries GitHub Releases API, checks the version, downloads the matching OS installer/AppImage, and updates with 1 click.
 
 ---
 
 ## 6. Pre-release checklist
 
 - [ ] `versionCode` incremented, `versionName` set in `android-native/app/build.gradle.kts`
-- [ ] `version` updated in `desktop/package.json`
+- [ ] `version` updated in `desktop/package.json`, `desktop/src-tauri/Cargo.toml`, and `desktop/src-tauri/tauri.conf.json`
 - [ ] `ci.yml` green on `main`
 - [ ] All five release secrets present on the repo
 - [ ] `PRIVACY_POLICY.md` version/date current

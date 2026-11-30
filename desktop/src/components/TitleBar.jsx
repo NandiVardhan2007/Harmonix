@@ -98,7 +98,7 @@ export default function TitleBar() {
       {/* Right: Version / Engine Badge */}
       <div className="no-drag flex items-center gap-2 text-[11px] text-white/40">
         <span className="px-2 py-0.5 rounded-full bg-white/[0.04] border border-white/[0.06] text-white/60 font-mono text-[10px]">
-          v2.5.0
+          v2.8.0
         </span>
       </div>
     </header>

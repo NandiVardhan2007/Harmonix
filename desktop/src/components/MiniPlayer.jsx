@@ -45,6 +45,7 @@ export default function MiniPlayer() {
     currentTrack,
     isPlaying,
     isLoading,
+    playbackError,
     currentTime,
     duration,
     volume,
@@ -59,6 +60,7 @@ export default function MiniPlayer() {
     prev,
     toggleShuffle,
     toggleRepeat,
+    retryCurrentTrack,
     isLyricsOpen,
     setIsLyricsOpen,
     isQueueOpen,
@@ -172,9 +174,24 @@ export default function MiniPlayer() {
           >
             {displayTitle}
           </div>
-          <div className="text-[12px] text-white/60 truncate mt-0.5" title={displayArtist}>
-            {displayArtist}
-          </div>
+          {playbackError ? (
+            <div role="status" aria-live="polite" className="flex items-center gap-1 mt-0.5 min-w-0 text-[11px] text-[#FF8794]">
+              <span className="truncate" title={playbackError}>{playbackError}</span>
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); retryCurrentTrack(); }}
+                className="min-w-[44px] h-8 px-2 rounded-md text-[11px] font-semibold text-white bg-white/[0.10] hover:bg-white/[0.16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7183]"
+                aria-label="Retry playback"
+                title="Retry playback"
+              >
+                Retry
+              </button>
+            </div>
+          ) : (
+            <div className="text-[12px] text-white/70 truncate mt-0.5" title={displayArtist}>
+              {displayArtist}
+            </div>
+          )}
         </div>
 
         {/* Like & Download Actions */}
@@ -182,8 +199,9 @@ export default function MiniPlayer() {
           <div className="flex items-center gap-1 flex-shrink-0">
             <button
               onClick={handleToggleLike}
-              className="p-1.5 rounded-full hover:bg-white/[0.08] text-white/50 hover:text-white transition-all cursor-pointer active:scale-90"
+              className="min-w-9 min-h-9 p-2 rounded-full hover:bg-white/[0.08] text-white/60 hover:text-white transition-all cursor-pointer active:scale-95"
               title={isLiked ? 'Remove from Liked' : 'Add to Liked'}
+              aria-label={isLiked ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
             >
               <Heart
                 size={16}
@@ -197,8 +215,9 @@ export default function MiniPlayer() {
             <button
               onClick={handleDownload}
               disabled={isDownloading}
-              className="p-1.5 rounded-full hover:bg-white/[0.08] text-white/50 hover:text-white transition-all hidden xl:block cursor-pointer"
+              className="min-w-9 min-h-9 p-2 rounded-full hover:bg-white/[0.08] text-white/60 hover:text-white transition-all hidden xl:block cursor-pointer"
               title="Download Lossless MP3"
+              aria-label="Download track"
             >
               {isDownloading ? (
                 <Loader2 size={15} className="animate-spin text-white/80" />
@@ -222,6 +241,7 @@ export default function MiniPlayer() {
               shuffleMode !== SHUFFLE_MODES.OFF ? 'text-white' : 'text-white/50 hover:text-white'
             }`}
             title={`Shuffle: ${shuffleMode}`}
+            aria-label={`Shuffle ${shuffleMode.toLowerCase()}`}
           >
             <Shuffle
               size={15}
@@ -241,6 +261,7 @@ export default function MiniPlayer() {
             disabled={!hasTrack}
             className="p-1.5 rounded-full text-white/80 hover:text-white hover:bg-white/[0.08] transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed active:scale-95"
             title="Previous (Ctrl+Left)"
+            aria-label="Previous track"
           >
             <SkipBack size={18} fill="currentColor" />
           </button>
@@ -252,6 +273,7 @@ export default function MiniPlayer() {
             className="w-9 h-9 rounded-full flex items-center justify-center text-white shadow-md transition-all hover:scale-105 active:scale-95 cursor-pointer"
             style={{ background: activeAccent.hex }}
             title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
+            aria-label={isPlaying ? 'Pause playback' : playbackError ? 'Retry playback' : 'Start playback'}
           >
             {isLoading ? (
               <Loader2 size={16} className="animate-spin text-white" />
@@ -268,6 +290,7 @@ export default function MiniPlayer() {
             disabled={!hasTrack}
             className="p-1.5 rounded-full text-white/80 hover:text-white hover:bg-white/[0.08] transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed active:scale-95"
             title="Next (Ctrl+Right)"
+            aria-label="Next track"
           >
             <SkipForward size={18} fill="currentColor" />
           </button>
@@ -280,6 +303,7 @@ export default function MiniPlayer() {
               repeatMode !== REPEAT_MODES.OFF ? 'text-white' : 'text-white/50 hover:text-white'
             }`}
             title={`Repeat: ${repeatMode}`}
+            aria-label={`Repeat ${repeatMode.toLowerCase()}`}
           >
             {repeatMode === REPEAT_MODES.ONE ? (
               <Repeat1 size={16} style={{ color: activeAccent.hex }} />
@@ -310,6 +334,7 @@ export default function MiniPlayer() {
               disabled={!hasTrack}
               onChange={(e) => seek(parseFloat(e.target.value))}
               className="w-full h-1 bg-white/[0.12] rounded-full outline-none cursor-pointer range-accent disabled:opacity-30"
+              aria-label="Track position"
               style={{
                 background: `linear-gradient(to right, ${activeAccent.hex} 0%, ${activeAccent.hex} ${progressPercent}%, rgba(255, 255, 255, 0.12) ${progressPercent}%, rgba(255, 255, 255, 0.12) 100%)`,
               }}

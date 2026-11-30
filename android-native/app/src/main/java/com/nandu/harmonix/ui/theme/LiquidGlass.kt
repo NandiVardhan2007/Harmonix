@@ -252,7 +252,7 @@ fun isLiquidGlassEnabled(): Boolean = LocalLiquidGlass.current
 class GlassInteraction(
     private val animationScope: CoroutineScope,
 ) {
-    private val pressSpec = spring(dampingRatio = 0.5f, stiffness = 300f, visibilityThreshold = 0.001f)
+    private val pressSpec = spring(dampingRatio = 0.82f, stiffness = 300f, visibilityThreshold = 0.001f)
     private val pressAnimation = Animatable(0f, 0.001f)
 
     /** 0f at rest, animating to 1f while pressed. Read in draw/effect/layer blocks. */
