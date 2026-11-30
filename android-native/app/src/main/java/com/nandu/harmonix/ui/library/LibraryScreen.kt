@@ -848,7 +848,7 @@ private fun EmptyTab(icon: ImageVector, title: String, subtitle: String) {
     val reduced = com.nandu.harmonix.ui.components.LocalReducedMotion.current
     val enter = remember { androidx.compose.animation.core.Animatable(if (reduced) 1f else 0f) }
     LaunchedEffect(Unit) {
-        if (!reduced) enter.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = androidx.compose.animation.core.Spring.StiffnessLow))
+        if (!reduced) enter.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = androidx.compose.animation.core.Spring.StiffnessLow))
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(

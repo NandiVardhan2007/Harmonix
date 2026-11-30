@@ -7,23 +7,46 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Release Tag (e.g. v2.2.2)'
+        description: 'Release Tag (for example, v2.8.0)'
         required: true
-        default: 'v2.2.2'
+        default: 'v2.8.0'
 
 permissions:
   contents: write
 
+env:
+  RELEASE_TAG: ${{ github.event.inputs.tag_name || github.ref_name }}
+
 jobs:
+  prepare-release:
+    name: Prepare Draft Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create or reuse draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+              --title "Harmonix $RELEASE_TAG" --draft=true
+          else
+            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+              --target main --title "Harmonix $RELEASE_TAG" \
+              --generate-notes --draft --verify-tag
+          fi
+
   build-android:
     name: Build Signed Android APK
+    needs: prepare-release
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: android-native
     steps:
-      - name: Checkout Code
+      - name: Checkout release tag
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag_name || github.ref }}
 
       - name: Setup Java 17
         uses: actions/setup-java@v4
@@ -53,32 +76,35 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew :app:assembleRelease --stacktrace
 
-      - name: Stage Android artifact
-        run: |
-          mkdir -p "$GITHUB_WORKSPACE/artifacts-android"
-          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/artifacts-android/Harmonix-Android.apk"
+      - name: Name APK for the updater
+        run: cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/Harmonix-Android.apk"
 
-      - name: Upload Android Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: android-release
-          path: artifacts-android/
+      - name: Upload APK to draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release upload "$RELEASE_TAG"
+          "$RUNNER_TEMP/Harmonix-Android.apk"
+          --repo "$GITHUB_REPOSITORY" --clobber
 
   build-desktop:
     name: Build Windows Desktop Installer
+    needs: prepare-release
     runs-on: windows-latest
     defaults:
       run:
         working-directory: desktop
     steps:
-      - name: Checkout Code
+      - name: Checkout release tag
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag_name || github.ref }}
 
       - name: Setup Node.js 20
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: 'npm'
+          cache: npm
           cache-dependency-path: desktop/package-lock.json
 
       - name: Install dependencies
@@ -87,153 +113,135 @@ jobs:
       - name: Build and package Windows Desktop
         run: npm run dist
 
-      - name: Stage Desktop artifact
+      - name: Upload installer to draft release
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          New-Item -ItemType Directory -Force -Path "$env:GITHUB_WORKSPACE/artifacts-desktop"
           $exe = Get-ChildItem -Path release -Filter "Harmonix-Setup.exe" | Select-Object -First 1
           if (-not $exe) {
             $exe = Get-ChildItem -Path release -Filter "*.exe" | Where-Object { $_.Name -like "*Setup*" } | Select-Object -First 1
           }
-          if ($exe) {
-            Copy-Item -Path $exe.FullName -Destination "$env:GITHUB_WORKSPACE/artifacts-desktop/Harmonix-Setup.exe"
-          } else {
-            Write-Error "No Windows installer executable found in desktop/release"
-            exit 1
+          if (-not $exe) {
+            throw "No Windows installer executable found in desktop/release"
           }
-
-      - name: Upload Desktop Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: desktop-release
-          path: artifacts-desktop/
+          gh release upload $env:RELEASE_TAG $exe.FullName --repo $env:GITHUB_REPOSITORY --clobber
 
   build-desktop-linux:
     name: Build Linux Desktop Packages (AppImage & deb)
+    needs: prepare-release
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: desktop
     steps:
-      - name: Checkout Code
+      - name: Checkout release tag
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag_name || github.ref }}
 
       - name: Setup Node.js 20
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: 'npm'
+          cache: npm
           cache-dependency-path: desktop/package-lock.json
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Build and package Linux Desktop (AppImage & deb)
+      - name: Build and package Linux Desktop
         run: npm run dist:linux
 
-      - name: Stage Linux Desktop artifacts
-        run: |
-          mkdir -p "$GITHUB_WORKSPACE/artifacts-desktop-linux"
-          cp release/Harmonix-Linux.AppImage "$GITHUB_WORKSPACE/artifacts-desktop-linux/"
-          cp release/Harmonix-Linux.deb "$GITHUB_WORKSPACE/artifacts-desktop-linux/"
-
-      - name: Upload Linux Desktop Artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: desktop-linux-release
-          path: artifacts-desktop-linux/
+      - name: Upload packages to draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release upload "$RELEASE_TAG"
+          release/Harmonix-Linux.AppImage release/Harmonix-Linux.deb
+          --repo "$GITHUB_REPOSITORY" --clobber
 
   publish-release:
     name: Publish Release (Android, Windows & Linux)
     needs: [build-android, build-desktop, build-desktop-linux]
-    if: needs.build-android.result == 'success' && needs.build-desktop.result == 'success' && needs.build-desktop-linux.result == 'success'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Code
+      - name: Checkout release tag
         uses: actions/checkout@v4
-
-      - name: Download Android Artifacts
-        uses: actions/download-artifact@v4
         with:
-          name: android-release
-          path: release-binaries/
+          ref: ${{ github.event.inputs.tag_name || github.ref }}
 
-      - name: Download Desktop Artifacts
-        uses: actions/download-artifact@v4
-        with:
-          name: desktop-release
-          path: release-binaries/
-
-      - name: Download Linux Desktop Artifacts
-        uses: actions/download-artifact@v4
-        with:
-          name: desktop-linux-release
-          path: release-binaries/
-
-      - name: Stage installer scripts
-        run: |
-          cp install.ps1 release-binaries/install.ps1
-          cp install.sh release-binaries/install.sh
-          cp install.cmd release-binaries/install.cmd
-          chmod +x release-binaries/install.sh
-
-      - name: Determine Release Tag
-        id: vars
+      - name: Upload installer scripts
         env:
-          INPUT_TAG: ${{ github.event.inputs.tag_name }}
-          GITHUB_REF_NAME: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "tag=$INPUT_TAG" >> "$GITHUB_OUTPUT"
-          else
-            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
-          fi
+          gh release upload "$RELEASE_TAG" install.ps1 install.sh install.cmd \
+            --repo "$GITHUB_REPOSITORY" --clobber
 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ steps.vars.outputs.tag }}
-          name: Harmonix ${{ steps.vars.outputs.tag }}
-          draft: false
-          prerelease: false
-          generate_release_notes: true
-          files: release-binaries/*
+      - name: Verify release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          assets=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          expected=("Harmonix-Android.apk" "Harmonix-Setup.exe" "Harmonix-Linux.AppImage" "Harmonix-Linux.deb" "install.ps1" "install.sh" "install.cmd")
+          for asset in "${expected[@]}"; do
+            if ! grep -Fxq "$asset" <<< "$assets"; then
+              echo "::error::Release is missing required asset: $asset"
+              exit 1
+            fi
+          done
 
-      - name: Mirror Release to Harmonix-Releases Public Repo
+      - name: Publish source release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+
+      - name: Mirror release to Harmonix-Releases
         if: ${{ env.HAS_RELEASE_TOKEN == 'true' }}
         env:
           HAS_RELEASE_TOKEN: ${{ secrets.GH_RELEASE_TOKEN != '' }}
-        uses: softprops/action-gh-release@v2
-        with:
-          repository: NandiVardhan2007/Harmonix-Releases
-          token: ${{ secrets.GH_RELEASE_TOKEN }}
-          tag_name: ${{ steps.vars.outputs.tag }}
-          name: Harmonix ${{ steps.vars.outputs.tag }}
-          draft: false
-          prerelease: false
-          generate_release_notes: true
-          files: release-binaries/*
+          GH_TOKEN: ${{ secrets.GH_RELEASE_TOKEN }}
+          MIRROR_REPO: NandiVardhan2007/Harmonix-Releases
+        run: |
+          mkdir -p "$RUNNER_TEMP/release-binaries"
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --dir "$RUNNER_TEMP/release-binaries"
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --json body --jq .body > "$RUNNER_TEMP/release-notes.md"
 
-      - name: Sync install scripts and docs to Harmonix-Releases main branch
+          if gh release view "$RELEASE_TAG" --repo "$MIRROR_REPO" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" --repo "$MIRROR_REPO" \
+              --title "Harmonix $RELEASE_TAG" \
+              --notes-file "$RUNNER_TEMP/release-notes.md" --draft=false
+            gh release upload "$RELEASE_TAG" "$RUNNER_TEMP/release-binaries"/* \
+              --repo "$MIRROR_REPO" --clobber
+          else
+            gh release create "$RELEASE_TAG" "$RUNNER_TEMP/release-binaries"/* \
+              --repo "$MIRROR_REPO" --target main \
+              --title "Harmonix $RELEASE_TAG" \
+              --notes-file "$RUNNER_TEMP/release-notes.md"
+          fi
+
+      - name: Sync installer scripts and docs to mirror main branch
         if: ${{ env.HAS_RELEASE_TOKEN == 'true' }}
         env:
           HAS_RELEASE_TOKEN: ${{ secrets.GH_RELEASE_TOKEN != '' }}
           GH_TOKEN: ${{ secrets.GH_RELEASE_TOKEN }}
         run: |
-          git clone "https://x-access-token:${GH_TOKEN}@github.com/NandiVardhan2007/Harmonix-Releases.git" /tmp/harmonix-releases
-          cp install.ps1 /tmp/harmonix-releases/install.ps1
-          cp install.sh /tmp/harmonix-releases/install.sh
-          cp install.cmd /tmp/harmonix-releases/install.cmd
-          chmod +x /tmp/harmonix-releases/install.sh
-          cp LICENSE /tmp/harmonix-releases/LICENSE
-          cp README.md /tmp/harmonix-releases/README.md
-          rm -rf /tmp/harmonix-releases/branding
-          cp -r branding /tmp/harmonix-releases/branding
-          cd /tmp/harmonix-releases
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/NandiVardhan2007/Harmonix-Releases.git" "$RUNNER_TEMP/harmonix-releases"
+          cp install.ps1 "$RUNNER_TEMP/harmonix-releases/install.ps1"
+          cp install.sh "$RUNNER_TEMP/harmonix-releases/install.sh"
+          cp install.cmd "$RUNNER_TEMP/harmonix-releases/install.cmd"
+          chmod +x "$RUNNER_TEMP/harmonix-releases/install.sh"
+          cp LICENSE "$RUNNER_TEMP/harmonix-releases/LICENSE"
+          cp README.md "$RUNNER_TEMP/harmonix-releases/README.md"
+          rm -rf "$RUNNER_TEMP/harmonix-releases/branding"
+          cp -r branding "$RUNNER_TEMP/harmonix-releases/branding"
+          cd "$RUNNER_TEMP/harmonix-releases"
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -A
           if ! git diff --staged --quiet; then
-            git commit -m "chore(release): sync installers, branding, and docs for ${{ steps.vars.outputs.tag }}"
+            git commit -m "chore(release): sync installers, branding, and docs for $RELEASE_TAG"
             git push origin main
           fi

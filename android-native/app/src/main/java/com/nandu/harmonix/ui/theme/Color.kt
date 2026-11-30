@@ -17,40 +17,29 @@ fun onAccentFor(accent: Color): Color =
  * Animated via animateColorAsState so theme accent transitions are silky smooth.
  */
 data class HarmonixDynamicColors(
-    val accent: Color = Color(0xFF1ED760),
-    val accentBright: Color = Color(0xFF20E568),
-    val accentDeep: Color = Color(0xFF169C46),
-    val accentWarm: Color = Color(0xFF1DB954),
+    val accent: Color = Color(0xFFFA2D48),
+    val accentBright: Color = Color(0xFFFF5269),
+    val accentDeep: Color = Color(0xFFDC1F3A),
+    val accentWarm: Color = Color(0xFFF23A55),
 )
 
 val LocalHarmonixColors = compositionLocalOf { HarmonixDynamicColors() }
 
 /**
- * Harmonix color tokens — Spotify Encore Design System palette.
- *
- * Implements the Spotify dark-first surface hierarchy from decompiled colors.xml:
- * - Base Surface (gray_7): #121212
- * - Elevated Surface 1 (gray_10): #181818 (Cards, bottom navigation background)
- * - Elevated Surface 2 (gray_15): #282828 (Dialogs, floating mini player bar, active chips)
- * - Dividers & Borders (gray_20): #333333 (Separators, progress bar backgrounds)
- * - Subdued Controls (gray_30): #535353 (Inactive sliders, muted icons)
- * - Secondary Icons (gray_50): #7F7F7F (Inactive navigation, tertiary captions)
- * - Secondary Text (gray_70): #B3B3B3 (Artist names, album release year, track counters)
- * - Medium Emphasis Text (gray_85): #D9D9D9 (Subtitles, metadata tags)
- * - High Contrast Elements (gray_95): #F8F8F8
- * - Primary Brand Accent: #1ED760 (Spotify Green 157)
+ * Harmonix semantic dark palette. Keep the base surfaces and brand accent aligned with
+ * desktop/src/index.css and design-system/harmonix/tokens.css.
  */
 object HarmonixColors {
-    // Spotify Dark Surface Hierarchy (from decompiled colors.xml)
-    val Gray7 = Color(0xFF121212)       // Base screen canvas
-    val Gray10 = Color(0xFF181818)      // Elevated surface 1 (bottom nav, cards)
-    val Gray15 = Color(0xFF282828)      // Elevated surface 2 (floating miniplayer, chips, dialogs)
-    val Gray20 = Color(0xFF333333)      // Dividers, progress bar tracks
-    val Gray30 = Color(0xFF535353)      // Subdued controls, unselected tracks
-    val Gray50 = Color(0xFF7F7F7F)      // Inactive icons, tertiary text
-    val Gray70 = Color(0xFFB3B3B3)      // Secondary text, artist names
-    val Gray85 = Color(0xFFD9D9D9)      // Medium emphasis text
-    val Gray95 = Color(0xFFF8F8F8)      // High contrast highlights
+    // Shared Harmonix dark surface hierarchy.
+    val Gray7 = Color(0xFF141416)       // Base screen canvas
+    val Gray10 = Color(0xFF1C1C20)      // Cards and persistent chrome
+    val Gray15 = Color(0xFF26262B)      // Raised controls and selected chips
+    val Gray20 = Color(0xFF37373E)      // Dividers and progress tracks
+    val Gray30 = Color(0xFF60606B)      // Subdued controls
+    val Gray50 = Color(0xFF92929D)      // Inactive icons and tertiary text
+    val Gray70 = Color(0xFFB9B9C2)      // Secondary text
+    val Gray85 = Color(0xFFE5E5EA)      // Medium emphasis text
+    val Gray95 = Color(0xFFF7F7FA)      // Primary text
 
     // Canonical aliases matching existing usage
     val Background = Gray7
@@ -58,7 +47,7 @@ object HarmonixColors {
     val SurfaceHi = Gray15
     val SurfaceAlt = Color(0xFF1E1E1E)
     val SurfaceElevated = Gray15
-    val SurfaceJet = Color(0xFF141414)
+    val SurfaceJet = Color(0xFF141416)
     val SurfaceObsidian = Color(0xFF0D0D0D)
     val Card = Surface
     val CardBorder = Gray20
@@ -98,6 +87,11 @@ object HarmonixColors {
     // Spotify Brand Accent (Spotify Green 157)
     val SpotifyGreen = Color(0xFF1ED760)
     val SpotifyGreenDark = Color(0xFF169C46) // pressed state
+    val BrandCoral = Color(0xFFFA2D48)
+    val BrandBlue = Color(0xFF0A84FF)
+    val BrandMint = Color(0xFF30D158)
+    val BrandAmber = Color(0xFFFF9F0A)
+    val BrandPurple = Color(0xFFBF5AF2)
 
     // Dynamic user-selected theme accent with smooth animated transitions
     val Accent: Color
@@ -171,7 +165,7 @@ object HarmonixColors {
 
 /**
  * User-selectable accent (settings).
- * Index 0 = Spotify Green (default Spotify brand);
+ * Index 0 = Harmonix Coral (default brand accent);
  * Index 1 = YouTube Red;
  * Index 2 = Cyan;
  * Index 3 = Seafoam (Encore Electric Seafoam);
@@ -184,61 +178,61 @@ object HarmonixColors {
  * Index 10 = Neon Pink;
  */
 fun accentFor(index: Int): Color = when (index) {
-    0 -> HarmonixColors.SpotifyGreen
+    0 -> HarmonixColors.BrandCoral
     1 -> HarmonixColors.YouTubeRed
-    2 -> HarmonixColors.Cyan
-    3 -> HarmonixColors.EncoreElectricSeafoam
-    4 -> HarmonixColors.EncoreOrange
-    5 -> HarmonixColors.EncoreSalmon
-    6 -> HarmonixColors.EncoreLavender
+    2 -> HarmonixColors.BrandBlue
+    3 -> HarmonixColors.BrandMint
+    4 -> HarmonixColors.BrandAmber
+    5 -> HarmonixColors.BrandPurple
+    6 -> HarmonixColors.SpotifyGreen
     7 -> HarmonixColors.Pearl
     8 -> HarmonixColors.EncorePurple
     9 -> HarmonixColors.Amber
     10 -> HarmonixColors.EncoreHotPink
-    else -> HarmonixColors.SpotifyGreen
+    else -> HarmonixColors.BrandCoral
 }
 
 fun accentBrightFor(index: Int): Color = when (index) {
-    0 -> Color(0xFF20E568)
+    0 -> Color(0xFFFF5269)
     1 -> Color(0xFFFF3355)
-    2 -> Color(0xFF64B5F6)
-    3 -> Color(0xFF4EEDB0)
-    4 -> Color(0xFFFF8559)
-    5 -> Color(0xFFF794B7)
-    6 -> Color(0xFFCBB7D8)
+    2 -> Color(0xFF58A2FF)
+    3 -> Color(0xFF57DD74)
+    4 -> Color(0xFFFFB340)
+    5 -> Color(0xFFCE86F4)
+    6 -> Color(0xFF20E568)
     7 -> Color(0xFFFFFFFF)
     8 -> Color(0xFFA889C5)
     9 -> Color(0xFFFFC633)
     10 -> Color(0xFFFF3D7F)
-    else -> Color(0xFF20E568)
+    else -> Color(0xFFFF5269)
 }
 
 fun accentDeepFor(index: Int): Color = when (index) {
-    0 -> Color(0xFF169C46)
+    0 -> Color(0xFFDC1F3A)
     1 -> Color(0xFFCC0029)
-    2 -> Color(0xFF1976D2)
-    3 -> Color(0xFF12B36D)
-    4 -> Color(0xFFD84A1B)
-    5 -> Color(0xFFD44B78)
-    6 -> Color(0xFF7E5B99)
+    2 -> Color(0xFF0071E3)
+    3 -> Color(0xFF28CD41)
+    4 -> Color(0xFFE88900)
+    5 -> Color(0xFFAF52DE)
+    6 -> Color(0xFF169C46)
     7 -> Color(0xFFD1D1D1)
     8 -> Color(0xFF6F4F89)
     9 -> Color(0xFFD99700)
     10 -> Color(0xFFB80B44)
-    else -> Color(0xFF169C46)
+    else -> Color(0xFFDC1F3A)
 }
 
 fun accentWarmFor(index: Int): Color = when (index) {
-    0 -> Color(0xFF1DB954)
+    0 -> Color(0xFFF23A55)
     1 -> Color(0xFFFF2244)
-    2 -> Color(0xFF42A5F5)
-    3 -> Color(0xFF22D988)
-    4 -> Color(0xFFF55A2B)
-    5 -> Color(0xFFEE6392)
-    6 -> Color(0xFFA68BB8)
+    2 -> Color(0xFF0071E3)
+    3 -> Color(0xFF28CD41)
+    4 -> Color(0xFFFF9500)
+    5 -> Color(0xFFAF52DE)
+    6 -> Color(0xFF169C46)
     7 -> Color(0xFFE5E5E5)
     8 -> Color(0xFF815B9D)
     9 -> Color(0xFFFFA000)
     10 -> Color(0xFFDB0D51)
-    else -> Color(0xFF1DB954)
+    else -> Color(0xFFF23A55)
 }

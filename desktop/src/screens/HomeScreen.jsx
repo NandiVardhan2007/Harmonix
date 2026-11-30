@@ -335,6 +335,7 @@ export default function HomeScreen({
             {featuredPodcasts.map((pod) => (
               <ShelfCard
                 key={pod.id}
+                layout="grid"
                 title={pod.title}
                 subtitle={pod.publisher}
                 imageUrl={pod.imageUrl}
@@ -495,6 +496,7 @@ export default function HomeScreen({
               {collections.map((col) => (
                 <ShelfCard
                   key={col.id}
+                  layout="grid"
                   title={col.title}
                   subtitle={col.description}
                   imageUrl={col.artwork}

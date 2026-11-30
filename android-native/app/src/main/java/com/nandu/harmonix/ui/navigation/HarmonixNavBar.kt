@@ -96,7 +96,7 @@ private fun NavBarTab(
     LaunchedEffect(selected) {
         if (selected) {
             pop.snapTo(0.82f)
-            pop.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessMedium))
+            pop.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium))
         }
     }
     Column(

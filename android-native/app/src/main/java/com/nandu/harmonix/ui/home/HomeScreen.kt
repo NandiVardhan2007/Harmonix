@@ -177,7 +177,7 @@ fun HomeScreen(
                     fontWeight = FontWeight.Bold,
                     style = androidx.compose.material3.MaterialTheme.typography.headlineSmall,
                 )
-                IconButton(onClick = onOpenFmRadio, modifier = Modifier.size(34.dp)) {
+                IconButton(onClick = onOpenFmRadio, modifier = Modifier.size(44.dp)) {
                     Icon(
                         imageVector = Icons.Rounded.Radio,
                         contentDescription = "FM Radio (Offline)",
@@ -186,7 +186,7 @@ fun HomeScreen(
                     )
                 }
                 Spacer(Modifier.width(2.dp))
-                IconButton(onClick = onOpenStats, modifier = Modifier.size(34.dp)) {
+                IconButton(onClick = onOpenStats, modifier = Modifier.size(44.dp)) {
                     Icon(
                         imageVector = Icons.Rounded.AutoAwesome,
                         contentDescription = "Harmonix Wrapped & Stats",
@@ -195,7 +195,7 @@ fun HomeScreen(
                     )
                 }
                 Spacer(Modifier.width(2.dp))
-                IconButton(onClick = onOpenDonate, modifier = Modifier.size(34.dp)) {
+                IconButton(onClick = onOpenDonate, modifier = Modifier.size(44.dp)) {
                     Icon(
                         imageVector = Icons.Rounded.LocalCafe,
                         contentDescription = "Support via UPI",

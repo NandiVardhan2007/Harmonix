@@ -25,7 +25,7 @@ data class SettingsState(
     val hapticsEnabled: Boolean = true,
     val shakeToShuffle: Boolean = false,
     val progressBarGlow: Boolean = true,
-    val appAccentIndex: Int = 0,      // 0 YouTube red, 1 Cyan, 2 Emerald, 3 Amber, 4 Rose, 5 Pearl
+    val appAccentIndex: Int = 0,      // 0 Harmonix coral; additional curated accents are in Settings
     val fontStyle: String = "default", // default, ubuntu, dynapuff, black_ops_one, creepster, henny_penny
     val isDarkMode: Boolean = true,
     val crossfadeDuration: Int = 3,   // seconds 0..12
