@@ -10,6 +10,9 @@ test('loadConfig defaults to the Render bind address and local port', () => {
     supabaseAnonKey: null,
     supabaseServiceRoleKey: null,
     fcmServiceAccountJson: null,
+    brevoApiKey: null,
+    supportInbox: 'harmonixapplication@gmail.com',
+    brevoSenderEmail: 'harmonixapplication@gmail.com',
     allowedOrigins: [],
   });
 });
@@ -21,6 +24,9 @@ test('loadConfig parses Supabase settings and the CORS allowlist', () => {
     SUPABASE_ANON_KEY: 'placeholder-key',
     SUPABASE_SERVICE_ROLE_KEY: 'server-only-key',
     FCM_SERVICE_ACCOUNT_JSON: '{"project_id":"harmonix"}',
+    BREVO_API_KEY: 'server-brevo-key',
+    SUPPORT_INBOX: 'support@example.com',
+    BREVO_SENDER_EMAIL: 'sender@example.com',
     CORS_ORIGINS: 'https://app.example, https://desktop.example ',
   }), {
     port: 8080,
@@ -29,6 +35,9 @@ test('loadConfig parses Supabase settings and the CORS allowlist', () => {
     supabaseAnonKey: 'placeholder-key',
     supabaseServiceRoleKey: 'server-only-key',
     fcmServiceAccountJson: '{"project_id":"harmonix"}',
+    brevoApiKey: 'server-brevo-key',
+    supportInbox: 'support@example.com',
+    brevoSenderEmail: 'sender@example.com',
     allowedOrigins: ['https://app.example', 'https://desktop.example'],
   });
 });

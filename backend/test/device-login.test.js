@@ -146,7 +146,7 @@ test('Android denial is an owner-checked one-time transition', async () => {
 test('complete binds only the approved request to the authenticated session', async () => {
   let argumentsSeen;
   const app = createApp({
-    requireAuth: (req, _res, next) => { req.userId = 'user-1'; req.sessionId = 'session-desktop'; next(); },
+    requireAuth: (req, _res, next) => { req.userId = 'user-1'; req.sessionId = 'session-desktop'; req.authMethods = [{ method: 'otp', timestamp: Date.now() / 1000 }]; next(); },
     requireActiveSession: active(),
     loginRequests: { async complete(...args) { argumentsSeen = args; return true; } },
   });
@@ -169,6 +169,58 @@ test('complete rejects a replay or request owned by another user', async () => {
   await withServer(app, async (base) => {
     const response = await fetch(`${base}/api/v1/device-login-requests/complete`, {
       method: 'POST', headers: { authorization: 'Bearer verified', 'content-type': 'application/json' },
+      body: JSON.stringify({ request_secret: 'valid-secret' }),
+    });
+    assert.equal(response.status, 409);
+  });
+});
+
+test('email OTP recovery explicitly approves the matching pending request before session binding', async () => {
+  let argumentsSeen;
+  const app = createApp({
+    requireAuth: (req, _res, next) => { req.userId = 'user-1'; req.sessionId = 'session-desktop'; req.authMethods = [{ method: 'otp', timestamp: Date.now() / 1000 }]; next(); },
+    loginRequests: { async recover(...args) { argumentsSeen = args; return true; } },
+  });
+  await withServer(app, async (base) => {
+    const response = await fetch(`${base}/api/v1/device-login-requests/opaque-request/recover`, {
+      method: 'POST', headers: { authorization: 'Bearer OTP-verified', 'content-type': 'application/json' },
+      body: JSON.stringify({ request_secret: 'valid-secret' }),
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { status: 'approved' });
+    assert.deepEqual(argumentsSeen, ['opaque-request', 'valid-secret', 'user-1', 'session-desktop']);
+  });
+});
+
+test('email OTP recovery rejects a request authenticated only with a password', async () => {
+  let recovered = false;
+  const app = createApp({
+    requireAuth: (req, _res, next) => {
+      req.userId = 'user-1'; req.sessionId = 'session-desktop';
+      req.authMethods = [{ method: 'password', timestamp: Date.now() / 1000 }];
+      next();
+    },
+    loginRequests: { async recover() { recovered = true; return true; } },
+  });
+  await withServer(app, async (base) => {
+    const response = await fetch(`${base}/api/v1/device-login-requests/opaque-request/recover`, {
+      method: 'POST', headers: { authorization: 'Bearer password-session', 'content-type': 'application/json' },
+      body: JSON.stringify({ request_secret: 'valid-secret' }),
+    });
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: 'email_otp_required' });
+    assert.equal(recovered, false);
+  });
+});
+
+test('email OTP recovery rejects a request owned by another account', async () => {
+  const app = createApp({
+    requireAuth: (req, _res, next) => { req.userId = 'wrong-user'; req.sessionId = 'session-desktop'; req.authMethods = [{ method: 'otp', timestamp: Date.now() / 1000 }]; next(); },
+    loginRequests: { async recover() { return false; } },
+  });
+  await withServer(app, async (base) => {
+    const response = await fetch(`${base}/api/v1/device-login-requests/opaque-request/recover`, {
+      method: 'POST', headers: { authorization: 'Bearer OTP-verified', 'content-type': 'application/json' },
       body: JSON.stringify({ request_secret: 'valid-secret' }),
     });
     assert.equal(response.status, 409);
@@ -217,6 +269,21 @@ test('request secrets are high-entropy and only their SHA-256 hashes are sent to
   assert.equal(stored.p_secret_hash, crypto.createHash('sha256').update(result.secret).digest('hex'));
   assert.equal(JSON.stringify(calls).includes(result.secret), false);
   assert.equal(result.id, 'opaque-request');
+});
+
+test('email recovery verifies request ID and user while storing only the request secret hash', async () => {
+  let call;
+  const service = createLoginRequests({ adminClient: { async request(path, options) { call = { path, options }; return true; } } });
+  const recovered = await service.recover('request-123', 'email-code-secret', 'user-123', '31000000-0000-0000-0000-000000000123');
+  assert.equal(recovered, true);
+  assert.equal(call.path, 'rpc/recover_device_login_request');
+  assert.deepEqual(JSON.parse(call.options.body), {
+    p_request_id: 'request-123',
+    p_secret_hash: crypto.createHash('sha256').update('email-code-secret').digest('hex'),
+    p_user_id: 'user-123',
+    p_session_id: '31000000-0000-0000-0000-000000000123',
+  });
+  assert.equal(call.options.body.includes('email-code-secret'), false);
 });
 
 test('unknown accounts receive the same start fields without exposing ownership', async () => {

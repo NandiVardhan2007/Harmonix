@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const migration = fs.readFileSync(path.join(__dirname, '../../supabase/migrations/202612060002_device_login_sessions.sql'), 'utf8').toLowerCase();
+const recoveryMigration = fs.readFileSync(path.join(__dirname, '../../supabase/migrations/202612060003_email_otp_device_recovery.sql'), 'utf8').toLowerCase();
 
 function functionSql(name) {
   const match = migration.match(new RegExp(`create or replace function public\\.${name}\\([\\s\\S]*?\\n\\$\\$;`, 'i'));
@@ -49,4 +50,18 @@ test('revoking one or all sessions removes their push tokens in the same transac
   for (const name of ['revoke_device_session', 'revoke_other_device_sessions']) {
     assert.match(functionSql(name), /delete from public\.push_devices/);
   }
+});
+
+test('email recovery approval is one-time, secret-bound, owner-bound, and request-expiry limited', () => {
+  assert.match(recoveryMigration, /create or replace function public\.recover_device_login_request/);
+  assert.match(recoveryMigration, /r\.secret_hash\s*=\s*p_secret_hash/);
+  assert.match(recoveryMigration, /r\.user_id\s*=\s*p_user_id/);
+  assert.match(recoveryMigration, /r\.status\s+in\s*\('pending',\s*'approved'\)/);
+  assert.match(recoveryMigration, /r\.session_id\s+is null/);
+  assert.match(recoveryMigration, /r\.expires_at\s*>\s*now\(\)/);
+  assert.match(recoveryMigration, /p_session_id\s+uuid/);
+  assert.match(recoveryMigration, /set status = 'approved',[\s\S]*?recovery_session_id = p_session_id/);
+  assert.match(recoveryMigration, /r\.recovery_session_id\s+is null or r\.recovery_session_id\s*=\s*p_session_id/);
+  assert.match(recoveryMigration, /revoke all on function[\s\S]*?from public, anon, authenticated/);
+  assert.match(recoveryMigration, /grant execute on function[\s\S]*?to service_role/);
 });

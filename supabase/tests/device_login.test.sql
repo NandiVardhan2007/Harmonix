@@ -44,9 +44,11 @@ select is((select expires_at > now() + interval '50 years' from public.device_se
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000011","role":"authenticated","session_id":"13000000-0000-0000-0000-000000000013"}', true);
 select ok(not public.revoke_device_session('31000000-0000-0000-0000-000000000011'), 'revoked JWT cannot revoke a session');
+set local role service_role;
 select ok((select revoked_at is null from public.device_sessions where id = '31000000-0000-0000-0000-000000000011'), 'revoked JWT leaves the target session active');
-select is(public.revoke_other_device_sessions(), 0, 'revoked JWT cannot revoke other sessions');
 select ok((select revoked_at is null from public.device_sessions where id = '32000000-0000-0000-0000-000000000011'), 'revoked JWT leaves other sessions active');
+set local role authenticated;
+select is(public.revoke_other_device_sessions(), 0, 'revoked JWT cannot revoke other sessions');
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000011","role":"authenticated","session_id":"11000000-0000-0000-0000-000000000011"}', true);
 select ok(public.revoke_device_session('31000000-0000-0000-0000-000000000011'), 'active owner can revoke a desktop session');

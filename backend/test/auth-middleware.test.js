@@ -34,7 +34,7 @@ test('requireAuth attaches only verified identity and a request-scoped client', 
   const middleware = createRequireAuth({
     verifyToken: async (token) => {
       assert.equal(token, 'valid-token');
-      return { userId: 'user-1', sessionId: 'session-1' };
+      return { userId: 'user-1', sessionId: 'session-1', authMethods: [{ method: 'otp', timestamp: 123 }] };
     },
     createClient: (token, userId, sessionId) => {
       assert.deepEqual([token, userId, sessionId], ['valid-token', 'user-1', 'session-1']);
@@ -48,6 +48,7 @@ test('requireAuth attaches only verified identity and a request-scoped client', 
 
   assert.equal(req.userId, 'user-1');
   assert.equal(req.sessionId, 'session-1');
+  assert.deepEqual(req.authMethods, [{ method: 'otp', timestamp: 123 }]);
   assert.equal(req.supabase, client);
   assert.equal(nextCalled, true);
 });
@@ -89,6 +90,7 @@ test('verifySupabaseToken derives session identity only from a valid signature',
     iss: 'https://project.example/auth/v1',
     aud: 'authenticated',
     exp: Math.floor(Date.now() / 1000) + 60,
+    amr: [{ method: 'otp', timestamp: Math.floor(Date.now() / 1000) }],
   };
   const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
   const payload = Buffer.from(JSON.stringify(claims)).toString('base64url');
@@ -101,7 +103,7 @@ test('verifySupabaseToken derives session identity only from a valid signature',
   };
 
   assert.deepEqual(await verifySupabaseToken(`${signingInput}.${signature}`, { env, fetchImpl }), {
-    userId: 'user-1', sessionId: 'session-1',
+    userId: 'user-1', sessionId: 'session-1', authMethods: claims.amr,
   });
   assert.equal(authLookup, true);
   await assert.rejects(verifySupabaseToken(`${header}.${Buffer.from(JSON.stringify({ ...claims, session_id: 'session-2' })).toString('base64url')}.${signature}`, { env, fetchImpl }));

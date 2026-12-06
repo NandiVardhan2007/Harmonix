@@ -7,9 +7,10 @@ function createRequireAuth({ verifyToken = verifySupabaseToken, createClient = c
     if (!match) return res.status(401).json({ error: 'unauthorized' });
 
     try {
-      const { userId, sessionId } = await verifyToken(match[1]);
+      const { userId, sessionId, authMethods } = await verifyToken(match[1]);
       req.userId = userId;
       req.sessionId = sessionId;
+      req.authMethods = authMethods || [];
       req.supabase = createClient(match[1], userId, sessionId);
       return next();
     } catch {

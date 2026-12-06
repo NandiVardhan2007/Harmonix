@@ -45,7 +45,7 @@ async function verifySupabaseToken(token, { env = process.env, fetchImpl = fetch
   if (!response.ok) throw new Error('Invalid token');
   const user = await response.json();
   if (user.id !== claims.sub) throw new Error('Invalid token');
-  return { userId: user.id, sessionId: claims.session_id };
+  return { userId: user.id, sessionId: claims.session_id, authMethods: Array.isArray(claims.amr) ? claims.amr : [] };
 }
 
 function createRequestScopedClient(token, { env = process.env, fetchImpl = fetch } = {}) {
@@ -100,6 +100,20 @@ function createServiceRoleClient({ env = process.env, fetchImpl = fetch } = {}) 
         throw error;
       }
       return body;
+    },
+    async deleteAuthUser(userId) {
+      const response = await fetchImpl(`${env.SUPABASE_URL.replace(/\/$/, '')}/auth/v1/admin/users/${encodeURIComponent(userId)}`, {
+        method: 'DELETE',
+        headers: {
+          apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+          authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+        },
+      });
+      if (!response.ok) {
+        const error = new Error('Supabase Auth user deletion failed');
+        error.status = response.status;
+        throw error;
+      }
     },
   };
 }

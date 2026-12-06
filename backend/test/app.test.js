@@ -43,3 +43,14 @@ test('GET /api/v1/health reports a failed connectivity check as unhealthy', asyn
     assert.deepEqual(await response.json(), { ok: false });
   });
 });
+
+test('API CORS allows only supported Tauri and local Electron origins without deployment allowlist entries', async () => {
+  await withServer(createApp({ allowedOrigins: [] }), async (baseUrl) => {
+    for (const origin of ['tauri://localhost', 'http://tauri.localhost', 'http://localhost:42800', 'http://127.0.0.1:5173']) {
+      const response = await fetch(`${baseUrl}/api/v1/health`, { headers: { origin } });
+      assert.equal(response.headers.get('access-control-allow-origin'), origin, `${origin} should be allowed`);
+    }
+    const rejected = await fetch(`${baseUrl}/api/v1/health`, { headers: { origin: 'https://untrusted.example' } });
+    assert.equal(rejected.headers.get('access-control-allow-origin'), null);
+  });
+});

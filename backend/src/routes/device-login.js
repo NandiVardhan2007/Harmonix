@@ -48,6 +48,23 @@ function createDeviceLoginCompleteRouter({ loginRequests } = {}) {
   return router;
 }
 
+function createDeviceLoginRecoverRouter({ loginRequests, now = () => Date.now() } = {}) {
+  const router = express.Router();
+  router.post('/:id/recover', asyncRoute(async (req, res) => {
+    const secret = typeof req.body?.request_secret === 'string' ? req.body.request_secret : '';
+    if (!secret) return res.status(400).json({ error: 'invalid_request' });
+    const nowSeconds = now() / 1000;
+    const hasFreshEmailOtp = (req.authMethods || []).some(({ method, timestamp }) =>
+      ['otp', 'email/signup'].includes(method) && Number.isFinite(timestamp) &&
+      timestamp <= nowSeconds + 30 && timestamp >= nowSeconds - 10 * 60);
+    if (!hasFreshEmailOtp) return res.status(403).json({ error: 'email_otp_required' });
+    const recovered = await loginRequests.recover(req.params.id, secret, req.userId, req.sessionId);
+    if (!recovered) return res.status(409).json({ error: 'request_not_recoverable' });
+    return res.status(200).json({ status: 'approved' });
+  }));
+  return router;
+}
+
 function createMeDeviceLoginRouter({ loginRequests } = {}) {
   const router = express.Router();
   router.get('/device-login-requests', asyncRoute(async (req, res) => {
@@ -66,4 +83,4 @@ function createMeDeviceLoginRouter({ loginRequests } = {}) {
   return router;
 }
 
-module.exports = { createDeviceLoginRouter, createDeviceLoginCompleteRouter, createMeDeviceLoginRouter };
+module.exports = { createDeviceLoginRouter, createDeviceLoginCompleteRouter, createDeviceLoginRecoverRouter, createMeDeviceLoginRouter };

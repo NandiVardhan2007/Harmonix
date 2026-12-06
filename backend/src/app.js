@@ -3,8 +3,11 @@ const cors = require('cors');
 const helmet = require('helmet');
 const { requireAuth } = require('./middleware/require-auth');
 const { requireActiveSession } = require('./middleware/require-active-session');
-const { createDeviceLoginRouter, createDeviceLoginCompleteRouter, createMeDeviceLoginRouter } = require('./routes/device-login');
+const { createDeviceLoginRouter, createDeviceLoginCompleteRouter, createDeviceLoginRecoverRouter, createMeDeviceLoginRouter } = require('./routes/device-login');
 const { createSessionRouter, createSessionRegisterRouter, createPushDeviceRouter } = require('./routes/sessions');
+const { createLibraryRouter } = require('./routes/library');
+const { createAccountRouter } = require('./routes/account');
+const { createSupportRouter } = require('./routes/support');
 
 function createApp(dependencies = {}) {
   const app = express();
@@ -17,10 +20,11 @@ function createApp(dependencies = {}) {
   app.use(helmet());
   app.use(cors({
     origin(origin, callback) {
-      callback(null, !origin || allowedOrigins.includes(origin));
+      const localDesktopOrigin = /^tauri:\/\/localhost$|^https?:\/\/(localhost|127\.0\.0\.1|tauri\.localhost)(:\d+)?$/i.test(origin || '');
+      callback(null, !origin || allowedOrigins.includes(origin) || localDesktopOrigin);
     },
   }));
-  app.use(express.json({ limit: '100kb' }));
+  app.use(express.json({ limit: '1mb' }));
 
   app.get('/ping', (_request, response) => response.status(200).json({ ok: true }));
   app.get('/api/v1/health', async (_request, response) => {
@@ -33,13 +37,17 @@ function createApp(dependencies = {}) {
   });
 
   app.use('/api/v1/device-login-requests', createDeviceLoginRouter({ loginRequests: dependencies.loginRequests }));
+  app.use('/api/v1', createSupportRouter({ support: dependencies.support, optionalAuth: dependencies.optionalSupportAuth, rateLimit: dependencies.supportRateLimit }));
   app.use('/api/v1', dependencies.requireAuth || requireAuth);
   app.use('/api/v1/device-login-requests', createDeviceLoginCompleteRouter({ loginRequests: dependencies.loginRequests }));
+  app.use('/api/v1/device-login-requests', createDeviceLoginRecoverRouter({ loginRequests: dependencies.loginRequests }));
   app.use('/api/v1/me/sessions', createSessionRegisterRouter({ sessions: dependencies.sessions }));
   app.use('/api/v1', dependencies.requireActiveSession || requireActiveSession);
   app.use('/api/v1/me', createMeDeviceLoginRouter({ loginRequests: dependencies.loginRequests }));
   app.use('/api/v1/me/sessions', createSessionRouter({ sessions: dependencies.sessions }));
   app.use('/api/v1/me', createPushDeviceRouter({ pushDevices: dependencies.pushDevices }));
+  app.use('/api/v1/library', createLibraryRouter({ library: dependencies.library }));
+  app.use('/api/v1/me', createAccountRouter({ account: dependencies.account }));
 
   return app;
 }

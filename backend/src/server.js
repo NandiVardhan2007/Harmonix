@@ -5,6 +5,10 @@ const { createServiceRoleClient } = require('./supabase');
 const { createLoginRequests } = require('./services/login-requests');
 const { createPushService } = require('./services/push');
 const { createSessions, createPushDevices } = require('./services/sessions');
+const { createLibraryService } = require('./services/library');
+const { createAccountService } = require('./routes/account');
+const { createSupportService } = require('./routes/support');
+const { createBrevoService } = require('./services/brevo');
 
 const config = loadConfig();
 let checkSupabase = async () => false;
@@ -34,6 +38,9 @@ const app = createApp({
   loginRequests,
   sessions: createSessions(),
   pushDevices: createPushDevices(),
+  library: createLibraryService(),
+  account: createAccountService({ adminClient }),
+  support: createSupportService({ adminClient, brevo: createBrevoService({ apiKey: config.brevoApiKey, supportInbox: config.supportInbox, senderEmail: config.brevoSenderEmail }) }),
 });
 app.listen(config.port, config.host, () => {
   console.log(`Harmonix API listening on ${config.host}:${config.port}`);

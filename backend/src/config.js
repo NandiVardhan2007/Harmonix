@@ -24,6 +24,9 @@ function loadConfig(env = process.env) {
     supabaseAnonKey: env.SUPABASE_ANON_KEY || null,
     supabaseServiceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY || null,
     fcmServiceAccountJson: env.FCM_SERVICE_ACCOUNT_JSON || null,
+    brevoApiKey: env.BREVO_API_KEY || null,
+    supportInbox: env.SUPPORT_INBOX || 'harmonixapplication@gmail.com',
+    brevoSenderEmail: env.BREVO_SENDER_EMAIL || env.SUPPORT_INBOX || 'harmonixapplication@gmail.com',
     allowedOrigins: (env.CORS_ORIGINS || '').split(',').map((origin) => origin.trim()).filter(Boolean),
   };
 }

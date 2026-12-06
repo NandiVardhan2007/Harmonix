@@ -70,6 +70,20 @@ function createLoginRequests({ adminClient, push, now = () => Date.now(), random
       return result === true;
     },
 
+    async recover(id, secret, userId, sessionId) {
+      if (!id || !secret || !userId || !sessionId) return false;
+      const result = await adminClient.request('rpc/recover_device_login_request', {
+        method: 'POST',
+        body: JSON.stringify({
+          p_request_id: id,
+          p_secret_hash: secretHash(secret),
+          p_user_id: userId,
+          p_session_id: sessionId,
+        }),
+      });
+      return result === true;
+    },
+
     async listPending(userId, sessionId, client) {
       const session = await client.getSession(userId, sessionId);
       if (!session || session.device_type !== 'android') { const error = new Error('Android session required'); error.code = 'FORBIDDEN'; throw error; }
