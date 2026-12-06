@@ -1,25 +1,29 @@
-import 'dotenv/config';
-
-/**
- * Central runtime configuration, read once from the environment. Secrets
- * (Mongo URI, Firebase service account) live only in the process env / .env
- * file and are never logged or sent to the client.
- */
-export const config = {
-  port: Number(process.env.PORT) || 8080,
-  mongoUri: process.env.MONGODB_URI || '',
-  mongoDb: process.env.MONGODB_DB || 'harmonix',
-  googleAppCredentials: process.env.GOOGLE_APPLICATION_CREDENTIALS || '',
-  firebaseServiceAccountJson: process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '',
-  corsOrigins: (process.env.CORS_ORIGINS || '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean),
-};
-
-/** Fail fast at boot if a critical secret is invalid. */
-export function assertConfig() {
-  if (!config.mongoUri) {
-    console.log('[config] MONGODB_URI not provided. In-memory data store will be used for sessions & sync.');
+function loadConfig(env = process.env) {
+  const port = Number(env.PORT || 3000);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error('PORT must be an integer between 1 and 65535');
   }
+
+  let supabaseUrl = null;
+  if (env.SUPABASE_URL) {
+    try {
+      const parsed = new URL(env.SUPABASE_URL);
+      if (parsed.protocol !== 'https:' && parsed.hostname !== 'localhost') {
+        throw new Error();
+      }
+      supabaseUrl = parsed.toString().replace(/\/$/, '');
+    } catch {
+      throw new Error('SUPABASE_URL must be a valid HTTPS URL (or localhost URL)');
+    }
+  }
+
+  return {
+    port,
+    host: '0.0.0.0',
+    supabaseUrl,
+    supabaseAnonKey: env.SUPABASE_ANON_KEY || null,
+    allowedOrigins: (env.CORS_ORIGINS || '').split(',').map((origin) => origin.trim()).filter(Boolean),
+  };
 }
+
+module.exports = { loadConfig };

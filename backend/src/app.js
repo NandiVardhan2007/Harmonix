@@ -1,114 +1,33 @@
-import express from 'express';
-import cors from 'cors';
-import helmet from 'helmet';
-import { config } from './config.js';
-import { getDb } from './db.js';
-import { requireAuth } from './middleware/auth.js';
-import { rateLimit } from './middleware/rateLimit.js';
-import { meRouter } from './routes/me.js';
-import { libraryRouter } from './routes/library.js';
-import { shareRouter } from './routes/share.js';
-import { pairRouter } from './routes/pair.js';
+const express = require('express');
+const cors = require('cors');
+const helmet = require('helmet');
 
-/**
- * Builds the Express app with hardened security headers, rate limiting, and size boundaries.
- * Kept separate from server.js so it can be imported in tests without binding a port.
- */
-export function createApp() {
+function createApp(dependencies = {}) {
   const app = express();
+  const allowedOrigins = dependencies.allowedOrigins ??
+    (process.env.CORS_ORIGINS || '').split(',').map((origin) => origin.trim()).filter(Boolean);
+  const checkSupabase = dependencies.checkSupabase || (async () => false);
 
-  // Behind Render's proxy — trust the first hop so req.ip / rate limiting see the
-  // real client address rather than the proxy's.
-  app.set('trust proxy', 1);
+  app.disable('x-powered-by');
+  app.use(helmet());
+  app.use(cors({
+    origin(origin, callback) {
+      callback(null, !origin || allowedOrigins.includes(origin));
+    },
+  }));
+  app.use(express.json({ limit: '100kb' }));
 
-  // Hardened security headers via Helmet
-  app.use(
-    helmet({
-      contentSecurityPolicy: false, // Disabled to allow external cover CDNs and previews to render
-      crossOriginEmbedderPolicy: false,
-      crossOriginResourcePolicy: { policy: 'cross-origin' },
-      dnsPrefetchControl: { allow: false },
-      frameguard: { action: 'deny' },
-      hidePoweredBy: true,
-      hsts: { maxAge: 31536000, includeSubDomains: true, preload: true },
-      ieNoOpen: true,
-      noSniff: true,
-      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
-      xssFilter: true,
-    }),
-  );
-
-  app.use(
-    cors({
-      origin: config.corsOrigins.length ? config.corsOrigins : false,
-      methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization'],
-      maxAge: 86400,
-    }),
-  );
-
-  // Global IP throttle: 120 requests per minute per IP
-  const globalLimiter = rateLimit({ windowMs: 60_000, max: 120, name: 'global' });
-  app.use(globalLimiter);
-
-  // Dedicated rate limiter for share and deep link preview scrapers: 30 requests per minute
-  const shareLimiter = rateLimit({ windowMs: 60_000, max: 30, name: 'share' });
-
-  // Tighter authenticated rate limit keyed by User UID: 60 requests per minute per account
-  const authLimiter = rateLimit({
-    windowMs: 60_000,
-    max: 60,
-    name: 'auth',
-    keyGenerator: (req) => req.user?.uid || req.ip,
-  });
-
-  // Strict request body limit to protect against memory exhaustion DoS
-  app.use(express.json({ limit: '10mb' }));
-
-  // Public health check — verifies DB connectivity, not just process liveness
-  app.get('/health', async (_req, res) => {
+  app.get('/ping', (_request, response) => response.status(200).json({ ok: true }));
+  app.get('/api/v1/health', async (_request, response) => {
     try {
-      await getDb().command({ ping: 1 });
-      res.json({ ok: true, status: 'healthy' });
+      const connected = await checkSupabase();
+      return response.status(connected ? 200 : 503).json({ ok: Boolean(connected) });
     } catch {
-      res.status(503).json({ ok: false, error: 'db_unavailable' });
+      return response.status(503).json({ ok: false });
     }
-  });
-
-  // Public deep-linking and OpenGraph preview landing pages with rate limiting
-  app.use('/share', shareLimiter, shareRouter);
-  app.use('/track', shareLimiter, (req, res, next) => {
-    req.url = '/track' + req.url;
-    shareRouter(req, res, next);
-  });
-  app.use('/playlist', shareLimiter, (req, res, next) => {
-    req.url = '/playlist' + req.url;
-    shareRouter(req, res, next);
-  });
-  app.use('/album', shareLimiter, (req, res, next) => {
-    req.url = '/album' + req.url;
-    shareRouter(req, res, next);
-  });
-  app.use('/artist', shareLimiter, (req, res, next) => {
-    req.url = '/artist' + req.url;
-    shareRouter(req, res, next);
-  });
-
-  // Device pairing for Harmonix Desktop & Mobile (QR Code & Linking Code)
-  app.use('/pair', pairRouter);
-
-  // Authenticated routes: requireAuth runs first so authLimiter throttles by user UID
-  app.use('/me', requireAuth, authLimiter, meRouter);
-  app.use('/library', requireAuth, authLimiter, libraryRouter);
-
-  app.use((_req, res) => res.status(404).json({ error: 'not_found' }));
-
-  // Central error handler — never leak stack traces or internal errors to client
-  // eslint-disable-next-line no-unused-vars
-  app.use((err, _req, res, _next) => {
-    console.error('[error]', err?.message || err);
-    res.status(500).json({ error: 'internal_error' });
   });
 
   return app;
 }
+
+module.exports = { createApp };

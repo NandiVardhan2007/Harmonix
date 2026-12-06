@@ -81,4 +81,5 @@ web/dist/
 # Internal documentation and agent plans (keep only README & copyright in Git)
 docs/
 
+!backend/.env.example
 
