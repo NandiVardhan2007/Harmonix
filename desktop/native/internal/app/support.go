@@ -113,7 +113,7 @@ func supportAPIBase() string {
 	if value := strings.TrimSpace(os.Getenv("HARMONIX_API_URL")); value != "" {
 		return value
 	}
-	return "https://harmonix-api.onrender.com"
+	return "https://harmonix-api-mqsh.onrender.com"
 }
 
 func (a *app) supportDialog(c *ui.Context) {

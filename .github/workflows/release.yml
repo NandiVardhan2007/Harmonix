@@ -70,6 +70,13 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          HARMONIX_API_URL: ${{ vars.HARMONIX_API_URL || secrets.HARMONIX_API_URL }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL || secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY || secrets.SUPABASE_ANON_KEY }}
+          FCM_APPLICATION_ID: ${{ vars.FCM_APPLICATION_ID || secrets.FCM_APPLICATION_ID }}
+          FCM_API_KEY: ${{ vars.FCM_API_KEY || secrets.FCM_API_KEY }}
+          FCM_PROJECT_ID: ${{ vars.FCM_PROJECT_ID || secrets.FCM_PROJECT_ID }}
+          FCM_SENDER_ID: ${{ vars.FCM_SENDER_ID || secrets.FCM_SENDER_ID }}
         run: ./gradlew :app:assembleRelease --stacktrace
       - name: Name and upload APK
         env:
