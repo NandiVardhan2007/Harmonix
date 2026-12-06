@@ -16,13 +16,24 @@ pub fn run() {
 
     tracing::info!("Initializing Harmonix Desktop (Rust & C++ Accelerated Engine)");
 
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    #[cfg(desktop)]
+    {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.set_focus();
+            }
+        }));
+    }
+
+    builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_http::init())
+        .plugin(tauri_plugin_deep_link::init())
         .invoke_handler(tauri::generate_handler![
             // Window controls
             commands::window_minimize,
@@ -30,8 +41,6 @@ pub fn run() {
             commands::window_close,
             commands::window_is_maximized,
             // Persistent session / auth
-            commands::auth_get_persistent_session_id,
-            commands::auth_reset_persistent_session_id,
             // Offline track downloader
             commands::download_track,
             // C++ native local audio scanner

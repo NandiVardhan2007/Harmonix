@@ -4,11 +4,9 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import coil.imageLoader
-import com.nandu.harmonix.data.auth.AuthRepository
 import com.nandu.harmonix.data.settings.SettingsRepository
 import com.nandu.harmonix.data.settings.SettingsState
 import com.nandu.harmonix.data.source.MusicCache
-import com.nandu.harmonix.data.sync.SyncRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -27,9 +25,7 @@ import javax.inject.Inject
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val repo: SettingsRepository,
-    private val auth: AuthRepository,
     private val musicCache: MusicCache,
-    private val sync: SyncRepository,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
 
@@ -50,12 +46,7 @@ class SettingsViewModel @Inject constructor(
     fun setUserName(v: String) = viewModelScope.launch {
         val trimmed = v.trim()
         repo.setUserName(trimmed)
-        runCatching { auth.updateDisplayName(trimmed) }
-        runCatching { sync.pushProfile(trimmed) }
     }
-
-    /** Also push the profile when other synced prefs change (theme, accent, quality). */
-    fun pushProfile() = viewModelScope.launch { runCatching { sync.pushProfile() } }
     fun setNimKey(v: String) = viewModelScope.launch { repo.setNimKey(v) }
     fun setSpotifyCredentials(id: String, secret: String) =
         viewModelScope.launch { repo.setSpotifyCredentials(id, secret) }
@@ -79,7 +70,6 @@ class SettingsViewModel @Inject constructor(
     fun setResumeOnBluetooth(v: Boolean) = viewModelScope.launch { repo.setResumeOnBluetooth(v) }
     fun setHideVideoSongs(v: Boolean) = viewModelScope.launch { repo.setHideVideoSongs(v) }
     fun setHighRefreshRate(v: Boolean) = viewModelScope.launch { repo.setHighRefreshRate(v) }
-    fun setSyncBaseUrl(v: String) = viewModelScope.launch { repo.setSyncBaseUrl(v) }
     fun setAiProvider(v: String) = viewModelScope.launch { repo.setAiProvider(v) }
     fun setOpenRouterKey(v: String) = viewModelScope.launch { repo.setOpenRouterKey(v) }
     fun setOpenRouterModel(v: String) = viewModelScope.launch { repo.setOpenRouterModel(v) }

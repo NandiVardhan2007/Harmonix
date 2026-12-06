@@ -77,7 +77,6 @@ Provider availability and playback features can vary by region, source, and plat
 ```text
 android-native/     Android application (Kotlin, Compose, Media3, C++ audio code)
 desktop/native/     Windows and Linux desktop application (Go)
-backend/            Optional service APIs and integrations
 branding/           Harmonix logos and artwork
 install.sh          Linux installer
 install.ps1         Windows PowerShell installer

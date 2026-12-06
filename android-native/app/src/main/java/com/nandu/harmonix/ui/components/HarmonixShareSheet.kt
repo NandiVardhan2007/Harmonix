@@ -45,7 +45,7 @@ import com.nandu.harmonix.util.Share
 /**
  * Curated Spotify-style Share Bottom Sheet.
  * Displays rich track metadata and 1-tap direct targets (WhatsApp, Instagram, Telegram,
- * X, Messages, Copy Link) while completely filtering out non-compatible apps like calculators.
+ * X, Messages, Copy Details) while completely filtering out non-compatible apps like calculators.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,7 +56,6 @@ fun HarmonixShareSheet(
     val context = LocalContext.current
     val snackbar = LocalSnackbar.current
     val shareText = Share.getTrackShareText(track)
-    val shareUrl = Share.getTrackShareUrl(track)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -113,15 +112,15 @@ fun HarmonixShareSheet(
                     .padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                // Copy Link Target
+                // Copy Details Target
                 ShareTargetItem(
-                    label = "Copy Link",
+                    label = "Copy Details",
                     bgColor = HarmonixColors.Surface,
                     icon = Icons.Rounded.ContentCopy,
                     iconTint = HarmonixColors.Accent,
                 ) {
-                    Share.copyLinkToClipboard(context, shareUrl)
-                    snackbar("Link copied to clipboard!")
+                    Share.copyTextToClipboard(context, shareText)
+                    snackbar("Details copied to clipboard")
                     onDismiss()
                 }
 
@@ -156,8 +155,8 @@ fun HarmonixShareSheet(
                 ) {
                     val launched = Share.shareToInstagram(context, shareText)
                     if (!launched) {
-                        Share.copyLinkToClipboard(context, shareUrl)
-                        snackbar("Link copied! Open Instagram to share")
+                        Share.copyTextToClipboard(context, shareText)
+                        snackbar("Details copied! Open Instagram to share")
                     }
                     onDismiss()
                 }

@@ -1,71 +1,35 @@
-# 🛡️ Harmonix Privacy Policy
+# Harmonix Privacy Policy
 
-**Last Updated**: November 30, 2026
+**Effective date: 6 December 2026**
 
-**App Version**: 2.8.1
+Harmonix keeps your library and preferences on your device unless you explicitly enable account sync or export or share data. Support messages are sent to Harmonix's support service.
 
----
+## Data stored on your device
 
-## 1. 🌐 Zero Analytics & Zero Telemetry
-Harmonix contains **zero third-party analytics or telemetry SDKs** — no Google Analytics, Firebase Analytics, Mixpanel, Sentry, or behavioural tracking libraries. What you search, stream, download, like, or create is strictly private and is never harvested, profiled, or sold.
+Harmonix stores app preferences, playlists, liked songs, listening history, downloads, and cached artwork locally so the app can work across restarts and offline. You can clear cached artwork and search data in Settings. Exported backups are created only when you request them and are saved to the location you choose.
 
----
+## Network services you choose to use
 
-## 2. 🔑 Account & Authentication (Firebase)
-Harmonix uses **Firebase Authentication** (Google Sign-In and email/password) to manage your user identity:
-* When you sign in, Firebase securely processes your email address and issues an authenticated Firebase user ID (UID). This authentication is handled directly by Google under standard Google Cloud security terms.
-* Your account is used exclusively to authenticate access to your personal cloud library synchronization, multi-device sessions, and account settings.
-* **Linked Devices & Sessions**: When you link a desktop instance via QR code or 6-character pairing code, a temporary cryptographically secure token authorizes the device without transmitting passwords. Active sessions (device name, platform, client version, IP address, and last active timestamp) are stored strictly to allow you to review and remotely revoke connected sessions at any time.
+Music search, playback, artwork, and metadata are requested directly from the third-party music sources selected in the app. Those services may receive ordinary request data such as the requested track, your network address, and client information under their own privacy policies.
 
----
+AI features send the text you submit to the provider and endpoint configured by you. AI features require a key you supply. Harmonix does not relay those requests through its own server.
 
-## 3. ☁️ Cloud Sync & Server Storage
-When signed in, your personal library (playlists, liked songs, recent history, and custom presets) synchronizes with the official Harmonix sync backend (`https://harmonix-backend-uvh9.onrender.com`) hosted in a secure MongoDB database:
-* **Strict UID Authorization**: The server validates your Firebase ID token cryptographically on every request. Your library is only readable and writable by your own authenticated Firebase UID.
-* **Security & Rate Limiting**: All backend traffic is protected by strict HTTP security headers (HSTS, strict frameguards, MIME sniffing protection), progressive lockout rate limiting, and tight payload bounds to prevent abuse.
-* **Data Ownership & Deletion**: Your library document is stored as an opaque JSON backup. You can delete your account and all associated cloud data at any time from **Settings → Account → Delete Account**, which permanently purges your records from both the MongoDB database and Firebase Authentication.
+Optional scrobbling sends listening data to the service you configure, such as Last.fm or ListenBrainz. It is off unless you enable it and provide the required credentials.
 
----
+## Sharing and support
 
-## 4. 📱 Local Device Storage & Offline Media
-Harmonix operates on a **local-first** architecture:
-* **Library & Cache**: Playlists, favorites, and settings are saved locally in private Android DataStore storage.
-* **Offline Downloads**: Audio tracks and LRC lyrics downloaded for offline listening are stored exclusively in your device storage and never shared.
-* **AI API Keys**: If you choose to configure an AI provider (Groq, OpenRouter, NVIDIA NIM), its key is stored in local app preferences and is not sent to the Harmonix sync service.
+Sharing creates text in Android's or the desktop's share interface. Harmonix does not generate share links through a Harmonix server. You control whether and where the text is sent.
 
----
+When you submit feedback or a support message, Harmonix stores the message and sends a notification to the support team. Your name and email are optional. Crash diagnostics are off by default. If you enable sharing, a small report with the error type, app area, app version, and platform may be queued locally and sent to Harmonix. Harmonix does not collect screenshots, recordings, passwords, tokens, or listening history in these reports.
 
-## 5. 🤖 AI Sing-Along & Playlist Curation
-Harmonix includes privacy-respecting AI features:
-* **Multilingual Phonetic Sing-Along**: Transliterates lyrics phonetically into native scripts (Telugu, Hindi, Tamil, Kannada, Malayalam, etc.) using client-side mappings, Google Input Tools, and AI models. Only the lyrics line being played is processed; no personal identity is attached.
-* **AI Playlist Generator**: When you ask Harmonix to curate a playlist from natural language prompts, only your query (e.g., "90s nostalgic acoustic songs") is sent to the selected AI model API to generate the tracklist.
-* Prompts and transliteration queries are ephemeral and are never retained for training or profiling.
+## Analytics and security
 
----
+Harmonix includes no advertising or behavioral tracking SDKs. Crash reports are sent only after you enable diagnostics sharing. The support API rate-limits submissions and stores accepted messages in Supabase; Brevo sends support notifications using server-side credentials.
 
-## 6. ✉️ User Feedback & Bug Reporting
-Feedback delivery through **Settings → Feedback** is unavailable in version 2.8.1 while the server-side relay is being configured. Contact support by email instead. Harmonix does not collect diagnostics or attachments automatically.
+## Your choices
 
----
+You can turn off diagnostics sharing at any time. You can also disable optional network features, disconnect third-party credentials, clear caches, remove local library items, or uninstall the app. Uninstalling removes the app's local data. A backup you exported remains wherever you saved it.
 
-## 7. 🔒 Device Security & Anti-Tamper Verification
-To safeguard the application from unauthorized tampering, memory manipulation, and malicious reverse engineering, Harmonix performs local runtime environment integrity checks (such as verifying debugger attachment, checking `/proc/self/status` for ptrace tracers, and detecting dynamic memory hooking frameworks like Frida or Xposed). These checks run 100% locally on-device, generate zero outbound network telemetry, and collect no device identifiers.
+## Changes and contact
 
----
-
-## 8. 🔍 Third-Party Music & Lyrics Services
-Harmonix contacts public streaming, metadata, and lyrics endpoints on demand:
-* **Audio Sources**: JioSaavn, Audius, and YouTube (via NewPipeExtractor) are queried directly to stream audio and fetch song metadata.
-* **Lyrics**: LRCLib, JioSaavn, and KuGou are queried to fetch synchronized LRC lyrics.
-* **Album Art**: Public CDNs (iTunes, Deezer, JioSaavn) are queried to display cover art.
-* **GitHub Releases**: Queried on startup to check for new app releases. Downloads are verified for SHA-256 integrity and certificate signatures before installation.
-
-Requests to these external services are subject to their respective terms and privacy policies. Harmonix does not add any identifying tokens or personal information to external requests.
-
----
-
-## 9. 📄 License & Contact
-Harmonix is **proprietary software** — Copyright © 2026 Nandi Vardhan Reddy Kovvuri. All rights reserved. See [LICENSE](LICENSE). YouTube extraction is powered by the open-source [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) library (GPLv3).
-
-If you have questions or concerns regarding this Privacy Policy, please contact us at:  
-**Harmonix Support**: `harmonixapp24@gmail.com`
+This policy may change with future releases. The current version is included with the app and in the Harmonix repository. For privacy questions, contact support through the email address shown in the app.

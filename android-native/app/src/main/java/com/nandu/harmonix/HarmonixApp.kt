@@ -11,6 +11,10 @@ import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import coil.request.CachePolicy
+import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseOptions
+import org.json.JSONArray
+import org.json.JSONObject
 import dagger.hilt.android.HiltAndroidApp
 
 /**
@@ -27,7 +31,49 @@ class HarmonixApp : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         com.nandu.harmonix.data.security.SecurityGuard.verifyEnvironment(this)
+        initializeFirebaseMessaging()
+        installLocalCrashQueue()
         createPlaybackChannel()
+    }
+
+    private fun installLocalCrashQueue() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            runCatching {
+                val prefs = getSharedPreferences("harmonix_support", Context.MODE_PRIVATE)
+                val queued = runCatching { JSONArray(prefs.getString("queued_crash_reports", "[]")) }.getOrDefault(JSONArray())
+                queued.put(JSONObject()
+                    .put("component", thread.name.take(120))
+                    .put("message", error.javaClass.simpleName.take(120))
+                    .put("appVersion", BuildConfig.VERSION_NAME)
+                    .put("os", "Android ${Build.VERSION.SDK_INT}"))
+                val bounded = JSONArray()
+                for (index in maxOf(0, queued.length() - 5) until queued.length()) bounded.put(queued.getJSONObject(index))
+                prefs.edit().putString("queued_crash_reports", bounded.toString()).apply()
+            }
+            if (previous != null) previous.uncaughtException(thread, error)
+            else {
+                android.os.Process.killProcess(android.os.Process.myPid())
+                kotlin.system.exitProcess(10)
+            }
+        }
+    }
+
+    private fun initializeFirebaseMessaging() {
+        val configured = listOf(
+            BuildConfig.FCM_APPLICATION_ID,
+            BuildConfig.FCM_API_KEY,
+            BuildConfig.FCM_PROJECT_ID,
+            BuildConfig.FCM_SENDER_ID,
+        ).all(String::isNotBlank)
+        if (!configured || FirebaseApp.getApps(this).isNotEmpty()) return
+        val options = FirebaseOptions.Builder()
+            .setApplicationId(BuildConfig.FCM_APPLICATION_ID)
+            .setApiKey(BuildConfig.FCM_API_KEY)
+            .setProjectId(BuildConfig.FCM_PROJECT_ID)
+            .setGcmSenderId(BuildConfig.FCM_SENDER_ID)
+            .build()
+        FirebaseApp.initializeApp(this, options)
     }
 
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)

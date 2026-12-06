@@ -204,10 +204,19 @@ func (a *app) reportCard(c *ui.Context) {
 				a.reportProblem()
 			}
 		})
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			if m3.Button(c, m3.ButtonSpec{Label: "Send feedback", Kind: m3.TextOnly, Key: "send-feedback"}).Clicked() {
+				a.openSupportForm("feedback")
+			}
+			if m3.Button(c, m3.ButtonSpec{Label: "Contact support", Kind: m3.TextOnly, Key: "contact-support"}).Clicked() {
+				a.openSupportForm("contact")
+			}
+		})
 		if a.reportError != "" {
 			m3.Text(c, m3.BodyMedium, a.reportError).TextColor(sc.Error).MaxLines(3)
 		}
 	})
+	a.supportDialog(c)
 }
 
 func (a *app) reportProblem() {

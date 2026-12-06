@@ -125,6 +125,14 @@ class LibraryRepository @Inject constructor(
     /** Match on (id, source) — the Flutter `isLiked` rule. */
     fun isLiked(t: Track): Boolean = _liked.value.any { it.id == t.id && it.source == t.source }
 
+    /** Replace only synced library collections after the server accepts a revision. */
+    fun replaceSyncedData(likes: List<Track>, playlists: List<CustomPlaylist>) {
+        _liked.value = likes.distinctBy { it.id to it.source }
+        _playlists.value = playlists.distinctBy { it.id }
+        saveLiked()
+        savePlaylists()
+    }
+
     /** Ports `toggleLike`: remove on (id, source) match, else prepend (newest-first). */
     fun toggleLike(t: Track) {
         val exists = isLiked(t)

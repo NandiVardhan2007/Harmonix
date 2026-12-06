@@ -78,19 +78,15 @@ val PRIVACY_SECTIONS = listOf(
     ),
     InfoSection(
         "Local-first storage",
-        "Your playlists, liked songs, listening history, downloads, and preferences are stored on your device. They never leave it unless you explicitly enable cloud sync or export a backup file yourself.",
-    ),
-    InfoSection(
-        "Optional account & sync",
-        "If you sign in, your email and a Firebase user ID are used only to authenticate you and, when sync is enabled, to store your library document so it can follow you across devices. You can delete your account and all associated server data at any time from Account settings.",
+        "Your playlists, liked songs, listening history, downloads, and preferences are stored on this device. Harmonix has no account sign-in or cloud library sync. Data leaves the device only when you export it or choose a connected service.",
     ),
     InfoSection(
         "Streaming & AI services",
-        "Audio and artwork are streamed directly from public music sources. AI features (phonetics & playlist curation) process only the requested text without retaining personal identifiers.",
+        "Audio and artwork are requested directly from the music services you use. AI requests are sent to the provider and endpoint you configure; do not include private information in prompts.",
     ),
     InfoSection(
         "Feedback & diagnostics",
-        "Feedback sending is temporarily unavailable while the support relay is configured. You can contact support by email. Diagnostics, screenshots, and screen recordings are never collected automatically.",
+        "Harmonix does not send feedback or diagnostics to a server. Contact support by email from your email app. Diagnostics, screenshots, and screen recordings are never collected automatically.",
     ),
     InfoSection(
         "Contact",
@@ -127,6 +123,5 @@ val LICENSES_SECTIONS = listOf(
     InfoSection("kotlinx.coroutines & kotlinx.serialization", "Apache License 2.0 — © JetBrains s.r.o."),
     InfoSection("Hilt / Dagger", "Apache License 2.0 — © Google LLC."),
     InfoSection("NewPipeExtractor", "GNU GPLv3 — © Team NewPipe."),
-    InfoSection("Firebase Android SDK", "Apache License 2.0 — © Google LLC."),
     InfoSection("Accompanist", "Apache License 2.0 — © Google LLC."),
 )

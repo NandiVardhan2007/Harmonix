@@ -23,6 +23,26 @@ let tray = null;
 let rpcClient = null;
 
 const isDev = !app.isPackaged && process.env.NODE_ENV !== 'production';
+const oauthScheme = 'harmonix';
+let pendingOAuthUrl = null;
+let oauthListenerReady = false;
+app.setAsDefaultProtocolClient(oauthScheme);
+
+function deliverOAuthUrl(url) {
+  if (typeof url !== 'string' || !url.startsWith(`${oauthScheme}://auth/callback`)) return;
+  pendingOAuthUrl = url;
+  if (oauthListenerReady && mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isLoadingMainFrame()) {
+    mainWindow.webContents.send('auth:oauth-callback', pendingOAuthUrl);
+    pendingOAuthUrl = null;
+    mainWindow.show();
+    mainWindow.focus();
+  }
+}
+
+app.on('open-url', (event, url) => {
+  event.preventDefault();
+  deliverOAuthUrl(url);
+});
 
 const CHROME_USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36';
 
@@ -115,7 +135,8 @@ const gotTheLock = app.requestSingleInstanceLock();
 if (!gotTheLock) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
+  app.on('second-instance', (_event, argv) => {
+    deliverOAuthUrl(argv.find((arg) => arg.startsWith(`${oauthScheme}://auth/callback`)));
     if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.focus();
@@ -144,6 +165,7 @@ async function createWindow() {
       backgroundThrottling: false, // Prevents OS/Chromium from suspending SMTC and audio in background
     },
   });
+
   mainWindow.setTitle('Harmonix');
 
   // Set User-Agent so Google OAuth popup never blocks the client with disallowed_useragent
@@ -183,8 +205,7 @@ async function createWindow() {
   });
 
   // Load dev server or production local HTTP server
-  // Serving from http://localhost:42800 is ESSENTIAL for Firebase Auth popup flows
-  // because Firebase rejects file:/// with "The requested action is invalid".
+  // Serve the built app from a local origin so media and browser APIs work consistently.
   if (isDev && process.env.VITE_DEV_SERVER_URL) {
     mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL);
   } else {
@@ -197,31 +218,8 @@ async function createWindow() {
     }
   }
 
-  // Handle window popups (Firebase Auth / Google OAuth vs external browser links)
+  // Open external web links in the user's browser.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    // Keep Firebase Auth and Google OAuth inside Electron child popup with window.opener intact
-    const isAuthUrl =
-      url.includes('firebaseapp.com') ||
-      url.includes('accounts.google.com') ||
-      url.includes('google.com/o/oauth2') ||
-      url.includes('apis.google.com') ||
-      url.includes('github.com/login/oauth');
-
-    if (isAuthUrl) {
-      return {
-        action: 'allow',
-        overrideBrowserWindowOptions: {
-          width: 520,
-          height: 680,
-          autoHideMenuBar: true,
-          webPreferences: {
-            nodeIntegration: false,
-            contextIsolation: true,
-          },
-        },
-      };
-    }
-
     // For generic external documentation or web links, open in system browser
     if (url.startsWith('http://') || url.startsWith('https://')) {
       shell.openExternal(url);
@@ -256,6 +254,9 @@ async function createWindow() {
 
 app.whenReady().then(async () => {
   await createWindow();
+  if (process.platform === 'win32' || process.platform === 'linux') {
+    deliverOAuthUrl(process.argv.find((arg) => arg.startsWith(`${oauthScheme}://auth/callback`)));
+  }
 
   app.on('activate', async () => {
     if (BrowserWindow.getAllWindows().length === 0) await createWindow();
@@ -267,6 +268,17 @@ app.on('window-all-closed', () => {
 });
 
 // Window controls IPC
+ipcMain.handle('auth:openExternal', async (_event, url) => {
+  if (typeof url !== 'string' || !url.startsWith('https://')) throw new Error('Only secure sign-in URLs can be opened.');
+  await shell.openExternal(url);
+});
+ipcMain.handle('auth:oauthCallbackReady', () => {
+  oauthListenerReady = true;
+  if (pendingOAuthUrl && mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isLoadingMainFrame()) {
+    mainWindow.webContents.send('auth:oauth-callback', pendingOAuthUrl);
+    pendingOAuthUrl = null;
+  }
+});
 ipcMain.handle('window:minimize', () => {
   if (mainWindow) mainWindow.minimize();
 });
@@ -287,35 +299,6 @@ ipcMain.handle('window:close', () => {
 
 ipcMain.handle('window:isMaximized', () => {
   return mainWindow ? mainWindow.isMaximized() : false;
-});
-
-// Persistent Session ID (guarantees session remains identical across updates & port changes)
-ipcMain.handle('auth:getPersistentSessionId', () => {
-  try {
-    const crypto = require('crypto');
-    const sessionFile = path.join(app.getPath('userData'), 'harmonix_session_id.txt');
-    if (fs.existsSync(sessionFile)) {
-      const sid = fs.readFileSync(sessionFile, 'utf8').trim();
-      if (sid && sid.length > 5) return sid;
-    }
-    const newSid = `hx_desk_${crypto.randomBytes(8).toString('hex')}`;
-    fs.writeFileSync(sessionFile, newSid, 'utf8');
-    return newSid;
-  } catch (err) {
-    return null;
-  }
-});
-
-ipcMain.handle('auth:resetPersistentSessionId', () => {
-  try {
-    const crypto = require('crypto');
-    const sessionFile = path.join(app.getPath('userData'), 'harmonix_session_id.txt');
-    const newSid = `hx_desk_${crypto.randomBytes(8).toString('hex')}`;
-    fs.writeFileSync(sessionFile, newSid, 'utf8');
-    return newSid;
-  } catch (err) {
-    return null;
-  }
 });
 
 // File Dialog IPC

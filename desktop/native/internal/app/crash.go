@@ -10,8 +10,8 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/applog"
-	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/sentry"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/m3"
+	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/sentry"
 )
 
 type crashState struct {
@@ -98,7 +98,7 @@ func (a *app) crashDialog(c *ui.Context) {
 		m3.Text(c, m3.BodyMedium, "Something went wrong while "+d.where+". The details are in the log. Copying them helps when you report the problem.").
 			TextColor(sc.OnSurfaceVariant)
 		if d.reported {
-			m3.Text(c, m3.BodyMedium, "Crash reports are on, so Harmonix sent this report to Sentry.").TextColor(sc.OnSurfaceVariant)
+			m3.Text(c, m3.BodyMedium, "Crash reporting is enabled. Harmonix sent or queued a small report for support.").TextColor(sc.OnSurfaceVariant)
 		}
 		ui.Column(c).Padding(12, 16).Radius(m3.Large).Background(sc.SurfaceContainerHighest).Children(func() {
 			m3.Text(c, m3.BodyMedium, d.message).TextColor(sc.OnSurface).MaxLines(4)

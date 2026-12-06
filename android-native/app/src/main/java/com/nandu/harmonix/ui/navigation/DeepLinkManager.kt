@@ -6,6 +6,7 @@ import android.net.Uri
 import com.nandu.harmonix.data.model.ImportItem
 import com.nandu.harmonix.data.model.MovieAlbum
 import com.nandu.harmonix.data.model.Track
+import com.nandu.harmonix.data.auth.AuthRepository
 import com.nandu.harmonix.data.source.ImportRepository
 import com.nandu.harmonix.data.source.MusicRepository
 import com.nandu.harmonix.playback.PlaybackManager
@@ -43,7 +44,7 @@ sealed interface DeepLinkEvent {
  *
  * Handles:
  * 1. Custom URI Scheme (`harmonix://track?...`, `harmonix://playlist?...`, `harmonix://album?...`, `harmonix://artist?...`)
- * 2. Universal HTTPS App Links (`https://harmonix-backend-uvh9.onrender.com/...`, `https://harmonix.app/...`)
+ * 2. Universal HTTPS App Links (`https://harmonix.app/...`)
  * 3. External music links shared via Android "Open With" or "Share" (`ACTION_SEND` text/plain):
  *    - Spotify (`open.spotify.com/track/...`, `/playlist/...`, `/album/...`, `spotify.link/...`)
  *    - YouTube Music & YouTube (`music.youtube.com/...`, `youtu.be/...`, `youtube.com/watch?v=...`)
@@ -58,6 +59,7 @@ class DeepLinkManager @Inject constructor(
     private val playbackManager: PlaybackManager,
     private val musicRepository: MusicRepository,
     private val importRepository: ImportRepository,
+    private val authRepository: AuthRepository,
 ) {
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
 
@@ -146,8 +148,8 @@ class DeepLinkManager @Inject constructor(
                     // Custom scheme: harmonix://...
                     scheme == "harmonix" -> handleHarmonixCustomScheme(uri)
 
-                    // Harmonix Web/Backend links
-                    host.contains("harmonix-backend") || host.contains("harmonix.app") || host.contains("harmonix-music.web.app") ->
+                    // Harmonix website links
+                    host == "harmonix.app" ->
                         handleHarmonixWebLink(uri)
 
                     // Spotify Links
@@ -178,6 +180,17 @@ class DeepLinkManager @Inject constructor(
         val hostOrPath = (uri.host ?: uri.pathSegments.firstOrNull() ?: "").lowercase()
 
         when (hostOrPath) {
+            "auth" -> {
+                when (uri.pathSegments.firstOrNull()?.lowercase()) {
+                    "callback" -> {
+                        authRepository.acceptOAuthCallback(uri)
+                        _events.emit(DeepLinkEvent.NavigateTo("account"))
+                        _events.emit(DeepLinkEvent.ShowMessage("Signed in to Harmonix."))
+                    }
+                    "approvals" -> _events.emit(DeepLinkEvent.NavigateTo("account"))
+                    else -> _events.emit(DeepLinkEvent.ShowMessage("Unknown account link"))
+                }
+            }
             "track" -> {
                 val id = uri.getQueryParameter("id") ?: uri.pathSegments.getOrNull(1) ?: ""
                 val title = uri.getQueryParameter("title")

@@ -5,7 +5,6 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
-    alias(libs.plugins.google.services)
 }
 
 android {
@@ -13,6 +12,21 @@ android {
     compileSdk = 35
 
     ndkVersion = "26.1.10909125"
+
+    fun clientConfig(name: String): String =
+        (providers.gradleProperty(name).orNull ?: System.getenv(name) ?: "")
+            .replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+
+    defaultConfig {
+        buildConfigField("String", "HARMONIX_API_URL", "\"${clientConfig("HARMONIX_API_URL")}\"")
+        buildConfigField("String", "SUPABASE_URL", "\"${clientConfig("SUPABASE_URL")}\"")
+        buildConfigField("String", "SUPABASE_ANON_KEY", "\"${clientConfig("SUPABASE_ANON_KEY")}\"")
+        buildConfigField("String", "FCM_APPLICATION_ID", "\"${clientConfig("FCM_APPLICATION_ID")}\"")
+        buildConfigField("String", "FCM_API_KEY", "\"${clientConfig("FCM_API_KEY")}\"")
+        buildConfigField("String", "FCM_PROJECT_ID", "\"${clientConfig("FCM_PROJECT_ID")}\"")
+        buildConfigField("String", "FCM_SENDER_ID", "\"${clientConfig("FCM_SENDER_ID")}\"")
+    }
 
     defaultConfig {
         applicationId = "com.nandu.harmonix"
@@ -100,10 +114,6 @@ android {
             }
         }
         debug {
-            // No applicationIdSuffix: debug and release share the package
-            // `com.nandu.harmonix` so the single google-services.json client
-            // matches both variants. (Re-add a `.debug` suffix only if you also
-            // register a second Android app for it in the Firebase console.)
             isMinifyEnabled = false
         }
     }
@@ -186,11 +196,12 @@ dependencies {
     implementation(libs.okhttp.logging)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
+    // FCM only; Firebase Auth and Google Identity are intentionally absent.
+    implementation(libs.firebase.messaging)
 
     // Images & QR Code
     implementation(libs.coil.compose)
     implementation("com.google.zxing:core:3.5.3")
-    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
 
     // Storage + palette + permissions
     implementation(libs.androidx.datastore.preferences)
@@ -199,14 +210,6 @@ dependencies {
 
     // YouTube extraction
     implementation(libs.newpipeextractor)
-
-    // Firebase Auth (Google + email/password) + Credential Manager for Google Sign-In
-    implementation(platform(libs.firebase.bom))
-    implementation(libs.firebase.auth)
-    implementation(libs.androidx.credentials)
-    implementation(libs.androidx.credentials.play.services)
-    implementation(libs.googleid)
-    implementation(libs.kotlinx.coroutines.play.services)
 
     // Java 8+ desugaring (for NewPipe on minSdk 24)
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.3")

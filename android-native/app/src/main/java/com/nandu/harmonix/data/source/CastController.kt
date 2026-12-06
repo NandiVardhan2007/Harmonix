@@ -234,11 +234,11 @@ class CastController @Inject constructor(
                 ),
             )
 
-            // 5. Harmonix Jam Surround virtual room
+            // 5. Harmonix Surround virtual room
             available.add(
                 CastDevice(
                     id = "jam_surround",
-                    name = "Harmonix Jam Surround",
+                    name = "Harmonix Surround",
                     description = "Multi-device synchronized low-latency audio stream",
                     type = CastDeviceType.JAM_SURROUND,
                     isCurrent = false,

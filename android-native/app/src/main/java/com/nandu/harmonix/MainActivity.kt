@@ -9,11 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
@@ -21,15 +17,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.nandu.harmonix.playback.PlaybackService
 import com.nandu.harmonix.ui.HarmonixRoot
-import com.nandu.harmonix.ui.auth.AuthScreen
-import com.nandu.harmonix.ui.auth.AuthViewModel
 import com.nandu.harmonix.ui.splash.AnimatedSplash
 import com.nandu.harmonix.ui.settings.SettingsViewModel
 import com.nandu.harmonix.ui.theme.HarmonixColors
@@ -39,10 +31,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Single-activity Compose host. Replaces the Flutter `MainActivity`
- * (which extended AudioServiceActivity). The old onboarding first-run gate is
- * gone; instead a required sign-in gate (see [AuthViewModel.session]) shows
- * [AuthScreen] until the user authenticates, then reveals the tabbed shell.
+ * Single-activity Compose host. The app starts directly in its local-first tabbed shell.
  *
  * Connects a [MediaController] to [PlaybackService] across the started lifecycle. The UI
  * drives playback through the injected PlaybackManager (via PlayerViewModel), but this
@@ -94,10 +83,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         handleOpenIntent(intent)
         setContent {
-            val settingsVm: SettingsViewModel = hiltViewModel()
+            val settingsVm: SettingsViewModel = androidx.hilt.navigation.compose.hiltViewModel()
             val settings by settingsVm.state.collectAsStateWithLifecycle()
-            val authVm: AuthViewModel = hiltViewModel()
-            val session by authVm.session.collectAsStateWithLifecycle()
             var showIntro by rememberSaveable { mutableStateOf(true) }
             HarmonixTheme(
                 // Dark-only: the app's ~670 chrome references read the dark HarmonixColors
@@ -118,23 +105,11 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = HarmonixColors.Background,
                 ) {
-                    // Sign-in gate: no session → AuthScreen; signed in → the tabbed app.
-                    // Crossfaded so login/logout transitions don't snap.
-                    AnimatedContent(
-                        targetState = session != null,
-                        transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(200)) },
-                        label = "authGate",
-                    ) { signedIn ->
-                        if (signedIn) {
-                            HarmonixRoot(
-                                openNowPlayingSignal = openNowPlaying.asStateFlow(),
-                                openLyricsSignal = openLyrics.asStateFlow(),
-                                deepLinkManager = deepLinkManager,
-                            )
-                        } else {
-                            AuthScreen(vm = authVm)
-                        }
-                    }
+                    HarmonixRoot(
+                        openNowPlayingSignal = openNowPlaying.asStateFlow(),
+                        openLyricsSignal = openLyrics.asStateFlow(),
+                        deepLinkManager = deepLinkManager,
+                    )
                     // Animated intro overlays everything on first launch, then reveals it.
                     if (showIntro) {
                         AnimatedSplash(onFinished = { showIntro = false })

@@ -7,7 +7,7 @@ This release ships the Android application and the native Windows and Linux desk
 | Android | 2.8.1 | 57 |
 | Windows and Linux desktop | 2.8.1 | — |
 
-The public download mirror is [`NandiVardhan2007/Harmonix-Releases`](https://github.com/NandiVardhan2007/Harmonix-Releases). Desktop update checks query the mirror release feed. The Android app no longer contains provider or email-delivery credentials; AI use requires a key entered by the user, and feedback delivery remains unavailable until a server-side relay is configured.
+The public download mirror is [`NandiVardhan2007/Harmonix-Releases`](https://github.com/NandiVardhan2007/Harmonix-Releases). Desktop update checks query the mirror release feed. The app has no Harmonix-hosted backend, account sign-in, or cloud library sync. AI use requires a key entered by the user.
 
 ## Release requirements
 

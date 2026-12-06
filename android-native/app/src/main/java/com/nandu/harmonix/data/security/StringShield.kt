@@ -21,22 +21,9 @@ object StringShield {
         return String(out)
     }
 
-    private const val BREVO_API_URL_KEY = 0x1E4018BFA3B1799DL
-    private const val BREVO_API_URL_HEX = "f50dc5d3cc226f31fc09d88ddd6a2568f257d2ccd237362db20adcd7cf372573fc10dd"
-    val BREVO_API_URL: String get() = decrypt(BREVO_API_URL_HEX, BREVO_API_URL_KEY)
-    val BREVO_KEY: String get() = ""
-
     private const val TARGET_EMAIL_KEY = 0x2F589DC846685257L
     private const val TARGET_EMAIL_HEX = "3f331a2ba7f3315736221874fcdd3f42363b0468abf235"
     val TARGET_EMAIL: String get() = decrypt(TARGET_EMAIL_HEX, TARGET_EMAIL_KEY)
-
-    private const val BACKEND_URL_KEY = 0x21DC60F4392456DEL
-    private const val BACKEND_URL_HEX = "b6225049875af30eb63756549b0eb559f334455a9f05b245f3235251cd4eb34fac334a5d9112f242b13b"
-    val BACKEND_URL: String get() = decrypt(BACKEND_URL_HEX, BACKEND_URL_KEY)
-
-    private const val BASE_SHARE_URL_KEY = 0x1D1E8FD3BC8960A9L
-    private const val BASE_SHARE_URL_HEX = "c114fdcca0b53132c101fbd1bce177658402e8dfb8ea70798415ffd4eaa17173db05e7d8b6fd307ec60da6cfbbee6c78"
-    val BASE_SHARE_URL: String get() = decrypt(BASE_SHARE_URL_HEX, BASE_SHARE_URL_KEY)
 
     private const val PROC_STATUS_KEY = 0x6ECE3359AD3C2D6DL
     private const val PROC_STATUS_HEX = "425d4ec23a1cbd0b014b13de2d52ba1b1e"

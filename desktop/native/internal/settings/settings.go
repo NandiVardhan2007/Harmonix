@@ -23,66 +23,75 @@ import (
 )
 
 type Settings struct {
-	MCPControl         bool              `json:"mcpControl,omitempty"`
-	Seed               string            `json:"seed"`
-	Mode               string            `json:"mode"`
-	Style              int               `json:"style"`
-	Dynamic            bool              `json:"dynamic"`
-	Matugen            bool              `json:"matugen,omitempty"`
-	RailExpanded       bool              `json:"railExpanded"`
-	Zoom               int               `json:"zoom,omitempty"`
-	Volume             float64           `json:"volume"`
-	LogVolume          bool              `json:"logVolume,omitempty"`
-	AutoPlay           bool              `json:"autoPlay"`
-	AutoSkipDisliked   bool              `json:"autoSkipDisliked,omitempty"`
-	AccountAudio       bool              `json:"accountAudio,omitempty"`
-	PremiumOffered     bool              `json:"premiumOffered,omitempty"`
-	ExcludeAIGenerated bool              `json:"excludeAIGenerated,omitempty"`
-	NormalizeLoudness  bool              `json:"normalizeLoudness"`
-	CacheSongs         int               `json:"cacheSongs"`
-	CacheDirectory     string            `json:"cacheDirectory,omitempty"`
-	Recent             []string          `json:"recent,omitempty"`
-	Channel            string            `json:"channel,omitempty"`
-	AccountIndex       int               `json:"accountIndex,omitempty"`
-	AccountEmail       string            `json:"accountEmail,omitempty"`
-	SignInSource       string            `json:"signInSource,omitempty"`
-	StaticLyrics       bool              `json:"staticLyrics,omitempty"`
-	NotifyTrack        bool              `json:"notifyTrack"`
-	GlobalShortcut     bool              `json:"globalShortcut"`
-	ShowTray           bool              `json:"showTray"`
-	ShowNotch          bool              `json:"showNotch"`
-	TrayMark           TrayMark          `json:"trayMark"`
-	DiscordPresence    bool              `json:"discordPresence,omitempty"`
-	CloseToTray        *bool             `json:"closeToTray,omitempty"`
-	OpenAtLogin        bool              `json:"openAtLogin"`
-	WavyProgress       bool              `json:"wavyProgress"` // off draws a flat progress bar
-	LastFMUser         string            `json:"lastfmUser,omitempty"`
-	LastFMPaused       bool              `json:"lastfmPaused,omitempty"`
-	Shortcuts          map[string]string `json:"shortcuts,omitempty"`
-	EQOn               bool              `json:"eqOn"`
-	EQBands            []float64         `json:"eqBands,omitempty"`
-	EQMode             int               `json:"eqMode,omitempty"` // 0 simple (Bass/Mid/Treble), 1 advanced (ten bands)
-	Crossfade          bool              `json:"crossfade,omitempty"`
-	CrossfadeSeconds   int               `json:"crossfadeSeconds,omitempty"`
-	PodcastSpeed       float64           `json:"podcastSpeed,omitempty"`
-	MusicSpeed         float64           `json:"musicSpeed,omitempty"`
-	UsagePing          *bool             `json:"usagePing,omitempty"`
-	UsagePingDetails   bool              `json:"usagePingDetails,omitempty"`
-	UsagePingSent      bool              `json:"usagePingSent,omitempty"`
-	CrashReports       bool              `json:"crashReports,omitempty"`
-	AutoCheckUpdates   *bool             `json:"autoCheckUpdates,omitempty"`
-	LANSync            *bool             `json:"lanSync,omitempty"`
-	DeviceID           string            `json:"deviceId,omitempty"`
-	DeviceName         string            `json:"deviceName,omitempty"`
-	PairedPeerID       string            `json:"pairedPeerId,omitempty"`
-	PairedPeerName     string            `json:"pairedPeerName,omitempty"`
-	PairToken          string            `json:"pairToken,omitempty"`
-	Addons             []Addon           `json:"addons,omitempty"`
-	PreferAddons       *bool             `json:"preferExtensionAudio,omitempty"`
-	PreferredAddonID   string            `json:"preferredAddonId,omitempty"`
-	AudioQuality       AudioQuality      `json:"audioQuality,omitempty"`
-	LoudnessPreset     LoudnessPreset    `json:"loudnessPreset,omitempty"`
-	ShowCodec          bool              `json:"showCodecOnPlayer,omitempty"`
+	MCPControl          bool              `json:"mcpControl,omitempty"`
+	Seed                string            `json:"seed"`
+	Mode                string            `json:"mode"`
+	Style               int               `json:"style"`
+	Dynamic             bool              `json:"dynamic"`
+	Matugen             bool              `json:"matugen,omitempty"`
+	RailExpanded        bool              `json:"railExpanded"`
+	Zoom                int               `json:"zoom,omitempty"`
+	Volume              float64           `json:"volume"`
+	LogVolume           bool              `json:"logVolume,omitempty"`
+	AutoPlay            bool              `json:"autoPlay"`
+	AutoSkipDisliked    bool              `json:"autoSkipDisliked,omitempty"`
+	AccountAudio        bool              `json:"accountAudio,omitempty"`
+	PremiumOffered      bool              `json:"premiumOffered,omitempty"`
+	ExcludeAIGenerated  bool              `json:"excludeAIGenerated,omitempty"`
+	NormalizeLoudness   bool              `json:"normalizeLoudness"`
+	CacheSongs          int               `json:"cacheSongs"`
+	CacheDirectory      string            `json:"cacheDirectory,omitempty"`
+	Recent              []string          `json:"recent,omitempty"`
+	Channel             string            `json:"channel,omitempty"`
+	AccountIndex        int               `json:"accountIndex,omitempty"`
+	AccountEmail        string            `json:"accountEmail,omitempty"`
+	SignInSource        string            `json:"signInSource,omitempty"`
+	StaticLyrics        bool              `json:"staticLyrics,omitempty"`
+	NotifyTrack         bool              `json:"notifyTrack"`
+	GlobalShortcut      bool              `json:"globalShortcut"`
+	ShowTray            bool              `json:"showTray"`
+	ShowNotch           bool              `json:"showNotch"`
+	TrayMark            TrayMark          `json:"trayMark"`
+	DiscordPresence     bool              `json:"discordPresence,omitempty"`
+	CloseToTray         *bool             `json:"closeToTray,omitempty"`
+	OpenAtLogin         bool              `json:"openAtLogin"`
+	WavyProgress        bool              `json:"wavyProgress"` // off draws a flat progress bar
+	LastFMUser          string            `json:"lastfmUser,omitempty"`
+	LastFMPaused        bool              `json:"lastfmPaused,omitempty"`
+	Shortcuts           map[string]string `json:"shortcuts,omitempty"`
+	EQOn                bool              `json:"eqOn"`
+	EQBands             []float64         `json:"eqBands,omitempty"`
+	EQMode              int               `json:"eqMode,omitempty"` // 0 simple (Bass/Mid/Treble), 1 advanced (ten bands)
+	Crossfade           bool              `json:"crossfade,omitempty"`
+	CrossfadeSeconds    int               `json:"crossfadeSeconds,omitempty"`
+	PodcastSpeed        float64           `json:"podcastSpeed,omitempty"`
+	MusicSpeed          float64           `json:"musicSpeed,omitempty"`
+	UsagePing           *bool             `json:"usagePing,omitempty"`
+	UsagePingDetails    bool              `json:"usagePingDetails,omitempty"`
+	UsagePingSent       bool              `json:"usagePingSent,omitempty"`
+	CrashReports        bool              `json:"crashReports,omitempty"`
+	PendingCrashReports []CrashSummary    `json:"pendingCrashReports,omitempty"`
+	AutoCheckUpdates    *bool             `json:"autoCheckUpdates,omitempty"`
+	LANSync             *bool             `json:"lanSync,omitempty"`
+	DeviceID            string            `json:"deviceId,omitempty"`
+	DeviceName          string            `json:"deviceName,omitempty"`
+	PairedPeerID        string            `json:"pairedPeerId,omitempty"`
+	PairedPeerName      string            `json:"pairedPeerName,omitempty"`
+	PairToken           string            `json:"pairToken,omitempty"`
+	Addons              []Addon           `json:"addons,omitempty"`
+	PreferAddons        *bool             `json:"preferExtensionAudio,omitempty"`
+	PreferredAddonID    string            `json:"preferredAddonId,omitempty"`
+	AudioQuality        AudioQuality      `json:"audioQuality,omitempty"`
+	LoudnessPreset      LoudnessPreset    `json:"loudnessPreset,omitempty"`
+	ShowCodec           bool              `json:"showCodecOnPlayer,omitempty"`
+}
+
+type CrashSummary struct {
+	Component  string `json:"component"`
+	Message    string `json:"message"`
+	AppVersion string `json:"appVersion"`
+	OS         string `json:"os"`
+	Arch       string `json:"arch"`
 }
 
 type TrayMark string
@@ -129,6 +138,7 @@ func ClampZoom(percent int) int {
 func (s *Settings) clone() Settings {
 	c := *s
 	c.Recent = slices.Clone(s.Recent)
+	c.PendingCrashReports = slices.Clone(s.PendingCrashReports)
 	c.Shortcuts = maps.Clone(s.Shortcuts)
 	c.Addons = slices.Clone(s.Addons)
 	return c

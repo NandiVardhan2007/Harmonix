@@ -23,10 +23,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.AutoMode
@@ -42,17 +40,17 @@ import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.DataSaverOn
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
+import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.MailOutline
 import androidx.compose.material.icons.rounded.MovieFilter
 import androidx.compose.material.icons.rounded.PhonelinkRing
 import androidx.compose.material.icons.rounded.PlayCircle
@@ -62,7 +60,6 @@ import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.SystemUpdateAlt
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Palette
@@ -86,10 +83,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -119,7 +114,7 @@ import com.nandu.harmonix.ui.update.UpdateDialog
 import com.nandu.harmonix.ui.update.UpdateViewModel
 
 /**
- * Account & Settings. Direct port of `settings_screen.dart`, adapted for native Android:
+ * Settings. Direct port of `settings_screen.dart`, adapted for native Android:
  * profile hero + stats, Streaming & Audio Engine, Downloads & Offline Storage, Universal
  * Importer & Backup, and About. Onboarding was removed per the migration brief, so the
  * "Replay Welcome Tour" row and the hostile `exit(0)` row are dropped. Triggers the Stage-8
@@ -134,11 +129,11 @@ fun SettingsScreen(
     onOpenPrivacy: () -> Unit = {},
     onOpenTerms: () -> Unit = {},
     onOpenLicenses: () -> Unit = {},
-    onOpenFeedback: () -> Unit = {},
     onOpenAiSettings: () -> Unit = {},
     onOpenFmRadio: () -> Unit = {},
     onOpenWhatsNew: () -> Unit = {},
     onOpenDonate: () -> Unit = {},
+    onOpenAccount: () -> Unit = {},
     settingsVm: SettingsViewModel = hiltViewModel(),
     playerVm: PlayerViewModel = hiltViewModel(),
     libraryVm: LibraryViewModel = hiltViewModel(),
@@ -146,10 +141,9 @@ fun SettingsScreen(
     localVm: LocalMusicViewModel = hiltViewModel(),
     backupVm: BackupViewModel = hiltViewModel(),
     updateVm: UpdateViewModel = hiltViewModel(),
-    authVm: com.nandu.harmonix.ui.auth.AuthViewModel = hiltViewModel(),
+    supportVm: SupportViewModel = hiltViewModel(),
 ) {
     val settings by settingsVm.state.collectAsStateWithLifecycle()
-    val session by authVm.session.collectAsStateWithLifecycle()
     val player by playerVm.state.collectAsStateWithLifecycle()
     val liked by libraryVm.liked.collectAsStateWithLifecycle()
     val downloads by downloadVm.downloads.collectAsStateWithLifecycle()
@@ -158,24 +152,27 @@ fun SettingsScreen(
     val pendingUpdate by updateVm.available.collectAsStateWithLifecycle()
     val checkingUpdate by updateVm.checking.collectAsStateWithLifecycle()
     val snackbar = LocalSnackbar.current
+    val diagnosticsSharing by supportVm.diagnosticsSharing.collectAsStateWithLifecycle()
 
     var showImport by remember { mutableStateOf(false) }
     var showFontDialog by remember { mutableStateOf(false) }
     var showAccentDialog by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var showBackup by remember { mutableStateOf(false) }
-    var showSignOut by remember { mutableStateOf(false) }
-    var showLinkedDevices by remember { mutableStateOf(false) }
-    var showDeleteAccount by remember { mutableStateOf(false) }
+    var supportMode by remember { mutableStateOf<String?>(null) }
+    var supportName by remember { mutableStateOf("") }
+    var supportEmail by remember { mutableStateOf("") }
+    var supportMessage by remember { mutableStateOf("") }
     var showEditName by remember { mutableStateOf(false) }
-    var deletingAccount by remember { mutableStateOf(false) }
     var showListenBrainzDialog by remember { mutableStateOf(false) }
     var showLastFmDialog by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf("All") }
     val categories = remember {
-        listOf("All", "Appearance", "Audio", "Downloads", "AI & Scrobble", "Backup", "About", "Account")
+        listOf("All", "Appearance", "Audio", "Downloads", "AI & Scrobble", "Backup", "About")
     }
     val context = androidx.compose.ui.platform.LocalContext.current
+
+    LaunchedEffect(Unit) { supportVm.retryQueuedReports() }
 
     // System folder picker for the download location. On pick we persist read/write access
     // across reboots and store the tree URI as the custom download path.
@@ -199,7 +196,6 @@ fun SettingsScreen(
     val totalBytes = downloadVm.totalSizeBytes
     val displayName = settings.userName.ifEmpty { "Harmonix Listener" }
     val userInitial = displayName.firstOrNull()?.uppercaseChar()?.toString() ?: "H"
-    val userEmail = session?.email.orEmpty()
 
     LazyColumn(
         modifier = Modifier
@@ -224,7 +220,7 @@ fun SettingsScreen(
                     )
                 }
                 Spacer(Modifier.width(12.dp))
-                Text("Account & Settings", color = HarmonixColors.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp)
+                Text("Settings", color = HarmonixColors.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp)
             }
             Spacer(Modifier.size(8.dp))
         }
@@ -270,10 +266,6 @@ fun SettingsScreen(
                                 .background(HarmonixColors.White40.copy(alpha = 0.06f))
                                 .padding(horizontal = 8.dp, vertical = 3.dp),
                         ) { Text(settings.userCountry.ifEmpty { "India" }, color = HarmonixColors.Subtle, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp) }
-                        if (userEmail.isNotEmpty()) {
-                            Spacer(Modifier.size(5.dp))
-                            Text(userEmail, color = HarmonixColors.Faint, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
                     }
                 }
                 Spacer(Modifier.size(16.dp))
@@ -283,6 +275,9 @@ fun SettingsScreen(
                     AccountStat("Liked Songs", "${liked.size}", Icons.Rounded.Favorite, Color(0xFFFF4B72))
                     AccountStat("Downloads", "$totalSongs", Icons.Rounded.DownloadDone, HarmonixColors.Accent)
                     AccountStat("Storage", formatBytes(totalBytes), Icons.Rounded.CloudDone, HarmonixColors.Cyan)
+                }
+                TextButton(onClick = onOpenAccount, modifier = Modifier.fillMaxWidth()) {
+                    Text("Account, sign-in approvals & linked devices")
                 }
             }
             Spacer(Modifier.size(24.dp))
@@ -609,59 +604,68 @@ fun SettingsScreen(
                     onClick = onOpenDonate,
                 )
                 RowDivider()
-                NavRow(Icons.Rounded.Shield, "Privacy Policy", "Zero telemetry, local storage only", onClick = onOpenPrivacy)
+                NavRow(Icons.Rounded.Feedback, "Send feedback", "Share a suggestion with Harmonix support") {
+                    supportMode = "feedback"; supportMessage = ""
+                }
+                RowDivider()
+                NavRow(Icons.Rounded.Email, "Contact support", "Send a message to the Harmonix team") {
+                    supportMode = "contact"; supportName = ""; supportEmail = ""; supportMessage = ""
+                }
+                RowDivider()
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Share crash diagnostics", color = HarmonixColors.White, fontWeight = FontWeight.SemiBold)
+                        Text("Send crash details after you opt in. Pending reports stay on this device until enabled.", color = HarmonixColors.Subtle, fontSize = 12.sp)
+                    }
+                    Switch(checked = diagnosticsSharing, onCheckedChange = supportVm::setDiagnosticsSharing)
+                }
+                RowDivider()
+                NavRow(Icons.Rounded.Shield, "Privacy Policy", "Read how local and optional support data is handled", onClick = onOpenPrivacy)
                 RowDivider()
                 NavRow(Icons.Rounded.Description, "Terms of Use", "Personal use, content ownership & GPLv3 license", onClick = onOpenTerms)
                 RowDivider()
                 NavRow(Icons.Rounded.Code, "Open-Source Licenses", "The libraries that power Harmonix", onClick = onOpenLicenses)
                 RowDivider()
-                NavRow(
-                    Icons.Rounded.BugReport,
-                    "Help, Feedback & Bug Report",
-                    "Send bug reports or improvement ideas with screenshot directly via Brevo",
-                    onClick = onOpenFeedback,
-                )
             }
             Spacer(Modifier.size(20.dp))
         }
 
-        }
-        // Account.
-        if ((selectedCategory == "All" || selectedCategory == "Account") && settingsSectionVisible(searchQuery, "Account", "account", "sign out", "logout", "delete", "device", "desktop", "linked")) {
-        item { SectionHeader("Account") }
-        item {
-            SettingsCard {
-                if (session != null) {
-                    NavRow(
-                        Icons.Rounded.Devices,
-                        "Linked Devices",
-                        "Link Harmonix Desktop via pairing code or QR code",
-                    ) { showLinkedDevices = true }
-                    RowDivider()
-                }
-                ActionRow(
-                    Icons.AutoMirrored.Rounded.Logout, "Sign Out",
-                    if (userEmail.isNotEmpty()) "Signed in as $userEmail" else "Sign out of your Harmonix account",
-                    actionLabel = "Sign Out",
-                    actionColor = HarmonixColors.AccentBright,
-                ) { showSignOut = true }
-                RowDivider()
-                ActionRow(
-                    Icons.Rounded.DeleteForever, "Delete Account",
-                    "Permanently erase your account and all cloud data",
-                    actionLabel = if (deletingAccount) null else "Delete",
-                    actionColor = HarmonixColors.AccentBright,
-                    trailingBusy = deletingAccount,
-                ) { showDeleteAccount = true }
-            }
-            Spacer(Modifier.size(100.dp))
-        }
         }
     }
 
     if (showImport) UnifiedImportSheet(onDismiss = { showImport = false })
     if (showBackup) BackupSheet(onDismiss = { showBackup = false }, liked = liked, backupVm = backupVm, snackbar = snackbar)
     pendingUpdate?.let { UpdateDialog(info = it, vm = updateVm) }
+
+    supportMode?.let { mode ->
+        AlertDialog(
+            onDismissRequest = { supportMode = null },
+            containerColor = HarmonixColors.SurfaceAlt,
+            titleContentColor = HarmonixColors.White,
+            textContentColor = HarmonixColors.Subtle,
+            title = { Text(if (mode == "feedback") "Send feedback" else "Contact support", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (mode == "contact") {
+                        OutlinedTextField(value = supportName, onValueChange = { supportName = it.take(120) }, label = { Text("Name (optional)") }, singleLine = true)
+                        OutlinedTextField(value = supportEmail, onValueChange = { supportEmail = it.take(254) }, label = { Text("Email (optional)") }, singleLine = true)
+                    }
+                    OutlinedTextField(value = supportMessage, onValueChange = { supportMessage = it.take(if (mode == "feedback") 4000 else 10000) }, label = { Text("Message") }, minLines = 3, maxLines = 5)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = supportMessage.isNotBlank(), onClick = {
+                    val complete: (Boolean) -> Unit = { ok ->
+                        supportMode = null
+                        snackbar(if (ok) "Message sent" else "Could not send. Try again later.")
+                    }
+                    if (mode == "feedback") supportVm.submitFeedback(supportMessage, complete)
+                    else supportVm.submitContact(supportName, supportEmail, supportMessage, complete)
+                }) { Text("Send", color = HarmonixColors.AccentBright, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { TextButton(onClick = { supportMode = null }) { Text("Cancel", color = HarmonixColors.Subtle) } },
+        )
+    }
 
     if (showEditName) {
         var name by remember { mutableStateOf(settings.userName) }
@@ -703,302 +707,6 @@ fun SettingsScreen(
                 TextButton(onClick = { showEditName = false }) {
                     Text("Cancel", color = HarmonixColors.Subtle, fontWeight = FontWeight.SemiBold)
                 }
-            },
-        )
-    }
-
-    if (showSignOut) {
-        AlertDialog(
-            onDismissRequest = { showSignOut = false },
-            containerColor = HarmonixColors.SurfaceAlt,
-            titleContentColor = HarmonixColors.White,
-            textContentColor = HarmonixColors.Subtle,
-            title = { Text("Sign out?", fontWeight = FontWeight.Bold) },
-            text = { Text("Your downloads, playlists, and liked songs stay on this device — nothing is deleted. You'll need to sign in again to keep using Harmonix.") },
-            confirmButton = {
-                Text(
-                    "Sign Out",
-                    color = HarmonixColors.AccentBright,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { showSignOut = false; authVm.signOut() }
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                )
-            },
-            dismissButton = {
-                Text(
-                    "Cancel",
-                    color = HarmonixColors.Subtle,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { showSignOut = false }
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                )
-            },
-        )
-    }
-
-    if (showLinkedDevices) {
-        androidx.compose.runtime.LaunchedEffect(Unit) {
-            authVm.loadSessions()
-        }
-        var pairingCode by remember { mutableStateOf("") }
-        var linking by remember { mutableStateOf(false) }
-        var revokingSessionId by remember { mutableStateOf<String?>(null) }
-        val sessions by authVm.activeSessions.collectAsStateWithLifecycle()
-        val loadingSessions by authVm.loadingSessions.collectAsStateWithLifecycle()
-
-        AlertDialog(
-            onDismissRequest = { if (!linking && revokingSessionId == null) showLinkedDevices = false },
-            containerColor = HarmonixColors.SurfaceAlt,
-            titleContentColor = HarmonixColors.White,
-            textContentColor = HarmonixColors.Subtle,
-            title = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Devices, null, tint = HarmonixColors.Accent, modifier = Modifier.size(24.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Text("Linked Devices & Sessions", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                }
-            },
-            text = {
-                Column(modifier = Modifier.heightIn(max = 460.dp)) {
-                    Text(
-                        "Manage your active Harmonix sessions across Desktop and Mobile, or link a new Harmonix Desktop instance.",
-                        fontSize = 12.sp,
-                        color = HarmonixColors.Subtle,
-                        lineHeight = 16.sp,
-                    )
-                    Spacer(Modifier.height(14.dp))
-
-                    // Active Sessions Section
-                    Text("ACTIVE SESSIONS", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = HarmonixColors.AccentBright, letterSpacing = 0.5.sp)
-                    Spacer(Modifier.height(8.dp))
-
-                    if (loadingSessions && sessions.isEmpty()) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 12.dp)) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), color = HarmonixColors.Accent, strokeWidth = 2.dp)
-                            Spacer(Modifier.width(8.dp))
-                            Text("Loading active sessions…", fontSize = 12.sp, color = HarmonixColors.Subtle)
-                        }
-                    } else if (sessions.isEmpty()) {
-                        Text("No other active sessions detected.", fontSize = 12.sp, color = HarmonixColors.Subtle, modifier = Modifier.padding(vertical = 4.dp))
-                    } else {
-                        LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
-                            items(sessions.size) { i ->
-                                val sess = sessions[i]
-                                val isDesktop = sess.platform.lowercase() in listOf("desktop", "windows", "mac", "linux")
-                                val isCur = sess.isCurrent || (sess.platform == "android" && sess.deviceName.contains(android.os.Build.MODEL, ignoreCase = true))
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 5.dp)
-                                        .background(HarmonixColors.Surface, RoundedCornerShape(10.dp))
-                                        .border(1.dp, if (isCur) HarmonixColors.Accent.copy(alpha = 0.35f) else HarmonixColors.White40.copy(alpha = 0.1f), RoundedCornerShape(10.dp))
-                                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                        Icon(
-                                            if (isDesktop) Icons.Rounded.Devices else Icons.Rounded.Smartphone,
-                                            null,
-                                            tint = if (isCur) HarmonixColors.Accent else HarmonixColors.White,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                        Spacer(Modifier.width(10.dp))
-                                        Column {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Text(
-                                                    sess.deviceName,
-                                                    fontSize = 13.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = HarmonixColors.White
-                                                )
-                                                if (isCur) {
-                                                    Spacer(Modifier.width(6.dp))
-                                                    Text(
-                                                        "• This Device",
-                                                        fontSize = 10.sp,
-                                                        color = HarmonixColors.AccentBright,
-                                                        fontWeight = FontWeight.SemiBold
-                                                    )
-                                                }
-                                            }
-                                            Text(
-                                                "${sess.platform.replaceFirstChar { it.uppercase() }} • v${sess.clientVersion} • ${sess.ip}",
-                                                fontSize = 10.sp,
-                                                color = HarmonixColors.Subtle
-                                            )
-                                        }
-                                    }
-
-                                    if (!isCur) {
-                                        val isThisRevoking = revokingSessionId == sess.sessionId
-                                        TextButton(
-                                            onClick = {
-                                                revokingSessionId = sess.sessionId
-                                                authVm.revokeSession(sess.sessionId) { success, msg ->
-                                                    revokingSessionId = null
-                                                    snackbar(msg)
-                                                }
-                                            },
-                                            enabled = !isThisRevoking,
-                                        ) {
-                                            if (isThisRevoking) {
-                                                CircularProgressIndicator(modifier = Modifier.size(12.dp), color = HarmonixColors.Accent, strokeWidth = 1.5.dp)
-                                            } else {
-                                                Text("Disconnect", color = HarmonixColors.Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(14.dp))
-                    Text("LINK NEW DESKTOP", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = HarmonixColors.AccentBright, letterSpacing = 0.5.sp)
-                    Spacer(Modifier.height(8.dp))
-
-                    // Scan QR Code Button (Native camera barcode scanner via Google Play services)
-                    Button(
-                        onClick = {
-                            val scannerOptions = GmsBarcodeScannerOptions.Builder()
-                                .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-                                .enableAutoZoom()
-                                .build()
-                            val scanner = GmsBarcodeScanning.getClient(context, scannerOptions)
-                            scanner.startScan()
-                                .addOnSuccessListener { barcode ->
-                                    val raw = barcode.rawValue ?: barcode.displayValue.orEmpty()
-                                    if (raw.isNotBlank()) {
-                                        linking = true
-                                        authVm.linkDevice(raw) { success, msg ->
-                                            linking = false
-                                            snackbar(msg)
-                                            if (success) {
-                                                pairingCode = ""
-                                            }
-                                        }
-                                    }
-                                }
-                                .addOnFailureListener { e ->
-                                    snackbar("QR Scan failed: ${e.localizedMessage ?: "Unknown error"}")
-                                }
-                        },
-                        modifier = Modifier.fillMaxWidth().height(42.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = HarmonixColors.Accent,
-                            contentColor = HarmonixColors.White
-                        ),
-                        shape = RoundedCornerShape(12.dp),
-                        enabled = !linking,
-                    ) {
-                        Icon(Icons.Rounded.QrCodeScanner, contentDescription = "Scan QR Code", modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Scan Desktop QR Code", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    }
-
-                    Spacer(Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        HorizontalDivider(modifier = Modifier.weight(1f), color = HarmonixColors.White40.copy(alpha = 0.15f))
-                        Text(
-                            "  OR ENTER CODE  ",
-                            fontSize = 10.sp,
-                            color = HarmonixColors.Subtle,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        HorizontalDivider(modifier = Modifier.weight(1f), color = HarmonixColors.White40.copy(alpha = 0.15f))
-                    }
-                    Spacer(Modifier.height(8.dp))
-
-                    OutlinedTextField(
-                        value = pairingCode,
-                        onValueChange = { pairingCode = it.take(120) },
-                        singleLine = true,
-                        placeholder = { Text("Code (e.g. HX-842-195) or QR payload", fontSize = 12.sp) },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = HarmonixColors.White,
-                            unfocusedTextColor = HarmonixColors.White,
-                            cursorColor = HarmonixColors.Accent,
-                            focusedBorderColor = HarmonixColors.Accent,
-                            unfocusedBorderColor = HarmonixColors.White40.copy(alpha = 0.2f),
-                        ),
-                    )
-                }
-            },
-            confirmButton = {
-                val clean = pairingCode.trim()
-                TextButton(
-                    onClick = {
-                        linking = true
-                        authVm.linkDevice(clean) { success, msg ->
-                            linking = false
-                            snackbar(msg)
-                            if (success) {
-                                pairingCode = ""
-                            }
-                        }
-                    },
-                    enabled = clean.isNotEmpty() && !linking,
-                ) {
-                    if (linking) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), color = HarmonixColors.Accent, strokeWidth = 2.dp)
-                    } else {
-                        Text("Link Device", color = HarmonixColors.AccentBright, fontWeight = FontWeight.Bold)
-                    }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showLinkedDevices = false }, enabled = !linking && revokingSessionId == null) {
-                    Text("Done", color = HarmonixColors.Subtle, fontWeight = FontWeight.SemiBold)
-                }
-            },
-        )
-    }
-
-    if (showDeleteAccount) {
-        AlertDialog(
-            onDismissRequest = { showDeleteAccount = false },
-            containerColor = HarmonixColors.SurfaceAlt,
-            titleContentColor = HarmonixColors.White,
-            textContentColor = HarmonixColors.Subtle,
-            title = { Text("Delete account?", fontWeight = FontWeight.Bold) },
-            text = { Text("This permanently erases your account and all cloud-synced data (liked songs, playlists, history). Downloads on this device are also removed. This cannot be undone.") },
-            confirmButton = {
-                Text(
-                    "Delete Forever",
-                    color = HarmonixColors.AccentBright,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable {
-                            showDeleteAccount = false
-                            deletingAccount = true
-                            authVm.deleteAccount { success, message ->
-                                deletingAccount = false
-                                snackbar(message)
-                            }
-                        }
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                )
-            },
-            dismissButton = {
-                Text(
-                    "Cancel",
-                    color = HarmonixColors.Subtle,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { showDeleteAccount = false }
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                )
             },
         )
     }

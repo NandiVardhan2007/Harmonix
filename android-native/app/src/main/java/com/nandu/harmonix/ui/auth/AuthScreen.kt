@@ -1,380 +1,190 @@
 package com.nandu.harmonix.ui.auth
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
+import android.Manifest
+import android.content.Intent
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Email
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Switch
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import kotlinx.serialization.json.jsonArray
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nandu.harmonix.R
-import com.nandu.harmonix.ui.components.PressableScale
-import com.nandu.harmonix.ui.theme.AppRadius
-import com.nandu.harmonix.ui.theme.AppSpacing
-import com.nandu.harmonix.ui.theme.HarmonixColors
 
-/**
- * Sign-in / sign-up gate. Shown by [com.nandu.harmonix.ui.HarmonixRoot] whenever no user is
- * signed in, so the app is reachable only after authentication (required-sign-in per the
- * product brief). Offers Google sign-in and email/password (with registration + password
- * reset), matching the app's pure-black, monochrome, red-accent language.
- */
 @Composable
-fun AuthScreen(
-    vm: AuthViewModel = hiltViewModel(),
-) {
-    val ui by vm.ui.collectAsStateWithLifecycle()
+fun AuthScreen(onBack: () -> Unit, vm: AuthViewModel = hiltViewModel()) {
+    val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val exportFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        val exportJson = vm.state.value.exportJson
+        if (uri != null && exportJson != null) runCatching {
+            context.contentResolver.openOutputStream(uri)?.use { it.write(exportJson.toByteArray()) }
+        }
+        vm.clearExport()
+    }
+    LaunchedEffect(state.oauthUrl) {
+        state.oauthUrl?.let { url ->
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+            vm.clearOAuthUrl()
+        }
+    }
+    LaunchedEffect(state.exportJson) {
+        if (state.exportJson != null) exportFile.launch("Harmonix-account-export.json")
+    }
 
-    var name by rememberSaveable { mutableStateOf("") }
-    var email by rememberSaveable { mutableStateOf("") }
-    // Passwords are kept in plain `remember`, never `rememberSaveable`: saveable state is
-    // written to the instance-state Bundle (persisted to disk, captured in bug reports /
-    // auto-backup), so credentials must not live there. A rotation clearing the password
-    // field is an acceptable trade for not persisting it.
-    var password by remember { mutableStateOf("") }
-    var confirm by remember { mutableStateOf("") }
-    var showPassword by rememberSaveable { mutableStateOf(false) }
-
-    val isSignUp = ui.mode == AuthMode.SIGN_UP
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(HarmonixColors.Background)
-            .verticalScroll(rememberScrollState())
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .imePadding()
-            .padding(horizontal = AppSpacing.lg),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Spacer(Modifier.height(56.dp))
-
-        // ---- Brand mark + wordmark ----------------------------------------------------
-        Image(
-            painter = painterResource(R.drawable.ic_harmonix_symbol),
-            contentDescription = null,
-            modifier = Modifier.size(72.dp),
-        )
-        Spacer(Modifier.height(AppSpacing.md))
-        Text(
-            "Harmonix",
-            color = HarmonixColors.White,
-            fontSize = 32.sp,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = (-1).sp,
-        )
-        Spacer(Modifier.height(AppSpacing.xs))
-        AnimatedContent(
-            targetState = isSignUp,
-            transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(160)) },
-            label = "subtitle",
-        ) { signUp ->
-            Text(
-                if (signUp) "Create your account to sync your music" else "Sign in to pick up where you left off",
-                color = HarmonixColors.Subtle,
-                fontSize = 14.sp,
-                textAlign = TextAlign.Center,
-            )
+        item {
+            TextButton(onClick = onBack) { Text("←  Settings") }
+            Text("Harmonix account", style = androidx.compose.material3.MaterialTheme.typography.headlineMedium)
+            Spacer(Modifier.height(4.dp))
+            Text("Sign in to approve desktop devices and manage your trusted sessions.")
         }
-
-        Spacer(Modifier.height(32.dp))
-
-        // ---- Name (sign-up only) ------------------------------------------------------
-        AnimatedVisibility(
-            visible = isSignUp,
-            enter = fadeIn(tween(240)) + expandVertically(tween(240)),
-            exit = fadeOut(tween(160)) + shrinkVertically(tween(160)),
-        ) {
-            Column {
-                AuthField(
-                    value = name,
-                    onChange = { name = it; vm.clearMessages() },
-                    label = "Name",
-                    leading = Icons.Outlined.Person,
-                    keyboardType = KeyboardType.Text,
-                    imeAction = ImeAction.Next,
-                )
-                Spacer(Modifier.height(AppSpacing.sm))
-            }
-        }
-
-        // ---- Email --------------------------------------------------------------------
-        AuthField(
-            value = email,
-            onChange = { email = it; vm.clearMessages() },
-            label = "Email",
-            leading = Icons.Outlined.Email,
-            keyboardType = KeyboardType.Email,
-            imeAction = ImeAction.Next,
-        )
-        Spacer(Modifier.height(AppSpacing.sm))
-
-        // ---- Password -----------------------------------------------------------------
-        AuthField(
-            value = password,
-            onChange = { password = it; vm.clearMessages() },
-            label = "Password",
-            leading = Icons.Outlined.Lock,
-            keyboardType = KeyboardType.Password,
-            imeAction = if (isSignUp) ImeAction.Next else ImeAction.Done,
-            visual = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-            trailing = {
-                Icon(
-                    imageVector = if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                    contentDescription = if (showPassword) "Hide password" else "Show password",
-                    tint = HarmonixColors.Subtle,
-                    modifier = Modifier
-                        .size(22.dp)
-                        .clickable { showPassword = !showPassword },
-                )
-            },
-        )
-
-        // ---- Confirm (sign-up only) ---------------------------------------------------
-        AnimatedVisibility(
-            visible = isSignUp,
-            enter = fadeIn(tween(240)) + expandVertically(tween(240)),
-            exit = fadeOut(tween(160)) + shrinkVertically(tween(160)),
-        ) {
-            Column {
-                Spacer(Modifier.height(AppSpacing.sm))
-                AuthField(
-                    value = confirm,
-                    onChange = { confirm = it; vm.clearMessages() },
-                    label = "Confirm password",
-                    leading = Icons.Outlined.Lock,
-                    keyboardType = KeyboardType.Password,
-                    imeAction = ImeAction.Done,
-                    visual = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                )
-            }
-        }
-
-        // ---- Forgot password (sign-in only) -------------------------------------------
-        AnimatedVisibility(visible = !isSignUp) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                Text(
-                    "Forgot password?",
-                    color = HarmonixColors.Subtle,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier
-                        .padding(top = AppSpacing.xs)
-                        .clip(RoundedCornerShape(AppRadius.sm))
-                        .clickable(enabled = !ui.busy) { vm.sendPasswordReset(email) }
-                        .padding(vertical = 6.dp, horizontal = 4.dp),
-                )
-            }
-        }
-
-        // ---- Error / info banner ------------------------------------------------------
-        AnimatedVisibility(visible = ui.error != null || ui.info != null) {
-            val isError = ui.error != null
-            Text(
-                text = ui.error ?: ui.info.orEmpty(),
-                color = if (isError) HarmonixColors.AccentBright else HarmonixColors.Emerald,
-                fontSize = 13.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = AppSpacing.md),
-            )
-        }
-
-        Spacer(Modifier.height(AppSpacing.lg))
-
-        // ---- Primary CTA --------------------------------------------------------------
-        PrimaryButton(
-            label = if (isSignUp) "Create account" else "Sign in",
-            busy = ui.busy,
-            onClick = {
-                if (isSignUp) vm.register(name, email, password, confirm)
-                else vm.signInWithEmail(email, password)
-            },
-        )
-
-        Spacer(Modifier.height(AppSpacing.md))
-
-        // ---- Divider ------------------------------------------------------------------
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Box(Modifier.weight(1f).height(1.dp).background(HarmonixColors.Border))
-            Text("  or  ", color = HarmonixColors.Faint, fontSize = 12.sp)
-            Box(Modifier.weight(1f).height(1.dp).background(HarmonixColors.Border))
-        }
-
-        Spacer(Modifier.height(AppSpacing.md))
-
-        // ---- Google sign-in -----------------------------------------------------------
-        GoogleButton(enabled = !ui.busy, onClick = { vm.signInWithGoogle(context) })
-
-        Spacer(Modifier.height(AppSpacing.xl))
-
-        // ---- Mode toggle --------------------------------------------------------------
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (isSignUp) "Already have an account?" else "New to Harmonix?",
-                color = HarmonixColors.Subtle,
-                fontSize = 14.sp,
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                if (isSignUp) "Sign in" else "Create one",
-                color = HarmonixColors.White,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(AppRadius.sm))
-                    .clickable(enabled = !ui.busy) {
-                        vm.switchMode(if (isSignUp) AuthMode.SIGN_IN else AuthMode.SIGN_UP)
+        if (state.user == null) {
+            item {
+                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors()) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        when (state.mode) {
+                            AuthMode.SIGNUP_OTP -> Text("Confirm your email")
+                            AuthMode.RECOVERY_OTP -> Text("Reset password")
+                            else -> Text(if (state.mode == AuthMode.SIGN_UP) "Create account" else "Sign in")
+                        }
+                        if (state.mode != AuthMode.SIGNUP_OTP) {
+                            OutlinedTextField(state.email, vm::setEmail, label = { Text("Email") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        } else Text(state.email)
+                        if (state.mode == AuthMode.SIGN_IN || state.mode == AuthMode.SIGN_UP || state.mode == AuthMode.RECOVERY_OTP) {
+                            OutlinedTextField(state.password, vm::setPassword, label = { Text(if (state.mode == AuthMode.RECOVERY_OTP) "New password" else "Password") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                        }
+                        if (state.mode == AuthMode.SIGNUP_OTP || state.mode == AuthMode.RECOVERY_OTP) {
+                            OutlinedTextField(state.otp, vm::setOtp, label = { Text("Email code") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        }
+                        state.error?.let { Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
+                        state.message?.let { Text(it) }
+                        Button(onClick = vm::submit, enabled = !state.loading, modifier = Modifier.fillMaxWidth()) {
+                            if (state.loading) CircularProgressIndicator() else Text(when (state.mode) {
+                                AuthMode.SIGN_UP -> "Create account"
+                                AuthMode.SIGNUP_OTP -> "Confirm email"
+                                AuthMode.RECOVERY_OTP -> "Update password"
+                                else -> "Sign in"
+                            })
+                        }
+                        if (state.mode == AuthMode.SIGN_IN) {
+                            OutlinedButton(onClick = vm::beginGoogleOAuth, enabled = !state.loading, modifier = Modifier.fillMaxWidth()) { Text("Continue with Google") }
+                            TextButton(onClick = vm::requestReset) { Text("Forgot password?") }
+                            TextButton(onClick = { vm.setMode(AuthMode.SIGN_UP) }) { Text("Create an account") }
+                        } else if (state.mode == AuthMode.SIGN_UP) {
+                            TextButton(onClick = { vm.setMode(AuthMode.SIGN_IN) }) { Text("I already have an account") }
+                        }
                     }
-                    .padding(vertical = 4.dp, horizontal = 4.dp),
-            )
-        }
-
-        Spacer(Modifier.height(AppSpacing.xl))
-    }
-}
-
-@Composable
-private fun AuthField(
-    value: String,
-    onChange: (String) -> Unit,
-    label: String,
-    leading: androidx.compose.ui.graphics.vector.ImageVector,
-    keyboardType: KeyboardType,
-    imeAction: ImeAction,
-    visual: VisualTransformation = VisualTransformation.None,
-    trailing: (@Composable () -> Unit)? = null,
-) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onChange,
-        label = { Text(label) },
-        singleLine = true,
-        leadingIcon = { Icon(leading, null, tint = HarmonixColors.Subtle, modifier = Modifier.size(20.dp)) },
-        trailingIcon = trailing,
-        visualTransformation = visual,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
-        keyboardActions = KeyboardActions(),
-        shape = RoundedCornerShape(AppRadius.md),
-        modifier = Modifier.fillMaxWidth(),
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = HarmonixColors.SurfaceHi,
-            unfocusedContainerColor = HarmonixColors.SurfaceHi,
-            disabledContainerColor = HarmonixColors.SurfaceHi,
-            focusedIndicatorColor = HarmonixColors.Accent,
-            unfocusedIndicatorColor = Color.Transparent,
-            cursorColor = HarmonixColors.Accent,
-            focusedLabelColor = HarmonixColors.Accent,
-            unfocusedLabelColor = HarmonixColors.Faint,
-            focusedTextColor = HarmonixColors.White,
-            unfocusedTextColor = HarmonixColors.White,
-        ),
-    )
-}
-
-@Composable
-private fun PrimaryButton(label: String, busy: Boolean, onClick: () -> Unit) {
-    PressableScale(onTap = { if (!busy) onClick() }, enabled = !busy, pressedScale = 0.97f) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-                .clip(RoundedCornerShape(AppRadius.full))
-                .background(HarmonixColors.Accent),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (busy) {
-                CircularProgressIndicator(
-                    color = Color.White,
-                    strokeWidth = 2.5.dp,
-                    modifier = Modifier.size(22.dp),
-                )
-            } else {
-                Text(label, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        } else {
+            item {
+                Card(shape = RoundedCornerShape(20.dp)) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(state.user!!.email, style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
+                        Text("This Android device is trusted. You can keep using Harmonix when offline.")
+                        if (Build.VERSION.SDK_INT >= 33) {
+                            OutlinedButton(onClick = { notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }) {
+                                Text("Enable desktop approval notifications")
+                            }
+                        }
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Cloud sync")
+                                Text("Optional. Preview changes before they are applied.", style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                            }
+                            Switch(checked = state.syncEnabled, onCheckedChange = vm::setSyncEnabled)
+                        }
+                        if (state.syncEnabled) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = vm::previewSync, enabled = !state.loading) { Text("Preview sync") }
+                                state.syncPreview?.let { preview ->
+                                    Button(onClick = vm::applySync, enabled = !state.loading) { Text("Apply preview") }
+                                }
+                            }
+                            state.syncPreview?.let { preview ->
+                                Text("Preview: ${preview.doc["likes"]?.jsonArray?.size ?: 0} likes, ${preview.doc["playlists"]?.jsonArray?.size ?: 0} playlists, ${preview.doc["history"]?.jsonArray?.size ?: 0} history entries.")
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = vm::exportAccount, enabled = !state.loading) { Text("Export account data") }
+                            TextButton(onClick = vm::requestDeleteAccount, enabled = !state.loading) { Text("Delete account") }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = vm::refreshDevices) { Text("Refresh") }
+                            TextButton(onClick = vm::signOut) { Text("Sign out") }
+                        }
+                        state.error?.let { Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
+                        state.message?.let { Text(it) }
+                    }
+                }
+            }
+            item { Text("Pending desktop sign-ins", style = androidx.compose.material3.MaterialTheme.typography.titleLarge) }
+            if (state.requests.isEmpty()) item { Text("No pending sign-in requests.") }
+            items(state.requests, key = { it.id }) { request ->
+                Card(shape = RoundedCornerShape(16.dp)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(request.device_name, style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
+                        Text("Requested ${request.created_at}")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { vm.approve(request.id) }) { Text("Approve") }
+                            OutlinedButton(onClick = { vm.deny(request.id) }) { Text("Deny") }
+                        }
+                    }
+                }
+            }
+            item { HorizontalDivider(); Text("Linked devices", style = androidx.compose.material3.MaterialTheme.typography.titleLarge) }
+            if (state.sessions.isEmpty()) item { Text("No linked sessions found.") }
+            items(state.sessions, key = { it.id }) { session ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f)) {
+                        Text(session.device_name)
+                        Text("${session.device_type} · ${session.last_seen_at ?: "Active"}", style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                    }
+                    Text("Revoke", modifier = Modifier.clickable { vm.revoke(session.id) }.padding(8.dp))
+                }
             }
         }
     }
-}
-
-@Composable
-private fun GoogleButton(enabled: Boolean, onClick: () -> Unit) {
-    PressableScale(onTap = { if (enabled) onClick() }, enabled = enabled, pressedScale = 0.97f) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-                .clip(RoundedCornerShape(AppRadius.full))
-                .background(HarmonixColors.SurfaceHi)
-                .padding(horizontal = AppSpacing.lg),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            Image(
-                painter = painterResource(R.drawable.ic_google),
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(Modifier.width(AppSpacing.sm))
-            Text("Continue with Google", color = HarmonixColors.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        }
+    if (state.confirmDeleteAccount) {
+        AlertDialog(
+            onDismissRequest = vm::cancelDeleteAccount,
+            title = { Text("Delete Harmonix account?") },
+            text = { Text("This deletes your cloud account data. Your local library and downloads stay on this device.") },
+            confirmButton = { TextButton(onClick = vm::deleteAccount) { Text("Delete account") } },
+            dismissButton = { TextButton(onClick = vm::cancelDeleteAccount) { Text("Cancel") } },
+        )
     }
 }

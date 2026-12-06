@@ -60,7 +60,6 @@ class SettingsRepository @Inject constructor(
         val OFFLINE_MODE = booleanPreferencesKey("offline_mode")
         val SPOTIFY_ID = stringPreferencesKey("spotify_client_id")
         val SPOTIFY_SECRET = stringPreferencesKey("spotify_client_secret")
-        val SYNC_BASE_URL = stringPreferencesKey("sync_base_url")
         val AI_PROVIDER = stringPreferencesKey("ai_provider")
         val OPENROUTER_KEY = stringPreferencesKey("ai_openrouter_key")
         val OPENROUTER_MODEL = stringPreferencesKey("ai_openrouter_model")
@@ -112,7 +111,6 @@ class SettingsRepository @Inject constructor(
             highRefreshRate = p[Keys.HIGH_REFRESH] ?: d.highRefreshRate,
             autoDownloadLikedOnWifi = p[Keys.AUTO_DOWNLOAD_LIKED] ?: d.autoDownloadLikedOnWifi,
             offlineMode = p[Keys.OFFLINE_MODE] ?: d.offlineMode,
-            syncBaseUrl = p[Keys.SYNC_BASE_URL] ?: d.syncBaseUrl,
             aiProvider = p[Keys.AI_PROVIDER] ?: d.aiProvider,
             openRouterKey = p[Keys.OPENROUTER_KEY] ?: d.openRouterKey,
             openRouterModel = p[Keys.OPENROUTER_MODEL] ?: d.openRouterModel,
@@ -193,7 +191,6 @@ class SettingsRepository @Inject constructor(
     suspend fun setHighRefreshRate(v: Boolean) = setBool(Keys.HIGH_REFRESH, v)
     suspend fun setAutoDownloadLikedOnWifi(v: Boolean) = setBool(Keys.AUTO_DOWNLOAD_LIKED, v)
     suspend fun setOfflineMode(v: Boolean) = setBool(Keys.OFFLINE_MODE, v)
-    suspend fun setSyncBaseUrl(v: String) = setString(Keys.SYNC_BASE_URL, v)
 
     // AI BYOK Setters
     suspend fun setAiProvider(v: String) = setString(Keys.AI_PROVIDER, v)

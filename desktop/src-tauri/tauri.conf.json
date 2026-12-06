@@ -56,6 +56,8 @@
     }
   },
   "plugins": {
+    "deep-link": { "desktop": { "schemes": ["harmonix"] } },
+    "shell": { "open": "^(https://.*|mailto:.*|tel:.*)$" },
     "notification": {},
     "dialog": {},
     "fs": {},

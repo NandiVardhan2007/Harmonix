@@ -141,7 +141,6 @@ fun LibraryScreen(
     val snackbar = LocalSnackbar.current
 
     LaunchedEffect(Unit) {
-        library.syncNow()
     }
 
     Column(

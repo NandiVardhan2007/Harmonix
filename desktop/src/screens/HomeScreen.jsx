@@ -13,12 +13,9 @@ import {
 } from 'lucide-react';
 import { usePlayer } from '../context/PlayerContext';
 import { useTheme } from '../context/ThemeContext';
-import { useAuth } from '../context/AuthContext';
 import { SaavnService } from '../services/saavn';
 import { CollectionService } from '../services/collections';
 import { StorageService } from '../services/storage';
-import { SyncService } from '../services/sync';
-import { AuthService } from '../services/auth';
 import ShelfCard from '../components/ShelfCard';
 import HorizontalShelf from '../components/HorizontalShelf';
 
@@ -30,7 +27,6 @@ export default function HomeScreen({
 }) {
   const { playQueue, playTrack } = usePlayer();
   const { activeAccent, settings } = useTheme();
-  const { currentUser } = useAuth();
 
   const [activeFilter, setActiveFilter] = useState('ALL'); // 'ALL' | 'MUSIC' | 'PODCASTS'
   const [trendingTracks, setTrendingTracks] = useState([]);
@@ -83,9 +79,6 @@ export default function HomeScreen({
     setRefreshing(true);
     setRefreshKey(Date.now());
     try {
-      if (AuthService.getCurrentUser()) {
-        await SyncService.sync();
-      }
       setHistory(StorageService.getHistory());
       setCollections(CollectionService.getCollections());
       await loadData(true);
@@ -144,7 +137,7 @@ export default function HomeScreen({
       : hour < 17
       ? 'Good afternoon'
       : 'Good evening';
-  const userGreetingName = currentUser?.displayName || settings.userName || '';
+  const userGreetingName = settings.userName || '';
 
   // Apple Music Featured Hero Item
   const heroFeatured = featuredPlaylists[0] || trendingTracks[0] || null;

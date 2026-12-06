@@ -9,6 +9,8 @@
 let tauriCore = null;
 let tauriEvent = null;
 let tauriDialog = null;
+let tauriDeepLink = null;
+let tauriShell = null;
 
 // Dynamically check if running inside Tauri runtime
 export const isTauri = () => {
@@ -26,6 +28,12 @@ async function loadTauri() {
   try {
     tauriCore = await import('@tauri-apps/api/core');
     tauriEvent = await import('@tauri-apps/api/event');
+    try {
+      tauriDeepLink = await import('@tauri-apps/plugin-deep-link');
+      tauriShell = await import('@tauri-apps/plugin-shell');
+    } catch {
+      // Deep-link support is optional in browser-only development builds.
+    }
     try {
       tauriDialog = await import('@tauri-apps/plugin-dialog');
     } catch {
@@ -58,24 +66,19 @@ export async function initDesktopBridge() {
 
   const bridge = {
     isTauri: true,
-
-    // Auth & Session
-    getPersistentSessionId: async () => {
-      try {
-        return await invoke('auth_get_persistent_session_id');
-      } catch (err) {
-        console.error('[auth] getPersistentSessionId error:', err);
-        return null;
-      }
+    openExternal: async (url) => {
+      if (!url?.startsWith('https://')) throw new Error('Only secure sign-in URLs can be opened.');
+      if (tauriShell?.open) return tauriShell.open(url);
+      window.open(url, '_blank', 'noopener,noreferrer');
     },
-
-    resetPersistentSessionId: async () => {
-      try {
-        return await invoke('auth_reset_persistent_session_id');
-      } catch (err) {
-        console.error('[auth] resetPersistentSessionId error:', err);
-        return null;
-      }
+    onOAuthCallback: (callback) => {
+      if (!tauriDeepLink) return () => {};
+      let unlisten = null;
+      let mounted = true;
+      const deliver = (urls) => (urls || []).forEach((url) => callback(url));
+      Promise.resolve(tauriDeepLink.getCurrent()).then(deliver).catch(() => {});
+      tauriDeepLink.onOpenUrl(deliver).then((fn) => { if (mounted) unlisten = fn; else fn(); }).catch(() => {});
+      return () => { mounted = false; unlisten?.(); };
     },
 
     // Window controls

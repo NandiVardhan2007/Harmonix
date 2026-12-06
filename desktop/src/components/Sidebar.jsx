@@ -12,26 +12,15 @@ import {
   Download,
   Plus,
   Headphones,
-  Cloud,
-  QrCode,
   ListMusic,
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { usePlayer } from '../context/PlayerContext';
-import { useAuth } from '../context/AuthContext';
 import { StorageService } from '../services/storage';
 
 export default function Sidebar({ currentTab, setTab, onSelectPlaylist }) {
   const { activeAccent } = useTheme();
   const { setIsEqualizerOpen } = usePlayer();
-  const {
-    currentUser,
-    isAuthenticated,
-    openAuthModal,
-    openAccountModal,
-    openLinkedDevicesModal,
-    syncStatus,
-  } = useAuth();
 
   const [playlists, setPlaylists] = useState(() => StorageService.getPlaylists());
   const [likedCount, setLikedCount] = useState(() => StorageService.getLikedSongs().length);
@@ -250,36 +239,6 @@ export default function Sidebar({ currentTab, setTab, onSelectPlaylist }) {
           </div>
         </div>
       </div>
-
-      {/* Cloud Sync & Linked Device Banner */}
-      {!isAuthenticated && (
-        <div className="mx-2.5 mb-2.5 p-3 rounded-xl bg-white/[0.04] border border-white/[0.08] space-y-2">
-          <div className="flex items-center gap-2 text-xs font-semibold text-white">
-            <Cloud size={14} style={{ color: activeAccent.hex }} />
-            <span>Harmonix Cloud Sync</span>
-          </div>
-          <p className="text-[11px] text-white/60 leading-tight">
-            Sync your library and playlists seamlessly with Harmonix Mobile.
-          </p>
-          <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-            <button
-              onClick={openLinkedDevicesModal}
-              className="py-1.5 px-2 rounded-lg text-xs font-semibold text-white flex items-center justify-center gap-1.5 transition-all hover:brightness-110 active:scale-[0.98] cursor-pointer shadow-sm"
-              style={{ background: activeAccent.hex }}
-              title="Scan QR Code"
-            >
-              <QrCode size={13} />
-              <span>Pair</span>
-            </button>
-            <button
-              onClick={openAuthModal}
-              className="py-1.5 px-2 rounded-lg text-xs font-semibold text-white/80 bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.08] transition-all active:scale-[0.98] cursor-pointer text-center"
-            >
-              Sign In
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* Footer Controls */}
       <div className="p-2 border-t border-white/[0.06] flex items-center justify-between text-white/60 bg-black/10">

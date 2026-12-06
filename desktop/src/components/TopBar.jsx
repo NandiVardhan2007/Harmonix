@@ -3,16 +3,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Search,
-  User,
-  Cloud,
-  RefreshCw,
   Sparkles,
   Keyboard,
-  QrCode,
   X,
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
-import { useAuth } from '../context/AuthContext';
 import { SaavnService } from '../services/saavn';
 
 export default function TopBar({
@@ -29,14 +24,6 @@ export default function TopBar({
   onOpenUpdateModal,
 }) {
   const { activeAccent, settings } = useTheme();
-  const {
-    currentUser,
-    isAuthenticated,
-    openAuthModal,
-    openAccountModal,
-    openLinkedDevicesModal,
-    syncStatus,
-  } = useAuth();
 
   const [suggestions, setSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -100,11 +87,6 @@ export default function TopBar({
     setSelectedSuggestionIdx(-1);
     if (onSearch) onSearch(text);
   };
-
-  const displayName =
-    currentUser?.displayName ||
-    settings.userName ||
-    (currentUser?.email ? currentUser.email.split('@')[0] : 'User');
 
   return (
     <header className="h-[52px] apple-glass-header border-b border-white/[0.06] px-5 flex items-center justify-between z-30 select-none flex-shrink-0">
@@ -218,24 +200,6 @@ export default function TopBar({
 
       {/* Right Controls */}
       <div className="flex items-center gap-2">
-        {/* Cloud Sync Status */}
-        {isAuthenticated && (
-          <button
-            onClick={openAccountModal}
-            className="h-7 flex items-center gap-1.5 px-2.5 rounded-md bg-white/[0.06] hover:bg-white/[0.10] border border-white/[0.06] text-xs text-white/70 hover:text-white transition-all cursor-pointer"
-            title={syncStatus === 'syncing' ? 'Syncing...' : 'Cloud Synced'}
-          >
-            {syncStatus === 'syncing' ? (
-              <RefreshCw size={11} className="animate-spin" style={{ color: activeAccent.hex }} />
-            ) : (
-              <Cloud size={11} className="text-white/60" />
-            )}
-            <span className="text-[11px] font-medium hidden lg:inline">
-              {syncStatus === 'syncing' ? 'Syncing' : 'Synced'}
-            </span>
-          </button>
-        )}
-
         {/* Update Available Badge */}
         {pendingUpdate?.hasUpdate && (
           <button
@@ -249,16 +213,6 @@ export default function TopBar({
           </button>
         )}
 
-        {/* Pair Phone Button */}
-        <button
-          onClick={openLinkedDevicesModal}
-          className="h-7 flex items-center gap-1.5 px-2.5 rounded-md bg-white/[0.06] hover:bg-white/[0.10] border border-white/[0.06] text-xs font-medium text-white/70 hover:text-white transition-all cursor-pointer"
-          title="Pair with Harmonix Mobile"
-        >
-          <QrCode size={13} />
-          <span className="hidden md:inline">Pair</span>
-        </button>
-
         {/* Keyboard Shortcuts Button */}
         <button
           onClick={onOpenShortcuts}
@@ -268,33 +222,6 @@ export default function TopBar({
           <Keyboard size={13} />
         </button>
 
-        {/* User Account Button */}
-        {isAuthenticated ? (
-          <button
-            onClick={openAccountModal}
-            className="h-7 flex items-center gap-2 pl-1.5 pr-2.5 rounded-md bg-white/[0.06] hover:bg-white/[0.10] border border-white/[0.06] transition-all cursor-pointer"
-            title="Account & Settings"
-          >
-            <div
-              className="w-4.5 h-4.5 rounded-full flex items-center justify-center text-[10px] font-bold text-white shadow-xs"
-              style={{ background: activeAccent.hex }}
-            >
-              {displayName.charAt(0).toUpperCase()}
-            </div>
-            <span className="text-xs font-medium text-white/90 max-w-[90px] truncate">
-              {displayName}
-            </span>
-          </button>
-        ) : (
-          <button
-            onClick={openAuthModal}
-            className="h-7 flex items-center gap-1.5 px-3 rounded-md text-xs font-medium text-white shadow-xs transition-all hover:brightness-110 active:scale-95 cursor-pointer"
-            style={{ background: activeAccent.hex }}
-          >
-            <User size={12} />
-            <span>Sign In</span>
-          </button>
-        )}
       </div>
     </header>
   );

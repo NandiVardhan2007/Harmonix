@@ -88,14 +88,12 @@
                 <data android:scheme="harmonix"/>
             </intent-filter>
 
-            <!-- Harmonix Universal HTTPS Web Links & Share Landing Pages -->
+            <!-- Harmonix website links -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="https" android:host="harmonix.app"/>
-                <data android:scheme="https" android:host="harmonix-music.web.app"/>
-                <data android:scheme="https" android:host="harmonix-backend-uvh9.onrender.com"/>
             </intent-filter>
 
             <!-- External Music Links Interception (Spotify, YouTube, JioSaavn) -->
@@ -126,6 +124,14 @@
                 <category android:name="android.intent.category.DEFAULT"/>
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".notifications.HarmonixMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
 
         <!-- Android Auto support descriptor -->
         <meta-data

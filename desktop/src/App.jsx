@@ -8,9 +8,6 @@ import LyricsPanel from './components/LyricsPanel';
 import QueueModal from './components/QueueModal';
 import EqualizerModal from './components/EqualizerModal';
 import SleepTimerModal from './components/SleepTimerModal';
-import AuthModal from './components/AuthModal';
-import AccountModal from './components/AccountModal';
-import LinkedDevicesModal from './components/LinkedDevicesModal';
 import AnimatedSplash from './components/AnimatedSplash';
 import UpdateModal from './components/UpdateModal';
 import KeyboardShortcutsModal from './components/KeyboardShortcutsModal';
@@ -27,11 +24,20 @@ import AiScreen from './screens/AiScreen';
 import SettingsScreen from './screens/SettingsScreen';
 
 import { usePlayer } from './context/PlayerContext';
-import { useAuth } from './context/AuthContext';
 import { CollectionService } from './services/collections';
 import { StorageService } from './services/storage';
+import AuthModal from './components/AuthModal';
+import LinkedDevicesModal from './components/LinkedDevicesModal';
+import { useAuth } from './context/AuthContext';
 
 export default function App() {
+  const { user, loading, service, configured } = useAuth();
+  if (loading) return <div className="flex h-screen items-center justify-center bg-[#141416] text-sm text-white/55">Checking your Harmonix account…</div>;
+  if (!configured || !user) return <AuthModal />;
+  return <AuthenticatedApp user={user} authService={service} />;
+}
+
+function AuthenticatedApp({ user, authService }) {
   const {
     currentTrack,
     currentTime,
@@ -57,20 +63,6 @@ export default function App() {
     prev,
   } = usePlayer();
 
-  // Linked Devices & Auth
-  const {
-    isAuthenticated,
-    isAuthModalOpen,
-    openAuthModal,
-    closeAuthModal,
-    isAccountModalOpen,
-    closeAccountModal,
-    isLinkedDevicesOpen,
-    openLinkedDevicesModal,
-    closeLinkedDevicesModal,
-    triggerAuthRequired,
-  } = useAuth();
-
   // Intro Launching Splash Animation
   const [showSplash, setShowSplash] = useState(true);
 
@@ -78,6 +70,7 @@ export default function App() {
   const [pendingUpdate, setPendingUpdate] = useState(null);
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
+  const [isLinkedDevicesOpen, setIsLinkedDevicesOpen] = useState(false);
 
   // Automatic check for updates on startup (matching Android HarmonixRoot)
   useEffect(() => {
@@ -101,15 +94,6 @@ export default function App() {
       clearTimeout(timer);
     };
   }, []);
-
-  // Listen for playback auth-required events
-  useEffect(() => {
-    const handleAuthReq = (e) => {
-      triggerAuthRequired(e.detail?.message || 'Sign in required to listen to music on Harmonix');
-    };
-    window.addEventListener('harmonix:auth-required', handleAuthReq);
-    return () => window.removeEventListener('harmonix:auth-required', handleAuthReq);
-  }, [triggerAuthRequired]);
 
   const handleSplashFinished = useCallback(() => {
     setShowSplash(false);
@@ -198,9 +182,6 @@ export default function App() {
         if (isEqualizerOpen) { setIsEqualizerOpen(false); return; }
         if (isSleepTimerOpen) { setIsSleepTimerOpen(false); return; }
         if (isUpdateModalOpen) { setIsUpdateModalOpen(false); return; }
-        if (isAuthModalOpen) { closeAuthModal(); return; }
-        if (isAccountModalOpen) { closeAccountModal(); return; }
-        if (isLinkedDevicesOpen) { closeLinkedDevicesModal(); return; }
         return;
       }
 
@@ -324,9 +305,6 @@ export default function App() {
     isEqualizerOpen,
     isSleepTimerOpen,
     isUpdateModalOpen,
-    isAuthModalOpen,
-    isAccountModalOpen,
-    isLinkedDevicesOpen,
     togglePlay,
     next,
     prev,
@@ -381,6 +359,10 @@ export default function App() {
 
   return (
     <div className="flex flex-col h-screen w-screen overflow-hidden bg-[#141416] select-none text-white">
+      <div className="absolute right-3 top-2 z-30 flex items-center gap-2">
+        <button onClick={() => setIsLinkedDevicesOpen(true)} className="max-w-40 truncate rounded-full border border-white/10 bg-black/40 px-3 py-1.5 text-xs text-white/75 hover:bg-white/10">{user.email || 'Account'} · Devices</button>
+        <button onClick={() => authService.signOut({ scope: 'local' })} className="rounded-full border border-white/10 bg-black/40 px-3 py-1.5 text-xs text-white/55 hover:bg-white/10">Sign out</button>
+      </div>
       {/* Title Bar */}
       <TitleBar />
 
@@ -491,23 +473,6 @@ export default function App() {
       {/* Sleep Timer Modal */}
       {isSleepTimerOpen && <SleepTimerModal onClose={() => setIsSleepTimerOpen(false)} />}
 
-      {/* Auth Modal (Sign in / Sign up) */}
-      {isAuthModalOpen && <AuthModal onClose={closeAuthModal} />}
-
-      {/* Linked Devices Modal (QR Code & Pairing Code) */}
-      {isLinkedDevicesOpen && (
-        <LinkedDevicesModal
-          onClose={closeLinkedDevicesModal}
-          onOpenEmailAuth={() => {
-            closeLinkedDevicesModal();
-            openAuthModal();
-          }}
-        />
-      )}
-
-      {/* Account & Cloud Sync Modal */}
-      {isAccountModalOpen && <AccountModal onClose={closeAccountModal} />}
-
       {/* Auto-Updater Dialog Modal */}
       {isUpdateModalOpen && pendingUpdate && (
         <UpdateModal
@@ -520,6 +485,7 @@ export default function App() {
       {isShortcutsOpen && (
         <KeyboardShortcutsModal onClose={() => setIsShortcutsOpen(false)} />
       )}
+      {isLinkedDevicesOpen && <LinkedDevicesModal service={authService} currentSessionId={authService.getCurrentSessionId()} onClose={() => setIsLinkedDevicesOpen(false)} />}
 
       {/* Google-style Animated Launching Intro Splash */}
       {showSplash && <AnimatedSplash onFinished={handleSplashFinished} />}

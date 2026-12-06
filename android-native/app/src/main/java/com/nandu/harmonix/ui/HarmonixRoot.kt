@@ -88,9 +88,9 @@ internal object Routes {
     const val PRIVACY = "info/privacy"
     const val TERMS = "info/terms"
     const val LICENSES = "info/licenses"
-    const val FEEDBACK = "feedback"
     const val AI_SETTINGS = "ai_settings"
     const val FM_RADIO = "fm_radio"
+    const val ACCOUNT = "account"
     fun collection(id: String) = "collection/$id"
     fun album(albumJson: String) = "album/$albumJson"
     fun playlist(id: String) = "playlist/$id"
@@ -136,9 +136,9 @@ fun HarmonixRoot(
         currentRoute == Routes.EQUALIZER ||
         currentRoute == Routes.ONLINE_PLAYLIST ||
         currentRoute == Routes.PODCAST_SHOW ||
-        currentRoute == Routes.FEEDBACK ||
         currentRoute == Routes.AI_SETTINGS ||
-        currentRoute == Routes.FM_RADIO
+        currentRoute == Routes.FM_RADIO ||
+        currentRoute == Routes.ACCOUNT
     // Tab bar only on top-level tabs; mini-player everywhere except the full-screen
     // Now Playing / Ambient surfaces.
     val showNavBar = !isNowPlaying && !isAmbient && !isDetail
@@ -258,6 +258,10 @@ fun HarmonixRoot(
                         onOpenDonate = { showSupportSheet = true },
                     )
                 }
+
+                composable(Routes.ACCOUNT) {
+                    com.nandu.harmonix.ui.auth.DeviceApprovalsScreen(onBack = { navController.popBackStack() })
+                }
                 composable(TopLevelDestination.Search.route) {
                     SearchScreen(
                         onOpenCollection = { navController.navigate(Routes.collection(it)) },
@@ -293,11 +297,11 @@ fun HarmonixRoot(
                         onOpenPrivacy = { navController.navigate(Routes.PRIVACY) { launchSingleTop = true } },
                         onOpenTerms = { navController.navigate(Routes.TERMS) { launchSingleTop = true } },
                         onOpenLicenses = { navController.navigate(Routes.LICENSES) { launchSingleTop = true } },
-                        onOpenFeedback = { navController.navigate(Routes.FEEDBACK) { launchSingleTop = true } },
                         onOpenAiSettings = { navController.navigate(Routes.AI_SETTINGS) { launchSingleTop = true } },
                         onOpenFmRadio = { navController.navigate(Routes.FM_RADIO) { launchSingleTop = true } },
                         onOpenWhatsNew = { showWhatsNewDialog = true },
                         onOpenDonate = { showSupportSheet = true },
+                        onOpenAccount = { navController.navigate(Routes.ACCOUNT) { launchSingleTop = true } },
                     )
                 }
 
@@ -420,14 +424,6 @@ fun HarmonixRoot(
                     InfoTextScreen("Open-Source Licenses", LICENSES_SECTIONS, onBack = { navController.popBackStack() })
                 }
                 composable(
-                    route = Routes.FEEDBACK,
-                    enterTransition = { slideInVertically(tween(AppMotion.page)) { it } },
-                    exitTransition = { fadeOut(tween(AppMotion.fast)) },
-                    popExitTransition = { slideOutVertically(tween(AppMotion.page)) { it } },
-                ) {
-                    com.nandu.harmonix.ui.feedback.FeedbackScreen(onBack = { navController.popBackStack() })
-                }
-                composable(
                     route = Routes.AI_SETTINGS,
                     enterTransition = { slideInVertically(tween(AppMotion.page)) { it } },
                     exitTransition = { fadeOut(tween(AppMotion.fast)) },
@@ -463,10 +459,6 @@ fun HarmonixRoot(
     val pendingUpdate by updateVm.available.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { updateVm.check(manual = false) }
     pendingUpdate?.let { UpdateDialog(info = it, vm = updateVm) }
-
-    // Cloud library sync on launch to pull newest favorites and playlists from desktop/devices
-    val rootLibraryVm: com.nandu.harmonix.ui.library.LibraryViewModel = hiltViewModel()
-    LaunchedEffect(Unit) { rootLibraryVm.syncNow() }
 
     // Version Tracking: show What's New changelog dialog once after every app update
     val lastSeenVersion by shakeSettingsVm.lastSeenVersionCode.collectAsStateWithLifecycle(initialValue = -1)

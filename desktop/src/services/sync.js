@@ -1,293 +1,100 @@
-/**
- * Harmonix Desktop Cloud Sync Service
- * Bidirectional whole-document union merge against Harmonix Backend
- * Parity with com.nandu.harmonix.data.sync.SyncRepository
- */
-
-import { AuthService } from './auth';
+import { deviceLogin } from './deviceLogin';
 import { StorageService } from './storage';
 
-export const SyncStatus = {
-  IDLE: 'idle',
-  SYNCING: 'syncing',
-  SYNCED: 'synced',
-  ERROR: 'error',
-  NOT_SIGNED_IN: 'not_signed_in',
-  DISABLED: 'disabled',
+const SYNCED_PREFERENCES = ['userName', 'userCountry', 'fontStyle', 'appAccentIndex', 'streamingQuality', 'downloadQuality', 'audioNormalization', 'crossfadeDuration', 'gaplessPlayback', 'dataSaverMode', 'offlineMode', 'dynamicArtworkTheme', 'lyricsAlignment'];
+const iso = (value) => {
+  if (!value) return '1970-01-01T00:00:00.000Z';
+  if (typeof value === 'number') return new Date(value).toISOString();
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? '1970-01-01T00:00:00.000Z' : parsed.toISOString();
 };
+const time = (value) => new Date(value || 0).getTime() || 0;
+const trackKey = (track) => `${String(track?.id || '').trim()}\u0000${String(track?.source || 'saavn').trim()}`;
 
-const SYNC_STATE_KEY = 'harmonix_sync_state';
+export function localLibraryDocument() {
+  const metadata = StorageService.getSyncMetadata();
+  const settings = StorageService.getSettings();
+  return {
+    version: 1,
+    likes: StorageService.getLikedSongs().map((track) => ({ track, updatedAt: iso(metadata.likeTimes?.[`${track.id}|${track.source || 'saavn'}`]) })),
+    playlists: StorageService.getPlaylists().map((playlist) => ({
+      ...playlist,
+      updatedAt: iso(metadata.playlistTimes?.[playlist.id] || playlist.updatedAt || playlist.createdAt),
+      createdAt: iso(playlist.createdAt),
+      tracks: (playlist.tracks || []).map((track) => ({ ...track, addedAt: iso(metadata.playlistTrackTimes?.[`${playlist.id}|${track.id}|${track.source || 'saavn'}`] || playlist.createdAt) })),
+    })),
+    history: StorageService.getHistory().map((track) => ({ ...track, playedAt: iso(track.playedAt) })),
+    preferences: Object.fromEntries(SYNCED_PREFERENCES.map((key) => [key, { value: key === 'dataSaverMode' ? settings.dataSaver : settings[key], updatedAt: iso(metadata.preferenceTimes?.[key]) }])),
+    tombstones: metadata.tombstones || [],
+  };
+}
 
-export const SyncService = {
-  listeners: new Set(),
-  currentStatus: SyncStatus.IDLE,
-  lastSyncTime: null,
-  lastError: null,
-  autoSyncTimer: null,
-
-  scheduleAutoSync(delayMs = 1200) {
-    if (this.autoSyncTimer) clearTimeout(this.autoSyncTimer);
-    this.autoSyncTimer = setTimeout(() => {
-      const user = AuthService.getCurrentUser();
-      if (user) {
-        this.sync();
-      }
-    }, delayMs);
-  },
-
-  init() {
-    try {
-      const saved = localStorage.getItem(SYNC_STATE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        this.lastSyncTime = parsed.lastSyncTime;
-      }
-    } catch {}
-
-    // Auto-sync on auth change
-    AuthService.subscribe((user) => {
-      if (user) {
-        this.sync();
-      } else {
-        this.updateStatus(SyncStatus.NOT_SIGNED_IN);
-      }
-    });
-
-    // Auto-sync on local user library mutations (like/unlike, playlists, history)
-    window.addEventListener('harmonix:storage-change', (e) => {
-      const key = e.detail?.key;
-      // Skip 'library' which is triggered by sync itself when applying merged remote data
-      if (key === 'liked_songs' || key === 'playlists' || key === 'history') {
-        this.scheduleAutoSync();
-      }
-    });
-  },
-
-  subscribe(callback) {
-    this.listeners.add(callback);
-    callback({
-      status: this.currentStatus,
-      lastSyncTime: this.lastSyncTime,
-      lastError: this.lastError,
-    });
-    return () => this.listeners.delete(callback);
-  },
-
-  updateStatus(status, error = null) {
-    this.currentStatus = status;
-    this.lastError = error;
-    if (status === SyncStatus.SYNCED) {
-      this.lastSyncTime = Date.now();
-      localStorage.setItem(
-        SYNC_STATE_KEY,
-        JSON.stringify({ lastSyncTime: this.lastSyncTime })
-      );
-    }
-    this.listeners.forEach((cb) => {
-      try {
-        cb({
-          status: this.currentStatus,
-          lastSyncTime: this.lastSyncTime,
-          lastError: this.lastError,
-        });
-      } catch (e) {
-        console.warn('Sync listener error:', e);
-      }
-    });
-  },
-
-  getBaseUrl() {
-    const settings = StorageService.getSettings();
-    return (settings.syncBaseUrl || 'https://harmonix-backend-uvh9.onrender.com').trim().replace(/\/+$/, '');
-  },
-
-  /**
-   * Deduplicating union merge for track arrays, keeping local item first to preserve order.
-   */
-  mergeTracks(local = [], remote = []) {
+export function mergeLocalAndCloud(local, cloud, maxHistory = 500) {
+  const tombstoneKey = (item) => `${item.type}\u0000${item.playlistId || ''}\u0000${item.id}\u0000${item.source || ''}`;
+  const tombstones = new Map();
+  for (const item of [...(local.tombstones || []), ...(cloud.tombstones || [])]) {
+    const key = tombstoneKey(item);
+    if (!tombstones.has(key) || time(item.deletedAt) > time(tombstones.get(key).deletedAt)) tombstones.set(key, item);
+  }
+  const tombstoneList = [...tombstones.values()];
+  const deleted = new Map(tombstoneList.map((item) => [tombstoneKey(item), time(item.deletedAt)]));
+  const latestMap = (items, keyOf, stampOf) => {
     const map = new Map();
-    // Insert local tracks first
-    for (const t of local) {
-      if (t && t.id) {
-        const key = String(t.id).trim();
-        map.set(key, { ...t, id: key });
-      }
+    for (const item of items) {
+      const key = keyOf(item);
+      if (!key) continue;
+      const previous = map.get(key);
+      if (!previous || time(stampOf(item)) >= time(stampOf(previous))) map.set(key, item);
     }
-    // Union with remote tracks
-    for (const t of remote) {
-      if (t && t.id) {
-        const key = String(t.id).trim();
-        if (!map.has(key)) {
-          map.set(key, { ...t, id: key });
-        }
-      }
-    }
-    return Array.from(map.values());
-  },
+    return map;
+  };
+  const likesById = latestMap([...(local.likes || []), ...(cloud.likes || [])], (item) => trackKey(item.track || item), (item) => item.updatedAt);
+  const likes = [...likesById.entries()].filter(([key, item]) => {
+    const [id, source] = key.split('\u0000');
+    const removal = deleted.get(`like\u0000\u0000${id}\u0000${source}`);
+    return !item.deletedAt && (removal === undefined || time(item.updatedAt) > removal);
+  }).map(([, item]) => item).sort((a, b) => time(b.updatedAt) - time(a.updatedAt));
 
-  /**
-   * Deduplicating union merge for playlists
-   */
-  mergePlaylists(local = [], remote = []) {
-    const map = new Map();
-    for (const pl of local) {
-      if (pl && pl.id) map.set(pl.id, { ...pl, tracks: [...(pl.tracks || [])] });
-    }
-    for (const rPl of remote) {
-      if (!rPl || !rPl.id) continue;
-      if (map.has(rPl.id)) {
-        const existing = map.get(rPl.id);
-        existing.tracks = this.mergeTracks(existing.tracks, rPl.tracks || []);
-      } else {
-        map.set(rPl.id, rPl);
-      }
-    }
-    return Array.from(map.values());
-  },
+  const historyById = latestMap([...(local.history || []), ...(cloud.history || [])], (item) => `${trackKey(item)}\u0000${item.playedAt}`, (item) => item.playedAt);
+  const history = [...historyById.values()].filter((item) => !item.deletedAt).sort((a, b) => time(b.playedAt) - time(a.playedAt)).slice(0, maxHistory);
 
-  /**
-   * Main Sync Workflow: Pull -> Union Merge -> Apply Locally -> Push to Cloud
-   */
-  async sync() {
-    const base = this.getBaseUrl();
-    if (!base) {
-      this.updateStatus(SyncStatus.DISABLED);
-      return { success: false, reason: 'disabled' };
-    }
+  const playlistSources = [...(local.playlists || []), ...(cloud.playlists || [])];
+  const playlistsById = latestMap(playlistSources, (item) => String(item.id || ''), (item) => item.updatedAt || item.createdAt);
+  const playlists = [...playlistsById.entries()].flatMap(([id, metadata]) => {
+    const removed = deleted.get(`playlist\u0000\u0000${id}\u0000`);
+    if (metadata.deletedAt || (removed !== undefined && time(metadata.updatedAt || metadata.createdAt) <= removed)) return [];
+    const tracksById = latestMap(playlistSources.filter((item) => String(item.id) === id).flatMap((item) => item.tracks || []), trackKey, (item) => item.addedAt || item.updatedAt);
+    const tracks = [...tracksById.entries()].filter(([key, item]) => {
+      const [trackId, source] = key.split('\u0000');
+      const removal = deleted.get(`playlist_track\u0000${id}\u0000${trackId}\u0000${source}`);
+      return !item.deletedAt && (removal === undefined || time(item.addedAt || item.updatedAt) > removal);
+    }).map(([, item]) => item).sort((a, b) => time(a.addedAt) - time(b.addedAt));
+    return [{ ...metadata, tracks }];
+  }).sort((a, b) => time(b.updatedAt || b.createdAt) - time(a.updatedAt || a.createdAt));
 
-    const user = AuthService.getCurrentUser();
-    if (!user) {
-      this.updateStatus(SyncStatus.NOT_SIGNED_IN);
-      return { success: false, reason: 'not_signed_in' };
-    }
+  const preferences = {};
+  for (const key of new Set([...Object.keys(local.preferences || {}), ...Object.keys(cloud.preferences || {})])) {
+    const l = local.preferences?.[key], c = cloud.preferences?.[key];
+    preferences[key] = !c || (l && time(l.updatedAt) > time(c.updatedAt)) ? l : c;
+  }
+  return { version: 1, likes, playlists, history, preferences, tombstones: tombstoneList };
+}
 
-    this.updateStatus(SyncStatus.SYNCING);
+export function createSyncService({ api = deviceLogin, storage = StorageService } = {}) {
+  return {
+    async preview(session) {
+      const cloud = await api.getLibrary(session);
+      const local = localLibraryDocument();
+      return { revision: cloud.revision, cloud: cloud.doc, local, merged: mergeLocalAndCloud(local, cloud.doc) };
+    },
+    async apply(session, preview) {
+      const result = await api.putLibrary(session, preview.revision, preview.merged);
+      storage.applySyncedLibrary(result.doc);
+      return result;
+    },
+    exportAccount: (session) => api.exportAccount(session),
+    deleteAccount: (session) => api.deleteAccount(session),
+  };
+}
 
-    try {
-      const token = await AuthService.getIdToken();
-      if (!token) {
-        this.updateStatus(SyncStatus.NOT_SIGNED_IN);
-        return { success: false, reason: 'no_token' };
-      }
-
-      const headers = {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      };
-
-      // 1. Pull remote library document
-      let remoteDoc = null;
-      let remoteUpdatedAt = 0;
-      try {
-        const res = await fetch(`${base}/library`, { headers });
-        if (res.ok) {
-          const data = await res.json();
-          remoteDoc = data.doc || {};
-          remoteUpdatedAt = data.updatedAt || 0;
-        } else if (res.status !== 404) {
-          console.warn('Remote library fetch status:', res.status);
-        }
-      } catch (pullErr) {
-        console.warn('Network issue fetching remote library:', pullErr.message);
-      }
-
-      const remoteLiked = remoteDoc?.likedTracks || [];
-      const remotePlaylists = remoteDoc?.playlists || [];
-      const remoteHistory = remoteDoc?.history || [];
-
-      // 2. Union with local state
-      const localLiked = StorageService.getLikedSongs();
-      const localPlaylists = StorageService.getPlaylists();
-      const localHistory = StorageService.getHistory();
-
-      const mergedLiked = this.mergeTracks(localLiked, remoteLiked);
-      const mergedPlaylists = this.mergePlaylists(localPlaylists, remotePlaylists);
-      const mergedHistory = this.mergeTracks(localHistory, remoteHistory).slice(0, 50);
-
-      // 3. Apply merged state locally
-      localStorage.setItem('harmonix_liked_songs', JSON.stringify(mergedLiked));
-      localStorage.setItem('harmonix_playlists', JSON.stringify(mergedPlaylists));
-      localStorage.setItem('harmonix_history', JSON.stringify(mergedHistory));
-      StorageService.notifyChange('library', { mergedLiked, mergedPlaylists, mergedHistory });
-
-      // 4. Push union back to cloud
-      const newTimestamp = Math.max(Date.now(), remoteUpdatedAt + 1000);
-      const pushBody = {
-        doc: {
-          likedTracks: mergedLiked,
-          playlists: mergedPlaylists,
-          history: mergedHistory,
-        },
-        updatedAt: newTimestamp,
-      };
-
-      try {
-        const pushRes = await fetch(`${base}/library`, {
-          method: 'PUT',
-          headers,
-          body: JSON.stringify(pushBody),
-        });
-
-        if (!pushRes.ok) {
-          console.warn('Library push returned non-OK status:', pushRes.status);
-        }
-      } catch (pushErr) {
-        console.warn('Error pushing library to backend:', pushErr.message);
-      }
-
-      // 5. Push profile preferences
-      try {
-        const settings = StorageService.getSettings();
-        await fetch(`${base}/me`, {
-          method: 'PUT',
-          headers,
-          body: JSON.stringify({
-            displayName: user.displayName || settings.userName || 'Harmonix User',
-            prefs: {
-              accentIndex: settings.appAccentIndex,
-              streamingQuality: settings.streamingQuality,
-              downloadQuality: settings.downloadQuality,
-              audioNormalization: settings.audioNormalization,
-            },
-          }),
-        });
-      } catch (profErr) {
-        console.warn('Error pushing profile:', profErr.message);
-      }
-
-      this.updateStatus(SyncStatus.SYNCED);
-      return {
-        success: true,
-        itemsCount: mergedLiked.length + mergedPlaylists.length + mergedHistory.length,
-      };
-    } catch (err) {
-      console.error('Cloud sync failed:', err);
-      this.updateStatus(SyncStatus.ERROR, err.message);
-      return { success: false, error: err.message };
-    }
-  },
-
-  /**
-   * Delete user's remote cloud data
-   */
-  async deleteRemote() {
-    const base = this.getBaseUrl();
-    const token = await AuthService.getIdToken();
-    if (!base || !token) return false;
-
-    try {
-      const res = await fetch(`${base}/me`, {
-        method: 'DELETE',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-      return res.ok;
-    } catch {
-      return false;
-    }
-  },
-};
-
-// Auto-initialize sync on load
-SyncService.init();
+export const syncService = createSyncService();

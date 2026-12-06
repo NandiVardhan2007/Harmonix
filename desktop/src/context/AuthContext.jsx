@@ -1,201 +1,37 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { AuthService } from '../services/auth';
-import { SyncService, SyncStatus } from '../services/sync';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createAuthService } from '../services/auth';
+import { deviceLogin } from '../services/deviceLogin';
+import { isSupabaseConfigured, supabase } from '../services/supabase';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [currentUser, setCurrentUser] = useState(() => AuthService.getCurrentUser());
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-  const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
-  const [isLinkedDevicesOpen, setIsLinkedDevicesOpen] = useState(false);
-  const [activeSessions, setActiveSessions] = useState([]);
-  const [loadingSessions, setLoadingSessions] = useState(false);
-  const [authRequiredNotice, setAuthRequiredNotice] = useState(null);
-
-  const [syncState, setSyncState] = useState({
-    status: SyncStatus.IDLE,
-    lastSyncTime: null,
-    lastError: null,
-  });
-
-  const loadActiveSessions = useCallback(async () => {
-    if (!AuthService.getCurrentUser()) {
-      setActiveSessions([]);
-      return;
-    }
-    setLoadingSessions(true);
-    try {
-      const list = await AuthService.getActiveSessions();
-      setActiveSessions(list);
-    } catch {
-      setActiveSessions([]);
-    } finally {
-      setLoadingSessions(false);
-    }
-  }, []);
+  const service = useMemo(() => isSupabaseConfigured ? createAuthService({ supabase, deviceLogin }) : null, []);
+  const [auth, setAuth] = useState({ user: null, session: null, loading: true, approval: null });
 
   useEffect(() => {
-    const unsubAuth = AuthService.subscribe((user) => {
-      setCurrentUser(user);
-      if (user) {
-        loadActiveSessions();
-      } else {
-        setActiveSessions([]);
-      }
+    if (!service) { setAuth({ user: null, session: null, loading: false, approval: null }); return undefined; }
+    const unsubscribe = service.subscribe(setAuth);
+    const handleCallback = (event) => service.handleOAuthCallback(event.detail).catch((error) => {
+      window.dispatchEvent(new CustomEvent('harmonix:auth-error', { detail: error.message }));
     });
+    window.addEventListener('harmonix:oauth-callback', handleCallback);
+    const unlistenDesktop = window.harmonixDesktop?.onOAuthCallback?.((url) => handleCallback({ detail: url }));
+    return () => { unsubscribe(); unlistenDesktop?.(); window.removeEventListener('harmonix:oauth-callback', handleCallback); };
+  }, [service]);
 
-    const unsubSync = SyncService.subscribe((state) => {
-      setSyncState(state);
-    });
+  useEffect(() => {
+    if (!service || !auth.session) return undefined;
+    const timer = setInterval(() => { service.validateSession(); }, 5 * 60 * 1000);
+    return () => clearInterval(timer);
+  }, [service, auth.session?.access_token]);
 
-    return () => {
-      unsubAuth();
-      unsubSync();
-    };
-  }, [loadActiveSessions]);
-
-  const signInWithEmail = async (email, password) => {
-    const res = await AuthService.signInWithEmail(email, password);
-    if (res.success) {
-      setIsAuthModalOpen(false);
-      setIsLinkedDevicesOpen(false);
-      setAuthRequiredNotice(null);
-      SyncService.sync();
-      loadActiveSessions();
-    }
-    return res;
-  };
-
-  const registerWithEmail = async (name, email, password) => {
-    const res = await AuthService.registerWithEmail(name, email, password);
-    if (res.success) {
-      setIsAuthModalOpen(false);
-      setIsLinkedDevicesOpen(false);
-      setAuthRequiredNotice(null);
-      SyncService.sync();
-      loadActiveSessions();
-    }
-    return res;
-  };
-
-  const sendPasswordReset = async (email) => {
-    return await AuthService.sendPasswordReset(email);
-  };
-
-  const signInWithGoogle = async () => {
-    const res = await AuthService.signInWithGoogle();
-    if (res.success) {
-      setIsAuthModalOpen(false);
-      setIsLinkedDevicesOpen(false);
-      setAuthRequiredNotice(null);
-      SyncService.sync();
-      loadActiveSessions();
-    }
-    return res;
-  };
-
-  const updateDisplayName = async (name) => {
-    const res = await AuthService.updateDisplayName(name);
-    if (res.success) {
-      SyncService.sync();
-    }
-    return res;
-  };
-
-  const signOut = () => {
-    AuthService.signOut();
-    setIsAccountModalOpen(false);
-    setActiveSessions([]);
-  };
-
-  const deleteAccount = async () => {
-    await SyncService.deleteRemote();
-    const res = await AuthService.deleteAccount?.() || { success: true };
-    AuthService.signOut();
-    setIsAccountModalOpen(false);
-    return res;
-  };
-
-  const revokeSession = async (sessionId) => {
-    const res = await AuthService.revokeSession(sessionId);
-    if (res.success) {
-      loadActiveSessions();
-    }
-    return res;
-  };
-
-  const revokeAllOtherSessions = async () => {
-    const res = await AuthService.revokeAllOtherSessions();
-    if (res.success) {
-      loadActiveSessions();
-    }
-    return res;
-  };
-
-  const syncNow = () => {
-    return SyncService.sync();
-  };
-
-  /**
-   * Triggers the mandatory Auth Gate when unauthenticated users attempt to play music.
-   */
-  const triggerAuthRequired = (reason = 'Sign in required to listen to music on Harmonix') => {
-    setAuthRequiredNotice(reason);
-    setIsLinkedDevicesOpen(true);
-  };
-
-  return (
-    <AuthContext.Provider
-      value={{
-        currentUser,
-        isAuthenticated: !!currentUser,
-        currentSessionId: AuthService.getSessionId(),
-        isAuthModalOpen,
-        openAuthModal: () => setIsAuthModalOpen(true),
-        closeAuthModal: () => {
-          setIsAuthModalOpen(false);
-          setAuthRequiredNotice(null);
-        },
-        isAccountModalOpen,
-        openAccountModal: () => setIsAccountModalOpen(true),
-        closeAccountModal: () => setIsAccountModalOpen(false),
-        isLinkedDevicesOpen,
-        openLinkedDevicesModal: () => setIsLinkedDevicesOpen(true),
-        closeLinkedDevicesModal: () => {
-          setIsLinkedDevicesOpen(false);
-          setAuthRequiredNotice(null);
-        },
-        authRequiredNotice,
-        setAuthRequiredNotice,
-        triggerAuthRequired,
-        activeSessions,
-        loadingSessions,
-        loadActiveSessions,
-        revokeSession,
-        revokeAllOtherSessions,
-        syncStatus: syncState.status,
-        lastSyncTime: syncState.lastSyncTime,
-        lastSyncError: syncState.lastError,
-        syncNow,
-        signInWithEmail,
-        registerWithEmail,
-        sendPasswordReset,
-        signInWithGoogle,
-        updateDisplayName,
-        signOut,
-        deleteAccount,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
-  );
+  const value = useMemo(() => ({ ...auth, service, configured: isSupabaseConfigured }), [auth, service]);
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
   const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
+  if (!context) throw new Error('useAuth must be used within AuthProvider');
   return context;
 }
