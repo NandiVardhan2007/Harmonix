@@ -82,23 +82,6 @@ fun AccountSettingsScreen(
   val accountName by homeViewModel.accountName.collectAsState()
   val accountImageUrl by homeViewModel.accountImageUrl.collectAsState()
 
-  val cloudEntryPoint = remember {
-    dagger.hilt.android.EntryPointAccessors.fromApplication(
-      context.applicationContext,
-      com.nandu.harmonix.cloud.CloudEntryPoint::class.java,
-    )
-  }
-  val navidromeRepo = remember { cloudEntryPoint.navidromeRepository() }
-  val jellyfinRepo = remember { cloudEntryPoint.jellyfinRepository() }
-
-  val navidromeConnected by navidromeRepo.isLoggedInFlow.collectAsState()
-  val navidromeServer by navidromeRepo.serverUrlFlow.collectAsState()
-  val navidromeUser by navidromeRepo.usernameFlow.collectAsState()
-
-  val jellyfinConnected by jellyfinRepo.isLoggedInFlow.collectAsState()
-  val jellyfinServer by jellyfinRepo.serverUrlFlow.collectAsState()
-  val jellyfinUser by jellyfinRepo.usernameFlow.collectAsState()
-
   val backendEntryPoint = remember {
     dagger.hilt.android.EntryPointAccessors.fromApplication(
       context.applicationContext,
@@ -108,19 +91,15 @@ fun AccountSettingsScreen(
   val authRepo = remember { backendEntryPoint.authRepository() }
   val cloudSyncRepo = remember { backendEntryPoint.cloudSyncRepository() }
   val deviceLoginRepo = remember { backendEntryPoint.deviceLoginRepository() }
-  val supportRepo = remember { backendEntryPoint.supportRepository() }
   val cloudUser by authRepo.currentUser.collectAsState()
   val pendingDeviceRequests by deviceLoginRepo.pendingRequests.collectAsState()
   val backendScope = rememberCoroutineScope()
 
   var showCloudAuthDialog by remember { mutableStateOf(false) }
   var showDeviceApprovalsDialog by remember { mutableStateOf(false) }
-  var showFeedbackDialog by remember { mutableStateOf(false) }
   var cloudSyncEnabled by remember { mutableStateOf(cloudSyncRepo.isEnabled()) }
   var cloudSyncBusy by remember { mutableStateOf(false) }
 
-  var showToken by remember { mutableStateOf(false) }
-  var showTokenEditor by remember { mutableStateOf(false) }
   var showLogoutDialog by remember { mutableStateOf(false) }
   var showListenBrainzTokenEditor by remember { mutableStateOf(false) }
 
@@ -329,36 +308,6 @@ fun AccountSettingsScreen(
         Spacer(modifier = Modifier.height(16.dp))
       }
 
-      Material3SettingsGroup(
-        scrollState = scrollState,
-        title = stringResource(R.string.advanced_login),
-        items =
-          listOf(
-            Material3SettingsItem(
-              isHighlighted =
-                (highlightKey == stringResource(R.string.advanced_login) ||
-                  highlightKey == stringResource(R.string.token_shown) ||
-                  highlightKey == stringResource(R.string.token_hidden)),
-              icon = painterResource(R.drawable.token),
-              title = {
-                Text(
-                  when {
-                    !isLoggedIn -> stringResource(R.string.advanced_login)
-                    showToken -> stringResource(R.string.token_shown)
-                    else -> stringResource(R.string.token_hidden)
-                  },
-                )
-              },
-              onClick = {
-                if (!isLoggedIn) showTokenEditor = true
-                else if (!showToken) showToken = true else showTokenEditor = true
-              },
-            ),
-          ),
-      )
-
-      Spacer(modifier = Modifier.height(16.dp))
-
       if (isLoggedIn) {
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -424,74 +373,6 @@ fun AccountSettingsScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
       }
-
-      Material3SettingsGroup(
-        scrollState = scrollState,
-        title = "Personal Cloud",
-        items =
-          listOf(
-            Material3SettingsItem(
-              icon = painterResource(R.drawable.ic_navidrome_md3),
-              title = { Text("Subsonic / Navidrome") },
-              description = {
-                Text(
-                  if (navidromeConnected)
-                    "Connected: ${navidromeServer ?: ""} (${navidromeUser ?: ""})"
-                  else "Stream lossless audio from your Subsonic/Navidrome server",
-                )
-              },
-              trailingContent =
-                if (navidromeConnected) {
-                  {
-                    Icon(
-                      painter = painterResource(R.drawable.check),
-                      contentDescription = "Connected",
-                      tint = MaterialTheme.colorScheme.primary,
-                      modifier = Modifier.size(20.dp),
-                    )
-                  }
-                } else null,
-              onClick = {
-                if (navidromeConnected) {
-                  navController.navigate("settings/navidrome_dashboard")
-                } else {
-                  navController.navigate("settings/navidrome_login")
-                }
-              },
-            ),
-            Material3SettingsItem(
-              icon = painterResource(R.drawable.ic_jellyfin),
-              title = { Text("Jellyfin") },
-              description = {
-                Text(
-                  if (jellyfinConnected)
-                    "Connected: ${jellyfinServer ?: ""} (${jellyfinUser ?: ""})"
-                  else "Direct bit-exact lossless streaming from Jellyfin media server",
-                )
-              },
-              trailingContent =
-                if (jellyfinConnected) {
-                  {
-                    Icon(
-                      painter = painterResource(R.drawable.check),
-                      contentDescription = "Connected",
-                      tint = MaterialTheme.colorScheme.primary,
-                      modifier = Modifier.size(20.dp),
-                    )
-                  }
-                } else null,
-              onClick = {
-                if (jellyfinConnected) {
-                  navController.navigate("settings/jellyfin_dashboard")
-                } else {
-                  navController.navigate("settings/jellyfin_login")
-                }
-              },
-            ),
-          ),
-      )
-
-      Spacer(modifier = Modifier.height(16.dp))
 
       Material3SettingsGroup(
         scrollState = scrollState,
@@ -575,8 +456,14 @@ fun AccountSettingsScreen(
             Material3SettingsItem(
               icon = painterResource(R.drawable.info),
               title = { Text("Send Feedback") },
-              description = { Text("Report a bug or suggest a feature to Harmonix support") },
-              onClick = { showFeedbackDialog = true },
+              description = { Text("Share ideas, suggestions, or general feedback") },
+              onClick = { navController.navigate("settings/feedback") },
+            ),
+            Material3SettingsItem(
+              icon = painterResource(R.drawable.error),
+              title = { Text("Report Bug or Issue") },
+              description = { Text("Explain an issue and attach screenshots or screen recordings") },
+              onClick = { navController.navigate("settings/report_bug") },
             ),
           ),
       )
@@ -616,60 +503,6 @@ fun AccountSettingsScreen(
       )
     }
 
-    if (showTokenEditor) {
-      val text =
-        """
-                ***INNERTUBE COOKIE*** =$innerTubeCookie
-                ***VISITOR DATA*** =$visitorData
-                ***DATASYNC ID*** =$dataSyncId
-                ***ACCOUNT NAME*** =$accountNamePref
-                ***ACCOUNT EMAIL*** =$accountEmail
-                ***ACCOUNT CHANNEL HANDLE*** =$accountChannelHandle
-            """
-          .trimIndent()
-
-      TextFieldDialog(
-        initialTextFieldValue = TextFieldValue(text),
-        onDone = { data ->
-          var cookie = ""
-          var visitorDataValue = ""
-          var dataSyncIdValue = ""
-          var accountNameValue = ""
-          var accountEmailValue = ""
-          var accountChannelHandleValue = ""
-
-          data.split("\n").forEach {
-            when {
-              it.startsWith("***INNERTUBE COOKIE*** =") -> cookie = it.substringAfter("=")
-              it.startsWith("***VISITOR DATA*** =") -> visitorDataValue = it.substringAfter("=")
-              it.startsWith("***DATASYNC ID*** =") -> dataSyncIdValue = it.substringAfter("=")
-              it.startsWith("***ACCOUNT NAME*** =") -> accountNameValue = it.substringAfter("=")
-              it.startsWith("***ACCOUNT EMAIL*** =") -> accountEmailValue = it.substringAfter("=")
-              it.startsWith("***ACCOUNT CHANNEL HANDLE*** =") ->
-                accountChannelHandleValue = it.substringAfter("=")
-            }
-          }
-          accountSettingsViewModel.saveTokenAndRestart(
-            context = context,
-            cookie = cookie,
-            visitorData = visitorDataValue,
-            dataSyncId = dataSyncIdValue,
-            accountName = accountNameValue,
-            accountEmail = accountEmailValue,
-            accountChannelHandle = accountChannelHandleValue,
-          )
-        },
-        onDismiss = { showTokenEditor = false },
-        singleLine = false,
-        maxLines = 8,
-        isInputValid = { fullText ->
-          val cookieLine = fullText.lines().find { it.startsWith("***INNERTUBE COOKIE*** =") }
-          val cookieValue = cookieLine?.substringAfter("***INNERTUBE COOKIE*** =")?.trim() ?: ""
-          cookieValue.isNotEmpty() && "SAPISID" in parseCookieString(cookieValue)
-        },
-        extraContent = { InfoLabel(text = stringResource(R.string.token_adv_login_description)) },
-      )
-    }
     if (showLogoutDialog) {
       DefaultDialog(
         onDismiss = { showLogoutDialog = false },
@@ -965,57 +798,6 @@ fun AccountSettingsScreen(
             }
           }
         }
-      }
-    }
-
-    if (showFeedbackDialog) {
-      var feedbackMsg by remember { mutableStateOf("") }
-      var feedbackBusy by remember { mutableStateOf(false) }
-      DefaultDialog(
-        onDismiss = { if (!feedbackBusy) showFeedbackDialog = false },
-        title = { Text("Send Feedback") },
-        buttons = {
-          TextButton(onClick = { showFeedbackDialog = false }, enabled = !feedbackBusy) {
-            Text(stringResource(android.R.string.cancel))
-          }
-          Button(
-            onClick = {
-              feedbackBusy = true
-              backendScope.launch {
-                runCatching { supportRepo.submitFeedback(feedbackMsg) }
-                  .onSuccess {
-                    android.widget.Toast.makeText(
-                        context,
-                        "Feedback sent!",
-                        android.widget.Toast.LENGTH_SHORT,
-                      )
-                      .show()
-                    showFeedbackDialog = false
-                  }
-                  .onFailure { err ->
-                    android.widget.Toast.makeText(
-                        context,
-                        err.message ?: "Failed to send feedback",
-                        android.widget.Toast.LENGTH_LONG,
-                      )
-                      .show()
-                  }
-                feedbackBusy = false
-              }
-            },
-            enabled = !feedbackBusy && feedbackMsg.isNotBlank(),
-          ) {
-            Text("Send")
-          }
-        },
-      ) {
-        OutlinedTextField(
-          value = feedbackMsg,
-          onValueChange = { feedbackMsg = it },
-          label = { Text("Your message") },
-          minLines = 3,
-          modifier = Modifier.fillMaxWidth(),
-        )
       }
     }
 

@@ -363,9 +363,43 @@ class MainActivity : ComponentActivity() {
     }
   }
 
+  private fun handleOAuthCallbackIntent(intent: Intent): Boolean {
+    val uri = intent.data ?: return false
+    if (
+      !uri.scheme.equals("harmonix", ignoreCase = true) ||
+        !uri.host.equals("auth", ignoreCase = true) ||
+        uri.path?.startsWith("/callback") != true
+    ) {
+      return false
+    }
+    intent.data = null
+    lifecycleScope.launch {
+      runCatching {
+          authRepository.acceptOAuthCallback(uri)
+          runCatching { deviceLoginRepository.registerSession() }
+          android.widget.Toast.makeText(
+              this@MainActivity,
+              "Signed in to Harmonix Cloud",
+              android.widget.Toast.LENGTH_SHORT,
+            )
+            .show()
+        }
+        .onFailure { err ->
+          android.widget.Toast.makeText(
+              this@MainActivity,
+              err.message ?: "Google sign-in failed",
+              android.widget.Toast.LENGTH_LONG,
+            )
+            .show()
+        }
+    }
+    return true
+  }
+
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
+    if (handleOAuthCallbackIntent(intent)) return
     if (::navController.isInitialized) {
       handleDeepLinkIntent(intent, navController)
       handleRecognitionIntent(intent, navController)
@@ -719,7 +753,16 @@ class MainActivity : ComponentActivity() {
       darkTheme = useDarkTheme,
       pureBlack = pureBlack,
     ) {
-      val hapticHelper = rememberHapticHelper()
+      val cloudUser by authRepository.currentUser.collectAsState()
+      LaunchedEffect(intent) { handleOAuthCallbackIntent(intent) }
+
+      if (cloudUser == null) {
+        com.nandu.harmonix.ui.screens.HarmonixAuthGateScreen(
+          authRepository = authRepository,
+          deviceLoginRepository = deviceLoginRepository,
+        )
+      } else {
+        val hapticHelper = rememberHapticHelper()
 
       if (showUpdateDialog) {
         com.nandu.harmonix.harmonix.component.UpdateAvailableDialog(
@@ -1979,6 +2022,7 @@ class MainActivity : ComponentActivity() {
             )
           }
         }
+      }
       }
     }
   }

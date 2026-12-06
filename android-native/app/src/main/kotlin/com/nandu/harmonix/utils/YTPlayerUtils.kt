@@ -240,50 +240,77 @@ object YTPlayerUtils {
         audioQuality.maxKbps.coerceAtMost(160)
       }
     val extracted =
-      com.nandu.harmonix.utils.InnerTubeXResolver.extract(
-        videoId = videoId,
-        maxKbps = targetMaxKbps,
-        requireM4a = false,
-      ) ?: throw Exception("No stream found via InnerTubeXResolver")
+      runCatching {
+          com.nandu.harmonix.utils.InnerTubeXResolver.extract(
+            videoId = videoId,
+            maxKbps = targetMaxKbps,
+            requireM4a = false,
+          )
+        }
+        .onFailure { Timber.tag(logTag).w(it, "InnerTubeXResolver failed, trying fallback clients") }
+        .getOrNull()
 
-    val realBitrate = extracted.bitrate ?: (extracted.kbps * 1000)
+    if (extracted != null) {
+      val realBitrate = extracted.bitrate ?: (extracted.kbps * 1000)
+      return@runCatching PlaybackData(
+        audioConfig =
+          com.music.innertube.models.response.PlayerResponse.PlayerConfig.AudioConfig(
+            loudnessDb = extracted.loudnessDb,
+            perceptualLoudnessDb = extracted.perceptualLoudnessDb,
+          ),
+        videoDetails = null,
+        playbackTracking = null,
+        format =
+          com.music.innertube.models.response.PlayerResponse.StreamingData.Format(
+            itag = if (extracted.itag > 0) extracted.itag else 251,
+            url = extracted.url,
+            mimeType = extracted.mimeType,
+            bitrate = realBitrate,
+            width = null,
+            height = null,
+            contentLength = extracted.contentLength,
+            quality = if (extracted.kbps >= 240) "high" else "medium",
+            fps = null,
+            qualityLabel = null,
+            averageBitrate = realBitrate,
+            audioQuality =
+              if (extracted.kbps >= 240) "AUDIO_QUALITY_HIGH" else "AUDIO_QUALITY_MEDIUM",
+            approxDurationMs = null,
+            audioSampleRate = extracted.sampleRate ?: 48000,
+            audioChannels = 2,
+            loudnessDb = extracted.loudnessDb,
+            lastModified = null,
+            signatureCipher = null,
+            cipher = null,
+            audioTrack = null,
+          ),
+        streamUrl = extracted.url,
+        streamExpiresInSeconds = 21600,
+        headers = extracted.headers,
+      )
+    }
 
-    PlaybackData(
-      audioConfig =
-        com.music.innertube.models.response.PlayerResponse.PlayerConfig.AudioConfig(
-          loudnessDb = extracted.loudnessDb,
-          perceptualLoudnessDb = extracted.perceptualLoudnessDb,
-        ),
-      videoDetails = null,
-      playbackTracking = null,
-      format =
-        com.music.innertube.models.response.PlayerResponse.StreamingData.Format(
-          itag = if (extracted.itag > 0) extracted.itag else 251,
-          url = extracted.url,
-          mimeType = extracted.mimeType,
-          bitrate = realBitrate,
-          width = null,
-          height = null,
-          contentLength = extracted.contentLength,
-          quality = if (extracted.kbps >= 240) "high" else "medium",
-          fps = null,
-          qualityLabel = null,
-          averageBitrate = realBitrate,
-          audioQuality =
-            if (extracted.kbps >= 240) "AUDIO_QUALITY_HIGH" else "AUDIO_QUALITY_MEDIUM",
-          approxDurationMs = null,
-          audioSampleRate = extracted.sampleRate ?: 48000,
-          audioChannels = 2,
-          loudnessDb = extracted.loudnessDb,
-          lastModified = null,
-          signatureCipher = null,
-          cipher = null,
-          audioTrack = null,
-        ),
-      streamUrl = extracted.url,
-      streamExpiresInSeconds = 21600,
-      headers = extracted.headers,
-    )
+    // Fallback through non-ciphered / guest-compatible InnerTube clients when InnerTubeX fails.
+    for (client in STREAM_FALLBACK_CLIENTS) {
+      if (client.loginRequired && !isLoggedIn) continue
+      val response =
+        YouTube.player(videoId, playlistId, client = client).getOrNull() ?: continue
+      val format = findFormat(response, audioQuality, connectivityManager) ?: continue
+      val streamUrl = format.url ?: continue
+      if (validateStatus(streamUrl)) {
+        return@runCatching PlaybackData(
+          audioConfig = response.playerConfig?.audioConfig,
+          videoDetails = response.videoDetails,
+          playbackTracking = response.playbackTracking,
+          format = format,
+          streamUrl = streamUrl,
+          streamExpiresInSeconds = response.streamingData?.expiresInSeconds ?: 21600,
+          headers = null,
+        )
+      }
+    }
+
+    throw Exception("No playable stream found for $videoId")
   }
 
   suspend fun playerResponseForMetadata(

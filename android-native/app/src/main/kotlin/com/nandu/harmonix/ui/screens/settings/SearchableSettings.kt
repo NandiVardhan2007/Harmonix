@@ -40,12 +40,6 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
       "settings/account",
     ),
     SearchableSetting(
-      stringResource(R.string.advanced_login),
-      stringResource(R.string.advanced_login_desc),
-      "Account",
-      "settings/account",
-    ),
-    SearchableSetting(
       stringResource(R.string.ai_api_key),
       stringResource(R.string.ai_api_key_desc),
       "AI Lyrics Translation",
@@ -2393,18 +2387,18 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
           "Appearance",
           "settings/appearance/app_icon",
         ),
-        // Cloud & Self-Hosted Media Servers
+        // Support & Feedback
         SearchableSetting(
-          "Subsonic / Navidrome",
-          "Connect and sync your self-hosted Navidrome or Subsonic server",
+          "Send Feedback",
+          "Share ideas, suggestions, or general feedback",
           "Account",
-          "settings/navidrome_login",
+          "settings/feedback",
         ),
         SearchableSetting(
-          "Jellyfin",
-          "Connect and stream from your self-hosted Jellyfin media server",
+          "Report Bug or Issue",
+          "Explain an issue and attach screenshots or screen recordings",
           "Account",
-          "settings/jellyfin_login",
+          "settings/report_bug",
         ),
         // Extensions
         SearchableSetting(

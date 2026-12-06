@@ -627,6 +627,12 @@ fun NavGraphBuilder.navigationBuilder(
   composable("recognition_history") { RecognitionHistoryScreen(navController) }
   composable("settings/changelog") { ChangelogScreen(navController, scrollBehavior) }
   composable("settings/commits") { CommitScreen(navController, scrollBehavior) }
+  composable("settings/feedback") {
+    com.nandu.harmonix.ui.screens.settings.SendFeedbackScreen(navController, scrollBehavior)
+  }
+  composable("settings/report_bug") {
+    com.nandu.harmonix.ui.screens.settings.ReportBugScreen(navController, scrollBehavior)
+  }
   composable("generate") { GenerateScreen(navController) }
 
   composable("settings/navidrome_login") {

@@ -117,12 +117,45 @@ constructor(
   }
 
   suspend fun acceptOAuthCallback(uri: Uri, verifier: String) {
-    val error = uri.getQueryParameter("error_description") ?: uri.getQueryParameter("error")
+    val fragmentParams =
+      uri.fragment
+        ?.split("&")
+        ?.mapNotNull { part ->
+          val idx = part.indexOf('=')
+          if (idx > 0) {
+            java.net.URLDecoder.decode(part.substring(0, idx), Charsets.UTF_8.name()) to
+              java.net.URLDecoder.decode(part.substring(idx + 1), Charsets.UTF_8.name())
+          } else null
+        }
+        ?.toMap()
+        .orEmpty()
+    val error =
+      uri.getQueryParameter("error_description")
+        ?: uri.getQueryParameter("error")
+        ?: fragmentParams["error_description"]
+        ?: fragmentParams["error"]
     require(error.isNullOrBlank()) { error ?: "Google sign-in was cancelled" }
-    val code =
-      uri.getQueryParameter("code")
-        ?: throw IllegalArgumentException("OAuth callback did not contain a code")
-    setSession(gateway.exchangeOAuthCode(code, verifier))
+    val code = uri.getQueryParameter("code")
+    if (!code.isNullOrBlank()) {
+      setSession(gateway.exchangeOAuthCode(code, verifier))
+      return
+    }
+    val accessToken = fragmentParams["access_token"]
+    val refreshToken = fragmentParams["refresh_token"]
+    if (!accessToken.isNullOrBlank() && !refreshToken.isNullOrBlank()) {
+      setSession(
+        gateway.refresh(
+          AuthSession(
+            accessToken = accessToken,
+            refreshToken = refreshToken,
+            user = AuthUser(id = "", email = ""),
+            expiresAt = 0L,
+          ),
+        ),
+      )
+      return
+    }
+    throw IllegalArgumentException("OAuth callback did not contain a code")
   }
 
   suspend fun googleOAuthUrl(): String {

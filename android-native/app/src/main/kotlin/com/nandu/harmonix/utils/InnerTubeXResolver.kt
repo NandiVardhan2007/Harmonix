@@ -253,6 +253,11 @@ object InnerTubeXResolver {
     skipClients: Set<String> = emptySet(),
     requireM4a: Boolean = false,
   ): Extracted? {
+    if (com.music.innertube.YouTube.visitorData.isNullOrBlank()) {
+      com.music.innertube.YouTube.visitorData().getOrNull()?.let { fetched ->
+        com.music.innertube.YouTube.visitorData = fetched
+      }
+    }
     innerTube.cookie = com.music.innertube.YouTube.cookie
     innerTube.visitorData = com.music.innertube.YouTube.visitorData
     innerTube.locale = YouTubeLocale(gl = "US", hl = "en")

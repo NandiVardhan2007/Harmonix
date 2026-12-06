@@ -282,6 +282,9 @@ fun LoginScreen(navController: NavController) {
             }
           }
 
+        CookieManager.getInstance().setAcceptCookie(true)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+
         settings.apply {
           javaScriptEnabled = true
           domStorageEnabled = true
