@@ -141,7 +141,7 @@ jobs:
       - name: Install Linux package tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y cpio file imagemagick rpm dpkg-dev libgtk-3-dev libayatana-appindicator3-dev libwebkit2gtk-4.1-dev
+          sudo apt-get install -y cpio file imagemagick rpm dpkg-dev ffmpeg libgtk-3-dev libayatana-appindicator3-dev libwebkit2gtk-4.1-dev
           go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.43.0
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
       - name: Install appimagetool
