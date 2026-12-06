@@ -1,0 +1,5 @@
+/.mygo/
+/build/
+/resources/windows-amd64/
+/resources/linux-*/
+/resources/darwin-*/

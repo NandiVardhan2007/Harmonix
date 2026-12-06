@@ -2,7 +2,7 @@
 
 **Last Updated**: November 30, 2026
 
-**App Version**: 2.8.0
+**App Version**: 2.8.1
 
 ---
 
@@ -31,7 +31,7 @@ When signed in, your personal library (playlists, liked songs, recent history, a
 Harmonix operates on a **local-first** architecture:
 * **Library & Cache**: Playlists, favorites, and settings are saved locally in private Android DataStore storage.
 * **Offline Downloads**: Audio tracks and LRC lyrics downloaded for offline listening are stored exclusively in your device storage and never shared.
-* **AI API Keys**: If you choose to configure custom AI providers (Groq, OpenRouter, NVIDIA NIM), your API keys are stored locally on your device in secure local preferences and are never transmitted to our sync server.
+* **AI API Keys**: If you choose to configure an AI provider (Groq, OpenRouter, NVIDIA NIM), its key is stored in local app preferences and is not sent to the Harmonix sync service.
 
 ---
 
@@ -44,10 +44,7 @@ Harmonix includes privacy-respecting AI features:
 ---
 
 ## 6. ✉️ User Feedback & Bug Reporting
-When you submit an issue or suggestion through **Settings → Feedback**:
-* Reports are transmitted securely via Brevo SMTP to our official support inbox (`harmonixapp24@gmail.com`).
-* **Explicit User Consent**: Harmonix **never** automatically uploads crash dumps or diagnostic logs in the background. Diagnostics, device metadata (Android OS version, app version, device model), and any optional screenshots or screen recordings are attached **only when you explicitly tap Submit**.
-* Attachments are used solely to debug reported animations, rendering issues, or audio playback errors, and are never shared with third parties.
+Feedback delivery through **Settings → Feedback** is unavailable in version 2.8.1 while the server-side relay is being configured. Contact support by email instead. Harmonix does not collect diagnostics or attachments automatically.
 
 ---
 

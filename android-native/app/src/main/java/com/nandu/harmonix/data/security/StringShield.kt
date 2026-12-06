@@ -2,8 +2,8 @@ package com.nandu.harmonix.data.security
 
 /**
  * Multi-byte XOR string shield for Harmonix.
- * Protects critical application endpoints, security files, and keys against static analysis.
- * Running `strings app.apk` returns zero plaintext URLs or keys.
+ * Encodes non-secret endpoints and platform paths used by the app.
+ * This is not a secret store; API credentials are supplied at runtime.
  */
 object StringShield {
 
@@ -24,10 +24,7 @@ object StringShield {
     private const val BREVO_API_URL_KEY = 0x1E4018BFA3B1799DL
     private const val BREVO_API_URL_HEX = "f50dc5d3cc226f31fc09d88ddd6a2568f257d2ccd237362db20adcd7cf372573fc10dd"
     val BREVO_API_URL: String get() = decrypt(BREVO_API_URL_HEX, BREVO_API_URL_KEY)
-
-    private const val BREVO_KEY_KEY = 0x6EEB207D06671AD1L
-    private const val BREVO_KEY_HEX = "a971027f0e498943e07950374f128a0db32f01304d17da5ee42e55354f17890bb22a03651c13de0ae12b523f4a128a5ab4285f3e1f188f0be42c5e331c418d59b32b56374d11885dfc762a32376bdd1e9d7522631c4a932f94"
-    val BREVO_KEY: String get() = decrypt(BREVO_KEY_HEX, BREVO_KEY_KEY)
+    val BREVO_KEY: String get() = ""
 
     private const val TARGET_EMAIL_KEY = 0x2F589DC846685257L
     private const val TARGET_EMAIL_HEX = "3f331a2ba7f3315736221874fcdd3f42363b0468abf235"
@@ -64,17 +61,4 @@ object StringShield {
     private const val SAAVN_API_URL_KEY = 0x2DC7D50C37F8A88BL
     private const val SAAVN_API_URL_HEX = "e3dc8c477fefe802fcdf8f1966bca85eeac98e5922b6a840a4c9885e22a5af5d"
     val SAAVN_API_URL: String get() = decrypt(SAAVN_API_URL_HEX, SAAVN_API_URL_KEY)
-
-    private const val DEFAULT_GROQ_KEY_KEY = 0x5D0EF322815EF6D1L
-    private const val DEFAULT_GROQ_KEY_HEX = "b68535de749d686a969437d341be6408e1a20fd8709c6f1b86b13af840c04804b2b52cf74e864d0ea6b528ca55b45f0c9e9e17cb76aa6a12"
-    val DEFAULT_GROQ_KEY: String get() = decrypt(DEFAULT_GROQ_KEY_HEX, DEFAULT_GROQ_KEY_KEY)
-
-    private const val DEFAULT_OPENROUTER_KEY_KEY = 0x57D6E0D306CB0FB3L
-    private const val DEFAULT_OPENROUTER_KEY_HEX = "c064e669a1cda0669e3efc3ee7d1e131816ba933ead4b535856efc60b785b7668a6dfc64e4d8b0668a6cf932e4d3e234d739fa30b083e236d736ad60eb85e635d76bff30e185b43381"
-    val DEFAULT_OPENROUTER_KEY: String get() = decrypt(DEFAULT_OPENROUTER_KEY_HEX, DEFAULT_OPENROUTER_KEY_KEY)
-
-    private const val DEFAULT_NVIDIA_KEY_KEY = 0x6BA687D832E70629L
-    private const val DEFAULT_NVIDIA_KEY_HEX = "47708642b1aaf62767779157b0def9524a7e9f47bdf1e05e6057d55fb4c3e52a6164a46d89b3e2237336de578ff69034194b9566adb2e33d4373814abfcec4317a49836aadd0"
-    val DEFAULT_NVIDIA_KEY: String get() = decrypt(DEFAULT_NVIDIA_KEY_HEX, DEFAULT_NVIDIA_KEY_KEY)
-
 }

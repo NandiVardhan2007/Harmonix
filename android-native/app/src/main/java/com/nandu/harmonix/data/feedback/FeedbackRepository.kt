@@ -67,6 +67,9 @@ class FeedbackRepository @Inject constructor(
 
     suspend fun sendFeedback(submission: FeedbackSubmission): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
+            check(BREVO_KEY.isNotBlank()) {
+                "Feedback delivery is not configured. Please use the support email instead."
+            }
             val diag = getDiagnostics()
 
             val rawEmail = submission.userEmail?.trim()?.ifBlank { null }

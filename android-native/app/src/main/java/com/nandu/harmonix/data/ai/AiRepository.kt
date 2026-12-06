@@ -86,14 +86,7 @@ class AiRepository @Inject constructor(
         if (nimKey.isNotBlank()) return "nvidia" to nimKey.trim()
         if (customEndpoint.isNotBlank()) return "custom" to customKey.trim()
 
-        // Fallback to built-in shielded testing credentials if no custom key provided
-        val fallbackKey = when (current) {
-            "groq" -> com.nandu.harmonix.data.security.StringShield.DEFAULT_GROQ_KEY
-            "openrouter" -> com.nandu.harmonix.data.security.StringShield.DEFAULT_OPENROUTER_KEY
-            "nvidia" -> com.nandu.harmonix.data.security.StringShield.DEFAULT_NVIDIA_KEY
-            else -> com.nandu.harmonix.data.security.StringShield.DEFAULT_GROQ_KEY
-        }
-        return current to fallbackKey
+        return current to ""
     }
 
     suspend fun chatCompletion(
@@ -117,6 +110,10 @@ class AiRepository @Inject constructor(
             )
             val provider = resolvedProvider
             val apiKey = (overrideKey ?: resolvedKey).trim()
+
+            if (apiKey.isBlank() && provider != "custom") {
+                throw IllegalStateException("Add your own API key in AI settings to use this provider.")
+            }
 
             val defaultModel = when (provider) {
                 "groq" -> "openai/gpt-oss-20b"

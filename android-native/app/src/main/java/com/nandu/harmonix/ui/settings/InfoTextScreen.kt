@@ -90,11 +90,11 @@ val PRIVACY_SECTIONS = listOf(
     ),
     InfoSection(
         "Feedback & diagnostics",
-        "Feedback is submitted only upon explicit user action via secure SMTP to ${com.nandu.harmonix.data.security.StringShield.TARGET_EMAIL}. Diagnostics, screenshots, and screen recordings are never collected automatically.",
+        "Feedback sending is temporarily unavailable while the support relay is configured. You can contact support by email. Diagnostics, screenshots, and screen recordings are never collected automatically.",
     ),
     InfoSection(
         "Contact",
-        "Questions about privacy? Reach out through the Feedback option in Settings or email ${com.nandu.harmonix.data.security.StringShield.TARGET_EMAIL}.",
+        "Questions about privacy? Contact support by email at ${com.nandu.harmonix.data.security.StringShield.TARGET_EMAIL}.",
     ),
 )
 
