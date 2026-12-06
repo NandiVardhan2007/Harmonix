@@ -1,80 +1,202 @@
-# Harmonix ProGuard / R8 Hardened Security Rules
-# Release shrinking (R8) is enabled: isMinifyEnabled + isShrinkResources.
-# Aggressive obfuscation and stripping to make decompilation and reverse-engineering
-# by automated tools (JADX, Ghidra, Apktool) and AI models practically impossible.
+# Add project specific ProGuard rules here.
+# You can control the set of applied configuration files using the
+# proguardFiles setting in build.gradle.kts.
+#
+# For more details, see
+#   http://developer.android.com/guide/developing/tools/proguard.html
 
-# ==============================================================================
-# 1. Aggressive Obfuscation & Bytecode Scrambling
-# ==============================================================================
-# Repackage all obfuscated classes into the default root package.
-# Flattens directory hierarchy so decompilers cannot map package structure.
--repackageclasses ''
+# WEB_REMIX Streaming - WebView JavaScript interfaces
+-keepclassmembers class com.nandu.harmonix.utils.sabr.EjsNTransformSolver$SolverWebView {
+    @android.webkit.JavascriptInterface public *;
+}
+-keepclassmembers class com.nandu.harmonix.utils.cipher.CipherWebView {
+    @android.webkit.JavascriptInterface public *;
+}
+-keepclassmembers class com.nandu.harmonix.utils.potoken.PoTokenWebView {
+    @android.webkit.JavascriptInterface public *;
+}
+
+# Keep streaming utility classes
+-keep class com.nandu.harmonix.utils.cipher.** { *; }
+-keep class com.nandu.harmonix.utils.sabr.** { *; }
+-keep class com.nandu.harmonix.utils.potoken.** { *; }
+
+# Keep coroutine continuation for WebView callbacks
+-keepclassmembers class * {
+    void resume(...);
+    void resumeWithException(...);
+}
+
+# If your project uses WebView with JS, uncomment the following
+# and specify the fully qualified class name to the JavaScript interface
+# class:
+#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
+#   public *;
+#}
+
+# Uncomment this to preserve the line number information for
+# debugging stack traces.
+#-keepattributes SourceFile,LineNumberTable
+
+# If you keep the line number information, uncomment this to
+# hide the original source file name.
+#-renamesourcefileattribute SourceFile
+
+## Kotlin Serialization
+# Keep `Companion` object fields of serializable classes.
+# This avoids serializer lookup through `getDeclaredClasses` as done for named companion objects.
+-if @kotlinx.serialization.Serializable class **
+-keepclasseswithmembers class <1> {
+    static <1>$Companion Companion;
+}
+
+# Keep `serializer()` on companion objects (both default and named) of serializable classes.
+-if @kotlinx.serialization.Serializable class ** {
+    static **$* *;
+}
+-keepclasseswithmembers class <2>$<3> {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+
+# Keep `INSTANCE.serializer()` of serializable objects.
+-if @kotlinx.serialization.Serializable class ** {
+    public static ** INSTANCE;
+}
+-keepclasseswithmembers class <1> {
+    public static <1> INSTANCE;
+    kotlinx.serialization.KSerializer serializer(...);
+}
+
+# @Serializable and @Polymorphic are used at runtime for polymorphic serialization.
+-keepattributes RuntimeVisibleAnnotations,AnnotationDefault
+
+-dontwarn javax.servlet.ServletContainerInitializer
+-dontwarn org.bouncycastle.jsse.BCSSLParameters
+-dontwarn org.bouncycastle.jsse.BCSSLSocket
+-dontwarn org.bouncycastle.jsse.provider.BouncyCastleJsseProvider
+-dontwarn org.conscrypt.Conscrypt$Version
+-dontwarn org.conscrypt.Conscrypt
+-dontwarn org.conscrypt.ConscryptHostnameVerifier
+-dontwarn org.openjsse.javax.net.ssl.SSLParameters
+-dontwarn org.openjsse.javax.net.ssl.SSLSocket
+-dontwarn org.openjsse.net.ssl.OpenJSSE
+-dontwarn org.slf4j.impl.StaticLoggerBinder
+
+## Rules for NewPipeExtractor
+-keep class org.schabi.newpipe.extractor.services.youtube.protos.** { *; }
+-keep class org.schabi.newpipe.extractor.timeago.patterns.** { *; }
+-keep class org.mozilla.javascript.** { *; }
+-keep class org.mozilla.javascript.engine.** { *; }
+-dontwarn org.mozilla.javascript.JavaToJSONConverters
+-dontwarn org.mozilla.javascript.tools.**
+-keep class javax.script.** { *; }
+-dontwarn javax.script.**
+-keep class jdk.dynalink.** { *; }
+-dontwarn jdk.dynalink.**
+
+# Aggressive obfuscation & size reduction
+-repackageclasses 'h'
 -allowaccessmodification
--mergeinterfacesaggressively
 -overloadaggressively
+-mergeinterfacesaggressively
+-renamesourcefileattribute H
 
-# Strip all source file names from classes so decompilers cannot see original .kt names.
--renamesourcefileattribute ""
-
-# Strip debugging tables, local variable names, and line numbers from release builds
--keepattributes *Annotation*, InnerClasses, Signature, Exceptions
-
-# Strip debug and verbose logging statements completely from release bytecode
+## Logging (does not affect Timber)
 -assumenosideeffects class android.util.Log {
     public static boolean isLoggable(java.lang.String, int);
     public static int v(...);
     public static int d(...);
-    public static int i(...);
+    ## Leave in release builds
+    #public static int i(...);
+    #public static int w(...);
+    #public static int e(...);
+}
+-assumenosideeffects class timber.log.Timber {
+    public static void v(...);
+    public static void d(...);
+    public static void i(...);
 }
 
-# ==============================================================================
-# 2. Reflection & Native Bridge Preservations (Required for Runtime Stability)
-# ==============================================================================
+# Generated automatically by the Android Gradle plugin.
+-dontwarn java.beans.BeanDescriptor
+-dontwarn java.beans.BeanInfo
+-dontwarn java.beans.IntrospectionException
+-dontwarn java.beans.Introspector
+-dontwarn java.beans.PropertyDescriptor
 
-# NewPipeExtractor relies on reflection over its service list.
--keep class org.schabi.newpipe.extractor.** { *; }
--dontwarn org.schabi.newpipe.extractor.**
+# Keep all classes within the kuromoji package
+-keep class com.atilika.kuromoji.** { *; }
 
-# NewPipe transitive deps. Rhino runs YouTube's signature-deobfuscation JS via
-# reflection — stripping it breaks stream extraction in release builds.
--keep class org.mozilla.javascript.** { *; }
--keep class org.mozilla.classfile.** { *; }
--dontwarn org.mozilla.**
--dontwarn javax.script.**
--keep class com.grack.nanojson.** { *; }
--keep class org.jsoup.** { *; }
--dontwarn org.jsoup.**
+## Queue Persistence Rules
+# Keep queue-related classes to prevent serialization issues in release builds
+-keep class com.nandu.harmonix.models.PersistQueue { *; }
+-keep class com.nandu.harmonix.models.PersistPlayerState { *; }
+-keep class com.nandu.harmonix.models.QueueData { *; }
+-keep class com.nandu.harmonix.models.QueueType { *; }
+-keep class com.nandu.harmonix.playback.queues.** { *; }
 
-# kotlinx.serialization
--dontnote kotlinx.serialization.**
--keepclassmembers class **$$serializer { *; }
--keepclasseswithmembers class * {
+# Keep serialization methods for queue persistence
+-keepclassmembers class * implements java.io.Serializable {
+    private void writeObject(java.io.ObjectOutputStream);
+    private void readObject(java.io.ObjectInputStream);
+}
+
+## UCrop Rules
+-dontwarn com.yalantis.ucrop**
+-keep class com.yalantis.ucrop** { *; }
+-keep interface com.yalantis.ucrop** { *; }
+
+## Google Cast Rules
+-keep class com.nandu.harmonix.cast.** { *; }
+-keep class com.google.android.gms.cast.** { *; }
+-keep class androidx.mediarouter.** { *; }
+
+## JSoup re2j optional dependency
+-dontwarn com.google.re2j.**
+
+# Vibra fingerprint & USB Audio JNI
+-keep class com.nandu.harmonix.recognition.VibraSignature { *; }
+-keepclassmembers class com.nandu.harmonix.recognition.VibraSignature {
+    native <methods>;
+}
+-keep class com.nandu.harmonix.usbaudio.UsbAudioDriver { *; }
+-keepclassmembers class com.nandu.harmonix.usbaudio.UsbAudioDriver {
+    native <methods>;
+}
+
+## Kotlin Reflection Fix
+-keep class kotlin.Metadata { *; }
+-keep class kotlin.reflect.** { *; }
+-dontwarn kotlin.reflect.**
+
+## Ktor Serialization
+-keep class io.ktor.** { *; }
+-keepclassmembers class io.ktor.** { *; }
+-dontwarn io.ktor.**
+
+## Shazam Models
+-keep class com.music.shazamkit.models.** { *; }
+-keepclassmembers class com.music.shazamkit.models.** {
+    *;
+}
+
+## Kotlinx Serialization
+-keepattributes *Annotation*
+-keepclassmembers class com.music.shazamkit.models.** {
+    *** Companion;
+}
+-keepclasseswithmembers class com.music.shazamkit.models.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
 
-# Retrofit / OkHttp
--dontwarn okhttp3.**
--dontwarn retrofit2.**
-
-# App @Serializable models: keep the classes and their fields so kotlinx.serialization's
-# generated serializers resolve every property after shrinking. Covers DataStore/JSON
-# round-trips (downloads, playlists, followed artists, sync blobs).
--keep,includedescriptorclasses class com.nandu.harmonix.data.model.** { *; }
--keepclassmembers class com.nandu.harmonix.data.** {
-    <fields>;
+## Listen Together Serialization
+-keep class com.nandu.harmonix.listentogether.** { *; }
+-keepclassmembers class com.nandu.harmonix.listentogether.** {
+    *;
 }
-
-# Keep enum values()/valueOf() used by serialization and reflection.
--keepclassmembers enum * {
-    public static **[] values();
-    public static ** valueOf(java.lang.String);
+-keepclassmembers class com.nandu.harmonix.listentogether.** {
+    *** Companion;
 }
-
-# Preserve native JNI method bindings
--keepclasseswithmembernames class * {
-    native <methods>;
+-keepclasseswithmembers class com.nandu.harmonix.listentogether.** {
+    kotlinx.serialization.KSerializer serializer(...);
 }
--keep class com.nandu.harmonix.data.security.SecurityGuard {
-    private static native int nativeVerifyEnvironment(boolean);
-}
-

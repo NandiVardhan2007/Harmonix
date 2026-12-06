@@ -1,22 +1,41 @@
-# Android / Gradle build outputs
-.gradle/
-.kotlin/
-build/
-/app/build/
-local.properties
-captures/
-.cxx/
-
-# Signing material — NEVER commit these
-*.keystore
-*.jks
-key.properties
-keystore.properties
-
-# IDE
-.idea/
 *.iml
-
-# OS
+.gradle
+/local.properties
+/.idea/
 .DS_Store
-screenshots/
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+.kotlin/
+
+# Mac
+.DS_Store
+
+# build folders
+build/
+app/build/
+androidApp/build/
+composeApp/build/
+cast/build/
+cast-empty/build/
+crashlytics/build/
+crashlytics-empty/build/
+lastfm/build/
+lastfm-empty/build/
+*/build/
+
+# Gradle
+.gradle/
+
+# Kotlin Multiplatform
+/.kotlin
+
+# Logs
+*.log
+
+# Reference source repositories (never commit)
+BitChord-main/
+ArchiveTune-main/
+PixelMusic-main/
