@@ -24,6 +24,10 @@ create index device_login_requests_ip_created_idx
   where request_ip_hash is not null;
 create unique index push_devices_user_token_idx on public.push_devices (user_id, token);
 
+update public.device_sessions
+set expires_at = '9999-12-31 23:59:59+00'::timestamptz
+where device_type = 'android' and status = 'approved' and revoked_at is null;
+
 create or replace function public.start_device_login_request(
   p_email text,
   p_secret_hash text,
@@ -44,6 +48,8 @@ begin
      or p_device_type is distinct from 'desktop' then
     raise exception 'invalid request';
   end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(p_request_ip_hash, 0));
 
   if (select count(*) from public.device_login_requests r
       where r.request_ip_hash = p_request_ip_hash and r.created_at > now() - interval '15 minutes') >= 20 then
@@ -155,18 +161,28 @@ begin
      or p_session_id <> nullif(auth.jwt() ->> 'session_id', '')::uuid
      or p_device_type is null or p_device_type not in ('android', 'desktop') then return false; end if;
 
-  insert into public.device_sessions
-    (id, user_id, status, device_name, device_type, last_seen_at, expires_at)
-  values
-    (p_session_id, auth.uid(), 'approved', left(trim(p_device_name), 120), p_device_type, now(), now() + interval '30 days')
-  on conflict (id) do nothing;
-  get diagnostics changed = row_count;
-  if changed = 1 then return true; end if;
+  if p_device_type = 'android' then
+    insert into public.device_sessions
+      (id, user_id, status, device_name, device_type, last_seen_at, expires_at)
+    values
+      (p_session_id, auth.uid(), 'approved', left(trim(p_device_name), 120), 'android', now(), '9999-12-31 23:59:59+00'::timestamptz)
+    on conflict (id) do nothing;
+    get diagnostics changed = row_count;
+    if changed = 1 then return true; end if;
+  end if;
 
   update public.device_sessions s
-  set device_name = left(trim(p_device_name), 120), device_type = p_device_type, last_seen_at = now()
+  set device_name = left(trim(p_device_name), 120), last_seen_at = now()
   where s.id = p_session_id and s.user_id = auth.uid()
-    and s.status = 'approved' and s.revoked_at is null and s.expires_at > now();
+    and s.status = 'approved' and s.revoked_at is null and s.expires_at > now()
+    and s.device_type = p_device_type
+    and (
+      p_device_type = 'android'
+      or exists (
+        select 1 from public.device_login_requests r
+        where r.user_id = s.user_id and r.session_id = s.id and r.status = 'approved'
+      )
+    );
   get diagnostics changed = row_count;
   return changed = 1;
 end;
@@ -199,11 +215,17 @@ security definer
 set search_path = ''
 as $$
 declare changed integer;
+  current_session uuid;
 begin
   if auth.uid() is null then return false; end if;
+  current_session := nullif(auth.jwt() ->> 'session_id', '')::uuid;
+  if not public.is_active_session(auth.uid(), current_session) then return false; end if;
   update public.device_sessions s set revoked_at = now()
   where s.id = p_session_id and s.user_id = auth.uid() and s.revoked_at is null;
   get diagnostics changed = row_count;
+  if changed = 1 then
+    delete from public.push_devices p where p.user_id = auth.uid() and p.session_id = p_session_id;
+  end if;
   return changed = 1;
 end;
 $$;
@@ -220,9 +242,17 @@ declare
 begin
   if auth.uid() is null then return 0; end if;
   current_session := nullif(auth.jwt() ->> 'session_id', '')::uuid;
-  update public.device_sessions s set revoked_at = now()
-  where s.user_id = auth.uid() and s.id <> current_session and s.revoked_at is null;
-  get diagnostics changed = row_count;
+  if not public.is_active_session(auth.uid(), current_session) then return 0; end if;
+  with revoked_sessions as (
+    update public.device_sessions s set revoked_at = now()
+    where s.user_id = auth.uid() and s.id <> current_session and s.revoked_at is null
+    returning s.id
+  ), removed_push_devices as (
+    delete from public.push_devices p using revoked_sessions r
+    where p.user_id = auth.uid() and p.session_id = r.id
+    returning p.id
+  )
+  select count(*) into changed from revoked_sessions;
   return changed;
 end;
 $$;
