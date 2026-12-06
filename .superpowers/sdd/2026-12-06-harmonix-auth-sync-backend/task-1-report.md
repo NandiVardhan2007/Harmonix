@@ -7,8 +7,8 @@
 - Added `GET /api/v1/health`, which uses an injected `checkSupabase` callback and returns 200 when connectivity succeeds or 503 when it fails. The server checks the Supabase PostgREST endpoint with the configured URL and anon key; absent configuration reports unhealthy.
 - Added config parsing for Render's `PORT`, `0.0.0.0` binding, HTTPS Supabase URL validation (localhost is allowed for development), and comma-separated CORS origins.
 - Added Helmet security headers, disabled `X-Powered-By`, applied the CORS allowlist, and limited JSON request bodies to 100 KB.
-- Added `npm start`, `npm test`, and `npm run ping`, plus environment placeholders in `backend/.env.example`.
-- Added Render web and cron services rooted at `backend/`. The cron runs `npm run ping` every ten minutes and gets `PING_HOST` from the web service host.
+- Added `npm start` and `npm test`, plus environment placeholders in `backend/.env.example`.
+- Added a Render web service rooted at `backend/`, with `/ping` as its platform health check. UptimeRobot should monitor `GET https://<Render hostname>/ping` every 10 minutes.
 - Updated `.gitignore` so the example environment file is tracked while real `.env` files remain ignored.
 
 ## TDD evidence
@@ -23,7 +23,7 @@ The initial red state was a missing app module (the backend had been removed), r
 
 - `npm install --prefix backend` — completed; npm reported 0 vulnerabilities.
 - `npm --prefix backend test` — passed: 8 tests, 0 failures. Coverage includes ping, healthy/unhealthy/throwing Supabase checks, config defaults/parsing/invalid values, and YAML service wiring.
-- Blueprint validation — parsed `render.yaml` with the `yaml` parser and asserted both service definitions, backend roots, `/ping`, cron cadence/command, and `PING_HOST` service-host reference.
+- Blueprint validation — parsed `render.yaml` with the `yaml` parser and asserted the single web service, its `backend/` root, and `/ping` health-check path.
 - No Render deployment or Render API call was made, per preflight ruling. Provider secrets are placeholders and were not supplied.
 
 ## Self-review and limits
@@ -40,3 +40,11 @@ The initial red state was a missing app module (the backend had been removed), r
 - Targeted check after the YAML change: `node --test backend/test/render-blueprint.test.js` passed (1 test, 0 failures); output included `Render Blueprint structure and service wiring are valid`.
 - Full check: `npm --prefix backend test` passed (8 tests, 0 failures).
 - No deployment or live Render validation was performed.
+
+## Revised keep-alive decision: UptimeRobot
+
+This decision supersedes the Round 1 Starter-tier cron adjustment below. The user selected UptimeRobot to avoid a paid Render Cron service. Removed the Render Cron Blueprint resource and its Cron-only `npm run ping` script; retained the DB-free `GET /ping` endpoint and Render web health check. Deployment handoff: configure an HTTP monitor for `GET https://<Render hostname>/ping` at a 10-minute interval in UptimeRobot. No monitor was configured and no Render deployment/API call was made.
+
+- Updated `backend/test/render-blueprint.test.js` to assert the Blueprint contains exactly one web service and that it uses `/ping` for the health check.
+- `node --test backend/test/render-blueprint.test.js` — passed (1 test, 0 failures); output: `Render web service and /ping health-check wiring are valid`.
+- `npm --prefix backend test` — passed (8 tests, 0 failures).
