@@ -112,7 +112,7 @@ if ! rpm -qp --list "$rpm_file" | grep -q '^/opt/harmonix/harmonix$'; then
   echo "$rpm_file does not install the app in /opt/harmonix" >&2
   exit 1
 fi
-rpm2cpio "$rpm_file" | cpio -i --to-stdout --quiet /opt/harmonix/harmonix \
+rpm2cpio "$rpm_file" | cpio -i --to-stdout --quiet ./opt/harmonix/harmonix \
   >"$tmp/app-from-rpm" 2>/dev/null || true
 # od splits the header of more than four bytes across lines, so compare the
 # four that make an ELF file.
