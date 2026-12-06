@@ -1,6 +1,8 @@
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
+const { requireAuth } = require('./middleware/require-auth');
+const { requireActiveSession } = require('./middleware/require-active-session');
 
 function createApp(dependencies = {}) {
   const app = express();
@@ -26,6 +28,8 @@ function createApp(dependencies = {}) {
       return response.status(503).json({ ok: false });
     }
   });
+
+  app.use('/api/v1', dependencies.requireAuth || requireAuth, dependencies.requireActiveSession || requireActiveSession);
 
   return app;
 }
