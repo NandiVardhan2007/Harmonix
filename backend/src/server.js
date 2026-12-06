@@ -12,12 +12,22 @@ const { createBrevoService } = require('./services/brevo');
 
 const config = loadConfig();
 let checkSupabase = async () => false;
-if (config.supabaseUrl && config.supabaseAnonKey) {
+if (config.supabaseUrl && (config.supabaseServiceRoleKey || config.supabaseAnonKey)) {
   checkSupabase = async () => {
-    const response = await fetch(`${config.supabaseUrl}/rest/v1/`, {
-      headers: { apikey: config.supabaseAnonKey, accept: 'application/openapi+json' },
+    const useServiceRole = Boolean(config.supabaseServiceRoleKey);
+    const url = useServiceRole
+      ? `${config.supabaseUrl}/rest/v1/`
+      : `${config.supabaseUrl}/auth/v1/health`;
+    const headers = useServiceRole
+      ? { apikey: config.supabaseServiceRoleKey, accept: 'application/openapi+json' }
+      : { apikey: config.supabaseAnonKey };
+    const response = await fetch(url, {
+      headers,
       signal: AbortSignal.timeout(5000),
     });
+    if (!response.ok) {
+      console.error(`Supabase health check failed with status ${response.status}`);
+    }
     return response.ok;
   };
 }
