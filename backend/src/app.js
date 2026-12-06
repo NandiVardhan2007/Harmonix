@@ -3,6 +3,8 @@ const cors = require('cors');
 const helmet = require('helmet');
 const { requireAuth } = require('./middleware/require-auth');
 const { requireActiveSession } = require('./middleware/require-active-session');
+const { createDeviceLoginRouter, createDeviceLoginCompleteRouter, createMeDeviceLoginRouter } = require('./routes/device-login');
+const { createSessionRouter, createSessionRegisterRouter, createPushDeviceRouter } = require('./routes/sessions');
 
 function createApp(dependencies = {}) {
   const app = express();
@@ -11,6 +13,7 @@ function createApp(dependencies = {}) {
   const checkSupabase = dependencies.checkSupabase || (async () => false);
 
   app.disable('x-powered-by');
+  app.set('trust proxy', 1);
   app.use(helmet());
   app.use(cors({
     origin(origin, callback) {
@@ -29,7 +32,14 @@ function createApp(dependencies = {}) {
     }
   });
 
-  app.use('/api/v1', dependencies.requireAuth || requireAuth, dependencies.requireActiveSession || requireActiveSession);
+  app.use('/api/v1/device-login-requests', createDeviceLoginRouter({ loginRequests: dependencies.loginRequests }));
+  app.use('/api/v1', dependencies.requireAuth || requireAuth);
+  app.use('/api/v1/device-login-requests', createDeviceLoginCompleteRouter({ loginRequests: dependencies.loginRequests }));
+  app.use('/api/v1/me/sessions', createSessionRegisterRouter({ sessions: dependencies.sessions }));
+  app.use('/api/v1', dependencies.requireActiveSession || requireActiveSession);
+  app.use('/api/v1/me', createMeDeviceLoginRouter({ loginRequests: dependencies.loginRequests }));
+  app.use('/api/v1/me/sessions', createSessionRouter({ sessions: dependencies.sessions }));
+  app.use('/api/v1/me', createPushDeviceRouter({ pushDevices: dependencies.pushDevices }));
 
   return app;
 }

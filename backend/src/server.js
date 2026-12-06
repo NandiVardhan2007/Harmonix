@@ -1,6 +1,10 @@
 require('dotenv').config();
 const { createApp } = require('./app');
 const { loadConfig } = require('./config');
+const { createServiceRoleClient } = require('./supabase');
+const { createLoginRequests } = require('./services/login-requests');
+const { createPushService } = require('./services/push');
+const { createSessions, createPushDevices } = require('./services/sessions');
 
 const config = loadConfig();
 let checkSupabase = async () => false;
@@ -14,7 +18,23 @@ if (config.supabaseUrl && config.supabaseAnonKey) {
   };
 }
 
-const app = createApp({ allowedOrigins: config.allowedOrigins, checkSupabase });
+const env = {
+  SUPABASE_URL: config.supabaseUrl,
+  SUPABASE_ANON_KEY: config.supabaseAnonKey,
+  SUPABASE_SERVICE_ROLE_KEY: config.supabaseServiceRoleKey,
+};
+const adminClient = config.supabaseUrl && config.supabaseServiceRoleKey
+  ? createServiceRoleClient({ env })
+  : null;
+const push = createPushService({ serviceAccount: config.fcmServiceAccountJson ? JSON.parse(config.fcmServiceAccountJson) : null, adminClient });
+const loginRequests = adminClient ? createLoginRequests({ adminClient, push }) : null;
+const app = createApp({
+  allowedOrigins: config.allowedOrigins,
+  checkSupabase,
+  loginRequests,
+  sessions: createSessions(),
+  pushDevices: createPushDevices(),
+});
 app.listen(config.port, config.host, () => {
   console.log(`Harmonix API listening on ${config.host}:${config.port}`);
 });

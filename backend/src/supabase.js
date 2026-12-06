@@ -72,11 +72,36 @@ function createRequestScopedClient(token, { env = process.env, fetchImpl = fetch
   return {
     request,
     async getSession(userId, sessionId) {
-      const params = new URLSearchParams({ select: 'status,revoked_at,expires_at', id: `eq.${sessionId}`, user_id: `eq.${userId}` });
+      const params = new URLSearchParams({ select: 'status,revoked_at,expires_at,device_type', id: `eq.${sessionId}`, user_id: `eq.${userId}` });
       const rows = await request(`device_sessions?${params}`);
       return rows?.[0] || null;
     },
   };
 }
 
-module.exports = { verifySupabaseToken, createRequestScopedClient };
+function createServiceRoleClient({ env = process.env, fetchImpl = fetch } = {}) {
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) throw new Error('Supabase service role is not configured');
+  const baseUrl = `${env.SUPABASE_URL.replace(/\/$/, '')}/rest/v1`;
+  return {
+    async request(path, options = {}) {
+      const response = await fetchImpl(`${baseUrl}/${path}`, {
+        ...options,
+        headers: {
+          ...options.headers,
+          apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+          authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+          ...(options.body ? { 'content-type': 'application/json' } : {}),
+        },
+      });
+      const body = response.status === 204 ? null : await response.json().catch(() => null);
+      if (!response.ok) {
+        const error = new Error(body?.message || 'Supabase request failed');
+        error.status = response.status;
+        throw error;
+      }
+      return body;
+    },
+  };
+}
+
+module.exports = { verifySupabaseToken, createRequestScopedClient, createServiceRoleClient };

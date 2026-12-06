@@ -22,6 +22,8 @@ function loadConfig(env = process.env) {
     host: '0.0.0.0',
     supabaseUrl,
     supabaseAnonKey: env.SUPABASE_ANON_KEY || null,
+    supabaseServiceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY || null,
+    fcmServiceAccountJson: env.FCM_SERVICE_ACCOUNT_JSON || null,
     allowedOrigins: (env.CORS_ORIGINS || '').split(',').map((origin) => origin.trim()).filter(Boolean),
   };
 }
