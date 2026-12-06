@@ -10,6 +10,7 @@ assert.ok(web, 'web service must exist');
 assert.ok(cron, 'cron service must exist');
 assert.equal(web.rootDir, 'backend');
 assert.equal(cron.rootDir, 'backend');
+assert.equal(cron.plan, 'starter');
 assert.equal(web.healthCheckPath, '/ping');
 assert.equal(cron.schedule, '*/10 * * * *');
 assert.equal(cron.startCommand, 'npm run ping');

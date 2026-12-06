@@ -32,3 +32,11 @@ The initial red state was a missing app module (the backend had been removed), r
 - Supabase health checks depend on a working URL/key and access to the PostgREST root endpoint. Missing settings or a non-2xx response reports 503.
 - CORS controls browser response access; it is not authentication. Auth, schema, and application routes remain for later tasks.
 - Render YAML was validated structurally as required; no live Blueprint validation/deploy was attempted.
+## Round 1 review fix: Render cron plan
+
+- Updated `harmonix-api-ping` from `free` to the supported `starter` plan, honoring the recorded $1/month Render Cron minimum.
+- Added a Blueprint assertion that the cron plan is `starter`.
+- Red check before the YAML change: `node --test backend/test/render-blueprint.test.js` failed with `free !== starter`.
+- Targeted check after the YAML change: `node --test backend/test/render-blueprint.test.js` passed (1 test, 0 failures); output included `Render Blueprint structure and service wiring are valid`.
+- Full check: `npm --prefix backend test` passed (8 tests, 0 failures).
+- No deployment or live Render validation was performed.
