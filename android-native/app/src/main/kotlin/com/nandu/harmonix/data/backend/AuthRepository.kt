@@ -52,7 +52,11 @@ interface AuthGateway {
 
   suspend fun verifySignupOtp(email: String, token: String)
 
+  suspend fun resendSignupOtp(email: String)
+
   suspend fun signInWithPassword(email: String, password: String): AuthSession
+
+  suspend fun signInWithGoogleIdToken(idToken: String): AuthSession
 
   suspend fun requestPasswordReset(email: String)
 
@@ -117,8 +121,16 @@ constructor(
     }
   }
 
+  suspend fun resendSignupOtp(email: String) {
+    gateway.resendSignupOtp(email.trim())
+  }
+
   suspend fun signInWithPassword(email: String, password: String) {
     setSession(gateway.signInWithPassword(email.trim(), password))
+  }
+
+  suspend fun signInWithGoogleIdToken(idToken: String) {
+    setSession(gateway.signInWithGoogleIdToken(idToken))
   }
 
   suspend fun requestPasswordReset(email: String) = gateway.requestPasswordReset(email.trim())
@@ -301,6 +313,17 @@ class FirebaseRestAuthGateway @Inject constructor() : AuthGateway {
     )
   }
 
+  override suspend fun resendSignupOtp(email: String) {
+    backendPost(
+      "/api/v1/auth/otp/send",
+      buildJsonObject {
+          put("email", email)
+          put("purpose", "signup")
+        }
+        .toString(),
+    )
+  }
+
   override suspend fun signInWithPassword(email: String, password: String): AuthSession {
     val raw =
       firebaseRequest(
@@ -313,6 +336,21 @@ class FirebaseRestAuthGateway @Inject constructor() : AuthGateway {
           .toString(),
       )
     return parseFirebaseAuthResponse(raw, fallbackEmail = email)
+  }
+
+  override suspend fun signInWithGoogleIdToken(idToken: String): AuthSession {
+    val raw =
+      firebaseRequest(
+        "https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=$firebaseApiKey",
+        buildJsonObject {
+            put("postBody", "id_token=$idToken&providerId=google.com")
+            put("requestUri", "http://localhost")
+            put("returnIdpCredential", true)
+            put("returnSecureToken", true)
+          }
+          .toString(),
+      )
+    return parseFirebaseAuthResponse(raw, fallbackEmail = "")
   }
 
   override suspend fun requestPasswordReset(email: String) {

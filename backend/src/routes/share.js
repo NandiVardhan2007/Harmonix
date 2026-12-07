@@ -12,8 +12,8 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-const DEFAULT_COVER = 'https://raw.githubusercontent.com/NandiVardhan2007/Harmonix/main/android-native/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png';
-const GITHUB_RELEASE = 'https://github.com/NandiVardhan2007/Harmonix/releases';
+const DEFAULT_COVER = 'https://harmonix-music-v02.onrender.com/icon.png';
+const GITHUB_RELEASE = 'https://github.com/NandiVardhan2007/Harmonix-Releases/releases';
 
 // High-performance in-memory LRU metadata cache (1-hour TTL, max 1000 items)
 const metadataCache = new Map();

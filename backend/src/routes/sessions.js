@@ -2,6 +2,7 @@ import { Router } from 'express';
 import crypto from 'crypto';
 import { collections } from '../db.js';
 import { emitUserEvent } from '../syncEvents.js';
+import { invalidateAuthCaches } from '../middleware/auth.js';
 
 export const sessionsRouter = Router();
 
@@ -173,6 +174,7 @@ sessionsRouter.delete('/:sessionId', async (req, res, next) => {
       }
     );
 
+    invalidateAuthCaches({ sessionId });
     emitUserEvent(uid, 'session_revoked', { sessionId });
 
     res.json({

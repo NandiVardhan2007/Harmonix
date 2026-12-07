@@ -1,11 +1,31 @@
 import { getAuth, isFirebaseReady } from '../firebase.js';
 import { collections } from '../db.js';
+import { config } from '../config.js';
+
+// Short-TTL LRU-like caches to avoid 4 DB round-trips on every authenticated request.
+const CACHE_TTL_MS = 15_000;
+const MAX_CACHE_SIZE = 5000;
+const sessionCache = new Map(); // sessionId -> { revoked, ts }
+const userStatusCache = new Map(); // uid -> { suspended, ts }
+
+function setCache(map, key, val) {
+  if (map.size >= MAX_CACHE_SIZE) {
+    const firstKey = map.keys().next().value;
+    if (firstKey !== undefined) map.delete(firstKey);
+  }
+  map.set(key, { ...val, ts: Date.now() });
+}
+
+export function invalidateAuthCaches({ uid, sessionId } = {}) {
+  if (uid) userStatusCache.delete(uid);
+  if (sessionId) sessionCache.delete(sessionId);
+}
 
 /**
  * Authentication & Active Session Verification Middleware
  * 1. Verifies the Firebase ID token in `Authorization: Bearer <jwt>`
  * 2. Checks if the caller's session ID (`x-session-id`) has been remotely revoked
- * 3. Updates session last-active timestamp
+ * 3. Updates session & user last-active timestamp (throttled)
  */
 export async function requireAuth(req, res, next) {
   const header = req.get('authorization') || '';
@@ -26,7 +46,7 @@ export async function requireAuth(req, res, next) {
     let user = null;
 
     if (isFirebaseReady() && getAuth()) {
-      const decoded = await getAuth().verifyIdToken(token, true);
+      const decoded = await getAuth().verifyIdToken(token, false);
       user = {
         uid: decoded.uid,
         email: decoded.email || null,
@@ -34,8 +54,8 @@ export async function requireAuth(req, res, next) {
         picture: decoded.picture || null,
         provider: decoded.firebase?.sign_in_provider || 'firebase',
       };
-    } else {
-      // Decode JWT payload for local development when Firebase Admin key is not present
+    } else if (config.nodeEnv !== 'production') {
+      // Decode JWT payload for local development/testing only when Firebase Admin is not initialized
       if (token.startsWith('dev_')) {
         user = {
           uid: token,
@@ -67,45 +87,65 @@ export async function requireAuth(req, res, next) {
       return res.status(401).json({ error: 'invalid_token', message: 'Session token expired or invalid' });
     }
 
-    // Check if the specific session has been revoked remotely
-    // Allow /me/sessions/register to proceed so a client can re-activate or register a session
+    const now = Date.now();
     const isRegisteringSession = req.originalUrl?.includes('/me/sessions/register') || req.path?.endsWith('/register');
     if (sessionId && !isRegisteringSession) {
       try {
-        const sessionDoc = await collections.sessions().findOne({ sessionId });
-        if (sessionDoc && sessionDoc.revoked) {
-          return res.status(401).json({
-            error: 'session_revoked',
-            message: 'This device session has been signed out remotely.',
-          });
-        }
-
-        // Asynchronously touch lastActive
-        if (sessionDoc) {
-          collections.sessions().updateOne(
-            { sessionId },
-            { $set: { lastActive: Date.now() } }
-          ).catch(() => {});
+        const cachedSess = sessionCache.get(sessionId);
+        if (cachedSess && now - cachedSess.ts < CACHE_TTL_MS) {
+          if (cachedSess.revoked) {
+            return res.status(401).json({
+              error: 'session_revoked',
+              message: 'This device session has been signed out remotely.',
+            });
+          }
+        } else {
+          const sessionDoc = await collections.sessions().findOne({ sessionId }, { projection: { revoked: 1 } });
+          const revoked = Boolean(sessionDoc?.revoked);
+          setCache(sessionCache, sessionId, { revoked });
+          if (revoked) {
+            return res.status(401).json({
+              error: 'session_revoked',
+              message: 'This device session has been signed out remotely.',
+            });
+          }
+          if (sessionDoc) {
+            collections.sessions().updateOne(
+              { sessionId },
+              { $set: { lastActive: now } }
+            ).catch(() => {});
+          }
         }
       } catch {
         // Non-blocking
       }
     }
 
-    // Check if account is suspended
     try {
-      const userDoc = await collections.users().findOne({ _id: user.uid });
-      if (userDoc?.status === 'suspended') {
-        return res.status(403).json({
-          error: 'account_suspended',
-          message: 'Your Harmonix account has been suspended by an administrator.',
-        });
-      }
-      if (userDoc) {
-        collections.users().updateOne(
-          { _id: user.uid },
-          { $set: { lastActiveAt: Date.now() } },
-        ).catch(() => {});
+      const cachedUser = userStatusCache.get(user.uid);
+      if (cachedUser && now - cachedUser.ts < CACHE_TTL_MS) {
+        if (cachedUser.suspended) {
+          return res.status(403).json({
+            error: 'account_suspended',
+            message: 'Your Harmonix account has been suspended by an administrator.',
+          });
+        }
+      } else {
+        const userDoc = await collections.users().findOne({ _id: user.uid }, { projection: { status: 1 } });
+        const suspended = userDoc?.status === 'suspended';
+        setCache(userStatusCache, user.uid, { suspended });
+        if (suspended) {
+          return res.status(403).json({
+            error: 'account_suspended',
+            message: 'Your Harmonix account has been suspended by an administrator.',
+          });
+        }
+        if (userDoc) {
+          collections.users().updateOne(
+            { _id: user.uid },
+            { $set: { lastActiveAt: now } },
+          ).catch(() => {});
+        }
       }
     } catch {
       // Non-blocking

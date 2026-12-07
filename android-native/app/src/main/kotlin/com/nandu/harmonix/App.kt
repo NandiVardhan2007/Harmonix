@@ -14,6 +14,8 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.disk.directory
+import coil3.gif.AnimatedImageDecoder
+import coil3.gif.GifDecoder
 import coil3.memory.MemoryCache
 import coil3.request.CachePolicy
 import coil3.request.allowHardware
@@ -378,6 +380,11 @@ class App : Application(), SingletonImageLoader.Factory, Configuration.Provider 
         crossfade(true)
         allowHardware(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
         components {
+          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            add(AnimatedImageDecoder.Factory())
+          } else {
+            add(GifDecoder.Factory())
+          }
           add(YouTubeThumbnailFallbackInterceptor())
           add(LocalAlbumArtFetcher.Factory())
         }

@@ -38,7 +38,6 @@ import com.nandu.harmonix.R
 import com.nandu.harmonix.constants.AccountEmailKey
 import com.nandu.harmonix.constants.AudioQuality
 import com.nandu.harmonix.constants.AudioQualityKey
-import com.nandu.harmonix.constants.DismissDesktopReleaseBannerKey
 import com.nandu.harmonix.constants.InnerTubeCookieKey
 import com.nandu.harmonix.constants.UseLoginForBrowse
 import com.nandu.harmonix.constants.YtmSyncKey
@@ -55,22 +54,60 @@ fun SettingDialoge(
   onNavigate: (String) -> Unit,
   homeViewModel: HomeViewModel,
 ) {
+  val context = androidx.compose.ui.platform.LocalContext.current
   val uriHandler = LocalUriHandler.current
   val (audioQuality) = rememberEnumPreference(AudioQualityKey, defaultValue = AudioQuality.OPUS)
   val (innerTubeCookie, _) = rememberPreference(InnerTubeCookieKey, "")
-  val isLoggedIn =
+  val isYtmLoggedIn =
     remember(innerTubeCookie) {
       innerTubeCookie.isNotEmpty() && "SAPISID" in parseCookieString(innerTubeCookie)
     }
 
+  val backendEntryPoint = remember(context) {
+    dagger.hilt.android.EntryPointAccessors.fromApplication(
+      context.applicationContext,
+      com.nandu.harmonix.data.backend.BackendEntryPoint::class.java,
+    )
+  }
+  val authRepo = remember { backendEntryPoint.authRepository() }
+  val socialRepo = remember { backendEntryPoint.socialProfileRepository() }
+  val cloudUser by authRepo.currentUser.collectAsState()
+  val cloudProfile by socialRepo.profile.collectAsState()
+  val isLoggedIn = isYtmLoggedIn || cloudUser != null
+
+  LaunchedEffect(cloudUser) {
+    if (cloudUser != null) {
+      runCatching { socialRepo.refreshProfile() }
+    }
+  }
+
+  val (accountNamePref, _) = rememberPreference(com.nandu.harmonix.constants.AccountNameKey, "")
   val (accountEmail, _) = rememberPreference(AccountEmailKey, "")
   val accountName by homeViewModel.accountName.collectAsState()
   val accountImageUrl by homeViewModel.accountImageUrl.collectAsState()
 
+  val profileUser = cloudProfile?.user
+  val effectiveAvatarUrl =
+    profileUser?.avatarUrl?.takeIf { it.isNotBlank() } ?: accountImageUrl
+  val displayAccountName =
+    when {
+      !profileUser?.displayName.isNullOrBlank() -> profileUser!!.displayName
+      isYtmLoggedIn && accountName.isNotBlank() && accountName != "Guest" -> accountName
+      isYtmLoggedIn && accountNamePref.isNotBlank() -> accountNamePref
+      cloudUser != null -> cloudUser!!.email.substringBefore('@').ifBlank { "Harmonix User" }
+      else -> "Anonymous"
+    }
+  val displayAccountSubtitle =
+    when {
+      !profileUser?.username.isNullOrBlank() ->
+        profileUser!!.username.let { u -> if (u.startsWith("@")) u else "@$u" }
+      isYtmLoggedIn -> accountEmail.ifEmpty { cloudUser?.email ?: "Logged In" }
+      cloudUser != null -> cloudUser!!.email.ifEmpty { "Logged In" }
+      else -> "Not Logged In"
+    }
+
   val (useLoginForBrowse, onUseLoginForBrowseChange) = rememberPreference(UseLoginForBrowse, true)
   val (ytmSync, onYtmSyncChange) = rememberPreference(YtmSyncKey, true)
-  val (dismissDesktopBanner, onDismissDesktopBannerChange) =
-    rememberPreference(DismissDesktopReleaseBannerKey, false)
 
   val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -90,25 +127,6 @@ fun SettingDialoge(
           .padding(bottom = 32.dp, start = 16.dp, end = 16.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      // New Release Section
-      if (!dismissDesktopBanner) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-          Text(
-            text = "NEW RELEASE",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(start = 12.dp, bottom = 6.dp),
-          )
-          DesktopReleaseBannerCard(
-            onClick = {
-              uriHandler.openUri("https://github.com/NandiVardhan2007/Harmonix")
-              onDismissRequest()
-            },
-            onDismiss = { onDismissDesktopBannerChange(true) },
-          )
-        }
-      }
-
       // Account Group
       Material3SettingsGroup(
         title = "Account",
@@ -117,16 +135,14 @@ fun SettingDialoge(
           buildList {
             add(
               Material3SettingsItem(
-                title = { Text(if (isLoggedIn) accountName else "Anonymous") },
-                description = {
-                  Text(if (isLoggedIn) accountEmail.ifEmpty { "Logged In" } else "Not Logged In")
-                },
+                title = { Text(displayAccountName) },
+                description = { Text(displayAccountSubtitle) },
                 icon = painterResource(R.drawable.account),
                 trailingContent =
-                  if (isLoggedIn && !accountImageUrl.isNullOrBlank()) {
+                  if (isLoggedIn && !effectiveAvatarUrl.isNullOrBlank()) {
                     {
                       AsyncImage(
-                        model = accountImageUrl,
+                        model = effectiveAvatarUrl,
                         contentDescription = "Profile Photo",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.size(40.dp).clip(CircleShape),
@@ -135,10 +151,34 @@ fun SettingDialoge(
                   } else null,
                 onClick = {
                   onDismissRequest()
-                  if (isLoggedIn) onNavigate("settings/account") else onNavigate("login")
+                  if (isLoggedIn) onNavigate("profile") else onNavigate("login")
                 },
               ),
             )
+            if (isLoggedIn) {
+              add(
+                Material3SettingsItem(
+                  title = { Text("Profile & Friends") },
+                  description = { Text("Username, picture, stats & live listening activity") },
+                  icon = painterResource(R.drawable.group_outlined),
+                  onClick = {
+                    onDismissRequest()
+                    onNavigate("profile")
+                  },
+                ),
+              )
+              add(
+                Material3SettingsItem(
+                  title = { Text("Account & Cloud Sync") },
+                  description = { Text("YouTube Music, cloud backup & security") },
+                  icon = painterResource(R.drawable.account),
+                  onClick = {
+                    onDismissRequest()
+                    onNavigate("settings/account")
+                  },
+                ),
+              )
+            }
             add(
               Material3SettingsItem(
                 title = {
@@ -158,18 +198,6 @@ fun SettingDialoge(
                 onClick = {
                   onDismissRequest()
                   onNavigate("settings/ai")
-                },
-              ),
-            )
-            add(
-              Material3SettingsItem(
-                title = { Text("Extensions") },
-                description = { Text("Manage third-party content plugins") },
-                icon =
-                  androidx.compose.ui.res.painterResource(com.nandu.harmonix.R.drawable.extension),
-                onClick = {
-                  onDismissRequest()
-                  onNavigate("settings/extensions")
                 },
               ),
             )
@@ -207,7 +235,7 @@ fun SettingDialoge(
           },
       )
 
-      if (isLoggedIn) {
+      if (isYtmLoggedIn) {
         Material3SettingsGroup(
           title = "Preferences",
           compact = true,
@@ -309,136 +337,6 @@ fun SettingDialoge(
           modifier = Modifier.padding(4.dp),
           textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
-      }
-    }
-  }
-}
-
-@Composable
-private fun DesktopReleaseBannerCard(
-  onClick: () -> Unit,
-  onDismiss: () -> Unit,
-) {
-  val infiniteTransition = rememberInfiniteTransition(label = "DesktopReleaseShine")
-  val shineProgress by
-    infiniteTransition.animateFloat(
-      initialValue = -0.6f,
-      targetValue = 1.6f,
-      animationSpec =
-        infiniteRepeatable(
-          animation = tween(durationMillis = 2600, easing = LinearEasing),
-          repeatMode = RepeatMode.Restart,
-        ),
-      label = "shineProgress",
-    )
-  val borderAlpha by
-    infiniteTransition.animateFloat(
-      initialValue = 0.25f,
-      targetValue = 0.65f,
-      animationSpec =
-        infiniteRepeatable(
-          animation = tween(durationMillis = 1600, easing = LinearEasing),
-          repeatMode = RepeatMode.Reverse,
-        ),
-      label = "borderAlpha",
-    )
-
-  val primary = MaterialTheme.colorScheme.primary
-  val containerBg = MaterialTheme.colorScheme.surfaceContainerHigh
-
-  Surface(
-    shape = RoundedCornerShape(20.dp),
-    color = containerBg,
-    border = BorderStroke(1.dp, primary.copy(alpha = borderAlpha)),
-    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable(onClick = onClick),
-  ) {
-    Box(
-      modifier =
-        Modifier.fillMaxWidth().drawWithContent {
-          drawContent()
-          val w = size.width
-          val h = size.height
-          val startX = w * shineProgress
-          drawRect(
-            brush =
-              Brush.linearGradient(
-                colors =
-                  listOf(
-                    Color.Transparent,
-                    primary.copy(alpha = 0.14f),
-                    Color.White.copy(alpha = 0.14f),
-                    primary.copy(alpha = 0.14f),
-                    Color.Transparent,
-                  ),
-                start = Offset(startX - w * 0.35f, 0f),
-                end = Offset(startX + w * 0.35f, h),
-              ),
-          )
-        },
-    ) {
-      Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Box(
-          modifier =
-            Modifier.size(40.dp)
-              .clip(CircleShape)
-              .background(MaterialTheme.colorScheme.primaryContainer),
-          contentAlignment = Alignment.Center,
-        ) {
-          Icon(
-            painter = painterResource(R.drawable.new_release),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.size(22.dp),
-          )
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-              text = "Desktop Client is Out",
-              style = MaterialTheme.typography.titleMedium,
-              fontWeight = FontWeight.SemiBold,
-              color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.width(8.dp))
-            Surface(
-              color = MaterialTheme.colorScheme.primary,
-              shape = RoundedCornerShape(6.dp),
-            ) {
-              Text(
-                text = "NEW",
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                style =
-                  MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 10.sp,
-                  ),
-                color = MaterialTheme.colorScheme.onPrimary,
-              )
-            }
-          }
-          Spacer(Modifier.height(2.dp))
-          Text(
-            text = "Harmonix for your desktop",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
-        Spacer(Modifier.width(4.dp))
-        IconButton(
-          onClick = onDismiss,
-          modifier = Modifier.size(32.dp),
-        ) {
-          Icon(
-            painter = painterResource(R.drawable.close),
-            contentDescription = "Dismiss",
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(18.dp),
-          )
-        }
       }
     }
   }

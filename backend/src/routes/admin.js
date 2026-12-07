@@ -5,6 +5,7 @@ import { getAuth, isFirebaseReady } from '../firebase.js';
 import { getEmailProviderStatus } from '../mailer.js';
 import { deleteFromR2, isR2Configured, listR2Objects } from '../r2.js';
 import { emitUserEvent } from '../syncEvents.js';
+import { invalidateAuthCaches } from '../middleware/auth.js';
 
 export const adminRouter = Router();
 
@@ -23,6 +24,96 @@ adminRouter.get('/overview', async (_req, res, next) => {
   try {
     const now = Date.now();
     const dayMs = 24 * 60 * 60 * 1000;
+
+    if (isMongoConnected()) {
+      const [
+        usersTotal,
+        activeUsers24h,
+        activeUsers7d,
+        activeUsers30d,
+        sessionsTotal,
+        activeSessionsCount,
+        playlistsCount,
+        likedCount,
+        downloadsCount,
+        feedbackTotal,
+        feedbackOpen,
+        bugsOpen,
+        statsAgg,
+        platformAgg,
+        filesAgg,
+        recentStats,
+      ] = await Promise.all([
+        collections.users().countDocuments({}),
+        collections.users().countDocuments({ lastActiveAt: { $gte: now - dayMs } }),
+        collections.users().countDocuments({ lastActiveAt: { $gte: now - 7 * dayMs } }),
+        collections.users().countDocuments({ lastActiveAt: { $gte: now - 30 * dayMs } }),
+        collections.sessions().countDocuments({}),
+        collections.sessions().countDocuments({ revoked: { $ne: true } }),
+        collections.playlists().countDocuments({}),
+        collections.likedSongs().countDocuments({}),
+        collections.userDownloads().countDocuments({}),
+        collections.feedback().countDocuments({}),
+        collections.feedback().countDocuments({ status: { $in: ['open', 'in_progress'] } }),
+        collections.feedback().countDocuments({ type: 'bug', status: { $in: ['open', 'in_progress'] } }),
+        collections.userStats().aggregate([
+          { $group: { _id: null, totalPlays: { $sum: '$totalPlays' }, totalListeningMs: { $sum: '$totalListeningMs' } } },
+        ]).toArray(),
+        collections.sessions().aggregate([
+          { $match: { revoked: { $ne: true } } },
+          { $group: { _id: { $toLower: { $ifNull: ['$platform', 'unknown'] } }, count: { $sum: 1 } } },
+        ]).toArray(),
+        collections.files().aggregate([
+          { $group: { _id: null, count: { $sum: 1 }, sizeBytes: { $sum: '$sizeBytes' } } },
+        ]).toArray(),
+        collections.userStats().find({}, { projection: { dailyUsage: 1 } }).limit(500).toArray(),
+      ]);
+
+      const dailyMap = new Map();
+      for (const st of recentStats) {
+        if (st.dailyUsage && typeof st.dailyUsage === 'object') {
+          for (const [day, entry] of Object.entries(st.dailyUsage)) {
+            const cur = dailyMap.get(day) || { date: day, plays: 0, listeningMs: 0 };
+            cur.plays += Number(entry?.plays) || 0;
+            cur.listeningMs += Number(entry?.listeningMs) || 0;
+            dailyMap.set(day, cur);
+          }
+        }
+      }
+      const dailyUsage = [...dailyMap.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-14);
+      const platforms = Object.fromEntries(platformAgg.map((p) => [p._id || 'unknown', p.count]));
+      const totalPlays = Number(statsAgg[0]?.totalPlays) || 0;
+      const totalListeningMs = Number(statsAgg[0]?.totalListeningMs) || 0;
+
+      return res.json({
+        totals: {
+          users: usersTotal,
+          activeUsers24h,
+          activeUsers7d,
+          activeUsers30d,
+          sessions: sessionsTotal,
+          activeSessions: activeSessionsCount,
+          playlists: playlistsCount,
+          likedCollections: likedCount,
+          downloads: downloadsCount,
+          totalPlays,
+          totalListeningHours: Number((totalListeningMs / 3_600_000).toFixed(2)),
+          feedbackTotal,
+          feedbackOpen,
+          bugsOpen,
+          filesCount: Number(filesAgg[0]?.count) || 0,
+          filesSizeBytes: Number(filesAgg[0]?.sizeBytes) || 0,
+        },
+        platforms,
+        dailyUsage,
+        integrations: {
+          mongodb: 'connected',
+          firebase: isFirebaseReady() ? 'connected' : 'dev-mode',
+          email: getEmailProviderStatus(),
+          r2: isR2Configured() ? 'configured' : 'not-configured',
+        },
+      });
+    }
 
     const [
       users,
@@ -122,6 +213,58 @@ adminRouter.get('/users', async (req, res, next) => {
     const q = String(req.query?.q || '').trim().toLowerCase();
     const limit = Math.min(200, Math.max(1, Number(req.query?.limit) || 50));
     const offset = Math.max(0, Number(req.query?.offset) || 0);
+
+    if (isMongoConnected()) {
+      const regex = q ? new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : null;
+      const filter = regex
+        ? { $or: [{ username: { $regex: regex } }, { displayName: { $regex: regex } }, { email: { $regex: regex } }, { _id: { $regex: regex } }] }
+        : {};
+
+      const [total, pagedUsers] = await Promise.all([
+        collections.users().countDocuments(filter),
+        collections.users().find(filter).sort({ lastActiveAt: -1 }).skip(offset).limit(limit).toArray(),
+      ]);
+
+      const pageUids = pagedUsers.map((u) => u._id);
+      const [pageStats, sessCountsAgg, plCountsAgg, dlCountsAgg] = pageUids.length
+        ? await Promise.all([
+            collections.userStats().find({ _id: { $in: pageUids } }).toArray(),
+            collections.sessions().aggregate([
+              { $match: { uid: { $in: pageUids }, revoked: { $ne: true } } },
+              { $group: { _id: '$uid', count: { $sum: 1 } } },
+            ]).toArray(),
+            collections.playlists().aggregate([
+              { $match: { uid: { $in: pageUids } } },
+              { $group: { _id: '$uid', count: { $sum: 1 } } },
+            ]).toArray(),
+            collections.userDownloads().aggregate([
+              { $match: { uid: { $in: pageUids } } },
+              { $group: { _id: '$uid', count: { $sum: 1 } } },
+            ]).toArray(),
+          ])
+        : [[], [], [], []];
+
+      const statsMap = new Map(pageStats.map((s) => [s._id, s]));
+      const sessionCounts = new Map(sessCountsAgg.map((x) => [x._id, x.count]));
+      const playlistCounts = new Map(plCountsAgg.map((x) => [x._id, x.count]));
+      const downloadCounts = new Map(dlCountsAgg.map((x) => [x._id, x.count]));
+
+      const items = pagedUsers.map((u) => {
+        const st = statsMap.get(u._id);
+        return {
+          ...u,
+          usage: {
+            totalPlays: Number(st?.totalPlays) || 0,
+            totalListeningMs: Number(st?.totalListeningMs) || 0,
+            activeSessions: sessionCounts.get(u._id) || 0,
+            playlistsCount: playlistCounts.get(u._id) || 0,
+            downloadsCount: downloadCounts.get(u._id) || 0,
+          },
+        };
+      });
+
+      return res.json({ total, users: items });
+    }
 
     const [allUsers, allStats, allSessions, allPlaylists, allDownloads] = await Promise.all([
       collections.users().find({}).sort({ lastActiveAt: -1 }).toArray(),
@@ -233,6 +376,7 @@ adminRouter.patch('/users/:uid', async (req, res, next) => {
       await collections.sessions().updateMany({ uid }, { $set: { revoked: true, revokedAt: Date.now() } });
       emitUserEvent(uid, 'session_revoked', { allExceptCurrent: true, exceptSessionId: null });
     }
+    invalidateAuthCaches({ uid });
 
     const updated = await collections.users().findOne({ _id: uid });
     res.json({ ok: true, user: updated });
@@ -289,6 +433,7 @@ adminRouter.delete('/sessions/:sessionId', async (req, res, next) => {
     const doc = await collections.sessions().findOne({ sessionId });
     if (!doc) return res.status(404).json({ error: 'session_not_found' });
     await collections.sessions().updateOne({ sessionId }, { $set: { revoked: true, revokedAt: Date.now() } });
+    invalidateAuthCaches({ sessionId });
     emitUserEvent(doc.uid, 'session_revoked', { sessionId });
     res.json({ revoked: true, sessionId });
   } catch (err) {

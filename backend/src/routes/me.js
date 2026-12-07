@@ -1,27 +1,35 @@
 import { Router } from 'express';
-import { collections } from '../db.js';
-import { getAuth } from '../firebase.js';
+import { collections, isMongoConnected } from '../db.js';
+import { getAuth, isFirebaseReady } from '../firebase.js';
 import { sessionsRouter } from './sessions.js';
-import { emitUserEvent } from '../syncEvents.js';
+import { emitUserEvent, hasUserClients } from '../syncEvents.js';
 import { deleteFromR2 } from '../r2.js';
 import { config } from '../config.js';
+import { invalidateAuthCaches } from '../middleware/auth.js';
+import { fitAndScoreCandidates } from '../taste/tasteModel.js';
 
 export const meRouter = Router();
+
+const PRESENCE_TTL_MS = 3 * 60_000;
 
 // Active multi-device session tracking & remote revocation
 meRouter.use('/sessions', sessionsRouter);
 
+const USERNAME_REGEX = /^[a-z0-9.@]{3,24}$/;
+const USERNAME_RULE_MESSAGE = 'Username must be 3-24 characters using only a-z, 0-9, . and @.';
+
 function normalizeUsername(raw) {
-  return String(raw || '')
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9_.-]/g, '');
+  return String(raw || '').trim().toLowerCase();
 }
 
 function defaultUsername(email, name, uid) {
-  const base = normalizeUsername(name || (email ? email.split('@')[0] : '') || 'user') || 'user';
-  const suffix = String(uid || '').slice(-4).toLowerCase() || Math.floor(1000 + Math.random() * 9000);
-  return `${base.slice(0, 18)}_${suffix}`;
+  const cleaned = normalizeUsername(name || (email ? email.split('@')[0] : '') || 'user')
+    .replace(/[^a-z0-9.@]/g, '');
+  const base = cleaned || 'user';
+  const suffix =
+    String(uid || '').replace(/[^a-z0-9]/gi, '').slice(-4).toLowerCase() ||
+    String(Math.floor(1000 + Math.random() * 9000));
+  return `${base.slice(0, 18)}.${suffix}`;
 }
 
 function isInitialAdmin(uid, email) {
@@ -30,36 +38,92 @@ function isInitialAdmin(uid, email) {
   return false;
 }
 
+async function ensureUserDoc(reqUser) {
+  const { uid, email, name, picture, provider } = reqUser;
+  const users = collections.users();
+  const existing = await users.findOne({ _id: uid });
+  if (existing) return existing;
+
+  const now = Date.now();
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const candidateUsername =
+      attempt === 0
+        ? defaultUsername(email, name, uid)
+        : `${defaultUsername(email, name, uid).slice(0, 18)}.${Math.floor(1000 + Math.random() * 9000)}`;
+    try {
+      await users.updateOne(
+        { _id: uid },
+        {
+          $setOnInsert: {
+            _id: uid,
+            email: email || '',
+            username: candidateUsername,
+            displayName: name || (email ? email.split('@')[0] : 'Harmonix Listener'),
+            avatarUrl: picture || '',
+            avatarKey: '',
+            country: '',
+            prefs: {},
+            settings: {},
+            listeningStatus: null,
+            role: isInitialAdmin(uid, email) ? 'admin' : 'user',
+            status: 'active',
+            authProvider: provider || 'firebase',
+            createdAt: now,
+            updatedAt: now,
+            lastActiveAt: now,
+          },
+        },
+        { upsert: true },
+      );
+      return await users.findOne({ _id: uid });
+    } catch (err) {
+      if (err?.code === 11000 && attempt < 4) continue;
+      throw err;
+    }
+  }
+  return users.findOne({ _id: uid });
+}
+
 meRouter.get('/', async (req, res, next) => {
   try {
-    const { uid, email, name, picture, provider } = req.user;
-    const users = collections.users();
-    const now = Date.now();
-    await users.updateOne(
-      { _id: uid },
-      {
-        $setOnInsert: {
-          _id: uid,
-          email: email || '',
-          username: defaultUsername(email, name, uid),
-          displayName: name || (email ? email.split('@')[0] : 'Harmonix Listener'),
-          avatarUrl: picture || '',
-          avatarKey: '',
-          country: '',
-          prefs: {},
-          settings: {},
-          role: isInitialAdmin(uid, email) ? 'admin' : 'user',
-          status: 'active',
-          authProvider: provider || 'firebase',
-          createdAt: now,
-          updatedAt: now,
-          lastActiveAt: now,
-        },
-      },
-      { upsert: true },
-    );
-    const doc = await users.findOne({ _id: uid });
+    const doc = await ensureUserDoc(req.user);
     res.json(doc);
+  } catch (err) {
+    next(err);
+  }
+});
+
+meRouter.get('/profile', async (req, res, next) => {
+  try {
+    const uid = req.user.uid;
+    const [userDoc, statsDoc, friendsCount, playlistsCount, likedDoc] = await Promise.all([
+      ensureUserDoc(req.user),
+      collections.userStats().findOne({ _id: uid }),
+      collections.friends().countDocuments({
+        $or: [{ fromUid: uid, status: 'accepted' }, { toUid: uid, status: 'accepted' }],
+      }),
+      collections.playlists().countDocuments({ uid }),
+      collections.likedSongs().findOne({ _id: uid }),
+    ]);
+
+    res.json({
+      user: userDoc,
+      stats: statsDoc || {
+        _id: uid,
+        totalPlays: 0,
+        totalListeningMs: 0,
+        topArtists: [],
+        topTracks: [],
+        topGenres: [],
+        dailyUsage: {},
+        streakDays: 0,
+        lastPlayedAt: null,
+        updatedAt: 0,
+      },
+      friendsCount,
+      playlistsCount,
+      likedCount: Array.isArray(likedDoc?.tracks) ? likedDoc.tracks.length : 0,
+    });
   } catch (err) {
     next(err);
   }
@@ -68,8 +132,8 @@ meRouter.get('/', async (req, res, next) => {
 meRouter.get('/username-available', async (req, res, next) => {
   try {
     const username = normalizeUsername(req.query?.username);
-    if (username.length < 3 || username.length > 24) {
-      return res.json({ available: false, reason: 'Username must be 3-24 characters (a-z, 0-9, _, ., -).' });
+    if (!USERNAME_REGEX.test(username)) {
+      return res.json({ available: false, reason: USERNAME_RULE_MESSAGE });
     }
     const existing = await collections.users().findOne({ username });
     const available = !existing || existing._id === req.user.uid;
@@ -88,16 +152,16 @@ meRouter.put('/', async (req, res, next) => {
     if (email) set.email = email;
     if (typeof displayName === 'string') set.displayName = displayName.trim().slice(0, 80);
     if (typeof country === 'string') set.country = country.trim().slice(0, 64);
-    if (typeof avatarUrl === 'string') set.avatarUrl = avatarUrl.trim().slice(0, 1024);
+    if (typeof avatarUrl === 'string') set.avatarUrl = avatarUrl.trim().slice(0, 5_000_000);
     if (prefs && typeof prefs === 'object' && !Array.isArray(prefs)) set.prefs = prefs;
     if (settings && typeof settings === 'object' && !Array.isArray(settings)) set.settings = settings;
 
     if (typeof username === 'string') {
       const clean = normalizeUsername(username);
-      if (clean.length < 3 || clean.length > 24) {
+      if (!USERNAME_REGEX.test(clean)) {
         return res.status(400).json({
           error: 'invalid_username',
-          message: 'Username must be 3-24 characters (letters, numbers, _, ., -).',
+          message: USERNAME_RULE_MESSAGE,
         });
       }
       const taken = await users.findOne({ username: clean });
@@ -110,7 +174,17 @@ meRouter.put('/', async (req, res, next) => {
       set.username = clean;
     }
 
-    await users.updateOne({ _id: uid }, { $set: set }, { upsert: true });
+    try {
+      await users.updateOne({ _id: uid }, { $set: set }, { upsert: true });
+    } catch (err) {
+      if (err?.code === 11000) {
+        return res.status(409).json({
+          error: 'username_taken',
+          message: 'That username is already taken.',
+        });
+      }
+      throw err;
+    }
     const updated = await users.findOne({ _id: uid });
     emitUserEvent(
       uid,
@@ -127,6 +201,70 @@ meRouter.put('/', async (req, res, next) => {
       req.sessionId || null,
     );
     res.json(updated);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Live Listening Presence
+// ---------------------------------------------------------------------------
+
+meRouter.put('/presence', async (req, res, next) => {
+  try {
+    const uid = req.user.uid;
+    const body = req.body || {};
+    const isListening = Boolean(body.isListening ?? body.isPlaying);
+    const now = Date.now();
+
+    const listeningStatus = isListening && body.title
+      ? {
+          isListening: true,
+          trackId: body.trackId ? String(body.trackId).slice(0, 128) : null,
+          title: String(body.title).trim().slice(0, 200),
+          artist: String(body.artist || '').trim().slice(0, 200),
+          album: String(body.album || '').trim().slice(0, 200),
+          artworkUrl: typeof body.artworkUrl === 'string' ? body.artworkUrl.trim().slice(0, 1024) : '',
+          durationMs: Math.max(0, Number(body.durationMs) || 0),
+          positionMs: Math.max(0, Number(body.positionMs) || 0),
+          updatedAt: now,
+          expiresAt: now + PRESENCE_TTL_MS,
+        }
+      : {
+          isListening: false,
+          trackId: null,
+          title: null,
+          artist: null,
+          album: null,
+          artworkUrl: null,
+          durationMs: 0,
+          positionMs: 0,
+          updatedAt: now,
+          expiresAt: now,
+        };
+
+    await collections.users().updateOne(
+      { _id: uid },
+      { $set: { listeningStatus, lastActiveAt: now, updatedAt: now } },
+      { upsert: true },
+    );
+
+    const friendRows = await collections
+      .friends()
+      .find({
+        status: 'accepted',
+        $or: [{ fromUid: uid }, { toUid: uid }],
+      })
+      .toArray();
+
+    for (const row of friendRows) {
+      const friendUid = row.fromUid === uid ? row.toUid : row.fromUid;
+      if (hasUserClients(friendUid)) {
+        emitUserEvent(friendUid, 'friend_presence', { uid, listeningStatus });
+      }
+    }
+
+    res.json({ ok: true, listeningStatus });
   } catch (err) {
     next(err);
   }
@@ -382,18 +520,20 @@ meRouter.post('/stats/play', async (req, res, next) => {
       topGenres: [],
       dailyUsage: {},
       streakDays: 0,
+      lastPlayedAt: null,
     };
 
-    const totalPlays = (Number(existing.totalPlays) || 0) + 1;
     const addMs = Math.max(0, Number(durationMs) || 0);
-    const totalListeningMs = (Number(existing.totalListeningMs) || 0) + addMs;
-
-    const dailyUsage = { ...(existing.dailyUsage || {}) };
-    const dayEntry = dailyUsage[today] || { plays: 0, listeningMs: 0 };
-    dailyUsage[today] = {
-      plays: (dayEntry.plays || 0) + 1,
-      listeningMs: (dayEntry.listeningMs || 0) + addMs,
-    };
+    const yesterday = new Date(now - 86_400_000).toISOString().slice(0, 10);
+    const lastDay = existing.lastPlayedAt ? new Date(existing.lastPlayedAt).toISOString().slice(0, 10) : null;
+    let streakDays = Number(existing.streakDays) || 0;
+    if (lastDay === today) {
+      streakDays = Math.max(1, streakDays);
+    } else if (lastDay === yesterday) {
+      streakDays = streakDays + 1;
+    } else {
+      streakDays = 1;
+    }
 
     const bumpCount = (list, keyField, keyVal, extra = {}) => {
       if (!keyVal) return list;
@@ -411,6 +551,41 @@ meRouter.post('/stats/play', async (req, res, next) => {
     const topGenres = bumpCount(existing.topGenres, 'name', genre);
     const topTracks = bumpCount(existing.topTracks, 'trackId', trackId, { title: title || '', artist: artist || '' });
 
+    if (isMongoConnected()) {
+      await collections.userStats().updateOne(
+        { _id: uid },
+        {
+          $inc: {
+            totalPlays: 1,
+            totalListeningMs: addMs,
+            [`dailyUsage.${today}.plays`]: 1,
+            [`dailyUsage.${today}.listeningMs`]: addMs,
+          },
+          $set: {
+            uid,
+            topArtists,
+            topTracks,
+            topGenres,
+            streakDays,
+            lastPlayedAt: now,
+            updatedAt: now,
+          },
+        },
+        { upsert: true },
+      );
+      const updatedDoc = await collections.userStats().findOne({ _id: uid });
+      return res.json({ ok: true, ...updatedDoc });
+    }
+
+    const totalPlays = (Number(existing.totalPlays) || 0) + 1;
+    const totalListeningMs = (Number(existing.totalListeningMs) || 0) + addMs;
+    const dailyUsage = { ...(existing.dailyUsage || {}) };
+    const dayEntry = dailyUsage[today] || { plays: 0, listeningMs: 0 };
+    dailyUsage[today] = {
+      plays: (dayEntry.plays || 0) + 1,
+      listeningMs: (dayEntry.listeningMs || 0) + addMs,
+    };
+
     const updated = {
       uid,
       totalPlays,
@@ -419,6 +594,7 @@ meRouter.post('/stats/play', async (req, res, next) => {
       topTracks,
       topGenres,
       dailyUsage,
+      streakDays,
       lastPlayedAt: now,
       updatedAt: now,
     };
@@ -613,6 +789,32 @@ meRouter.put('/recommendations', async (req, res, next) => {
   }
 });
 
+meRouter.post('/recommendations/score', async (req, res, next) => {
+  try {
+    const uid = req.user.uid;
+    const { candidates = [], timeOfDay = 'evening' } = req.body || {};
+    if (!Array.isArray(candidates)) {
+      return res.status(400).json({ error: 'invalid_candidates', message: 'candidates must be an array' });
+    }
+    const [tasteDoc, statsDoc] = await Promise.all([
+      collections.tasteProfiles().findOne({ _id: uid }),
+      collections.userStats().findOne({ _id: uid }),
+    ]);
+    const scored = fitAndScoreCandidates({
+      tasteDoc: tasteDoc || {},
+      statsDoc: statsDoc || {},
+      candidates: candidates.slice(0, 200),
+      timeOfDay,
+    });
+    res.json({
+      modelVersion: 'harmonix-taste-ml-v1',
+      items: scored,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 meRouter.get('/export', async (req, res, next) => {
   try {
     const { uid } = req.user;
@@ -671,10 +873,13 @@ meRouter.delete('/', async (req, res, next) => {
       collections.sessions().deleteMany({ uid }),
     ]);
 
-    try {
-      await getAuth().deleteUser(uid);
-    } catch (err) {
-      if (err?.code !== 'auth/user-not-found') throw err;
+    invalidateAuthCaches({ uid });
+    if (isFirebaseReady() && getAuth()) {
+      try {
+        await getAuth().deleteUser(uid);
+      } catch (err) {
+        if (err?.code !== 'auth/user-not-found') throw err;
+      }
     }
     res.json({ deleted: true });
   } catch (err) {

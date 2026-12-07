@@ -1,5 +1,6 @@
 package com.nandu.harmonix.listentogether
 
+import com.nandu.harmonix.BuildConfig
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -27,20 +28,29 @@ data class ListenTogetherServer(
 
 object ListenTogetherServers {
   private const val TAG = "ListenTogetherServers"
-  internal const val SERVER_JSON_URL =
-    "https://raw.githubusercontent.com/NandiVardhan2007/Harmonix/refs/heads/main/app/server.json"
 
-  private const val DEFAULT_REMOTE_NAME = "Hugging Face Sync"
-  private const val DEFAULT_REMOTE_URL = "wss://devilmi-vivi-music-listen-together.hf.space"
-  private const val DEFAULT_REMOTE_REGION = "Global - VIVIDH"
+  private fun buildDefaultJamUrl(): String {
+    val apiBase = BuildConfig.HARMONIX_API_URL.trim().trimEnd('/')
+    val wsBase =
+      when {
+        apiBase.startsWith("https://", ignoreCase = true) ->
+          "wss://" + apiBase.removePrefix("https://")
+        apiBase.startsWith("http://", ignoreCase = true) ->
+          "ws://" + apiBase.removePrefix("http://")
+        else -> "wss://harmonix-api-mqsh.onrender.com"
+      }
+    return "$wsBase/ws"
+  }
+
+  internal val DEFAULT_HARMONIX_JAM_URL: String = buildDefaultJamUrl()
 
   internal val FALLBACK_SERVERS =
     listOf(
       ListenTogetherServer(
-        name = "Metrolist Server",
-        url = "wss://metroserverx.meowery.eu/ws",
-        location = "Poland",
-        operator = "Metrolist",
+        name = "Harmonix Jam Server",
+        url = DEFAULT_HARMONIX_JAM_URL,
+        location = "Harmonix Cloud",
+        operator = "Harmonix",
       ),
     )
 
@@ -54,10 +64,7 @@ object ListenTogetherServers {
       .build()
   }
 
-  private val defaultStore =
-    ListenTogetherServerStore(fetcher = { fetchServer() }).also { store ->
-      scope.launch { store.refresh() }
-    }
+  private val defaultStore = ListenTogetherServerStore(fetcher = { null })
 
   val serversFlow: StateFlow<List<ListenTogetherServer>>
     get() = defaultStore.serversFlow
@@ -72,16 +79,15 @@ object ListenTogetherServers {
 
   internal fun fetchServer(
     client: OkHttpClient = httpClient,
-    url: String = SERVER_JSON_URL,
+    url: String = BuildConfig.HARMONIX_API_URL.trimEnd('/') + "/health",
   ): ListenTogetherServer? {
     val request = Request.Builder().url(url).build()
     return client.newCall(request).execute().use { response ->
       if (!response.isSuccessful) {
-        Timber.tag(TAG).w("Unexpected HTTP %d fetching Listen Together server list", response.code)
+        Timber.tag(TAG).w("Unexpected HTTP %d checking Harmonix Jam server", response.code)
         return null
       }
-      val jsonString = response.body.string()
-      parseServer(jsonString)
+      FALLBACK_SERVERS.first()
     }
   }
 
@@ -91,19 +97,19 @@ object ListenTogetherServers {
       val jsonObject = Json.parseToJsonElement(jsonString).jsonObject
       val name =
         jsonObject["name"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
-          ?: DEFAULT_REMOTE_NAME
+          ?: "Harmonix Jam Server"
       val serverUrl =
         jsonObject["serverUrl"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
-          ?: DEFAULT_REMOTE_URL
+          ?: DEFAULT_HARMONIX_JAM_URL
       val region =
         jsonObject["region"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
-          ?: DEFAULT_REMOTE_REGION
+          ?: "Harmonix Cloud"
 
       ListenTogetherServer(
         name = name,
         url = serverUrl,
         location = region,
-        operator = "",
+        operator = "Harmonix",
       )
     } catch (e: Exception) {
       Timber.tag(TAG).w(e, "Failed to parse Listen Together server JSON")
@@ -135,7 +141,7 @@ internal class ListenTogetherServerStore(
       throw e
     } catch (e: Exception) {
       Timber.tag("ListenTogetherServers")
-        .w(e, "Failed to refresh Listen Together servers; retaining fallback")
+        .w(e, "Failed to refresh Listen Together servers; retaining Harmonix Jam default")
     }
   }
 }

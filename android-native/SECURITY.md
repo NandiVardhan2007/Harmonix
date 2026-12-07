@@ -15,7 +15,7 @@ We release patches for security vulnerabilities in the following versions:
 If you discover a security vulnerability in Harmonix, please report it responsibly:
 
 1. **Do NOT** create a public GitHub issue
-2. Email us at: [security@Harmonix.fun](mailto:security@Harmonix.fun)
+2. Email us at: [harmonixapplication@gmail.com](mailto:harmonixapplication@gmail.com)
 3. Include the following information:
    - Description of the vulnerability
    - Steps to reproduce
@@ -60,7 +60,7 @@ Harmonix is committed to user privacy:
 
 For security-related questions or to report vulnerabilities:
 
-- Email: [security@Harmonix.fun](mailto:security@Harmonix.fun)
+- Email: [harmonixapplication@gmail.com](mailto:harmonixapplication@gmail.com)
 - GitHub: Create a private security advisory
 
 Thank you for helping keep Harmonix secure!

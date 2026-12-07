@@ -7,6 +7,7 @@ data class MusicFlowRankingConfig(
   val likedArtistBoost: Float = 1.0f,
   val lessLikeThisPenalty: Float = 2.5f,
   val positionDecay: Float = 0.02f,
+  val mlAffinityWeight: Float = 2.4f,
   val sourceWeights: Map<MusicFlowSource, Float> =
     mapOf(
       MusicFlowSource.HISTORY to 0.6f,
@@ -59,6 +60,7 @@ fun rankMusicFlowCandidates(
   likedArtists: Set<String> = emptySet(),
   lessLikeArtists: Set<String> = emptySet(),
   config: MusicFlowRankingConfig = MusicFlowRankingConfig(),
+  mlAffinities: Map<String, Float> = emptyMap(),
 ): List<MusicFlowItem> {
   val scored =
     candidates
@@ -68,6 +70,9 @@ fun rankMusicFlowCandidates(
         score -= index * config.positionDecay
         if (artist != null && artist in likedArtists) score += config.likedArtistBoost
         if (artist != null && artist in lessLikeArtists) score -= config.lessLikeThisPenalty
+        mlAffinities[item.songId]?.let { affinity ->
+          score += (affinity - 0.5f) * 2.0f * config.mlAffinityWeight
+        }
         item to score
       }
       .sortedByDescending { it.second }

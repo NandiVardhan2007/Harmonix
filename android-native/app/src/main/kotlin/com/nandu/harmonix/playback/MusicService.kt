@@ -91,9 +91,7 @@ import com.nandu.harmonix.constants.CrossfadeDurationKey
 import com.nandu.harmonix.constants.CrossfadeEnabledKey
 import com.nandu.harmonix.constants.CrossfadeGaplessKey
 import com.nandu.harmonix.constants.DisableLoadMoreWhenRepeatAllKey
-import com.nandu.harmonix.constants.DiscordTokenKey
 import com.nandu.harmonix.constants.EnableBitPerfectUsbDacKey
-import com.nandu.harmonix.constants.EnableDiscordRPCKey
 import com.nandu.harmonix.constants.EnableLastFMScrobblingKey
 import com.nandu.harmonix.constants.ForceOpusKey
 import com.nandu.harmonix.constants.HideExplicitKey
@@ -113,8 +111,6 @@ import com.nandu.harmonix.constants.PauseOnMute
 import com.nandu.harmonix.constants.PersistentQueueKey
 import com.nandu.harmonix.constants.PersistentShuffleAcrossQueuesKey
 import com.nandu.harmonix.constants.PlayerVolumeKey
-import com.nandu.harmonix.constants.PreferExtensionAudioKey
-import com.nandu.harmonix.constants.PreferredAudioAddonIdKey
 import com.nandu.harmonix.constants.PreloadLyricsEnabledKey
 import com.nandu.harmonix.constants.PreloadNextSongEnabledKey
 import com.nandu.harmonix.constants.PreloadNextSongLimitKey
@@ -165,7 +161,6 @@ import com.nandu.harmonix.playback.queues.YouTubePlaylistQueue
 import com.nandu.harmonix.playback.queues.YouTubeQueue
 import com.nandu.harmonix.playback.queues.filterExplicit
 import com.nandu.harmonix.playback.queues.filterVideoSongs
-import com.nandu.harmonix.ui.screens.settings.DiscordPresenceManager
 import com.nandu.harmonix.utils.CoilBitmapLoader
 import com.nandu.harmonix.utils.NetworkConnectivityObserver
 import com.nandu.harmonix.utils.PodcastProgress
@@ -235,7 +230,6 @@ private const val INSTANT_SILENCE_SKIP_SETTLE_MS = 350L
 @AndroidEntryPoint
 class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListener.Callback {
   @Inject lateinit var database: MusicDatabase
-  @Inject lateinit var extensionManager: com.nandu.harmonix.extensions.ExtensionManager
 
   @Inject lateinit var lyricsHelper: com.nandu.harmonix.lyrics.LyricsHelper
 
@@ -253,6 +247,9 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
   lateinit var listenTogetherManager: com.nandu.harmonix.listentogether.ListenTogetherManager
 
   @Inject lateinit var songPlayStatsRepository: SongPlayStatsRepository
+
+  @Inject
+  lateinit var socialProfileRepository: com.nandu.harmonix.data.backend.SocialProfileRepository
 
   @Inject lateinit var navidromeRepository: com.nandu.harmonix.cloud.NavidromeRepository
 
@@ -542,10 +539,8 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
   // Holds the outgoing track's enhancer alive through the crossfade so its normalization
   // isn't stripped mid-fade (which would make a heavily-cut track jump louder as it fades).
   private var fadingLoudnessEnhancer: LoudnessEnhancer? = null
-  private var lastPresenceToken: String? = null
 
   private var lastPlaybackSpeed = 1.0f
-  private var discordUpdateJob: kotlinx.coroutines.Job? = null
 
   private var scrobbleManager: ScrobbleManager? = null
 
@@ -553,6 +548,8 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
   private var listenBrainzToken = ""
   private var listenBrainzCurrentStartTs: Long = 0L
   private var listenBrainzCurrentMediaId: String? = null
+  private var socialPresenceJob: Job? = null
+  private var socialPresenceHeartbeatJob: Job? = null
 
   // Cached playback preferences kept in sync with DataStore.
   private var cachedRepeatMode: Int = REPEAT_MODE_OFF
@@ -758,18 +755,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
   private val screenStateReceiver =
     object : BroadcastReceiver() {
       override fun onReceive(context: Context, intent: Intent) {
-        when (intent.action) {
-          Intent.ACTION_SCREEN_OFF -> {
-            if (!player.isPlaying) {
-              scope.launch(Dispatchers.IO) { DiscordPresenceManager.stop() }
-            }
-          }
-          Intent.ACTION_SCREEN_ON -> {
-            if (player.isPlaying) {
-              scope.launch { currentSong.value?.let { song -> ensurePresenceManager() } }
-            }
-          }
-        }
+        // Screen state broadcast hook retained for future playback listeners.
       }
     }
 
@@ -1013,13 +999,6 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         if (isConnected && waitingForNetworkConnection.value) {
           triggerRetry()
         }
-
-        if (isConnected && player.isPlaying) {
-          val mediaId = player.currentMetadata?.id
-          if (mediaId != null) {
-            database.song(mediaId).first()?.let { song -> ensurePresenceManager() }
-          }
-        }
       }
     }
 
@@ -1039,53 +1018,6 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         .map { it[com.nandu.harmonix.constants.ListenBrainzTokenKey] ?: "" }
         .distinctUntilChanged()
         .collect { listenBrainzToken = it }
-    }
-
-    var isFirstPreferredAddonEmit = true
-    scope.launch {
-      dataStore.data
-        .map { it[PreferredAudioAddonIdKey].orEmpty() }
-        .distinctUntilChanged()
-        .collect {
-          if (isFirstPreferredAddonEmit) {
-            isFirstPreferredAddonEmit = false
-            return@collect
-          }
-
-          // Invalidate resolutions started with the previous audio source.
-          // Include every queued item because player-cache bytes can outlive URL entries.
-          preloadJob?.cancel()
-          val mediaItem = player.currentMediaItem
-          val cachedMediaIds =
-            synchronized(preferredAddonCacheLock) {
-              val ids = songUrlCache.keys.map { it.substringBeforeLast("_") }.toMutableSet()
-              preferredAddonGeneration.incrementAndGet()
-              songUrlCache.clear()
-              ids
-            }
-          (0 until player.mediaItemCount).mapTo(cachedMediaIds) {
-            player.getMediaItemAt(it).mediaId
-          }
-          mediaItem?.mediaId?.let(cachedMediaIds::add)
-          cachedMediaIds.forEach { cachedMediaId ->
-            runCatching { playerCache.removeResource(cachedMediaId) }
-              .onFailure {
-                Timber.tag(TAG).w(it, "Could not clear cached audio for %s", cachedMediaId)
-              }
-          }
-
-          val currentIndex = player.currentMediaItemIndex
-          if (mediaItem != null && currentIndex != C.INDEX_UNSET) {
-            val currentPosition = player.currentPosition
-            val wasPlaying = player.playWhenReady
-            player.stop()
-            player.seekTo(currentIndex, currentPosition)
-            player.prepare()
-            player.playWhenReady = wasPlaying
-          }
-
-          preloadUpcomingItems()
-        }
     }
 
     var isFirstQualityEmit = true
@@ -3280,6 +3212,11 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             artworkUrl = artworkUrl,
             listenedMs = 0L,
           )
+          socialProfileRepository.pushTasteSignal(
+            action = "skip",
+            trackId = videoId,
+            artist = artist,
+          )
         }
       }
     }
@@ -3312,8 +3249,6 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
 
     preloadUpcomingItems()
     setupLoudnessEnhancer()
-
-    discordUpdateJob?.cancel()
 
     scrobbleManager?.onSongStop()
     checkAndSubmitListenBrainzFinished()
@@ -3702,25 +3637,6 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         stopWidgetUpdates()
         releaseWifiLock()
       }
-      if (
-        !player.isPlaying &&
-          !events.containsAny(
-            Player.EVENT_POSITION_DISCONTINUITY,
-            Player.EVENT_MEDIA_ITEM_TRANSITION,
-          )
-      ) {
-        scope.launch { DiscordPresenceManager.stop() }
-      }
-    }
-
-    if (
-      events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_IS_PLAYING_CHANGED) &&
-        player.isPlaying
-    ) {
-      val mediaId = player.currentMetadata?.id
-      if (mediaId != null) {
-        scope.launch { database.song(mediaId).first()?.let { song -> ensurePresenceManager() } }
-      }
     }
 
     if (events.containsAny(Player.EVENT_PLAYBACK_STATE_CHANGED)) {
@@ -3768,6 +3684,75 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             scrobbleManager?.onSongStart(player.currentMetadata, duration = safeDur)
           }
           checkAndSubmitListenBrainzPlayingNow(mediaId)
+        }
+      }
+      scheduleSocialPresenceSync()
+    }
+  }
+
+  private fun scheduleSocialPresenceSync() {
+    val shouldShare = runCatching {
+      dataStore.get(com.nandu.harmonix.constants.ShareLiveListeningStatusKey, true)
+    }.getOrDefault(true)
+    val playing = ::player.isInitialized && player.isPlaying
+    val meta = if (::player.isInitialized) player.currentMetadata else null
+    val item = if (::player.isInitialized) player.currentMediaItem else null
+    val posMs = if (::player.isInitialized) player.currentPosition.coerceAtLeast(0L) else 0L
+    val durMs = if (::player.isInitialized) player.duration.coerceAtLeast(0L) else 0L
+
+    socialPresenceJob?.cancel()
+    socialPresenceHeartbeatJob?.cancel()
+
+    socialPresenceJob = scope.launch(Dispatchers.IO) {
+      delay(600L)
+      if (shouldShare && playing && item != null) {
+        val title = meta?.title ?: item.mediaMetadata.title?.toString().orEmpty()
+        val artist =
+          meta?.artists?.joinToString(", ") { it.name }
+            ?: item.mediaMetadata.artist?.toString().orEmpty()
+        val album = meta?.album?.title ?: item.mediaMetadata.albumTitle?.toString()
+        val artwork = meta?.thumbnailUrl ?: item.mediaMetadata.artworkUri?.toString()
+        runCatching {
+          socialProfileRepository.updateLivePresence(
+            isListening = true,
+            trackId = item.mediaId,
+            title = title,
+            artist = artist,
+            album = album,
+            artworkUrl = artwork,
+            durationMs = durMs,
+            positionMs = posMs,
+          )
+        }
+      } else {
+        runCatching { socialProfileRepository.updateLivePresence(isListening = false) }
+      }
+    }
+
+    if (shouldShare && playing && item != null) {
+      socialPresenceHeartbeatJob = scope.launch(Dispatchers.IO) {
+        while (true) {
+          delay(60_000L)
+          val activeItem = withContext(Dispatchers.Main) {
+            if (::player.isInitialized && player.isPlaying) player.currentMediaItem else null
+          } ?: break
+          val activeMeta = withContext(Dispatchers.Main) { player.currentMetadata }
+          val activeTitle = activeMeta?.title ?: activeItem.mediaMetadata.title?.toString().orEmpty()
+          val activeArtist =
+            activeMeta?.artists?.joinToString(", ") { it.name }
+              ?: activeItem.mediaMetadata.artist?.toString().orEmpty()
+          val activeArtwork =
+            activeMeta?.thumbnailUrl ?: activeItem.mediaMetadata.artworkUri?.toString()
+          runCatching {
+            socialProfileRepository.updateLivePresence(
+              isListening = true,
+              trackId = activeItem.mediaId,
+              title = activeTitle,
+              artist = activeArtist,
+              album = activeMeta?.album?.title,
+              artworkUrl = activeArtwork,
+            )
+          }
         }
       }
     }
@@ -3849,14 +3834,6 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     super.onPlaybackParametersChanged(playbackParameters)
     if (playbackParameters.speed != lastPlaybackSpeed) {
       lastPlaybackSpeed = playbackParameters.speed
-      discordUpdateJob?.cancel()
-
-      discordUpdateJob = scope.launch {
-        delay(1000)
-        if (player.playWhenReady && player.playbackState == Player.STATE_READY) {
-          currentSong.value?.let { song -> ensurePresenceManager() }
-        }
-      }
     }
   }
 
@@ -4519,63 +4496,6 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     }
   }
 
-  private fun currentPresenceSong(): Song? {
-    val mediaId = player.currentMediaItem?.mediaId ?: return null
-    return runBlocking(Dispatchers.IO) { database.song(mediaId).firstOrNull() }
-  }
-
-  private fun ensurePresenceManager() {
-    if (DiscordPresenceManager.lastRpcStartTime != null && lastPresenceToken != null) {
-      if (
-        dataStore.get(EnableDiscordRPCKey, true) && dataStore.get(DiscordTokenKey, "").isNotBlank()
-      ) {
-        DiscordPresenceManager.restart()
-      }
-      return
-    }
-
-    scope.launch {
-      if (!dataStore.get(EnableDiscordRPCKey, true)) {
-        if (DiscordPresenceManager.lastRpcStartTime != null) {
-          try {
-            DiscordPresenceManager.stop()
-          } catch (_: Exception) {}
-          lastPresenceToken = null
-        }
-        return@launch
-      }
-
-      val key = dataStore.get(DiscordTokenKey, "")
-      if (key.isBlank()) {
-        if (DiscordPresenceManager.lastRpcStartTime != null) {
-          try {
-            DiscordPresenceManager.stop()
-          } catch (_: Exception) {}
-          lastPresenceToken = null
-        }
-        return@launch
-      }
-
-      if (DiscordPresenceManager.lastRpcStartTime != null && lastPresenceToken == key) {
-        return@launch
-      }
-
-      try {
-        DiscordPresenceManager.stop()
-        DiscordPresenceManager.start(
-          context = this@MusicService,
-          token = key,
-          songProvider = { currentPresenceSong() },
-          positionProvider = { player.currentPosition },
-          isPausedProvider = { !player.isPlaying },
-        )
-        lastPresenceToken = key
-      } catch (ex: Exception) {
-        Timber.tag(TAG).e(ex, "Failed to start presence manager")
-      }
-    }
-  }
-
   private fun createDataSourceFactory(): DataSource.Factory {
     return ResolvingDataSource.Factory(DefaultDataSource.Factory(this, createCacheDataSource())) {
       dataSpec ->
@@ -4624,38 +4544,6 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
           }
       val lockedQuality = activeQualityInCache ?: getEffectiveAudioQuality()
 
-      val preferExtensionAudio = runCatching {
-        dataStore.get(PreferExtensionAudioKey, true)
-      }
-        .getOrDefault(true)
-      val isDataSaver = runCatching {
-        dataStore.get(com.nandu.harmonix.constants.DataSaverEnabledKey, false)
-      }
-        .getOrDefault(false)
-      val canUseAddon =
-        !isDataSaver &&
-          (preferExtensionAudio || lockedQuality.permitsAddons()) &&
-          addonAllowedFor(mediaId) &&
-          losslessFitsNetwork(lockedQuality)
-      val hasEnabledAddons = runBlocking(Dispatchers.IO) { extensionManager.hasEnabledAddons() }
-      val canBypassForAddon = canUseAddon && hasEnabledAddons
-      if (hasEnabledAddons && !canUseAddon) {
-        // Logged in release builds too: why a song plays from YouTube is otherwise invisible.
-        val reason =
-          when {
-            isDataSaver -> "data saver"
-            !(preferExtensionAudio || lockedQuality.permitsAddons()) -> "quality $lockedQuality"
-            isRateLimitedRecently() -> "host paced us (429/503) less than 2 min ago"
-            addonFallbackUntil.containsKey(mediaId) -> "its addon stream failed recently"
-            System.currentTimeMillis() - lastAddonStallAtMs < ADDON_STALL_COOLDOWN_MS ->
-              "playback stalled on lossless recently"
-            else ->
-              "throughput ${bandwidthMeter.bitrateEstimate / 1000} kbit/s below lossless " +
-                "(quality $lockedQuality)"
-          }
-        android.util.Log.i("ExtensionManager", "Not using the addon for $mediaId: $reason")
-      }
-
       val cachedStream =
         songUrlCache["${mediaId}_${lockedQuality.name}"]?.takeIf {
           it.expiresAtMs > System.currentTimeMillis()
@@ -4663,24 +4551,14 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
 
       if (!shouldBypassCache) {
         if (isFullyDownloaded) {
-          if (hasEnabledAddons) {
-            android.util.Log.i(
-              "ExtensionManager",
-              "Not using the addon for $mediaId: it is downloaded",
-            )
-          }
           scope.launch(Dispatchers.IO) { recoverSong(mediaId, isOfflinePlayback = true) }
           return@Factory dataSpec
         }
 
-        // If a cached stream exists, we only short-circuit if:
-        // 1. It is already an addon stream, OR
-        // 2. Addons are not active (so YouTube was expected)
-        // A cached link is used only when it is from the source this song should play from now.
         if (
           cachedStream != null &&
-            cachedStream.isFromExtension == canBypassForAddon &&
-            (!mediaId.startsWith("addon_") || cachedStream.isFromExtension) &&
+            !cachedStream.isFromExtension &&
+            !mediaId.startsWith("addon_") &&
             isPreferredAddonGenerationCurrent(resolutionGeneration)
         ) {
           if (
@@ -4790,91 +4668,9 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
               }
             }
 
-            val dbSong = database.song(mediaId).firstOrNull()
-            // Use metadata of the item actually being resolved, not the global
-            // trackedMediaItem: ExoPlayer resolves N+1 while trackedMediaItem is
-            // still N, which used to search/addon-resolve the wrong song and cache
-            // its URL under N+1 (same audio repeated, metadata correct).
-            // Player getters must run on the application (main) thread.
-            val queueItem = runCatching {
-              kotlinx.coroutines.withContext(Dispatchers.Main) {
-                player.findNextMediaItemById(mediaId)
-                  ?: player.mediaItems.find { it.mediaId == mediaId }
-              }
-            }
-              .getOrNull()
-            val queueMeta = queueItem?.metadata
-            val queueMediaMetadata = queueItem?.mediaMetadata
-            // Last resort only when it really is the same track.
-            val trackedMeta = trackedMediaItem?.takeIf { it.mediaId == mediaId }?.mediaMetadata
-            val knownTitle =
-              dbSong?.song?.title
-                ?: queueMeta?.title?.takeIf { it.isNotBlank() }
-                ?: queueMediaMetadata?.title?.toString()?.takeIf { it.isNotBlank() }
-                ?: trackedMeta?.title?.toString()
-            val knownArtist =
-              dbSong?.artists?.joinToString { it.name }?.replace(" - Topic", "")
-                ?: queueMeta?.artists?.joinToString(", ") { it.name }?.takeIf { it.isNotBlank() }
-                ?: queueMediaMetadata?.artist?.toString()?.takeIf { it.isNotBlank() }
-                ?: trackedMeta?.artist?.toString()
-            val knownDuration =
-              dbSong?.song?.duration?.let { if (it > 0) it * 1000L else null }
-                ?: queueMeta?.duration?.takeIf { it > 0 }?.times(1000L)
-                ?: trackedDurationMs.takeIf { trackedMediaItem?.mediaId == mediaId && it > 0 }
-
-            val extStream =
-              if (canUseAddon && hasEnabledAddons) {
-                extensionManager.resolveStream(
-                  knownTitle,
-                  knownArtist,
-                  knownDuration,
-                  mediaId,
-                  dataStore.get(PreferredAudioAddonIdKey, "").takeIf { it.isNotBlank() },
-                )
-              } else null
-            Timber.tag("MusicService")
-              .e(
-                "ADDON STREAM RESULT: url=${extStream?.url} format=${extStream?.format} quality=${extStream?.quality} audioQuality=${extStream?.audioQuality}",
-              )
-            if (extStream != null) {
-              isAddonStream = true
-              val flac = extStream.format.contains("flac", ignoreCase = true)
-              Result.success(
-                PlaybackData(
-                  audioConfig = null,
-                  videoDetails = null,
-                  playbackTracking = null,
-                  format =
-                    PlayerResponse.StreamingData.Format(
-                      itag = 0,
-                      url = extStream.url,
-                      mimeType = if (flac) "audio/flac" else "audio/mpeg",
-                      bitrate = if (flac) 1411000 else 320000,
-                      width = null,
-                      height = null,
-                      contentLength = null,
-                      quality = extStream.quality,
-                      fps = null,
-                      qualityLabel = null,
-                      averageBitrate = if (flac) 1411000 else 320000,
-                      audioQuality = "AUDIO_QUALITY_LOSSLESS",
-                      approxDurationMs = null,
-                      audioSampleRate = if (flac) 44100 else 48000,
-                      audioChannels = 2,
-                      loudnessDb = null,
-                      lastModified = null,
-                      signatureCipher = null,
-                      cipher = null,
-                      audioTrack = null,
-                    ),
-                  streamUrl = extStream.url,
-                  streamExpiresInSeconds = 3600,
-                  headers = mapOf(),
-                ),
-              )
-            } else if (mediaId.startsWith("addon_")) {
+            if (mediaId.startsWith("addon_")) {
               throw PlaybackException(
-                "This add-on track could not be resolved. Enable its audio extension or choose another source.",
+                "This track source is no longer supported.",
                 null,
                 PlaybackException.ERROR_CODE_REMOTE_ERROR,
               )
@@ -5146,6 +4942,18 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
           listenedMs = playbackStats.totalPlayTimeMs,
           completed = completed,
         )
+        socialProfileRepository.recordPlayEvent(
+          trackId = mediaItem.mediaId,
+          title = title,
+          artist = artist,
+          durationMs = playbackStats.totalPlayTimeMs,
+        )
+        socialProfileRepository.pushTasteSignal(
+          action = if (completed) "like" else "play",
+          trackId = mediaItem.mediaId,
+          artist = artist,
+          weight = if (completed) 1.2 else 0.7,
+        )
       }
     }
 
@@ -5289,7 +5097,6 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     if (dataStore.get(PersistentQueueKey, true)) {
       saveQueueToDisk()
     }
-    DiscordPresenceManager.stop()
     connectivityObserver.unregister()
     releaseWifiLock()
     abandonAudioFocus()
@@ -5311,8 +5118,12 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     playerStereoWideners.remove(player)
     playerEqProcessors.remove(player)?.let { dspController.removeAudioProcessor(it) }
 
+    socialPresenceJob?.cancel()
+    socialPresenceHeartbeatJob?.cancel()
+    kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+      runCatching { socialProfileRepository.updateLivePresence(isListening = false) }
+    }
     player.release()
-    discordUpdateJob?.cancel()
     scope.cancel()
     super.onDestroy()
   }
@@ -5527,36 +5338,6 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     withContext(Dispatchers.IO) {
       val resolutionGeneration = preferredAddonGeneration.get()
       try {
-        val dbSong = database.song(mediaId).firstOrNull()
-        val knownTitle = title?.takeIf { it.isNotBlank() } ?: dbSong?.song?.title
-        val knownArtist =
-          artist?.takeIf { it.isNotBlank() }
-            ?: dbSong?.artists?.joinToString(", ") { it.name }?.replace(" - Topic", "")
-        val knownDuration = dbSong?.song?.duration?.takeIf { it > 0 }?.times(1000L)
-        val preferExtensionAudio = runCatching {
-          dataStore.get(PreferExtensionAudioKey, true)
-        }
-          .getOrDefault(true)
-        val isDataSaver = runCatching {
-          dataStore.get(com.nandu.harmonix.constants.DataSaverEnabledKey, false)
-        }
-          .getOrDefault(false)
-        val canUseAddon = !isDataSaver && (preferExtensionAudio || audioQuality.permitsAddons())
-
-        if (canUseAddon && extensionManager.hasEnabledAddons()) {
-          val extensionStream =
-            extensionManager.resolveStream(
-              knownTitle,
-              knownArtist,
-              knownDuration,
-              mediaId,
-              dataStore.get(PreferredAudioAddonIdKey, "").takeIf { it.isNotBlank() },
-            )
-          if (!isPreferredAddonGenerationCurrent(resolutionGeneration)) return@withContext null
-          if (extensionStream != null) return@withContext extensionStream.url
-        }
-
-        // Add-on IDs are provider-specific synthetic IDs, not YouTube video IDs.
         if (mediaId.startsWith("addon_")) return@withContext null
         if (!isPreferredAddonGenerationCurrent(resolutionGeneration)) return@withContext null
 
@@ -6697,119 +6478,6 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
           ) {
             Timber.tag(TAG).d("Preloading stream for $mediaId")
             kotlin.runCatching {
-              val preferExtensionAudio = runCatching {
-                dataStore.get(PreferExtensionAudioKey, true)
-              }
-                .getOrDefault(true)
-              val isDataSaver = runCatching {
-                dataStore.get(com.nandu.harmonix.constants.DataSaverEnabledKey, false)
-              }
-                .getOrDefault(false)
-              val canUseAddon =
-                !isDataSaver &&
-                  (preferExtensionAudio || effectivePreloadQuality.permitsAddons()) &&
-                  addonAllowedFor(mediaId) &&
-                  losslessFitsNetwork(effectivePreloadQuality)
-              val hasEnabledAddons = extensionManager.hasEnabledAddons()
-
-              // Try extension first
-              var extStream: com.nandu.harmonix.extensions.AddonStreamResponse? = null
-              if (canUseAddon && hasEnabledAddons) {
-                val queueItem = runCatching {
-                  kotlinx.coroutines.withContext(Dispatchers.Main) {
-                    player.findNextMediaItemById(mediaId)
-                      ?: player.mediaItems.find { it.mediaId == mediaId }
-                  }
-                }
-                  .getOrNull()
-                val queueMeta = queueItem?.metadata
-                val queueMediaMetadata = queueItem?.mediaMetadata
-                val dbSongForAddon = database.song(mediaId).firstOrNull()
-                val addonTitle =
-                  dbSongForAddon?.song?.title
-                    ?: queueMeta?.title?.takeIf { it.isNotBlank() }
-                    ?: queueMediaMetadata?.title?.toString()?.takeIf { it.isNotBlank() }
-                val addonArtist =
-                  dbSongForAddon
-                    ?.artists
-                    ?.joinToString(", ") { artist -> artist.name }
-                    ?.replace(" - Topic", "")
-                    ?: queueMeta
-                      ?.artists
-                      ?.joinToString(", ") { it.name }
-                      ?.takeIf { it.isNotBlank() }
-                    ?: queueMediaMetadata?.artist?.toString()?.takeIf { it.isNotBlank() }
-                val addonDuration =
-                  dbSongForAddon?.song?.duration?.let { if (it > 0) it * 1000L else null }
-                    ?: queueMeta?.duration?.takeIf { it > 0 }?.times(1000L)
-
-                extStream =
-                  extensionManager.resolveStream(
-                    addonTitle,
-                    addonArtist,
-                    addonDuration,
-                    mediaId,
-                    dataStore.get(PreferredAudioAddonIdKey, "").takeIf { it.isNotBlank() },
-                  )
-              }
-
-              if (extStream != null) {
-                val flac = extStream.format.contains("flac", ignoreCase = true)
-                val playback =
-                  PlaybackData(
-                    audioConfig = null,
-                    videoDetails = null,
-                    playbackTracking = null,
-                    format =
-                      PlayerResponse.StreamingData.Format(
-                        itag = 0,
-                        url = extStream.url,
-                        mimeType = if (flac) "audio/flac" else "audio/mpeg",
-                        bitrate = if (flac) 1411000 else 320000,
-                        width = null,
-                        height = null,
-                        contentLength = null,
-                        quality = extStream.quality,
-                        fps = null,
-                        qualityLabel = null,
-                        averageBitrate = if (flac) 1411000 else 320000,
-                        audioQuality = "AUDIO_QUALITY_LOSSLESS",
-                        approxDurationMs = null,
-                        audioSampleRate = if (flac) 44100 else 48000,
-                        audioChannels = 2,
-                        loudnessDb = null,
-                        lastModified = null,
-                        signatureCipher = null,
-                        cipher = null,
-                        audioTrack = null,
-                      ),
-                    streamUrl = extStream.url,
-                    streamExpiresInSeconds = 3600,
-                    headers = mapOf(),
-                  )
-                val stream = ResolvedStream.from(playback, isFromExtension = true)
-                if (
-                  !cacheStreamIfCurrentPreferredAddonGeneration(
-                    resolutionGeneration,
-                    "${mediaId}_${effectivePreloadQuality.name}",
-                    stream,
-                    mediaId,
-                    urlGeneration,
-                  )
-                )
-                  return@runCatching
-                claimPlayerCache(
-                  mediaId,
-                  fromAddon = true,
-                  database.format(mediaId).firstOrNull()?.codecs,
-                )
-                Timber.tag(TAG).d("Preloaded addon stream for $mediaId")
-
-                if (!isPreferredAddonGenerationCurrent(resolutionGeneration)) return@runCatching
-                prefetchStreamBytes(stream, mediaId, ADDON_PREFETCH_MAX_BYTES)
-                return@runCatching
-              }
-
               if (mediaId.startsWith("addon_")) {
                 return@runCatching
               }

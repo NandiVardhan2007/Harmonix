@@ -119,12 +119,34 @@ class MemoryCollection {
 
     if (!targetDoc) return { matchedCount: 0, modifiedCount: 0 };
 
+    // Enforce unique username constraint in memory mode just like MongoDB's unique index
+    if (this.name === 'users' && update.$set && typeof update.$set.username === 'string' && update.$set.username) {
+      for (const [k, d] of this.docs.entries()) {
+        if (k !== existingKey && d.username === update.$set.username) {
+          throw Object.assign(new Error(`E11000 duplicate key error on users.username: ${update.$set.username}`), {
+            code: 11000,
+          });
+        }
+      }
+    }
+
     if (update.$set) {
       Object.assign(targetDoc, update.$set);
     }
     if (update.$inc) {
       for (const [k, v] of Object.entries(update.$inc)) {
-        targetDoc[k] = (Number(targetDoc[k]) || 0) + Number(v);
+        if (k.includes('.')) {
+          const parts = k.split('.');
+          let cur = targetDoc;
+          for (let i = 0; i < parts.length - 1; i++) {
+            if (!cur[parts[i]] || typeof cur[parts[i]] !== 'object') cur[parts[i]] = {};
+            cur = cur[parts[i]];
+          }
+          const leaf = parts[parts.length - 1];
+          cur[leaf] = (Number(cur[leaf]) || 0) + Number(v);
+        } else {
+          targetDoc[k] = (Number(targetDoc[k]) || 0) + Number(v);
+        }
       }
     }
     if (update.$unset) {
@@ -261,12 +283,15 @@ async function ensureIndexes(database) {
   try {
     await database.collection('users').createIndex({ username: 1 }, { unique: true, sparse: true });
     await database.collection('users').createIndex({ email: 1 });
+    await database.collection('users').createIndex({ displayName: 1 });
+    await database.collection('users').createIndex({ status: 1, lastActiveAt: -1 });
     await database.collection('users').createIndex({ lastActiveAt: -1 });
     await database.collection('libraries').createIndex({ updatedAt: -1 });
     await database.collection('playlists').createIndex({ uid: 1, updatedAt: -1 });
     await database.collection('user_downloads').createIndex({ uid: 1, downloadedAt: -1 });
     await database.collection('friends').createIndex({ fromUid: 1, status: 1 });
     await database.collection('friends').createIndex({ toUid: 1, status: 1 });
+    await database.collection('friends').createIndex({ fromUid: 1, toUid: 1 });
     await database.collection('feedback').createIndex({ createdAt: -1 });
     await database.collection('feedback').createIndex({ uid: 1, createdAt: -1 });
     await database.collection('files').createIndex({ uid: 1, createdAt: -1 });

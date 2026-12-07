@@ -76,21 +76,24 @@ describe('Harmonix Backend API & Admin Panel', () => {
     const me2 = await req('/me', { headers: user2Headers });
     assert.equal(me2.status, 200);
 
-    const avail = await req('/me/username-available?username=nandu_music', { headers: user1Headers });
+    const badAvail = await req('/me/username-available?username=nandu_music', { headers: user1Headers });
+    assert.equal(badAvail.json.available, false);
+
+    const avail = await req('/me/username-available?username=@nandu.07', { headers: user1Headers });
     assert.equal(avail.json.available, true);
 
     const upd = await req('/me', {
       method: 'PUT',
       headers: user1Headers,
-      body: JSON.stringify({ username: 'nandu_music', displayName: 'Nandu' }),
+      body: JSON.stringify({ username: '@nandu.07', displayName: 'Nandu' }),
     });
     assert.equal(upd.status, 200);
-    assert.equal(upd.json.username, 'nandu_music');
+    assert.equal(upd.json.username, '@nandu.07');
 
     const conflict = await req('/me', {
       method: 'PUT',
       headers: user2Headers,
-      body: JSON.stringify({ username: 'nandu_music' }),
+      body: JSON.stringify({ username: '@nandu.07' }),
     });
     assert.equal(conflict.status, 409);
 
@@ -174,7 +177,7 @@ describe('Harmonix Backend API & Admin Panel', () => {
     const sendReq = await req('/friends/request', {
       method: 'POST',
       headers: user2Headers,
-      body: JSON.stringify({ username: 'nandu_music' }),
+      body: JSON.stringify({ username: '@nandu.07' }),
     });
     assert.equal(sendReq.status, 201);
 
@@ -245,7 +248,7 @@ describe('Harmonix Backend API & Admin Panel', () => {
 
     const detail = await req('/admin/api/users/dev_user_one', { headers: adminHeaders });
     assert.equal(detail.status, 200);
-    assert.equal(detail.json.profile.username, 'nandu_music');
+    assert.equal(detail.json.profile.username, '@nandu.07');
     assert.ok(detail.json.tasteProfile);
     assert.ok(detail.json.recommendations);
     assert.ok(detail.json.stats);

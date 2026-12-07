@@ -1,5 +1,10 @@
 {
   "features": [
+    "Harmonix Logo Collection: choose from 12 custom Harmonix launcher icons (Ice Glass, Chalk, Ink, Vermilion, Ultramarine, Pistachio, Lagoon, Sunset, Orchid, Copper, Glacier, Midnight) in Settings -> Appearance -> App Icon",
+    "Profile & Friends Hub: dedicated Profile screen with static image and animated .gif avatar uploads, strict unique usernames (a-z, 0-9, . and @), listening stats, live listening status toggle, friend search/requests, and real-time friend listening activity",
+    "On-Device ML Taste Model: compact online preference model (`TasteMlModel`) trained from plays, completions, skips, and likes to power Taste Mix, Home Quick Picks, Daily Discover, Hero Carousel, and Music Flow recommendations alongside backend taste sync",
+    "Harmonix Jam Sessions: full WebSocket Jam backend integration (`/ws`) with room creation, approvals, live playback sync, chat, and reconnection recovery",
+    "Ambient Mode Gestures: double-tap to like, left-edge swipe for brightness, right-edge swipe for volume, and horizontal swipe for next/previous tracks",
     "Local Taste Engine: Offline, account-free algorithmic recommendation engine with skip tracking and taste mix generation",
     "Local Taste Engine (Slice 2): Multi-source Last.fm recommendation pipeline (similar tracks, similar artists, top genres) with 1-hour taste snapshot caching and additive scoring bonuses",
     "Local Taste Engine (Slice 3): Genre awareness with additive scoring bonus (+1.0), YouTube taste signals extraction, cross-screen generation status synchronization, and 'From Taste' quick action",
@@ -10,6 +15,10 @@
     "Settings: new \"Collapse navigation bar while scrolling\" option under Liquid Glass settings (on by default) for the default bottom navigation bar; turn it off to keep that bar expanded while scrolling. The Apple style floating bar keeps its own shrink behavior"
   ],
   "bug_fixes": [
+    "Account & Sign-In: fix Account Settings showing logged out after Harmonix/YouTube Music login, align Firebase Web API key to `harmonix-e51fd` with Google Credential Manager Sign-In, and fix password reset OTP email fallback and recovery validation",
+    "In-App Updater & Public Repo: fix redirect/progress handling so in-app update downloads and installs complete cleanly inside the app, and route all release/about links strictly to the public `Harmonix-Releases` repository",
+    "Cleanups: remove Desktop client release banner, Extensions/Addons, Discord integration (while keeping Last.fm), and waveform app icon variants",
+    "Performance: eliminate N+1 database queries across Room sync/album/library lookups and backend user/friend/admin endpoints",
     "Queue: fix snackbar saying a song was removed from the playlist when swiping it out of the playback queue (#866)",
     "Stats: fix NullPointerException crash when opening Stats by making SongWithStats thumbnailUrl and play counts safely nullable, removing unsafe forced unwraps, and guarding date sequence boundaries (#646)",
     "Playback: fix custom addon (BitChord) queue repeating the first track audio when advancing, caused by stale trackedMediaItem metadata and loose title-only matching; resolve per-mediaId metadata with strict title+artist+duration match and addon-aware preload",

@@ -51,6 +51,7 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -572,6 +573,11 @@ class MainActivity : ComponentActivity() {
     val enableHighRefreshRate by rememberPreference(EnableHighRefreshRateKey, defaultValue = true)
     val context = LocalContext.current
     var showUpdateDialog by remember { androidx.compose.runtime.mutableStateOf(false) }
+    var pendingOpenUpdater by remember {
+      androidx.compose.runtime.mutableStateOf(
+        intent?.action == com.nandu.harmonix.harmonix.UpdateNotificationHelper.ACTION_OPEN_UPDATE,
+      )
+    }
     var availableUpdateVersion by remember { androidx.compose.runtime.mutableStateOf("") }
     var availableUpdateChangelog by remember {
       androidx.compose.runtime.mutableStateOf<
@@ -771,6 +777,10 @@ class MainActivity : ComponentActivity() {
           changelog = availableUpdateChangelog,
           description = availableUpdateDescription,
           onDismiss = { showUpdateDialog = false },
+          onUpdateClick = {
+            showUpdateDialog = false
+            pendingOpenUpdater = true
+          },
         )
       } else {
         whatsNewInfo?.let { info ->
@@ -814,6 +824,12 @@ class MainActivity : ComponentActivity() {
         val bottomInsetDp = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
 
         val navController = rememberNavController()
+        LaunchedEffect(pendingOpenUpdater) {
+          if (pendingOpenUpdater) {
+            pendingOpenUpdater = false
+            navController.navigate("update")
+          }
+        }
         val blockedArtists by
           dataStore.data
             .map { it[BlockedArtistsKey] ?: emptySet() }
@@ -830,6 +846,21 @@ class MainActivity : ComponentActivity() {
         }
         val homeViewModel: HomeViewModel = hiltViewModel()
         val accountImageUrl by homeViewModel.accountImageUrl.collectAsState()
+        val socialProfileRepo = remember(context) {
+          dagger.hilt.android.EntryPointAccessors.fromApplication(
+              context.applicationContext,
+              com.nandu.harmonix.data.backend.BackendEntryPoint::class.java,
+            )
+            .socialProfileRepository()
+        }
+        val socialProfile by socialProfileRepo.profile.collectAsState()
+        LaunchedEffect(cloudUser) {
+          if (cloudUser != null) {
+            runCatching { socialProfileRepo.refreshProfile() }
+          }
+        }
+        val topBarAvatarUrl =
+          socialProfile?.user?.avatarUrl?.takeIf { it.isNotBlank() } ?: accountImageUrl
         val navBackStackEntry by navController.currentBackStackEntryAsState()
         val onRailSearchLongClick: () -> Unit =
           remember(navController) {
@@ -1166,6 +1197,12 @@ class MainActivity : ComponentActivity() {
             handleRecognitionIntent(intent, navController)
           } else if (
             intent != null &&
+              intent.action ==
+                com.nandu.harmonix.harmonix.UpdateNotificationHelper.ACTION_OPEN_UPDATE
+          ) {
+            navController.navigate("update")
+          } else if (
+            intent != null &&
               intent.action == android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH
           ) {
             handleAssistantSearchIntent(intent, navController)
@@ -1182,6 +1219,11 @@ class MainActivity : ComponentActivity() {
                 handleDeepLinkIntent(newIntent, navController)
               } else if (newIntent.action == ACTION_RECOGNITION) {
                 handleRecognitionIntent(newIntent, navController)
+              } else if (
+                newIntent.action ==
+                  com.nandu.harmonix.harmonix.UpdateNotificationHelper.ACTION_OPEN_UPDATE
+              ) {
+                navController.navigate("update")
               } else if (
                 newIntent.action == android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH
               ) {
@@ -1386,10 +1428,11 @@ class MainActivity : ComponentActivity() {
                                   shape = CircleShape,
                                 ),
                           )
-                          if (accountImageUrl != null) {
+                          if (topBarAvatarUrl != null) {
                             AsyncImage(
-                              model = accountImageUrl,
+                              model = topBarAvatarUrl,
                               contentDescription = stringResource(R.string.account),
+                              contentScale = ContentScale.Crop,
                               modifier = Modifier.size(24.dp).clip(CircleShape),
                             )
                           } else {

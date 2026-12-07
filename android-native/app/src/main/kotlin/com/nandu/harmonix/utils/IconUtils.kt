@@ -7,9 +7,18 @@ import android.content.pm.PackageManager
 
 enum class AppIconType(val value: Int, val alias: String) {
   DEFAULT(0, "MainActivityAlias"),
-  VIOLET(1, "WaveViolet"),
-  CORAL(2, "WaveCoral"),
-  MONO(3, "WaveMono"),
+  ICE_GLASS(1, "MainActivityAliasIceGlass"),
+  CHALK(2, "MainActivityAliasChalk"),
+  INK(3, "MainActivityAliasInk"),
+  VERMILION(4, "MainActivityAliasVermilion"),
+  ULTRAMARINE(5, "MainActivityAliasUltramarine"),
+  PISTACHIO(6, "MainActivityAliasPistachio"),
+  LAGOON(7, "MainActivityAliasLagoon"),
+  SUNSET(8, "MainActivityAliasSunset"),
+  ORCHID(9, "MainActivityAliasOrchid"),
+  COPPER(10, "MainActivityAliasCopper"),
+  GLACIER(11, "MainActivityAliasGlacier"),
+  MIDNIGHT(12, "MainActivityAliasMidnight"),
 }
 
 object IconUtils {

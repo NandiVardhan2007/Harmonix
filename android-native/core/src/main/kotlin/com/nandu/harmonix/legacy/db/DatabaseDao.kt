@@ -654,6 +654,10 @@ interface DatabaseDao {
 
   @Transaction
   @Query("SELECT * FROM song WHERE id IN (:songIds)")
+  fun getSongsByIdsBlocking(songIds: List<String>): List<Song>
+
+  @Transaction
+  @Query("SELECT * FROM song WHERE id IN (:songIds)")
   fun getSongsByIdsFlow(songIds: List<String>): Flow<List<Song>>
 
   @Transaction
@@ -1497,11 +1501,17 @@ interface DatabaseDao {
     ) {
       return
     }
-    albumPage.songs
-      .map(SongItem::toMediaMetadata)
+    val albumSongs = albumPage.songs.map(SongItem::toMediaMetadata)
+    val existingAlbumSongs =
+      albumSongs
+        .map { it.id }
+        .chunked(500)
+        .flatMap { getSongsByIdsBlocking(it) }
+        .associateBy { it.id }
+    albumSongs
       .onEach(::insert)
       .onEach {
-        val existingSong = getSongByIdBlocking(it.id)
+        val existingSong = existingAlbumSongs[it.id]
         if (existingSong != null) {
           update(existingSong, it)
         }
@@ -1612,11 +1622,17 @@ interface DatabaseDao {
     if (artists?.size != albumPage.album.artists?.size) {
       artists?.forEach(::delete)
     }
-    albumPage.songs
-      .map(SongItem::toMediaMetadata)
+    val updatedAlbumSongs = albumPage.songs.map(SongItem::toMediaMetadata)
+    val existingUpdatedSongs =
+      updatedAlbumSongs
+        .map { it.id }
+        .chunked(500)
+        .flatMap { getSongsByIdsBlocking(it) }
+        .associateBy { it.id }
+    updatedAlbumSongs
       .onEach(::insert)
       .onEach {
-        val existingSong = getSongByIdBlocking(it.id)
+        val existingSong = existingUpdatedSongs[it.id]
         if (existingSong != null) {
           update(existingSong, it)
         }

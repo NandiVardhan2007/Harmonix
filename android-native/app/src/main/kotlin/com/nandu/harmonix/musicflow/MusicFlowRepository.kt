@@ -15,6 +15,8 @@ import com.nandu.harmonix.constants.HideVideoSongsKey
 import com.nandu.harmonix.constants.MusicFlowHideRecentKey
 import com.nandu.harmonix.db.MusicDatabase
 import com.nandu.harmonix.db.entities.Song
+import com.nandu.harmonix.generate.TasteMlModel
+import com.nandu.harmonix.generate.TasteTrackFeatures
 import com.nandu.harmonix.utils.dataStore
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -29,6 +31,7 @@ class MusicFlowOfflineException(cause: Throwable?) : Exception(cause)
 data class MusicFlowSignals(
   val filter: MusicFlowCandidateFilter,
   val likedArtists: Set<String>,
+  val tasteScorer: (suspend (List<MusicFlowItem>) -> Map<String, Float>)? = null,
 )
 
 interface MusicFlowCursor {
@@ -51,6 +54,7 @@ class MusicFlowRepository
 constructor(
   @ApplicationContext private val context: Context,
   private val database: MusicDatabase,
+  private val tasteMlModel: TasteMlModel? = null,
 ) : MusicFlowFeedSource {
 
   override suspend fun signals(): MusicFlowSignals =
@@ -71,6 +75,22 @@ constructor(
               },
           ),
         likedArtists = liked.flatMap { song -> song.artists.map { it.id } }.toSet(),
+        tasteScorer =
+          tasteMlModel?.let { model ->
+            { items ->
+              val scores =
+                model.predictAffinities(
+                  items.map { item ->
+                    TasteTrackFeatures(
+                      title = item.song.title,
+                      artist = item.song.artists.joinToString(", ") { it.name },
+                      isExplicit = item.song.explicit,
+                    )
+                  },
+                )
+              items.mapIndexed { idx, item -> item.songId to scores.getOrElse(idx) { 0.5f } }.toMap()
+            }
+          },
       )
     }
 

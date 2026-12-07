@@ -1,8 +1,8 @@
 [package]
 name = "harmonix-desktop"
-version = "2.8.0"
+version = "3.0.0"
 description = "Multi-Source HD Music Streaming · Synced Live Lyrics · AI Sing-Along · Offline Downloads"
-authors = ["Nandi Vardhan <nandivardhan2007@gmail.com>"]
+authors = ["Nandi Vardhan <harmonixapplication@gmail.com>"]
 edition = "2021"
 rust-version = "1.75"
 

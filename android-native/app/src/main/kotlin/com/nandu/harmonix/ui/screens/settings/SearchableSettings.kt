@@ -1440,12 +1440,6 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
       "settings/update",
     ),
     SearchableSetting(
-      stringResource(R.string.discord_integration),
-      stringResource(R.string.discord_integration_desc),
-      "Account",
-      "settings/account",
-    ),
-    SearchableSetting(
       stringResource(R.string.lastfm_integration),
       stringResource(R.string.lastfm_integration_desc),
       "Account",
@@ -1482,20 +1476,6 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
     ),
     SearchableSetting("Hide volume slider", null, "Appearance", "settings/appearance"),
     SearchableSetting("Show codec on player", null, "Appearance", "settings/appearance"),
-    SearchableSetting(
-      stringResource(R.string.experiment_settings),
-      stringResource(R.string.experiment_settings_desc),
-      "Discord",
-      "settings/discord/experimental",
-    ),
-    SearchableSetting("Show Button 1", null, "Discord", "settings/discord/experimental"),
-    SearchableSetting("Button 1 Label", null, "Discord", "settings/discord/experimental"),
-    SearchableSetting("Button 1 URL Source", null, "Discord", "settings/discord/experimental"),
-    SearchableSetting("Button 1 Custom URL", null, "Discord", "settings/discord/experimental"),
-    SearchableSetting("Show Button 2", null, "Discord", "settings/discord/experimental"),
-    SearchableSetting("Button 2 Label", null, "Discord", "settings/discord/experimental"),
-    SearchableSetting("Button 2 URL Source", null, "Discord", "settings/discord/experimental"),
-    SearchableSetting("Button 2 Custom URL", null, "Discord", "settings/discord/experimental"),
     SearchableSetting(
       stringResource(R.string.enable_scrobbling),
       stringResource(R.string.enable_scrobbling_desc),
@@ -1546,85 +1526,6 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
       "settings/ai",
     ),
     SearchableSetting("Supported Links", null, "Settings", "settings"),
-    SearchableSetting(
-      stringResource(R.string.refresh),
-      stringResource(R.string.refresh_desc),
-      "Discord",
-      "settings/discord",
-    ),
-    SearchableSetting(
-      stringResource(R.string.activity_status),
-      stringResource(R.string.activity_status_desc),
-      "Discord",
-      "settings/discord",
-    ),
-    SearchableSetting(
-      stringResource(R.string.platform_status),
-      stringResource(R.string.platform_status_desc),
-      "Discord",
-      "settings/discord",
-    ),
-    SearchableSetting(
-      stringResource(R.string.discord_activity_name),
-      stringResource(R.string.discord_activity_name_desc),
-      "Discord",
-      "settings/discord",
-    ),
-    SearchableSetting(
-      stringResource(R.string.discord_activity_details),
-      stringResource(R.string.discord_activity_details_desc),
-      "Discord",
-      "settings/discord",
-    ),
-    SearchableSetting(
-      stringResource(R.string.discord_activity_state),
-      stringResource(R.string.discord_activity_state_desc),
-      "Discord",
-      "settings/discord",
-    ),
-    SearchableSetting(
-      stringResource(R.string.discord_show_when_paused),
-      stringResource(R.string.discord_show_when_paused_desc),
-      "Discord",
-      "settings/discord",
-    ),
-    SearchableSetting(
-      stringResource(R.string.discord_activity_type),
-      stringResource(R.string.discord_activity_type_desc),
-      "Discord",
-      "settings/discord",
-    ),
-    SearchableSetting(
-      stringResource(R.string.large_image),
-      stringResource(R.string.large_image_desc),
-      "Discord",
-      "settings/discord",
-    ),
-    SearchableSetting(
-      stringResource(R.string.large_image_custom_url),
-      stringResource(R.string.large_image_custom_url_desc),
-      "Discord",
-      "settings/discord",
-    ),
-    SearchableSetting(
-      stringResource(R.string.small_image),
-      stringResource(R.string.small_image_desc),
-      "Discord",
-      "settings/discord",
-    ),
-    SearchableSetting(
-      stringResource(R.string.small_image_custom_url),
-      stringResource(R.string.small_image_custom_url_desc),
-      "Discord",
-      "settings/discord",
-    ),
-    SearchableSetting(
-      stringResource(R.string.logout_confirm_title),
-      stringResource(R.string.logout_confirm_title_desc),
-      "Discord",
-      "settings/discord",
-    ),
-    SearchableSetting("Edit", null, "Discord", "settings/discord"),
     SearchableSetting(
       stringResource(R.string.automix),
       stringResource(R.string.automix_desc),
@@ -1934,15 +1835,7 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
       "Content",
       "settings/content",
     ),
-    SearchableSetting(
-      stringResource(R.string.discord),
-      stringResource(R.string.discord_integration_desc),
-      "Account",
-      "settings/account",
-    ),
     SearchableSetting("Add another account", null, "Account", "settings/account"),
-    SearchableSetting("Edit Discord Profile", null, "Discord", "settings/discord"),
-    SearchableSetting(stringResource(R.string.preview), null, "Discord", "settings/discord"),
     SearchableSetting(stringResource(R.string.not_logged_in), null, "LastFM", "settings/lastfm"),
 
     // App Icon Settings
@@ -1960,57 +1853,8 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
     SearchableSetting("Buy Me a Coffee", "Support the developer", "About", "settings/about"),
     SearchableSetting("Patreon", "Support the developer on Patreon", "About", "settings/about"),
     SearchableSetting("UPI", "Support the developer via UPI", "About", "settings/about"),
-    SearchableSetting("Discord", "Join the Harmonix community", "About", "settings/about"),
   ) +
     listOf(
-        SearchableSetting(
-          "Show Button 1",
-          "Show Button 1 in Discord Rich Presence",
-          "Discord RPC",
-          "settings/discord/experimental",
-        ),
-        SearchableSetting(
-          "Button 1 Label",
-          "Label for Button 1",
-          "Discord RPC",
-          "settings/discord/experimental",
-        ),
-        SearchableSetting(
-          "Button 1 URL Source",
-          "URL Source for Button 1",
-          "Discord RPC",
-          "settings/discord/experimental",
-        ),
-        SearchableSetting(
-          "Button 1 Custom URL",
-          "Custom URL for Button 1",
-          "Discord RPC",
-          "settings/discord/experimental",
-        ),
-        SearchableSetting(
-          "Show Button 2",
-          "Show Button 2 in Discord Rich Presence",
-          "Discord RPC",
-          "settings/discord/experimental",
-        ),
-        SearchableSetting(
-          "Button 2 Label",
-          "Label for Button 2",
-          "Discord RPC",
-          "settings/discord/experimental",
-        ),
-        SearchableSetting(
-          "Button 2 URL Source",
-          "URL Source for Button 2",
-          "Discord RPC",
-          "settings/discord/experimental",
-        ),
-        SearchableSetting(
-          "Button 2 Custom URL",
-          "Custom URL for Button 2",
-          "Discord RPC",
-          "settings/discord/experimental",
-        ),
         SearchableSetting(
           "Local Backup",
           "Create a local backup",
@@ -2172,36 +2016,6 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
           "Configure ambient mode",
           "Appearance",
           "settings/ambient",
-        ),
-        SearchableSetting(
-          "Prefer Extension Audio",
-          "Search extensions before YouTube Music",
-          "Extensions",
-          "settings/extensions",
-        ),
-        SearchableSetting(
-          "High Quality (320kbps) Music",
-          "Visit github.com/NandiVardhan2007/Harmonix for setup guide",
-          "Extensions",
-          "settings/extensions",
-        ),
-        SearchableSetting(
-          "Add Custom Server",
-          "Add a custom extension server",
-          "Extensions",
-          "settings/extensions",
-        ),
-        SearchableSetting(
-          "Add Extension",
-          "Add a new extension",
-          "Extensions",
-          "settings/extensions",
-        ),
-        SearchableSetting(
-          "Extension Sources",
-          "Manage extension sources",
-          "Extensions",
-          "settings/extensions",
         ),
         SearchableSetting(
           "Blocked Artists",
@@ -2399,37 +2213,6 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
           "Explain an issue and attach screenshots or screen recordings",
           "Account",
           "settings/report_bug",
-        ),
-        // Extensions
-        SearchableSetting(
-          "Extensions",
-          "Manage third-party content plugins and addon providers",
-          "Extensions",
-          "settings/extensions",
-        ),
-        SearchableSetting(
-          "Prefer Extension Audio",
-          "Search extensions before YouTube Music",
-          "Extensions",
-          "settings/extensions",
-        ),
-        SearchableSetting(
-          "High Quality (320kbps) Music",
-          "Setup guide for 320kbps high quality extension playback",
-          "Extensions",
-          "settings/extensions",
-        ),
-        SearchableSetting(
-          "Add Custom Server",
-          "Configure a custom addon host repository",
-          "Extensions",
-          "settings/extensions",
-        ),
-        SearchableSetting(
-          "Add Extension",
-          "Install extension via repository URL",
-          "Extensions",
-          "settings/extensions",
         ),
         // Ambient Mode
         SearchableSetting(

@@ -19,6 +19,7 @@ class SongPlayStatsRepository
 @Inject
 constructor(
   private val songPlayStatsDao: SongPlayStatsDao,
+  private val tasteMlModel: TasteMlModel? = null,
 ) {
   private val mutex = Mutex()
 
@@ -61,6 +62,14 @@ constructor(
             }
           songPlayStatsDao.upsert(updated)
         }
+        val target =
+          if (completed) 0.94f
+          else (0.55f + 0.25f * kotlin.math.min(listenedMs / 180_000f, 1f))
+        tasteMlModel?.recordFeedback(
+          features = TasteTrackFeatures(title = title, artist = artist),
+          target = target,
+          weight = if (completed) 1.25f else 0.7f,
+        )
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
@@ -106,6 +115,11 @@ constructor(
             }
           songPlayStatsDao.upsert(updated)
         }
+        tasteMlModel?.recordFeedback(
+          features = TasteTrackFeatures(title = title, artist = artist),
+          target = 0.06f,
+          weight = 1.25f,
+        )
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {

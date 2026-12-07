@@ -31,66 +31,96 @@ export function getEmailProviderStatus() {
  * Sends a transactional email via Brevo API (primary), with SMTP / Resend fallback.
  */
 export async function sendEmail({ to, subject, text, html }) {
-  if (config.brevoApiKey) {
-    const resp = await fetch('https://api.brevo.com/v3/smtp/email', {
-      method: 'POST',
-      headers: {
-        'api-key': config.brevoApiKey,
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
-      body: JSON.stringify({
-        sender: {
-          name: config.brevoSenderName || 'Harmonix',
-          email: config.brevoSenderEmail,
-        },
-        to: [{ email: to }],
-        subject,
-        textContent: text,
-        htmlContent: html,
-      }),
-    });
+  const errors = [];
 
-    if (!resp.ok) {
+  if (config.brevoApiKey) {
+    try {
+      const resp = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: {
+          'api-key': config.brevoApiKey,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        signal: AbortSignal.timeout(10_000),
+        body: JSON.stringify({
+          sender: {
+            name: config.brevoSenderName || 'Harmonix',
+            email: config.brevoSenderEmail,
+          },
+          to: [{ email: to }],
+          subject,
+          textContent: text,
+          htmlContent: html,
+        }),
+      });
+
+      if (resp.ok) {
+        const data = await resp.json().catch(() => ({}));
+        return { delivered: true, provider: 'brevo', messageId: data.messageId || null };
+      }
       const errText = await resp.text().catch(() => '');
-      throw new Error(`Brevo API error (${resp.status}): ${errText}`);
+      const msg = `Brevo API error (${resp.status}): ${errText}`;
+      console.warn('[mailer]', msg);
+      errors.push(msg);
+    } catch (err) {
+      const msg = `Brevo API request failed: ${err.message}`;
+      console.warn('[mailer]', msg);
+      errors.push(msg);
     }
-    const data = await resp.json().catch(() => ({}));
-    return { delivered: true, provider: 'brevo', messageId: data.messageId || null };
   }
 
   const smtp = getTransporter();
   if (smtp) {
-    await smtp.sendMail({
-      from: config.smtpFrom,
-      to,
-      subject,
-      text,
-      html,
-    });
-    return { delivered: true, provider: 'smtp' };
-  }
-
-  if (config.resendApiKey) {
-    const resp = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${config.resendApiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
+    try {
+      await smtp.sendMail({
         from: config.smtpFrom,
-        to: [to],
+        to,
         subject,
         text,
         html,
-      }),
-    });
-    if (!resp.ok) {
-      const errText = await resp.text().catch(() => '');
-      throw new Error(`Email provider error (${resp.status}): ${errText}`);
+      });
+      return { delivered: true, provider: 'smtp' };
+    } catch (err) {
+      const msg = `SMTP send failed: ${err.message}`;
+      console.warn('[mailer]', msg);
+      errors.push(msg);
     }
-    return { delivered: true, provider: 'resend' };
+  }
+
+  if (config.resendApiKey) {
+    try {
+      const resp = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${config.resendApiKey}`,
+          'Content-Type': 'application/json',
+        },
+        signal: AbortSignal.timeout(10_000),
+        body: JSON.stringify({
+          from: config.smtpFrom,
+          to: [to],
+          subject,
+          text,
+          html,
+        }),
+      });
+      if (resp.ok) {
+        return { delivered: true, provider: 'resend' };
+      }
+      const errText = await resp.text().catch(() => '');
+      const msg = `Resend API error (${resp.status}): ${errText}`;
+      console.warn('[mailer]', msg);
+      errors.push(msg);
+    } catch (err) {
+      const msg = `Resend API request failed: ${err.message}`;
+      console.warn('[mailer]', msg);
+      errors.push(msg);
+    }
+  }
+
+  if (errors.length > 0) {
+    throw new Error(errors.join(' | '));
   }
 
   if (config.nodeEnv !== 'production') {

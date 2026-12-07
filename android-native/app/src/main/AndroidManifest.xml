@@ -118,7 +118,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
 
-            <!-- Listen Together invite link (HTTPS App Link - works after APK installation verification) -->
+            <!-- Listen Together invite link (HTTPS App Link) -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
 
@@ -126,7 +126,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
 
                 <data android:scheme="https" />
-                <data android:host="metroserverx.meowery.eu" />
+                <data android:host="harmonix-music-v02.onrender.com" />
                 <data android:pathPrefix="/listen" />
             </intent-filter>
 
@@ -249,12 +249,12 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name=".WaveMono"
+            android:name=".MainActivityAliasIceGlass"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/wave_mono"
+            android:icon="@mipmap/ic_logo_ice_glass"
             android:label="@string/app_name"
-            android:roundIcon="@mipmap/wave_mono"
+            android:roundIcon="@mipmap/ic_logo_ice_glass"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -262,12 +262,12 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name=".WaveCoral"
+            android:name=".MainActivityAliasChalk"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/wave_coral"
+            android:icon="@mipmap/ic_logo_chalk"
             android:label="@string/app_name"
-            android:roundIcon="@mipmap/wave_coral"
+            android:roundIcon="@mipmap/ic_logo_chalk"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -275,12 +275,129 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name=".WaveViolet"
+            android:name=".MainActivityAliasInk"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/wave_violet"
+            android:icon="@mipmap/ic_logo_ink"
             android:label="@string/app_name"
-            android:roundIcon="@mipmap/wave_violet"
+            android:roundIcon="@mipmap/ic_logo_ink"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityAliasVermilion"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_logo_vermilion"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_logo_vermilion"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityAliasUltramarine"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_logo_ultramarine"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_logo_ultramarine"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityAliasPistachio"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_logo_pistachio"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_logo_pistachio"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityAliasLagoon"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_logo_lagoon"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_logo_lagoon"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityAliasSunset"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_logo_sunset"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_logo_sunset"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityAliasOrchid"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_logo_orchid"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_logo_orchid"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityAliasCopper"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_logo_copper"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_logo_copper"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityAliasGlacier"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_logo_glacier"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_logo_glacier"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityAliasMidnight"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_logo_midnight"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_logo_midnight"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -571,19 +688,6 @@
             android:exported="false" />
 
 
-
-        <activity
-            android:name="com.nandu.harmonix.discord.DiscordOAuthCallbackActivity"
-            android:exported="true"
-            android:launchMode="singleTop"
-            android:noHistory="true">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="${discordRedirectScheme}" />
-            </intent-filter>
-        </activity>
 
         <activity
             android:name=".recognition.RecognitionLaunchActivity"

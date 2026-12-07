@@ -37,25 +37,25 @@ class ListenTogetherServersTest {
     assertEquals("Custom Sync", server?.name)
     assertEquals("wss://sync.example.com/ws", server?.url)
     assertEquals("EU-West", server?.location)
-    assertEquals("", server?.operator)
+    assertEquals("Harmonix", server?.operator)
   }
 
   @Test
   fun parseServerUsesDefaultsWhenFieldsAreMissingNullOrBlank() {
     val missingFields = ListenTogetherServers.parseServer("{}")
     assertNotNull(missingFields)
-    assertEquals("Hugging Face Sync", missingFields?.name)
-    assertEquals("wss://devilmi-vivi-music-listen-together.hf.space", missingFields?.url)
-    assertEquals("Global - VIVIDH", missingFields?.location)
+    assertEquals("Harmonix Jam Server", missingFields?.name)
+    assertEquals(ListenTogetherServers.DEFAULT_HARMONIX_JAM_URL, missingFields?.url)
+    assertEquals("Harmonix Cloud", missingFields?.location)
 
     val nullAndBlankFields =
       ListenTogetherServers.parseServer(
         """{"name": null, "serverUrl": "   ", "region": ""}""",
       )
     assertNotNull(nullAndBlankFields)
-    assertEquals("Hugging Face Sync", nullAndBlankFields?.name)
-    assertEquals("wss://devilmi-vivi-music-listen-together.hf.space", nullAndBlankFields?.url)
-    assertEquals("Global - VIVIDH", nullAndBlankFields?.location)
+    assertEquals("Harmonix Jam Server", nullAndBlankFields?.name)
+    assertEquals(ListenTogetherServers.DEFAULT_HARMONIX_JAM_URL, nullAndBlankFields?.url)
+    assertEquals("Harmonix Cloud", nullAndBlankFields?.location)
   }
 
   @Test
@@ -79,9 +79,9 @@ class ListenTogetherServersTest {
     val server = ListenTogetherServers.fetchServer(client = client, url = "https://example.com/s.json")
 
     assertNotNull(server)
-    assertEquals("Test Node", server?.name)
-    assertEquals("wss://node.test/ws", server?.url)
-    assertEquals("US", server?.location)
+    assertEquals("Harmonix Jam Server", server?.name)
+    assertEquals(ListenTogetherServers.DEFAULT_HARMONIX_JAM_URL, server?.url)
+    assertEquals("Harmonix Cloud", server?.location)
     assertTrue("HTTP ResponseBody must be closed after use", bodyClosed.get())
   }
 
@@ -113,8 +113,8 @@ class ListenTogetherServersTest {
     val store = ListenTogetherServerStore(fetcher = { remoteServer })
 
     assertEquals(ListenTogetherServers.FALLBACK_SERVERS, store.servers)
-    assertEquals("wss://metroserverx.meowery.eu/ws", store.defaultServerUrl)
-    assertNotNull(store.findByUrl("wss://metroserverx.meowery.eu/ws"))
+    assertEquals(ListenTogetherServers.DEFAULT_HARMONIX_JAM_URL, store.defaultServerUrl)
+    assertNotNull(store.findByUrl(ListenTogetherServers.DEFAULT_HARMONIX_JAM_URL))
     assertNull(store.findByUrl("wss://unknown.example.com/ws"))
 
     store.refresh()

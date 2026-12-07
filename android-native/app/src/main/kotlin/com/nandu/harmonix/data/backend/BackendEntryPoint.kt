@@ -14,4 +14,6 @@ interface BackendEntryPoint {
   fun deviceLoginRepository(): DeviceLoginRepository
 
   fun supportRepository(): SupportRepository
+
+  fun socialProfileRepository(): SocialProfileRepository
 }

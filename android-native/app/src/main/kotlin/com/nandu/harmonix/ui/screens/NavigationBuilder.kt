@@ -130,6 +130,8 @@ fun NavGraphBuilder.navigationBuilder(
 
   composable("stats") { StatsScreen(navController) }
 
+  composable("profile") { ProfileScreen(navController, snackbarHostState) }
+
   composable("wrapped") { com.nandu.harmonix.ui.screens.wrapped.WrappedScreen(navController) }
 
   composable("mood_and_genres") { MoodAndGenresScreen(navController, scrollBehavior) }
@@ -556,22 +558,8 @@ fun NavGraphBuilder.navigationBuilder(
     )
   }
 
-  composable("settings/extensions") {
-    com.nandu.harmonix.ui.screens.settings.ExtensionSettingsScreen(
-      navController = navController,
-      scrollBehavior = scrollBehavior,
-    )
-  }
-  composable("settings/discord") {
-    com.nandu.harmonix.ui.screens.settings.DiscordSettings(navController, scrollBehavior)
-  }
-
   composable("settings/lastfm") {
     com.nandu.harmonix.ui.screens.settings.LastFMSettingsScreen(navController)
-  }
-
-  composable("settings/discord/experimental") {
-    com.nandu.harmonix.ui.screens.settings.DiscordExperimental(navController)
   }
 
   composable("settings/spotify_import") { SpotifyImportScreen(navController) }

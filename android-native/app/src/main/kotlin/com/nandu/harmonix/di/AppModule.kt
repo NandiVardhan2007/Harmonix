@@ -20,6 +20,7 @@ import com.nandu.harmonix.generate.GenerationStatus
 import com.nandu.harmonix.generate.LocalTasteEngine
 import com.nandu.harmonix.generate.RealGenerationStatus
 import com.nandu.harmonix.generate.RecommendationEngine
+import com.nandu.harmonix.generate.TasteMlModel
 import com.nandu.harmonix.listentogether.ListenTogetherClient
 import com.nandu.harmonix.listentogether.ListenTogetherManager
 import com.nandu.harmonix.utils.dataStore
@@ -83,6 +84,12 @@ object AppModule {
   fun provideGenerationStatus(
     status: RealGenerationStatus,
   ): GenerationStatus = status
+
+  @Singleton
+  @Provides
+  fun provideTasteMlModel(
+    dataStore: DataStore<Preferences>,
+  ): TasteMlModel = TasteMlModel(dataStore)
 
   @Singleton
   @Provides

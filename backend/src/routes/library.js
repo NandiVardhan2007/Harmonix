@@ -57,20 +57,49 @@ libraryRouter.put('/', async (req, res, next) => {
     );
 
     // Mirror likedSongs and playlists into normalized collections if present
-    if (Array.isArray(doc.likedSongs)) {
+    const likedArray = Array.isArray(doc.likedSongs)
+      ? doc.likedSongs
+      : Array.isArray(doc.likes)
+        ? doc.likes
+        : null;
+    if (likedArray) {
       collections.likedSongs().updateOne(
         { _id: uid },
-        { $set: { uid, tracks: doc.likedSongs, updatedAt: stamp } },
+        { $set: { uid, tracks: likedArray, updatedAt: stamp } },
         { upsert: true },
       ).catch(() => {});
     }
     if (Array.isArray(doc.playlists)) {
-      Promise.all(
-        doc.playlists
-          .filter((p) => p && (p.id || p.playlistId))
-          .map((p) => {
+      const validPlaylists = doc.playlists.filter((p) => p && (p.id || p.playlistId));
+      const playlistsColl = collections.playlists();
+      if (validPlaylists.length > 0 && typeof playlistsColl.bulkWrite === 'function') {
+        const ops = validPlaylists.map((p) => {
+          const pid = String(p.id || p.playlistId);
+          return {
+            updateOne: {
+              filter: { _id: `${uid}:${pid}` },
+              update: {
+                $set: {
+                  uid,
+                  playlistId: pid,
+                  name: String(p.name || 'Playlist'),
+                  description: String(p.description || ''),
+                  coverUrl: String(p.coverUrl || p.imageUrl || ''),
+                  tracks: Array.isArray(p.tracks) ? p.tracks : [],
+                  updatedAt: stamp,
+                },
+                $setOnInsert: { createdAt: stamp, isPublic: false },
+              },
+              upsert: true,
+            },
+          };
+        });
+        playlistsColl.bulkWrite(ops, { ordered: false }).catch(() => {});
+      } else {
+        Promise.all(
+          validPlaylists.map((p) => {
             const pid = String(p.id || p.playlistId);
-            return collections.playlists().updateOne(
+            return playlistsColl.updateOne(
               { _id: `${uid}:${pid}` },
               {
                 $set: {
@@ -87,7 +116,8 @@ libraryRouter.put('/', async (req, res, next) => {
               { upsert: true },
             );
           }),
-      ).catch(() => {});
+        ).catch(() => {});
+      }
     }
 
     emitUserEvent(

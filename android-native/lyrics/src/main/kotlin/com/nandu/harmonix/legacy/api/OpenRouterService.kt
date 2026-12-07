@@ -71,7 +71,7 @@ object OpenRouterService {
         if (anthropic) {
           addHeader("anthropic-version", ANTHROPIC_VERSION)
         } else {
-          addHeader("HTTP-Referer", "https://github.com/NandiVardhan2007/Harmonix")
+          addHeader("HTTP-Referer", "https://github.com/NandiVardhan2007/Harmonix-Releases")
           addHeader("X-Title", "harmonix")
         }
       }

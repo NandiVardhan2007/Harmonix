@@ -897,3 +897,4 @@ enum class RecommendationSource {
 val RecommendationSourceKey = stringPreferencesKey("recommendation_source")
 val DismissDesktopReleaseBannerKey = booleanPreferencesKey("dismissDesktopReleaseBanner")
 val LanSyncEnabledKey = booleanPreferencesKey("lanSyncEnabled")
+val ShareLiveListeningStatusKey = booleanPreferencesKey("share_live_listening_status")

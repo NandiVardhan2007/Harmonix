@@ -225,9 +225,7 @@ fun UpdateScreen(navController: NavHostController) {
   }
 
   LaunchedEffect(Unit) {
-    if (autoUpdateCheckEnabled) {
-      triggerUpdateCheck()
-    }
+    triggerUpdateCheck()
   }
 
   val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -320,6 +318,11 @@ fun UpdateScreen(navController: NavHostController) {
                         isDownloadComplete = false
                         downloadedFile = null
                         downloadProgress = 0f
+                        scope.launch {
+                          snackbarHostState.showSnackbar(
+                            "Downloaded update could not be verified for this build.",
+                          )
+                        }
                         return@AnimatedActionButton
                       }
                       file.let { f ->
@@ -336,7 +339,7 @@ fun UpdateScreen(navController: NavHostController) {
                           FileProvider.getUriForFile(
                             context,
                             "${context.packageName}.FileProvider",
-                            file,
+                            f,
                           )
                         val installIntent =
                           Intent(Intent.ACTION_VIEW).apply {
@@ -344,7 +347,14 @@ fun UpdateScreen(navController: NavHostController) {
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                           }
-                        ContextCompat.startActivity(context, installIntent, null)
+                        runCatching { ContextCompat.startActivity(context, installIntent, null) }
+                          .onFailure {
+                            scope.launch {
+                              snackbarHostState.showSnackbar(
+                                it.message ?: "Unable to launch package installer",
+                              )
+                            }
+                          }
                       }
                     } else {
                       val urlToDownload =
@@ -825,15 +835,34 @@ data class WhatsNewInfo(
  * URLConnection defaults both connect and read timeouts to 0 (infinite) — opening a stream without
  * setting them can hang this Dispatchers.IO call indefinitely on a stalled request.
  */
-private fun openTimedStream(url: String): java.io.InputStream =
-  (URL(url).openConnection() as java.net.HttpURLConnection)
-    .apply {
-      connectTimeout = 15_000
-      readTimeout = 15_000
-      setRequestProperty("User-Agent", "Harmonix/${BuildConfig.VERSION_NAME}")
-      setRequestProperty("Accept", "application/vnd.github+json")
+private fun openTimedStream(url: String): java.io.InputStream {
+  var currentUrl = url
+  repeat(5) {
+    val conn =
+      (URL(currentUrl).openConnection() as java.net.HttpURLConnection).apply {
+        connectTimeout = 15_000
+        readTimeout = 15_000
+        instanceFollowRedirects = false
+        setRequestProperty("User-Agent", "Harmonix/${BuildConfig.VERSION_NAME}")
+        setRequestProperty("Accept", "application/vnd.github+json")
+      }
+    val code = conn.responseCode
+    if (code in 300..399) {
+      val location = conn.getHeaderField("Location")
+      conn.disconnect()
+      if (location.isNullOrBlank()) {
+        throw java.io.IOException("Redirect without Location header ($code)")
+      }
+      currentUrl = URL(URL(currentUrl), location).toString()
+    } else if (code in 200..299) {
+      return conn.inputStream
+    } else {
+      conn.disconnect()
+      throw java.io.IOException("HTTP $code for $currentUrl")
     }
-    .getInputStream()
+  }
+  throw java.io.IOException("Too many redirects for $url")
+}
 
 /**
  * Looks up the release whose tag matches [currentVersion] (not necessarily the latest — the user

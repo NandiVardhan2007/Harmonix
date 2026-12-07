@@ -226,17 +226,37 @@ constructor(
   }
 
   private suspend fun applyLocally(doc: JsonObject) {
+    val likeItems = doc["likes"]?.jsonArray.orEmpty()
+    val playlistItems = doc["playlists"]?.jsonArray.orEmpty()
+    val allIds = buildSet {
+      likeItems.forEach { el ->
+        el.jsonObject["id"]?.jsonPrimitive?.contentOrNull?.let(::add)
+      }
+      playlistItems.forEach { plEl ->
+        plEl.jsonObject["tracks"]?.jsonArray.orEmpty().forEach { trEl ->
+          trEl.jsonObject["id"]?.jsonPrimitive?.contentOrNull?.let(::add)
+        }
+      }
+    }.toList()
+
+    val existingSongsMap =
+      if (allIds.isNotEmpty()) {
+        allIds.chunked(500).flatMap { database.getSongsByIds(it) }.associateBy { it.id }.toMutableMap()
+      } else {
+        mutableMapOf()
+      }
+
     database.withTransaction {
       val now = LocalDateTime.now()
-      doc["likes"]?.jsonArray.orEmpty().forEach { item ->
+      likeItems.forEach { item ->
         val obj = item.jsonObject
         val id = obj["id"]?.jsonPrimitive?.contentOrNull ?: return@forEach
         val title = obj["title"]?.jsonPrimitive?.contentOrNull ?: "Unknown"
         val thumb = obj["thumbnailUrl"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
         val duration = obj["durationSec"]?.jsonPrimitive?.intOrNull ?: -1
-        val existing = song(id).first()
+        val existing = existingSongsMap[id]
         if (existing == null) {
-          insert(
+          val entity =
             SongEntity(
               id = id,
               title = title,
@@ -244,14 +264,15 @@ constructor(
               thumbnailUrl = thumb,
               liked = true,
               likedDate = now,
-            ),
-          )
+            )
+          insert(entity)
+          existingSongsMap[id] = com.nandu.harmonix.db.entities.Song(song = entity, artists = emptyList(), album = null)
         } else if (!existing.song.liked) {
           updateLikedStatus(id, true, now)
         }
       }
 
-      doc["playlists"]?.jsonArray.orEmpty().forEach { item ->
+      playlistItems.forEach { item ->
         val obj = item.jsonObject
         val id = obj["id"]?.jsonPrimitive?.contentOrNull ?: return@forEach
         val name = obj["name"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: return@forEach
@@ -259,7 +280,7 @@ constructor(
         if (existingPl == null) {
           insert(PlaylistEntity(id = id, name = name, isEditable = true, isLocal = true))
         }
-        val currentSongs = playlistSongs(id).first().map { it.song.id }.toSet()
+        val currentSongs = playlistSongs(id).first().map { it.song.id }.toMutableSet()
         var pos = currentSongs.size
         obj["tracks"]?.jsonArray.orEmpty().forEach { trackEl ->
           val t = trackEl.jsonObject
@@ -267,10 +288,12 @@ constructor(
           val title = t["title"]?.jsonPrimitive?.contentOrNull ?: "Unknown"
           val thumb = t["thumbnailUrl"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
           val duration = t["durationSec"]?.jsonPrimitive?.intOrNull ?: -1
-          if (song(tid).first() == null) {
-            insert(SongEntity(id = tid, title = title, duration = duration, thumbnailUrl = thumb))
+          if (!existingSongsMap.containsKey(tid)) {
+            val entity = SongEntity(id = tid, title = title, duration = duration, thumbnailUrl = thumb)
+            insert(entity)
+            existingSongsMap[tid] = com.nandu.harmonix.db.entities.Song(song = entity, artists = emptyList(), album = null)
           }
-          if (!currentSongs.contains(tid)) {
+          if (currentSongs.add(tid)) {
             insert(PlaylistSongMap(playlistId = id, songId = tid, position = pos++))
           }
         }

@@ -3,6 +3,7 @@ package com.nandu.harmonix.generate
 import com.music.innertube.YouTube
 import com.music.innertube.models.SongItem
 import com.music.innertube.models.WatchEndpoint
+import com.nandu.harmonix.data.backend.SocialProfileRepository
 import com.nandu.harmonix.db.MusicDatabase
 import com.nandu.harmonix.db.daos.RecommendationExclusionDao
 import com.nandu.harmonix.db.daos.SongPlayStatsDao
@@ -21,6 +22,7 @@ const val SIMILAR_TRACK_BONUS = 2.0f
 const val SIMILAR_ARTIST_BONUS = 1.0f
 const val TAG_MATCH_BONUS = 1.5f
 const val GENRE_MATCH_BONUS = 1.0f
+const val ML_AFFINITY_MAX_BONUS = 4.5f
 
 fun scoreCandidateWithExternals(
   baseScore: Float,
@@ -28,8 +30,9 @@ fun scoreCandidateWithExternals(
   isSimilarArtist: Boolean = false,
   matchesTopGenre: Boolean = false,
   matchesGenrePreference: Boolean = false,
+  mlAffinity: Float = 0.5f,
 ): Float {
-  var score = baseScore
+  var score = baseScore + (mlAffinity - 0.5f) * 2.0f * ML_AFFINITY_MAX_BONUS
   if (isSimilarTrack) score += SIMILAR_TRACK_BONUS
   if (isSimilarArtist) score += SIMILAR_ARTIST_BONUS
   if (matchesTopGenre) score += TAG_MATCH_BONUS
@@ -47,6 +50,8 @@ constructor(
   private val lastFmTasteApi: LastFmTasteApi,
   private val genresRepository: GenresRepository? = null,
   private val database: MusicDatabase? = null,
+  private val tasteMlModel: TasteMlModel? = null,
+  private val socialProfileRepository: SocialProfileRepository? = null,
 ) : LocalTasteEngine(songPlayStatsDao, recommendationExclusionDao, database) {
   var allowNullDatabaseForTesting: Boolean = false
 
@@ -98,6 +103,18 @@ constructor(
             repo.topGenres(15).forEach { userTopGenres.add(it.genre.lowercase()) }
           }
         }
+        val artistGenreHints =
+          if (userTopGenres.isNotEmpty() && genresRepository != null) {
+            emptyMap<String, List<String>>()
+          } else {
+            emptyMap()
+          }
+        tasteMlModel?.fitFromHistory(
+          stats = recentStats,
+          likedTrackKeys = likedKeys,
+          excludedTrackKeys = exclusions,
+          genresByArtist = artistGenreHints,
+        )
 
         // 2. Fetch external signals from Last.fm in parallel with seed expansion
         val topSeeds = eligibleSeeds.take(3)
@@ -233,9 +250,24 @@ constructor(
             emptyMap()
           }
 
+        val mlAffinities =
+          tasteMlModel?.predictAffinities(
+            combinedCandidates.map { songItem ->
+              val artistName = songItem.artists.joinToString(", ") { it.name }.trim()
+              val leadArtist = songItem.artists.firstOrNull()?.name?.trim()?.lowercase().orEmpty()
+              TasteTrackFeatures(
+                title = songItem.title,
+                artist = artistName,
+                genres = genresByArtist[leadArtist].orEmpty(),
+                timeOfDay = timeOfDay,
+                isExplicit = songItem.explicit,
+              )
+            },
+          ) ?: List(combinedCandidates.size) { 0.5f }
+
         val scoredCandidates = mutableListOf<CandidateWithScore>()
 
-        for (songItem in combinedCandidates) {
+        for ((index, songItem) in combinedCandidates.withIndex()) {
           val artistName = songItem.artists.joinToString(", ") { it.name }.trim()
           val key = trackKeyOf(songItem.title, artistName)
 
@@ -279,6 +311,7 @@ constructor(
               isSimilarArtist = isSimilarArtist,
               matchesTopGenre = matchesTopGenre,
               matchesGenrePreference = matchesGenrePref,
+              mlAffinity = mlAffinities.getOrElse(index) { 0.5f },
             )
 
           scoredCandidates.add(CandidateWithScore(songItem, finalScore))
@@ -323,6 +356,26 @@ constructor(
         }
 
         persistPlaylist(playlistId, playlistName, finalSongs)
+
+        socialProfileRepository?.let { repo ->
+          val artistWeights =
+            eligibleSeeds
+              .groupBy { it.artist.trim() }
+              .filterKeys { it.isNotEmpty() }
+              .mapValues { (_, items) -> items.sumOf { (it.playCount + 1).toDouble() } }
+          val genreWeights = userTopGenres.associateWith { 1.0 }
+          runCatching { repo.syncTasteProfile(genres = genreWeights, artists = artistWeights) }
+          runCatching {
+            repo.syncRecommendations(
+              items =
+                finalSongs.map { song ->
+                  Triple(song.id, song.title, song.artists.joinToString(", ") { it.name })
+                },
+              artists = finalSongs.flatMap { s -> s.artists.map { it.name } }.distinct(),
+              modelVersion = "harmonix-taste-ml-v${TasteMlModel.MODEL_VERSION}",
+            )
+          }
+        }
 
         Result.success(playlistId)
       } catch (e: Exception) {

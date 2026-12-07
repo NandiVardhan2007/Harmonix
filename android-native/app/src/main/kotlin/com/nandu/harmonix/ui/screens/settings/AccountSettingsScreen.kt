@@ -169,7 +169,7 @@ fun AccountSettingsScreen(
       if (savedAccounts.isNotEmpty()) {
         Material3SettingsGroup(
           scrollState = scrollState,
-          title = "Switch Accounts",
+          title = "YouTube Music Accounts",
           items =
             savedAccounts.map { account ->
               Material3SettingsItem(
@@ -252,7 +252,7 @@ fun AccountSettingsScreen(
       } else {
         Material3SettingsGroup(
           scrollState = scrollState,
-          title = "Accounts",
+          title = "YouTube Music",
           items =
             listOf(
               Material3SettingsItem(
@@ -271,7 +271,13 @@ fun AccountSettingsScreen(
                       Spacer(modifier = Modifier.width(12.dp))
                     }
                     Text(
-                      text = if (isLoggedIn) accountName else "Log In",
+                      text =
+                        if (isLoggedIn) {
+                          accountName.takeIf { it.isNotBlank() && it != "Guest" }
+                            ?: accountNamePref.ifBlank { "YouTube Music Account" }
+                        } else {
+                          "Sign in to YouTube Music"
+                        },
                       color = MaterialTheme.colorScheme.primary,
                       style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
                     )
@@ -382,7 +388,10 @@ fun AccountSettingsScreen(
             Material3SettingsItem(
               icon = painterResource(R.drawable.account),
               title = {
-                Text(if (cloudUser != null) "Harmonix Account" else "Sign in to Harmonix Cloud")
+                Text(
+                  if (cloudUser != null) "Harmonix Account (Logged in)"
+                  else "Sign in to Harmonix Cloud",
+                )
               },
               description = {
                 Text(
@@ -484,13 +493,6 @@ fun AccountSettingsScreen(
               title = { Text("Spotify") },
               description = { Text("Connect Spotify for recommendations") },
               onClick = { navController.navigate("settings/spotify_import") },
-            ),
-            Material3SettingsItem(
-              isHighlighted = (highlightKey == stringResource(R.string.discord)),
-              icon = painterResource(R.drawable.discord),
-              title = { Text(stringResource(R.string.discord)) },
-              description = { Text(stringResource(R.string.discord_integration_desc)) },
-              onClick = { navController.navigate("settings/discord") },
             ),
             Material3SettingsItem(
               isHighlighted = (highlightKey == stringResource(R.string.lastfm_integration)),
@@ -729,17 +731,54 @@ fun AccountSettingsScreen(
               }
               OutlinedButton(
                 onClick = {
+                  authBusy = true
+                  authError = null
                   backendScope.launch {
-                    runCatching { authRepo.googleOAuthUrl() }
-                      .onSuccess { url -> uriHandler.openUri(url) }
-                      .onFailure { authError = it.message ?: "Google sign-in unavailable" }
+                    runCatching {
+                      val idToken =
+                        com.nandu.harmonix.data.backend.GoogleSignInHelper.requestIdToken(context)
+                      authRepo.signInWithGoogleIdToken(idToken)
+                      runCatching { deviceLoginRepo.registerSession() }
+                      showCloudAuthDialog = false
+                    }.onFailure { authError = it.message ?: "Google sign-in unavailable" }
+                    authBusy = false
                   }
                 },
+                enabled = !authBusy,
                 modifier = Modifier.fillMaxWidth(),
               ) {
                 Text("Continue with Google")
               }
             } else {
+              if (authMode == "signup_otp" || authMode == "reset_confirm") {
+                TextButton(
+                  onClick = {
+                    authBusy = true
+                    authError = null
+                    backendScope.launch {
+                      runCatching {
+                        if (authMode == "signup_otp") {
+                          authRepo.resendSignupOtp(emailText)
+                        } else {
+                          authRepo.requestPasswordReset(emailText)
+                        }
+                      }.onSuccess {
+                        android.widget.Toast.makeText(
+                            context,
+                            "Code sent! Check your inbox and spam folder.",
+                            android.widget.Toast.LENGTH_SHORT,
+                          )
+                          .show()
+                      }.onFailure { authError = it.message ?: "Failed to resend code" }
+                      authBusy = false
+                    }
+                  },
+                  enabled = !authBusy && emailText.isNotBlank(),
+                  modifier = Modifier.align(Alignment.End),
+                ) {
+                  Text("Resend Code")
+                }
+              }
               TextButton(
                 onClick = {
                   authError = null

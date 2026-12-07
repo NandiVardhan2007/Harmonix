@@ -16,7 +16,7 @@ setInterval(() => {
       sessions.delete(id);
     }
   }
-}, 60_000);
+}, 60_000).unref();
 
 function generatePairingCode() {
   const num = Math.floor(100000 + Math.random() * 900000); // 6 digits

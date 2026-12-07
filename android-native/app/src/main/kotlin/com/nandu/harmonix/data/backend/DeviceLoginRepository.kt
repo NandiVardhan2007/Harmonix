@@ -16,6 +16,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -137,7 +138,23 @@ class RenderDeviceLoginGateway @Inject constructor(private val auth: AuthReposit
   override suspend fun listSessions(): List<DeviceSession> =
     request("GET", "/api/v1/me/sessions")["sessions"]
       ?.jsonArray
-      ?.map { json.decodeFromJsonElement<DeviceSession>(it) }
+      ?.map { el ->
+        val obj = el.jsonObject
+        DeviceSession(
+          id = obj["sessionId"]?.jsonPrimitive?.content ?: obj["id"]?.jsonPrimitive?.content.orEmpty(),
+          device_name =
+            obj["deviceName"]?.jsonPrimitive?.content
+              ?: obj["device_name"]?.jsonPrimitive?.content
+              ?: "Harmonix Client",
+          device_type =
+            obj["platform"]?.jsonPrimitive?.content
+              ?: obj["device_type"]?.jsonPrimitive?.content
+              ?: "android",
+          last_seen_at =
+            obj["lastActive"]?.jsonPrimitive?.content
+              ?: obj["last_seen_at"]?.jsonPrimitive?.content,
+        )
+      }
       .orEmpty()
 
   override suspend fun revokeSession(id: String) {
@@ -150,8 +167,9 @@ class RenderDeviceLoginGateway @Inject constructor(private val auth: AuthReposit
       "POST",
       "/api/v1/me/sessions/register",
       buildJsonObject {
-          put("device_name", name)
-          put("device_type", "android")
+          put("deviceName", name)
+          put("platform", "android")
+          put("clientVersion", BuildConfig.VERSION_NAME)
         }
         .toString(),
     )

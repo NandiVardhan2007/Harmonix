@@ -180,11 +180,11 @@ class MusicFlowSession @Inject constructor(private val source: MusicFlowFeedSour
         Timber.tag(TAG).w(e, "Music Flow fetch failed")
         return FetchOutcome.Failed(MusicFlowFeedError.FAILED)
       }
-    appendLocked(raw)
+    appendLocked(raw, signals.tasteScorer?.invoke(raw).orEmpty())
     return FetchOutcome.Appended
   }
 
-  private fun appendLocked(raw: List<MusicFlowItem>) {
+  private fun appendLocked(raw: List<MusicFlowItem>, mlAffinities: Map<String, Float> = emptyMap()) {
     val filter =
       signals.filter.copy(
         seenSongIds = seenSongIds,
@@ -194,14 +194,16 @@ class MusicFlowSession @Inject constructor(private val source: MusicFlowFeedSour
     val current = _state.value.items
     val room = MAX_FEED_SIZE - current.size
     if (room <= 0) return
+    val filtered = filterMusicFlowCandidates(raw, filter)
     val ranked =
       rankMusicFlowCandidates(
-          candidates = filterMusicFlowCandidates(raw, filter),
+          candidates = filtered,
           feedTailArtists =
             current.takeLast(rankingConfig.artistSpacing).map { it.primaryArtistKey },
           likedArtists = signals.likedArtists,
           lessLikeArtists = lessLikeArtists,
           config = rankingConfig,
+          mlAffinities = mlAffinities,
         )
         .take(room)
     ranked.forEach(::markSeen)
@@ -220,7 +222,7 @@ class MusicFlowSession @Inject constructor(private val source: MusicFlowFeedSour
       }
     if (offline.isEmpty()) return
     val before = _state.value.items.size
-    appendLocked(offline)
+    appendLocked(offline, signals.tasteScorer?.invoke(offline).orEmpty())
     if (_state.value.items.size > before) {
       _state.update { it.copy(isOffline = true) }
     }

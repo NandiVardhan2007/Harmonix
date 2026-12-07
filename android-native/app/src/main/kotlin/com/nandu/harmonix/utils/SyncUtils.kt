@@ -472,9 +472,15 @@ constructor(
                 }
 
                 val now = LocalDateTime.now()
+                val existingLikedMap =
+                  remoteSongs
+                    .map { it.id }
+                    .chunked(500)
+                    .flatMap { database.getSongsByIds(it) }
+                    .associateBy { it.id }
                 remoteSongs.forEachIndexed { index, song ->
                   try {
-                    val dbSong = database.song(song.id).firstOrNull()
+                    val dbSong = existingLikedMap[song.id]
                     val timestamp = now.minusSeconds(index.toLong())
                     val isVideoSong = song.isVideoSong
 
@@ -557,9 +563,15 @@ constructor(
                     }
                   }
 
+                val existingLibraryMap =
+                  remoteSongs
+                    .map { it.id }
+                    .chunked(500)
+                    .flatMap { database.getSongsByIds(it) }
+                    .associateBy { it.id }
                 remoteSongs.forEach { song ->
                   try {
-                    val dbSong = database.song(song.id).firstOrNull()
+                    val dbSong = existingLibraryMap[song.id]
                     database.transaction {
                       if (dbSong == null) {
                         insert(song.toMediaMetadata()) { it.toggleLibrary() }
@@ -645,9 +657,15 @@ constructor(
                   }
                 }
 
+                val existingUploadedMap =
+                  remoteSongs
+                    .map { it.id }
+                    .chunked(500)
+                    .flatMap { database.getSongsByIds(it) }
+                    .associateBy { it.id }
                 remoteSongs.forEach { song ->
                   try {
-                    val dbSong = database.song(song.id).firstOrNull()
+                    val dbSong = existingUploadedMap[song.id]
                     Timber.d(
                       "[UPLOAD_DEBUG] Processing remote song ${song.id}: exists in db=${dbSong != null}, isUploaded=${dbSong?.song?.isUploaded}",
                     )
@@ -1100,9 +1118,15 @@ constructor(
                   val missingSongsFromLocal = songs.filter { it.id !in localIdSet }
                   if (missingSongsFromLocal.isNotEmpty()) {
                     val nextPosition = localSongs.maxOfOrNull { it.map.position + 1 } ?: 0
+                    val existingMissingIds =
+                      missingSongsFromLocal
+                        .map { it.id }
+                        .chunked(500)
+                        .flatMap { database.getSongsByIds(it) }
+                        .mapTo(HashSet()) { it.id }
                     database.withTransaction {
                       missingSongsFromLocal.forEachIndexed { idx, song ->
-                        if (database.song(song.id).firstOrNull() == null) {
+                        if (song.id !in existingMissingIds) {
                           database.insert(song)
                         }
                         database.insert(
@@ -1123,10 +1147,16 @@ constructor(
                   "syncPlaylist: Updating local playlist (remote: ${remoteIds.size}, local: ${localIds.size})",
                 )
 
+                val existingPlaylistSongsIds =
+                  songs
+                    .map { it.id }
+                    .chunked(500)
+                    .flatMap { database.getSongsByIds(it) }
+                    .mapTo(HashSet()) { it.id }
                 database.withTransaction {
                   database.clearPlaylist(playlistId)
                   songs.forEachIndexed { idx, song ->
-                    if (database.song(song.id).firstOrNull() == null) {
+                    if (song.id !in existingPlaylistSongsIds) {
                       database.insert(song)
                     }
                     database.insert(

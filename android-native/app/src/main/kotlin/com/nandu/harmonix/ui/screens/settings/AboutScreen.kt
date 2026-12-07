@@ -64,7 +64,7 @@ fun AboutScreen(
   LaunchedEffect(Unit) {
     withContext(Dispatchers.IO) {
       try {
-        val url = java.net.URL("https://api.github.com/repos/NandiVardhan2007/Harmonix/contributors")
+        val url = java.net.URL("https://api.github.com/repos/NandiVardhan2007/Harmonix-Releases/contributors")
         val json = url.openStream().bufferedReader().use { it.readText() }
         val array = JSONArray(json)
         val list = mutableListOf<Contributor>()
@@ -177,44 +177,13 @@ fun AboutScreen(
               ),
               Material3SettingsItem(
                 icon = painterResource(R.drawable.website),
-                title = { Text("Source Repository") },
-                description = { Text("NandiVardhan2007/Harmonix") },
-                onClick = { uriHandler.openUri("https://github.com/NandiVardhan2007/Harmonix") },
-              ),
-              Material3SettingsItem(
-                icon = painterResource(R.drawable.website),
-                title = { Text("Releases") },
+                title = { Text("Public Repository") },
                 description = { Text("NandiVardhan2007/Harmonix-Releases") },
                 onClick = { uriHandler.openUri("https://github.com/NandiVardhan2007/Harmonix-Releases") },
               ),
             ),
         )
       }
-
-      /* item {
-          AboutSectionCard(title = "App") {
-              AboutActionRow(
-                  icon = painterResource(R.drawable.github),
-                  title = "GitHub",
-                  subtitle = "NandiVardhan2007/Harmonix",
-                  onClick = { uriHandler.openUri("https://github.com/NandiVardhan2007/Harmonix") },
-              )
-              AboutDivider()
-              AboutActionRow(
-                  icon = painterResource(R.drawable.ic_discord_new),
-                  title = "Discord",
-                  subtitle = "discord.gg/EcfV3AxH5c",
-                  onClick = { uriHandler.openUri("https://discord.gg/EcfV3AxH5c") },
-              )
-              AboutDivider()
-              AboutActionRow(
-                  icon = painterResource(R.drawable.ic_telegram_new),
-                  title = "Telegram",
-                  subtitle = "github.com/NandiVardhan2007/Harmonix",
-                  onClick = { uriHandler.openUri("https://github.com/NandiVardhan2007/Harmonix") },
-              )
-          }
-      } */
 
     }
   }

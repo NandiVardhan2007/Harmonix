@@ -41,6 +41,15 @@ export function subscribeUserEvents(uid, sessionId, req, res) {
   });
 }
 
+export function hasUserClients(uid) {
+  const set = userClients.get(uid);
+  return Boolean(set && set.size > 0);
+}
+
+export function getActiveClientUids() {
+  return [...userClients.keys()];
+}
+
 export function emitUserEvent(uid, eventName, payload = {}, excludeSessionId = null) {
   const set = userClients.get(uid);
   if (!set || set.size === 0) return;

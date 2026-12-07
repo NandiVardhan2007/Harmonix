@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.nandu.harmonix.R
 import com.nandu.harmonix.data.backend.AuthRepository
 import com.nandu.harmonix.data.backend.DeviceLoginRepository
+import com.nandu.harmonix.data.backend.GoogleSignInHelper
 import kotlinx.coroutines.launch
 
 @Composable
@@ -201,6 +202,7 @@ fun HarmonixAuthGateScreen(
                       "signup" -> {
                         authRepository.signUp(email, password)
                         mode = "signup_otp"
+                        infoText = "Verification code sent! Check your inbox and spam folder."
                       }
                       "signup_otp" -> {
                         authRepository.confirmSignupOtp(email, otp)
@@ -211,6 +213,7 @@ fun HarmonixAuthGateScreen(
                         password = ""
                         otp = ""
                         mode = "reset_confirm"
+                        infoText = "Recovery code sent! Check your inbox and spam folder."
                       }
                       "reset_confirm" -> {
                         authRepository.confirmPasswordReset(email, otp, password)
@@ -262,6 +265,34 @@ fun HarmonixAuthGateScreen(
               }
             }
 
+            if (mode == "signup_otp" || mode == "reset_confirm") {
+              TextButton(
+                onClick = {
+                  busy = true
+                  errorText = null
+                  infoText = null
+                  scope.launch {
+                    runCatching {
+                      if (mode == "signup_otp") {
+                        authRepository.resendSignupOtp(email)
+                      } else {
+                        authRepository.requestPasswordReset(email)
+                      }
+                    }.onSuccess {
+                      infoText = "A new 6-digit code was sent to $email."
+                    }.onFailure { err ->
+                      errorText = err.message ?: "Failed to resend code"
+                    }
+                    busy = false
+                  }
+                },
+                enabled = !busy && email.isNotBlank(),
+                modifier = Modifier.align(Alignment.End),
+              ) {
+                Text("Resend Code")
+              }
+            }
+
             if (mode == "signin" || mode == "signup") {
               Row(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
@@ -279,15 +310,20 @@ fun HarmonixAuthGateScreen(
 
               OutlinedButton(
                 onClick = {
+                  busy = true
                   errorText = null
+                  infoText = null
                   scope.launch {
-                    runCatching { authRepository.googleOAuthUrl() }
-                      .onSuccess { url -> uriHandler.openUri(url) }
-                      .onFailure { err ->
-                        val msg = err.message ?: "Google sign-in unavailable"
-                        errorText = msg
-                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-                      }
+                    runCatching {
+                      val idToken = GoogleSignInHelper.requestIdToken(context)
+                      authRepository.signInWithGoogleIdToken(idToken)
+                      runCatching { deviceLoginRepository.registerSession() }
+                    }.onFailure { err ->
+                      val msg = err.message ?: "Google sign-in unavailable"
+                      errorText = msg
+                      Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                    }
+                    busy = false
                   }
                 },
                 enabled = !busy,

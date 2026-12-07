@@ -1,13 +1,13 @@
 {
   "name": "harmonix-desktop",
-  "version": "2.9.3",
+  "version": "3.0.0",
   "description": "Multi-Source HD Music Streaming · Synced Live Lyrics · AI Sing-Along · Offline Downloads",
   "main": "electron/main.cjs",
   "author": {
     "name": "Nandi Vardhan",
-    "email": "nandivardhan2007@gmail.com"
+    "email": "harmonixapplication@gmail.com"
   },
-  "homepage": "https://github.com/NandiVardhan2007/Harmonix",
+  "homepage": "https://github.com/NandiVardhan2007/Harmonix-Releases",
   "desktopName": "harmonix.desktop",
   "license": "Proprietary",
   "type": "module",
@@ -74,7 +74,7 @@
       "icon": "assets/icon.png",
       "category": "Audio",
       "executableName": "harmonix",
-      "maintainer": "Nandi Vardhan <nandivardhan2007@gmail.com>",
+      "maintainer": "Nandi Vardhan <harmonixapplication@gmail.com>",
       "syncDesktopName": true,
       "artifactName": "Harmonix-Linux.${ext}",
       "synopsis": "Multi-Source HD Music Streaming & Synced Live Lyrics",

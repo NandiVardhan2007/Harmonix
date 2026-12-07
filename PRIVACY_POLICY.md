@@ -45,7 +45,7 @@ Harmonix includes privacy-respecting AI features:
 
 ## 6. ✉️ User Feedback & Bug Reporting
 When you submit an issue or suggestion through **Settings → Feedback**:
-* Reports are transmitted securely via Brevo SMTP to our official support inbox (`harmonixapp24@gmail.com`).
+* Reports are transmitted securely via Brevo SMTP to our official support inbox (`harmonixapplication@gmail.com`).
 * **Explicit User Consent**: Harmonix **never** automatically uploads crash dumps or diagnostic logs in the background. Diagnostics, device metadata (Android OS version, app version, device model), and any optional screenshots or screen recordings are attached **only when you explicitly tap Submit**.
 * Attachments are used solely to debug reported animations, rendering issues, or audio playback errors, and are never shared with third parties.
 
@@ -71,4 +71,4 @@ Requests to these external services are subject to their respective terms and pr
 Harmonix is **proprietary software** — Copyright © 2026 Nandi Vardhan Reddy Kovvuri. All rights reserved. See [LICENSE](LICENSE). YouTube extraction is powered by the open-source [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) library (GPLv3).
 
 If you have questions or concerns regarding this Privacy Policy, please contact us at:  
-**Harmonix Support**: `harmonixapp24@gmail.com`
+**Harmonix Support**: `harmonixapplication@gmail.com`

@@ -51,7 +51,7 @@ async function createAndSendOtp(email, purpose) {
   return sendOtpEmail({ to: email, code, purpose });
 }
 
-async function verifyStoredOtp(email, purpose, code) {
+async function verifyStoredOtp(email, purpose, code, { consumeOnSuccess = true } = {}) {
   const key = `${purpose}:${email}`;
   const doc = await collections.emailOtps().findOne({ _id: key });
   if (!doc) {
@@ -70,13 +70,15 @@ async function verifyStoredOtp(email, purpose, code) {
   if (candidateHash !== doc.codeHash) {
     await collections.emailOtps().updateOne(
       { _id: key },
-      { $set: { attempts: (doc.attempts || 0) + 1 } },
+      { $inc: { attempts: 1 } },
     );
     return { ok: false, status: 400, error: 'invalid_otp', message: 'Invalid 6-digit verification code.' };
   }
 
-  await collections.emailOtps().deleteOne({ _id: key });
-  return { ok: true };
+  if (consumeOnSuccess) {
+    await collections.emailOtps().deleteOne({ _id: key });
+  }
+  return { ok: true, key };
 }
 
 /**
@@ -152,9 +154,12 @@ authRouter.post('/password-reset/send', otpLimiter, async (req, res, next) => {
         await getAuth().getUserByEmail(email);
       } catch (err) {
         if (err?.code === 'auth/user-not-found') {
-          // Do not leak whether an email is registered
-          return res.json({ ok: true, sent: true });
+          return res.status(404).json({
+            error: 'user_not_found',
+            message: 'No Harmonix account found for that email address.',
+          });
         }
+        throw err;
       }
     }
 
@@ -182,7 +187,7 @@ authRouter.post('/password-reset/confirm', otpLimiter, async (req, res, next) =>
       });
     }
 
-    const result = await verifyStoredOtp(email, 'recovery', code);
+    const result = await verifyStoredOtp(email, 'recovery', code, { consumeOnSuccess: false });
     if (!result.ok) {
       return res.status(result.status).json({ error: result.error, message: result.message });
     }
@@ -199,6 +204,14 @@ authRouter.post('/password-reset/confirm', otpLimiter, async (req, res, next) =>
       password: newPassword,
       emailVerified: true,
     });
+    await collections.emailOtps().deleteOne({ _id: result.key });
+    await Promise.all([
+      getAuth().revokeRefreshTokens(fbUser.uid).catch(() => {}),
+      collections.sessions().updateMany(
+        { uid: fbUser.uid },
+        { $set: { revoked: true, revokedAt: Date.now() } },
+      ).catch(() => {}),
+    ]);
 
     res.json({ ok: true, updated: true });
   } catch (err) {

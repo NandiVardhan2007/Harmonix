@@ -42,6 +42,9 @@ import com.nandu.harmonix.db.entities.Song
 import com.nandu.harmonix.db.entities.SpeedDialItem
 import com.nandu.harmonix.extensions.filterVideoSongs
 import com.nandu.harmonix.extensions.toEnum
+import com.nandu.harmonix.generate.TasteMlModel
+import com.nandu.harmonix.generate.TasteTrackFeatures
+import com.nandu.harmonix.generate.trackKeyOf
 import com.nandu.harmonix.models.SimilarRecommendation
 import com.nandu.harmonix.utils.PodcastProgress
 import com.nandu.harmonix.utils.SyncUtils
@@ -96,6 +99,7 @@ constructor(
   val database: MusicDatabase,
   val syncUtils: SyncUtils,
   val loadSpotifyRecommendationsUseCase: LoadSpotifyRecommendationsUseCase,
+  val tasteMlModel: TasteMlModel,
 ) : ViewModel() {
   val isRefreshing = MutableStateFlow(false)
   val isLoading = MutableStateFlow(false)
@@ -370,12 +374,86 @@ constructor(
     }
   }
 
+  private suspend fun ensureTasteModelWarm() {
+    if (tasteMlModel.trainedSampleCount() > 0) return
+    val thirtyDaysAgo = System.currentTimeMillis() - 30L * 86_400_000L
+    val stats =
+      database.songPlayStatsDao.mostPlayedSince(thirtyDaysAgo, limit = 100).ifEmpty {
+        database.songPlayStatsDao.recentlyPlayed(limit = 25)
+      }
+    if (stats.isEmpty()) return
+    val likedKeys =
+      database
+        .likedSongsByCreateDateAsc()
+        .first()
+        .map { song ->
+          trackKeyOf(song.song.title, song.artists.joinToString(", ") { it.name })
+        }
+        .toSet()
+    val exclusions = database.recommendationExclusionDao.getAll().map { it.trackKey }.toSet()
+    tasteMlModel.fitFromHistory(stats = stats, likedTrackKeys = likedKeys, excludedTrackKeys = exclusions)
+  }
+
+  private suspend fun rankSongsByTaste(songs: List<Song>, jitter: Float = 0.06f): List<Song> {
+    if (songs.size <= 1) return songs
+    ensureTasteModelWarm()
+    val distinct = songs.distinctBy { it.id }
+    val scores =
+      tasteMlModel.predictAffinities(
+        distinct.map { song ->
+          TasteTrackFeatures(
+            title = song.song.title,
+            artist = song.artists.joinToString(", ") { it.name },
+            isExplicit = song.song.explicit,
+          )
+        },
+      )
+    return distinct
+      .mapIndexed { idx, song ->
+        song to (scores.getOrElse(idx) { 0.5f } + Random.nextFloat() * jitter)
+      }
+      .sortedByDescending { it.second }
+      .map { it.first }
+  }
+
+  private suspend fun rankYtItemsByTaste(items: List<YTItem>, jitter: Float = 0.06f): List<YTItem> {
+    if (items.size <= 1) return items
+    ensureTasteModelWarm()
+    val distinct = items.distinctBy { it.id }
+    val scores =
+      tasteMlModel.predictAffinities(
+        distinct.map { item ->
+          when (item) {
+            is SongItem ->
+              TasteTrackFeatures(
+                title = item.title,
+                artist = item.artists.joinToString(", ") { it.name },
+                isExplicit = item.explicit,
+              )
+            is AlbumItem ->
+              TasteTrackFeatures(
+                title = item.title,
+                artist = item.artists.orEmpty().joinToString(", ") { it.name },
+                isExplicit = item.explicit,
+              )
+            else -> TasteTrackFeatures(title = item.title, artist = item.title)
+          }
+        },
+      )
+    return distinct
+      .mapIndexed { idx, item ->
+        item to (scores.getOrElse(idx) { 0.5f } + Random.nextFloat() * jitter)
+      }
+      .sortedByDescending { it.second }
+      .map { it.first }
+  }
+
   private suspend fun getDailyDiscover() {
     val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
     val likedSongs = database.likedSongsByCreateDateAsc().first()
     if (likedSongs.isEmpty()) return
 
-    val seeds = likedSongs.shuffled().distinctBy { it.id }.take(5)
+    val seeds = rankSongsByTaste(likedSongs, jitter = 0.14f).take(5)
 
     val items = java.util.Collections.synchronizedList(mutableListOf<DailyDiscoverItem>())
 
@@ -387,16 +465,16 @@ constructor(
               YouTube.next(WatchEndpoint(videoId = seed.id)).getOrNull()?.relatedEndpoint
             if (endpoint != null) {
               YouTube.related(endpoint).onSuccess { page ->
-                val recommendations =
+                val filtered =
                   page.songs
                     .filter { item ->
                       if (hideVideoSongs && item.isVideoSong) return@filter false
                       if (item.explicit) return@filter false
-                      true
+                      item.id != seed.id
                     }
-                    .shuffled()
 
-                val recommendation = recommendations.firstOrNull { rec -> rec.id != seed.id }
+                val rankedRecs = rankYtItemsByTaste(filtered, jitter = 0.08f)
+                val recommendation = rankedRecs.firstOrNull()
 
                 if (recommendation != null) {
                   items.add(
@@ -414,7 +492,7 @@ constructor(
         .forEach { it.join() }
     }
 
-    dailyDiscover.value = items.toList().distinctBy { it.recommendation.id }.shuffled()
+    dailyDiscover.value = items.toList().distinctBy { it.recommendation.id }
   }
 
   private suspend fun getQuickPicks() {
@@ -442,8 +520,15 @@ constructor(
             YouTube.next(WatchEndpoint(videoId = recentSong.id)).getOrNull()?.relatedEndpoint
           if (endpoint != null) {
             YouTube.related(endpoint).onSuccess { page ->
-              page.songs.take(10).forEach { ytSong ->
-                database.song(ytSong.id).first()?.let { localSong ->
+              val candidateIds = page.songs.take(10).map { it.id }
+              val localSongsMap =
+                if (candidateIds.isNotEmpty()) {
+                  database.getSongsByIds(candidateIds).associateBy { it.id }
+                } else {
+                  emptyMap()
+                }
+              candidateIds.forEach { songId ->
+                localSongsMap[songId]?.let { localSong ->
                   if (!hideVideoSongs || !localSong.song.isVideo) {
                     ytSimilarSongs.add(localSong)
                   }
@@ -453,25 +538,30 @@ constructor(
           }
         }
 
-        val combined = (relatedSongs + forgotten + ytSimilarSongs).eligible().shuffled().take(20)
+        val combined =
+          rankSongsByTaste((relatedSongs + forgotten + ytSimilarSongs).eligible(), jitter = 0.08f)
+            .take(20)
 
         quickPicksSource.value =
           combined
-            .ifEmpty { relatedSongs.shuffled().take(20) }
+            .ifEmpty { rankSongsByTaste(relatedSongs, jitter = 0.08f).take(20) }
             .ifEmpty {
-              database.songs(SongSortType.CREATE_DATE, true).first().eligible().shuffled().take(20)
+              rankSongsByTaste(database.songs(SongSortType.CREATE_DATE, true).first().eligible())
+                .take(20)
             }
       }
       QuickPicks.LAST_LISTEN -> {
         val song = database.events().first().firstOrNull()?.song
         if (song != null && database.hasRelatedSongs(song.id)) {
           quickPicksSource.value =
-            database.getRelatedSongs(song.id).first().eligible().shuffled().take(20)
+            rankSongsByTaste(database.getRelatedSongs(song.id).first().eligible(), jitter = 0.06f)
+              .take(20)
         } else {
           val fallbackSongs = database.quickPicks().first().eligible()
           quickPicksSource.value =
-            fallbackSongs.shuffled().take(20).ifEmpty {
-              database.songs(SongSortType.CREATE_DATE, true).first().eligible().shuffled().take(20)
+            rankSongsByTaste(fallbackSongs, jitter = 0.08f).take(20).ifEmpty {
+              rankSongsByTaste(database.songs(SongSortType.CREATE_DATE, true).first().eligible())
+                .take(20)
             }
         }
       }
@@ -643,11 +733,13 @@ constructor(
               SimilarRecommendation(
                 title = artist,
                 items =
-                  items
-                    .distinctBy { item -> item.id }
-                    .filterExplicit(hideExplicit)
-                    .filterVideoSongs(hideVideoSongs)
-                    .shuffled()
+                  rankYtItemsByTaste(
+                      items
+                        .distinctBy { item -> item.id }
+                        .filterExplicit(hideExplicit)
+                        .filterVideoSongs(hideVideoSongs),
+                      jitter = 0.06f,
+                    )
                     .take(12)
                     .ifEmpty {
                       return@async null
@@ -672,14 +764,17 @@ constructor(
               SimilarRecommendation(
                 title = song,
                 items =
-                  (page.songs.shuffled().take(10) +
-                      page.albums.shuffled().take(5) +
-                      page.artists.shuffled().take(3) +
-                      page.playlists.shuffled().take(3))
-                    .distinctBy { it.id }
-                    .filterExplicit(hideExplicit)
-                    .filterVideoSongs(hideVideoSongs)
-                    .shuffled()
+                  rankYtItemsByTaste(
+                      (page.songs.take(16) +
+                          page.albums.take(6) +
+                          page.artists.take(4) +
+                          page.playlists.take(4))
+                        .distinctBy { it.id }
+                        .filterExplicit(hideExplicit)
+                        .filterVideoSongs(hideVideoSongs),
+                      jitter = 0.06f,
+                    )
+                    .take(16)
                     .ifEmpty {
                       return@async null
                     },
@@ -706,11 +801,13 @@ constructor(
               SimilarRecommendation(
                 title = album,
                 items =
-                  items
-                    .distinctBy { it.id }
-                    .filterExplicit(hideExplicit)
-                    .filterVideoSongs(hideVideoSongs)
-                    .shuffled()
+                  rankYtItemsByTaste(
+                      items
+                        .distinctBy { it.id }
+                        .filterExplicit(hideExplicit)
+                        .filterVideoSongs(hideVideoSongs),
+                      jitter = 0.06f,
+                    )
                     .take(10)
                     .ifEmpty {
                       return@async null
@@ -1009,12 +1106,15 @@ constructor(
         account = carouselAccountSongs.value,
         excludedSongIds = database.hiddenFromQuickPicksSongIds().first().toSet() + disliked,
         blockedArtists = context.dataStore.get(BlockedArtistsKey, emptySet()),
-        recommendations = emptyList(),
+        recommendations =
+          similarRecommendations.value.orEmpty().flatMap { rec ->
+            rec.items.filterIsInstance<SongItem>()
+          },
         hideExplicit = context.dataStore.get(HideExplicitKey, false),
         hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false),
         limit = 3,
       )
-    carouselRadioSongs.value = coroutineScope {
+    val rawCarouselSongs = coroutineScope {
       seeds
         .map { seed ->
           async {
@@ -1030,6 +1130,8 @@ constructor(
         .flatten()
         .distinctBy { it.id }
     }
+    carouselRadioSongs.value =
+      rankYtItemsByTaste(rawCarouselSongs, jitter = 0.06f).filterIsInstance<SongItem>()
   }
 
   fun refresh() {

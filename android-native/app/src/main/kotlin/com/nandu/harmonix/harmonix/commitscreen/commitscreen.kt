@@ -101,7 +101,7 @@ fun CommitScreen(navController: NavController, scrollBehavior: TopAppBarScrollBe
       try {
         val url =
           URL(
-            "https://api.github.com/repos/NandiVardhan2007/Harmonix/commits?branch=main&per_page=50",
+            "https://api.github.com/repos/NandiVardhan2007/Harmonix-Releases/commits?per_page=50",
           )
         val json = url.openStream().bufferedReader().use { it.readText() }
         val array = JSONArray(json)

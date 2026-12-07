@@ -84,11 +84,18 @@ fun UpdateSettings(
 
     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
       try {
-        val url =
-          java.net.URL("https://api.github.com/repos/NandiVardhan2007/Harmonix/releases/latest")
-        val json = url.openStream().bufferedReader().use { it.readText() }
+        val conn =
+          (java.net.URL("https://api.github.com/repos/NandiVardhan2007/Harmonix-Releases/releases/latest")
+            .openConnection() as java.net.HttpURLConnection)
+            .apply {
+              connectTimeout = 15_000
+              readTimeout = 15_000
+              setRequestProperty("User-Agent", "Harmonix/${BuildConfig.VERSION_NAME}")
+              setRequestProperty("Accept", "application/vnd.github+json")
+            }
+        val json = conn.inputStream.bufferedReader().use { it.readText() }
         val targetRelease = JSONObject(json)
-        releaseNotes = targetRelease.getString("body")
+        releaseNotes = targetRelease.optString("body").takeIf { it.isNotBlank() }
       } catch (e: Exception) {
         e.printStackTrace()
       }
@@ -134,7 +141,7 @@ fun UpdateSettings(
               }
             },
             onClick = {
-              context.safeOpenUri("https://github.com/NandiVardhan2007/Harmonix")
+              navController.navigate("update")
             },
           ),
         ),
@@ -142,7 +149,7 @@ fun UpdateSettings(
 
     Text(
       text =
-        "To download updates, you will be redirected to our official site containing ads. This helps fund the app's development. Thank you for your support!",
+        "Checks for the latest release from Harmonix-Releases and downloads/installs updates in-app.",
       style = MaterialTheme.typography.bodySmall,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
       modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),

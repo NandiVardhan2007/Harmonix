@@ -35,6 +35,7 @@ fun UpdateAvailableDialog(
   changelog: List<ChangelogSection>,
   description: String?,
   onDismiss: () -> Unit,
+  onUpdateClick: () -> Unit = {},
 ) {
   val context = LocalContext.current
   val cardShape =
@@ -196,7 +197,7 @@ fun UpdateAvailableDialog(
           Button(
             onClick = {
               onDismiss()
-              context.safeOpenUri("https://github.com/NandiVardhan2007/Harmonix")
+              onUpdateClick()
             },
             shape = actionShape,
           ) {

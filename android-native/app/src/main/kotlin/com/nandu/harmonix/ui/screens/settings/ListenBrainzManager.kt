@@ -1,6 +1,7 @@
 package com.nandu.harmonix.ui.screens.settings
 
 import android.content.Context
+import com.nandu.harmonix.BuildConfig
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -84,7 +85,7 @@ object ListenBrainzManager {
                     artistNames,
                 )}\",\"track_name\":\"${escapeJson(
                     title,
-                )}\",${releasePart}\"additional_info\":{\"duration_ms\":$durationMs,\"position_ms\":$positionMs,\"submission_client\":\"Harmonix\",\"submission_client_version\":\"2.9.0\"}}}"
+                )}\",${releasePart}\"additional_info\":{\"duration_ms\":$durationMs,\"position_ms\":$positionMs,\"submission_client\":\"Harmonix\",\"submission_client_version\":\"${BuildConfig.VERSION_NAME}\"}}}"
         val listensJson = "[$trackMetadata]"
         val bodyJson = "{\"listen_type\":\"playing_now\",\"payload\":$listensJson}"
         Timber.tag(logTag).d("submitPlayingNow JSON: %s", bodyJson)
@@ -96,7 +97,7 @@ object ListenBrainzManager {
             .post(body)
             .addHeader("Content-Type", "application/json")
             .addHeader("Authorization", "Token $token")
-            .addHeader("User-Agent", "Harmonix/2.9.0")
+            .addHeader("User-Agent", "Harmonix/${BuildConfig.VERSION_NAME}")
             .build()
 
         httpClient.newCall(request).execute().use { resp ->
@@ -153,7 +154,7 @@ object ListenBrainzManager {
                     artistNames,
                 )}\",\"track_name\":\"${escapeJson(
                     title,
-                )}\",${releasePart}\"additional_info\":{\"duration_ms\":$durationMs,\"start_ms\":$startMs,\"end_ms\":$endMs,\"submission_client\":\"Harmonix\",\"submission_client_version\":\"2.9.0\"}}}"
+                )}\",${releasePart}\"additional_info\":{\"duration_ms\":$durationMs,\"start_ms\":$startMs,\"end_ms\":$endMs,\"submission_client\":\"Harmonix\",\"submission_client_version\":\"${BuildConfig.VERSION_NAME}\"}}}"
         val listensJson = "[$trackMetadataSingle]"
         val bodyJson = "{\"listen_type\":\"single\",\"payload\":$listensJson}"
         Timber.tag(logTag).d("submitFinished JSON: %s", bodyJson)
@@ -165,7 +166,7 @@ object ListenBrainzManager {
             .post(body)
             .addHeader("Content-Type", "application/json")
             .addHeader("Authorization", "Token $token")
-            .addHeader("User-Agent", "Harmonix/2.9.0")
+            .addHeader("User-Agent", "Harmonix/${BuildConfig.VERSION_NAME}")
             .build()
 
         httpClient.newCall(request).execute().use { resp ->

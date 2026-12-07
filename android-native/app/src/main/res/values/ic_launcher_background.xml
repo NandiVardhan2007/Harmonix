@@ -1,3 +1,15 @@
-<resources>
+﻿<resources>
   <color name="ic_launcher_background">#220d2e</color>
+  <color name="ic_logo_ice_glass_bg">#131B3A</color>
+  <color name="ic_logo_chalk_bg">#18181A</color>
+  <color name="ic_logo_ink_bg">#F1F1EC</color>
+  <color name="ic_logo_vermilion_bg">#260D1E</color>
+  <color name="ic_logo_ultramarine_bg">#ECEEFF</color>
+  <color name="ic_logo_pistachio_bg">#20321E</color>
+  <color name="ic_logo_lagoon_bg">#072B36</color>
+  <color name="ic_logo_sunset_bg">#2D131D</color>
+  <color name="ic_logo_orchid_bg">#27183E</color>
+  <color name="ic_logo_copper_bg">#2E1C12</color>
+  <color name="ic_logo_glacier_bg">#102E3B</color>
+  <color name="ic_logo_midnight_bg">#12182D</color>
 </resources>

@@ -33,7 +33,6 @@ class OnlineSearchViewModel
 constructor(
   @ApplicationContext val context: Context,
   savedStateHandle: SavedStateHandle,
-  val extensionManager: com.nandu.harmonix.extensions.ExtensionManager,
 ) : ViewModel() {
   val query =
     try {

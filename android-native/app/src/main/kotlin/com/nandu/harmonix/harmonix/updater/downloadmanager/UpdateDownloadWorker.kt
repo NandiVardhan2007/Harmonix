@@ -51,26 +51,60 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
       } catch (e: Exception) {}
 
       try {
-        val url = URL(apkUrl)
-        val connection = url.openConnection() as HttpURLConnection
-        connection.requestMethod = "GET"
-        connection.connectTimeout = 15000
-        connection.readTimeout = 15000
-        connection.connect()
+        var currentUrl = apkUrl
+        var connection: HttpURLConnection? = null
+        repeat(6) {
+          if (!isValidUpdateUrl(currentUrl)) {
+            DownloadNotificationManager.showDownloadFailed(version, "Invalid redirect URL")
+            return@withContext Result.failure()
+          }
+          val conn =
+            (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+              requestMethod = "GET"
+              connectTimeout = 15000
+              readTimeout = 30000
+              instanceFollowRedirects = false
+              setRequestProperty("User-Agent", "Harmonix-Android")
+              setRequestProperty("Accept", "*/*")
+              setRequestProperty("Accept-Encoding", "identity")
+            }
+          conn.connect()
+          val code = conn.responseCode
+          if (code in 300..399) {
+            val location = conn.getHeaderField("Location")
+            conn.disconnect()
+            if (location.isNullOrBlank()) {
+              DownloadNotificationManager.showDownloadFailed(version, "Redirect missing location")
+              return@withContext Result.failure()
+            }
+            currentUrl = URL(URL(currentUrl), location).toString()
+          } else {
+            connection = conn
+            return@repeat
+          }
+        }
+        val activeConnection =
+          connection
+            ?: run {
+              DownloadNotificationManager.showDownloadFailed(version, "Too many redirects")
+              return@withContext Result.failure()
+            }
 
-        if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+        if (activeConnection.responseCode != HttpURLConnection.HTTP_OK) {
+          val code = activeConnection.responseCode
+          activeConnection.disconnect()
           DownloadNotificationManager.showDownloadFailed(
             version,
-            context.getString(R.string.server_error, connection.responseCode),
+            context.getString(R.string.server_error, code),
           )
-          if (connection.responseCode >= 500) {
+          if (code >= 500) {
             return@withContext Result.retry()
           }
           return@withContext Result.failure()
         }
 
-        val fileLength = connection.contentLength
-        val inputStream = connection.inputStream
+        val fileLength = activeConnection.contentLength
+        val inputStream = activeConnection.inputStream
 
         val downloadDir = getDownloadedApksDir(context)
         if (!downloadDir.exists()) {
@@ -92,7 +126,7 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
           if (isStopped) {
             outputStream.close()
             inputStream.close()
-            connection.disconnect()
+            activeConnection.disconnect()
             if (downloadFile.exists()) {
               downloadFile.delete()
             }
@@ -128,7 +162,7 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
         outputStream.flush()
         outputStream.close()
         inputStream.close()
-        connection.disconnect()
+        activeConnection.disconnect()
 
         val finalFile =
           if (isZip) {

@@ -31,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.navigation.NavController
 import com.music.innertube.YouTube
+import com.music.innertube.utils.parseCookieString
 import com.nandu.harmonix.LocalPlayerAwareWindowInsets
 import com.nandu.harmonix.R
 import com.nandu.harmonix.constants.AccountChannelHandleKey
@@ -43,7 +44,9 @@ import com.nandu.harmonix.constants.VisitorDataKey
 import com.nandu.harmonix.models.AccountData
 import com.nandu.harmonix.ui.component.IconButton
 import com.nandu.harmonix.ui.utils.backToMain
+import com.nandu.harmonix.utils.dataStore
 import com.nandu.harmonix.utils.rememberPreference
+import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -86,9 +89,14 @@ fun LoginScreen(navController: NavController) {
     innerTubeCookie = capturedCookie
 
     coroutineScope.launch {
-      delay(500)
+      context.dataStore.edit { prefs ->
+        prefs[InnerTubeCookieKey] = capturedCookie
+        if (visitorData.isNotBlank()) prefs[VisitorDataKey] = visitorData
+        if (dataSyncId.isNotBlank()) prefs[DataSyncIdKey] = dataSyncId
+      }
+      delay(300)
 
-      YouTube.cookie = innerTubeCookie
+      YouTube.cookie = capturedCookie
       YouTube.dataSyncId = dataSyncId
       YouTube.visitorData = visitorData
 
@@ -105,7 +113,7 @@ fun LoginScreen(navController: NavController) {
               name = it.name,
               email = it.email.orEmpty(),
               channelHandle = it.channelHandle.orEmpty(),
-              cookie = innerTubeCookie,
+              cookie = capturedCookie,
               visitorData = visitorData,
               dataSyncId = dataSyncId,
               avatarUrl = it.thumbnailUrl.orEmpty(),
@@ -117,9 +125,18 @@ fun LoginScreen(navController: NavController) {
                 emptyList()
               }
               .toMutableList()
-          accounts.removeAll { acc -> acc.name == newAccount.name }
+          accounts.removeAll { acc -> acc.name == newAccount.name || acc.cookie == capturedCookie }
           accounts.add(newAccount)
-          savedAccountsJson = Json.encodeToString(accounts)
+          val encodedAccounts = Json.encodeToString(accounts)
+          savedAccountsJson = encodedAccounts
+
+          context.dataStore.edit { prefs ->
+            prefs[InnerTubeCookieKey] = capturedCookie
+            prefs[AccountNameKey] = it.name
+            prefs[AccountEmailKey] = it.email.orEmpty()
+            prefs[AccountChannelHandleKey] = it.channelHandle.orEmpty()
+            prefs[SavedAccountsKey] = encodedAccounts
+          }
 
           Timber.d("Login: Successfully logged in as ${it.name}, navigating back...")
 
@@ -239,23 +256,25 @@ fun LoginScreen(navController: NavController) {
                 )
               }
 
+              CookieManager.getInstance().flush()
               val musicCookie = CookieManager.getInstance().getCookie("https://music.youtube.com")
+              val youtubeCookie = CookieManager.getInstance().getCookie("https://www.youtube.com")
               val currentCookie =
                 if (!url.isNullOrEmpty()) CookieManager.getInstance().getCookie(url) else null
-              val effectiveCookie = musicCookie ?: currentCookie
+              val effectiveCookie =
+                listOfNotNull(musicCookie, youtubeCookie, currentCookie)
+                  .firstOrNull { "SAPISID" in parseCookieString(it) }
+                  ?: musicCookie
+                  ?: currentCookie
 
-              val isYouTubeMusic = url?.startsWith("https://music.youtube.com") == true
-              val hasAuthToken =
-                effectiveCookie?.contains("SAPISID") == true ||
-                  effectiveCookie?.contains("__Secure-3PSID") == true ||
-                  effectiveCookie?.contains("LOGIN_INFO") == true
+              val isYouTubeHost =
+                url?.startsWith("https://music.youtube.com") == true ||
+                  url?.contains("youtube.com") == true
+              val hasSapisid =
+                effectiveCookie != null && "SAPISID" in parseCookieString(effectiveCookie)
 
-              if (
-                (isYouTubeMusic || (url?.contains("youtube.com") == true && hasAuthToken)) &&
-                  !hasCompletedLogin &&
-                  effectiveCookie != null
-              ) {
-                processSuccessfulAuth(effectiveCookie)
+              if (isYouTubeHost && hasSapisid && !hasCompletedLogin) {
+                processSuccessfulAuth(effectiveCookie!!)
               }
             }
           }

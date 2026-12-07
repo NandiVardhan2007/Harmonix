@@ -81,6 +81,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
+import com.nandu.harmonix.BuildConfig
 import com.nandu.harmonix.LocalListenTogetherManager
 import com.nandu.harmonix.LocalPlayerAwareWindowInsets
 import com.nandu.harmonix.R
@@ -696,7 +697,10 @@ private fun RoomStatusCard(
       if (isHost) {
         Spacer(modifier = Modifier.height(16.dp))
         val inviteLink =
-          remember(roomCode) { "https://metroserverx.meowery.eu/listen?code=$roomCode" }
+          remember(roomCode) {
+            val baseUrl = BuildConfig.HARMONIX_API_URL.trim().trimEnd('/')
+            if (baseUrl.isNotEmpty()) "$baseUrl/listen?code=$roomCode" else "harmonix://listen?code=$roomCode"
+          }
         Row(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),

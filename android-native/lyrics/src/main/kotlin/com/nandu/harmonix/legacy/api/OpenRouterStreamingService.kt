@@ -130,7 +130,7 @@ Output MUST be a JSON array with EXACTLY $lineCount strings."""
             }
           }
           .addHeader("Content-Type", "application/json")
-          .addHeader("HTTP-Referer", "https://github.com/NandiVardhan2007/Harmonix")
+          .addHeader("HTTP-Referer", "https://github.com/NandiVardhan2007/Harmonix-Releases")
           .addHeader("X-Title", "harmonix")
           .post(jsonBody.toString().toRequestBody(JSON))
           .build()

@@ -108,13 +108,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.nandu.harmonix.ui.screens.settings.ExtensionSettingsViewModel
 import com.nandu.harmonix.LocalPlayerConnection
 import com.nandu.harmonix.R
 import com.nandu.harmonix.constants.AudioQuality
 import com.nandu.harmonix.constants.AudioQualityKey
-import com.nandu.harmonix.constants.PreferredAudioAddonIdKey
 import com.nandu.harmonix.harmonix.shapes.RoundedStarShape
 import com.nandu.harmonix.utils.rememberEnumPreference
 import com.nandu.harmonix.utils.rememberPreference
@@ -152,11 +149,6 @@ fun AudioDeviceBottomSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier)
 
   val playerConnection = LocalPlayerConnection.current
   val service = playerConnection?.service
-
-  val extensionSettingsViewModel: ExtensionSettingsViewModel = hiltViewModel()
-  val availableAddons by extensionSettingsViewModel.addons.collectAsState()
-  val (preferredAddonId, onPreferredAddonIdChange) =
-    rememberPreference(key = PreferredAudioAddonIdKey, defaultValue = "")
 
   // Cast volume support
   val castHandler =
@@ -370,16 +362,6 @@ fun AudioDeviceBottomSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier)
           .padding(bottom = 24.dp)
           .animateContentSize(),
     ) {
-      val enabledAddons = availableAddons.filter { it.enabled }
-      if (enabledAddons.isNotEmpty()) {
-        ExtensionAudioSourceSelector(
-          addons = enabledAddons,
-          preferredAddonId = preferredAddonId,
-          onPreferredAddonChange = onPreferredAddonIdChange,
-        )
-        Spacer(modifier = Modifier.height(24.dp))
-      }
-
       HarmonixConnectQuickSwitcher(onDismiss = onDismiss)
 
       when {
@@ -1323,52 +1305,6 @@ fun DeviceSelector(
               if (device.type == AudioDeviceType.PHONE_SPEAKER) stringResource(R.string.this_phone)
               else device.name,
             style = MaterialTheme.typography.labelLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
-        }
-      }
-    }
-  }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun ExtensionAudioSourceSelector(
-  addons: List<com.nandu.harmonix.extensions.AddonEndpoint>,
-  preferredAddonId: String,
-  onPreferredAddonChange: (String) -> Unit,
-) {
-  Column(modifier = Modifier.fillMaxWidth()) {
-    Text(
-      text = "Audio Source",
-      style = MaterialTheme.typography.titleMedium,
-      color = MaterialTheme.colorScheme.onSurface,
-      modifier = Modifier.padding(bottom = 12.dp).fillMaxWidth(),
-    )
-
-    androidx.compose.foundation.layout.FlowRow(
-      modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
-      verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      ToggleButton(
-        checked = preferredAddonId.isBlank(),
-        onCheckedChange = { if (it) onPreferredAddonChange("") },
-        modifier = Modifier.height(44.dp).semantics { role = Role.RadioButton },
-      ) {
-        Text("Automatic", style = MaterialTheme.typography.bodyMedium)
-      }
-
-      addons.forEach { addon ->
-        ToggleButton(
-          checked = preferredAddonId == addon.id,
-          onCheckedChange = { if (it) onPreferredAddonChange(addon.id) },
-          modifier = Modifier.height(44.dp).semantics { role = Role.RadioButton },
-        ) {
-          Text(
-            text = addon.name,
-            style = MaterialTheme.typography.bodyMedium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )

@@ -76,7 +76,7 @@ fun WelcomeDialog(onDismissRequest: () -> Unit) {
         Spacer(modifier = Modifier.height(4.dp))
 
         Button(
-          onClick = { uriHandler.openUri("https://github.com/NandiVardhan2007/Harmonix") },
+          onClick = { uriHandler.openUri("https://github.com/NandiVardhan2007/Harmonix-Releases") },
           modifier = Modifier.fillMaxWidth().height(50.dp),
           shape = RoundedCornerShape(16.dp),
           colors =

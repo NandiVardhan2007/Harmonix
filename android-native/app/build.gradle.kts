@@ -39,8 +39,8 @@ android {
     applicationId = vivoIslandPackage ?: "com.nandu.harmonix"
     minSdk = 26
     targetSdk = 36
-    versionCode = 58
-    versionName = "2.9.3"
+    versionCode = 59
+    versionName = "3.0.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     vectorDrawables.useSupportLibrary = true
@@ -56,10 +56,15 @@ android {
     val harmonixApiUrl =
       clientConfig("HARMONIX_API_URL").ifBlank { "https://harmonix-api-mqsh.onrender.com" }
     val firebaseApiKey =
-      clientConfig("FIREBASE_API_KEY").ifBlank { "AIzaSyA7SkTtF0mP377ESqe34_tR5phWUMk4yOQ" }
+      clientConfig("FIREBASE_API_KEY").ifBlank { "AIzaSyAxFORyi1IyCOVuC9RmoHzsblUqnHidM2I" }
+    val googleWebClientId =
+      clientConfig("GOOGLE_WEB_CLIENT_ID").ifBlank {
+        "403546435234-bocjvin71ovbr800ue0ka8s4jk6qsdf4.apps.googleusercontent.com"
+      }
 
     buildConfigField("String", "HARMONIX_API_URL", "\"$harmonixApiUrl\"")
     buildConfigField("String", "FIREBASE_API_KEY", "\"$firebaseApiKey\"")
+    buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
 
     // LastFM API keys from local.properties or environment
     val lastFmKey =
@@ -93,15 +98,6 @@ android {
     // add nightly build label support
     val isNightly = project.hasProperty("nightly") && project.property("nightly") == "true"
     buildConfigField("Boolean", "IS_NIGHTLY", isNightly.toString())
-
-    val discordApplicationId = "1518210534070292541"
-    val discordApplicationIdLong = 1518210534070292541L
-    val discordRedirectScheme = "discord-$discordApplicationId"
-
-    buildConfigField("String", "DISCORD_APPLICATION_ID", "\"$discordApplicationId\"")
-    buildConfigField("long", "DISCORD_APPLICATION_ID_LONG", "${discordApplicationIdLong}L")
-    buildConfigField("String", "DISCORD_REDIRECT_SCHEME", "\"$discordRedirectScheme\"")
-    manifestPlaceholders["discordRedirectScheme"] = discordRedirectScheme
   }
 
   flavorDimensions += listOf("abi", "variant")
@@ -299,6 +295,9 @@ dependencies {
 
   // GMS Location Services for high-accuracy weather AI context
   "gmsImplementation"(libs.play.services.location)
+  implementation(libs.androidx.credentials)
+  implementation(libs.androidx.credentials.play.services.auth)
+  implementation(libs.googleid)
 
   implementation(libs.haze)
   implementation(libs.guava)
@@ -331,6 +330,7 @@ dependencies {
   implementation(libs.appcompat)
 
   implementation(libs.coil)
+  implementation(libs.coil.gif)
   implementation(libs.coil.network.okhttp)
 
   implementation(libs.ucrop)

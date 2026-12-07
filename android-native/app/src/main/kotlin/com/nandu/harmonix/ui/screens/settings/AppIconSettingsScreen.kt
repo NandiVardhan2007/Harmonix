@@ -92,13 +92,82 @@ fun AppIconSettingsScreen(
       listOf(
         AppIconOption(
           AppIconType.DEFAULT,
-          "Harmonix",
-          "The official Harmonix launcher icon",
+          "Harmonix Default",
+          "Classic purple Harmonix adaptive launcher icon",
           R.mipmap.ic_launcher,
         ),
-        AppIconOption(AppIconType.VIOLET, "Waveform Violet", "Harmonix waveform in violet", R.mipmap.wave_violet),
-        AppIconOption(AppIconType.CORAL, "Waveform Coral", "Harmonix waveform in coral", R.mipmap.wave_coral),
-        AppIconOption(AppIconType.MONO, "Waveform Mono", "Harmonix waveform in mono", R.mipmap.wave_mono),
+        AppIconOption(
+          AppIconType.ICE_GLASS,
+          "Ice Glass",
+          "Translucent liquid glass prism over midnight indigo",
+          R.mipmap.ic_logo_ice_glass,
+        ),
+        AppIconOption(
+          AppIconType.CHALK,
+          "Chalk",
+          "Minimalist chalk white emblem on matte obsidian",
+          R.mipmap.ic_logo_chalk,
+        ),
+        AppIconOption(
+          AppIconType.INK,
+          "Ink",
+          "Pure monochrome ink emblem on soft warm paper",
+          R.mipmap.ic_logo_ink,
+        ),
+        AppIconOption(
+          AppIconType.VERMILION,
+          "Vermilion",
+          "Vibrant crimson-orange mark over deep plum",
+          R.mipmap.ic_logo_vermilion,
+        ),
+        AppIconOption(
+          AppIconType.ULTRAMARINE,
+          "Ultramarine",
+          "Electric cobalt blue mark on crisp ice lavender",
+          R.mipmap.ic_logo_ultramarine,
+        ),
+        AppIconOption(
+          AppIconType.PISTACHIO,
+          "Pistachio",
+          "Fresh neon lime silhouette on deep pine green",
+          R.mipmap.ic_logo_pistachio,
+        ),
+        AppIconOption(
+          AppIconType.LAGOON,
+          "Lagoon",
+          "Mint-to-cerulean ocean gradient on deep petrol",
+          R.mipmap.ic_logo_lagoon,
+        ),
+        AppIconOption(
+          AppIconType.SUNSET,
+          "Sunset",
+          "Warm amber-coral glow on deep burgundy",
+          R.mipmap.ic_logo_sunset,
+        ),
+        AppIconOption(
+          AppIconType.ORCHID,
+          "Orchid",
+          "Soft violet-magenta gradient on royal purple",
+          R.mipmap.ic_logo_orchid,
+        ),
+        AppIconOption(
+          AppIconType.COPPER,
+          "Copper",
+          "Burnished rose-gold finish on espresso slate",
+          R.mipmap.ic_logo_copper,
+        ),
+        AppIconOption(
+          AppIconType.GLACIER,
+          "Glacier",
+          "Frost-cyan crystalline sheen on ocean slate",
+          R.mipmap.ic_logo_glacier,
+        ),
+        AppIconOption(
+          AppIconType.MIDNIGHT,
+          "Midnight",
+          "Soft periwinkle twilight glow on deep navy",
+          R.mipmap.ic_logo_midnight,
+        ),
       )
 
     Column(

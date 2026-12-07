@@ -4,8 +4,34 @@ import { emitUserEvent } from '../syncEvents.js';
 
 export const friendsRouter = Router();
 
+const PRESENCE_TTL_MS = 3 * 60_000;
+
 function friendPairId(a, b) {
   return [String(a), String(b)].sort().join(':');
+}
+
+function formatListeningStatus(raw, lastActiveAt = null) {
+  const now = Date.now();
+  if (raw && raw.isListening && raw.title && now - (raw.updatedAt || 0) <= PRESENCE_TTL_MS) {
+    return {
+      isListening: true,
+      trackId: raw.trackId || null,
+      title: raw.title,
+      artist: raw.artist || '',
+      album: raw.album || '',
+      artworkUrl: raw.artworkUrl || '',
+      updatedAt: raw.updatedAt || now,
+    };
+  }
+  return {
+    isListening: false,
+    trackId: null,
+    title: null,
+    artist: null,
+    album: null,
+    artworkUrl: null,
+    updatedAt: raw?.updatedAt || lastActiveAt || null,
+  };
 }
 
 function publicUserCard(u) {
@@ -16,6 +42,7 @@ function publicUserCard(u) {
     displayName: u.displayName || 'Harmonix Listener',
     avatarUrl: u.avatarUrl || '',
     lastActiveAt: u.lastActiveAt || null,
+    listeningStatus: formatListeningStatus(u.listeningStatus, u.lastActiveAt),
   };
 }
 
@@ -28,15 +55,25 @@ friendsRouter.get('/', async (req, res, next) => {
       .sort({ updatedAt: -1 })
       .toArray();
 
-    const otherUids = new Set();
-    for (const r of rows) {
-      otherUids.add(r.fromUid === uid ? r.toUid : r.fromUid);
-    }
+    const otherUids = [...new Set(rows.map((r) => (r.fromUid === uid ? r.toUid : r.fromUid)))];
 
-    const userDocs = await Promise.all(
-      [...otherUids].map((id) => collections.users().findOne({ _id: id })),
-    );
-    const userMap = new Map(userDocs.filter(Boolean).map((u) => [u._id, publicUserCard(u)]));
+    // Single batch query instead of N+1 findOne calls
+    const userDocs = otherUids.length
+      ? await collections
+          .users()
+          .find(
+            { _id: { $in: otherUids } },
+            { projection: { username: 1, displayName: 1, avatarUrl: 1, lastActiveAt: 1, listeningStatus: 1, status: 1 } },
+          )
+          .toArray()
+      : [];
+
+    const userMap = new Map();
+    for (const u of userDocs) {
+      if (u && u.status !== 'suspended') {
+        userMap.set(u._id, publicUserCard(u));
+      }
+    }
 
     const friends = [];
     const incomingRequests = [];
@@ -44,7 +81,8 @@ friendsRouter.get('/', async (req, res, next) => {
 
     for (const r of rows) {
       const otherUid = r.fromUid === uid ? r.toUid : r.fromUid;
-      const profile = userMap.get(otherUid) || { uid: otherUid, username: '', displayName: 'User', avatarUrl: '' };
+      const profile = userMap.get(otherUid);
+      if (!profile) continue;
       if (r.status === 'accepted') {
         friends.push({ ...profile, since: r.updatedAt || r.createdAt });
       } else if (r.status === 'pending') {
@@ -64,16 +102,26 @@ friendsRouter.get('/', async (req, res, next) => {
 
 friendsRouter.get('/search', async (req, res, next) => {
   try {
-    const q = String(req.query?.q || '').trim().toLowerCase();
-    if (q.length < 2) {
+    const rawQ = String(req.query?.q || '').trim().toLowerCase();
+    const strippedQ = rawQ.replace(/^@/, '');
+    if (rawQ.length < 2 && strippedQ.length < 2) {
       return res.json({ users: [] });
     }
-    const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    const qPattern = strippedQ.length >= 2 ? strippedQ : rawQ;
+    const regex = new RegExp(qPattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    const rawRegex = rawQ !== qPattern ? new RegExp(rawQ.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : null;
     const matches = await collections
       .users()
-      .find({
-        $or: [{ username: { $regex: regex } }, { displayName: { $regex: regex } }],
-      })
+      .find(
+        {
+          $or: [
+            { username: { $regex: regex } },
+            ...(rawRegex ? [{ username: { $regex: rawRegex } }] : []),
+            { displayName: { $regex: regex } },
+          ],
+        },
+        { projection: { username: 1, displayName: 1, avatarUrl: 1, lastActiveAt: 1, listeningStatus: 1, status: 1 } },
+      )
       .limit(20)
       .toArray();
 
@@ -92,16 +140,24 @@ friendsRouter.post('/request', async (req, res, next) => {
     const fromUid = req.user.uid;
     let { toUid, username } = req.body || {};
 
-    if (!toUid && username) {
-      const target = await collections.users().findOne({ username: String(username).trim().toLowerCase() });
-      if (!target) {
-        return res.status(404).json({ error: 'user_not_found', message: 'No user found with that username.' });
+    let target = null;
+    if (toUid) {
+      target = await collections.users().findOne({ _id: String(toUid) });
+    } else if (username) {
+      const exactClean = String(username).trim().toLowerCase();
+      target = await collections.users().findOne({ username: exactClean });
+      if (!target && exactClean.startsWith('@')) {
+        target = await collections.users().findOne({ username: exactClean.slice(1) });
       }
-      toUid = target._id;
     }
 
+    if (!target || target.status === 'suspended') {
+      return res.status(404).json({ error: 'user_not_found', message: 'No user found with that username.' });
+    }
+
+    toUid = target._id;
     if (!toUid || toUid === fromUid) {
-      return res.status(400).json({ error: 'invalid_target', message: 'Valid target user is required.' });
+      return res.status(400).json({ error: 'invalid_target', message: 'You cannot add yourself as a friend.' });
     }
 
     const pairId = friendPairId(fromUid, toUid);
@@ -111,6 +167,20 @@ friendsRouter.post('/request', async (req, res, next) => {
     }
 
     const now = Date.now();
+    // Mutual request auto-accepts
+    if (existing?.status === 'pending' && existing.fromUid === toUid && existing.toUid === fromUid) {
+      await collections.friends().updateOne(
+        { _id: pairId },
+        { $set: { status: 'accepted', updatedAt: now } },
+      );
+      emitUserEvent(toUid, 'friend_accepted', { uid: fromUid, updatedAt: now });
+      return res.json({ ok: true, requestId: pairId, status: 'accepted' });
+    }
+
+    if (existing?.status === 'pending' && existing.fromUid === fromUid) {
+      return res.json({ ok: true, requestId: pairId, status: 'pending' });
+    }
+
     await collections.friends().updateOne(
       { _id: pairId },
       {
