@@ -15,6 +15,7 @@ import {
   Cloud,
   QrCode,
   ListMusic,
+  Users,
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { usePlayer } from '../context/PlayerContext';
@@ -76,6 +77,7 @@ export default function Sidebar({ currentTab, setTab, onSelectPlaylist }) {
     { id: 'ai', label: 'AI Sing-Along', icon: Sparkles, badge: 'AI' },
     { id: 'podcasts', label: 'Podcasts', icon: Headphones },
     { id: 'stats', label: 'Replay \'26', icon: BarChart2 },
+    { id: 'profile', label: 'Profile & Friends', icon: Users },
   ];
 
   return (

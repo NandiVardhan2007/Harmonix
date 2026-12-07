@@ -132,7 +132,7 @@ export default function UpdateModal({ updateInfo, onClose }) {
             {/* Version Migration Chips */}
             <div className="flex items-center gap-2 mt-2 flex-wrap">
               <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#1C1C28] border border-[#2A2A3A] text-gray-400">
-                v{updateInfo?.currentVersion || '2.2.4'}
+                v{updateInfo?.currentVersion || '3.0.0'}
               </span>
               <ArrowRight size={13} style={{ color: activeAccent.hex }} />
               <span
@@ -143,7 +143,7 @@ export default function UpdateModal({ updateInfo, onClose }) {
                   color: activeAccent.hex,
                 }}
               >
-                v{updateInfo?.latestVersion || '2.2.5'}
+                v{updateInfo?.latestVersion || '3.0.0'}
               </span>
 
               {formattedSize && (

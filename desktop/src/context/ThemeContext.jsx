@@ -11,6 +11,21 @@ export const ACCENT_PALETTES = [
   { name: 'Spotify Green', hex: '#1ED760', warm: '#169C46', glow: 'rgba(30, 215, 96, 0.4)' },
 ];
 
+export const HARMONIX_LOGOS = [
+  { id: 'vermilion', name: 'Vermilion', file: 'vermilion.png' },
+  { id: 'ice_glass', name: 'Ice Glass', file: 'ice_glass.png' },
+  { id: 'chalk', name: 'Chalk', file: 'chalk.png' },
+  { id: 'ink', name: 'Ink', file: 'ink.png' },
+  { id: 'ultramarine', name: 'Ultramarine', file: 'ultramarine.png' },
+  { id: 'pistachio', name: 'Pistachio', file: 'pistachio.png' },
+  { id: 'lagoon', name: 'Lagoon', file: 'lagoon.png' },
+  { id: 'sunset', name: 'Sunset', file: 'sunset.png' },
+  { id: 'orchid', name: 'Orchid', file: 'orchid.png' },
+  { id: 'copper', name: 'Copper', file: 'copper.png' },
+  { id: 'glacier', name: 'Glacier', file: 'glacier.png' },
+  { id: 'midnight', name: 'Midnight', file: 'midnight.png' },
+];
+
 export const FONT_OPTIONS = [
   { id: 'default', name: 'System Sans (Platform Default)', family: "-apple-system, BlinkMacSystemFont, 'Segoe UI Variable', 'Segoe UI', Roboto, sans-serif" },
   { id: 'montserrat', name: 'Montserrat (Clean & Geometric)', family: "'Montserrat', sans-serif", googleFont: 'Montserrat:wght@400;500;600;700' },
@@ -42,12 +57,24 @@ export function ThemeProvider({ children }) {
   const [ambientColor, setAmbientColor] = useState(null);
 
   const activeAccent = ACCENT_PALETTES[settings.appAccentIndex] || ACCENT_PALETTES[0];
+  const activeLogo =
+    HARMONIX_LOGOS.find((logo) => logo.id === (settings.appLogo || 'vermilion')) || HARMONIX_LOGOS[0];
 
   const setAccentIndex = (index) => {
     const next = { ...settings, appAccentIndex: index };
     setSettings(next);
     StorageService.saveSettings(next);
   };
+
+  const setAppLogo = (logoId) => {
+    const next = { ...settings, appLogo: logoId };
+    setSettings(next);
+    StorageService.saveSettings(next);
+  };
+
+  useEffect(() => {
+    window.harmonixDesktop?.setAppLogo?.(activeLogo.file);
+  }, [activeLogo.file]);
 
   const updateSettings = (partial) => {
     const next = { ...settings, ...partial };
@@ -142,7 +169,9 @@ export function ThemeProvider({ children }) {
       value={{
         settings,
         activeAccent,
+        activeLogo,
         setAccentIndex,
+        setAppLogo,
         updateSettings,
         setCurrentArtworkUrl,
         ambientColor,

@@ -6,6 +6,7 @@ import { StorageService } from '../services/storage';
 import { EqualizerEngine } from '../services/equalizer';
 import { AuthService } from '../services/auth';
 import { LyricsService } from '../services/lyrics';
+import { SocialService } from '../services/social';
 import { useTheme } from './ThemeContext';
 
 const PlayerContext = createContext();
@@ -399,7 +400,7 @@ export function PlayerProvider({ children }) {
     };
   }, [currentTrack?.id, currentTrack?.title, currentTrack?.artist]);
 
-  // Synchronize playback state with Windows SMTC Control Center & Notch
+  // Synchronize playback state with Windows SMTC Control Center, Notch & Harmonix Live Presence
   useEffect(() => {
     if ('mediaSession' in navigator) {
       navigator.mediaSession.playbackState = isPlaying
@@ -408,6 +409,13 @@ export function PlayerProvider({ children }) {
         ? 'paused'
         : 'none';
     }
+    SocialService.updateListeningPresence({ isListening: isPlaying, track: currentTrack });
+
+    if (!isPlaying || !currentTrack) return;
+    const heartbeat = setInterval(() => {
+      SocialService.updateListeningPresence({ isListening: true, track: currentTrack });
+    }, 90_000);
+    return () => clearInterval(heartbeat);
   }, [isPlaying, currentTrack]);
 
   // Synchronize timeline duration/speed state with Windows SMTC Control Center & Notch

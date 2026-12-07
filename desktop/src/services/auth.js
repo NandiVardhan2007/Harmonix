@@ -500,7 +500,7 @@ export const AuthService = {
           sessionId: this.getSessionId(),
           deviceName: 'Harmonix Desktop (Windows 11)',
           platform: 'windows',
-          clientVersion: '2.2.1',
+          clientVersion: '3.0.0',
           ip: '127.0.0.1',
           createdAt: Date.now() - 3600000,
           lastActive: Date.now(),

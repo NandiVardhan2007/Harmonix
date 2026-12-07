@@ -20,7 +20,6 @@ app.commandLine.appendSwitch('disable-renderer-backgrounding');
 
 let mainWindow = null;
 let tray = null;
-let rpcClient = null;
 
 const isDev = !app.isPackaged && process.env.NODE_ENV !== 'production';
 
@@ -91,23 +90,6 @@ function startLocalServer(distPath) {
       });
     });
   });
-}
-
-// Discord RPC setup (optional enhancement, fails gracefully if Discord is closed)
-const DISCORD_CLIENT_ID = '123456789012345678';
-try {
-  const DiscordRPC = require('discord-rpc');
-  DiscordRPC.register(DISCORD_CLIENT_ID);
-  rpcClient = new DiscordRPC.Client({ transport: 'ipc' });
-  rpcClient.on('ready', () => {
-    console.log('Discord RPC connected successfully');
-  });
-  rpcClient.login({ clientId: DISCORD_CLIENT_ID }).catch(() => {
-    // Discord not running or login rejected — silent fallback
-    rpcClient = null;
-  });
-} catch (e) {
-  rpcClient = null;
 }
 
 // Ensure single instance
@@ -438,24 +420,28 @@ ipcMain.handle('local:scanDirectory', async (event, folderPath) => {
   }
 });
 
-// Discord RPC Activity IPC
-ipcMain.handle('discord:setActivity', (event, { track, isPlaying }) => {
-  if (!rpcClient) return;
+ipcMain.handle('app:setLogo', (event, logoFile) => {
   try {
-    if (!track || !isPlaying) {
-      rpcClient.clearActivity().catch(() => {});
-      return;
+    const safeName = path.basename(String(logoFile || 'vermilion.png'));
+    const candidates = [
+      path.join(__dirname, '../dist/logos', safeName),
+      path.join(__dirname, '../public/logos', safeName),
+      path.join(__dirname, '../assets/icon.png'),
+    ];
+    const resolved = candidates.find((p) => fs.existsSync(p));
+    if (!resolved) return { success: false };
+    const img = nativeImage.createFromPath(resolved);
+    if (img.isEmpty()) return { success: false };
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.setIcon(img);
     }
-
-    rpcClient.setActivity({
-      details: track.title,
-      state: track.artist,
-      startTimestamp: Date.now(),
-      largeImageKey: 'harmonix_logo',
-      largeImageText: 'Harmonix Music',
-      instance: false,
-    }).catch(() => {});
-  } catch (e) {}
+    if (tray) {
+      tray.setImage(img.resize({ width: 16, height: 16 }));
+    }
+    return { success: true };
+  } catch {
+    return { success: false };
+  }
 });
 
 // ==========================================

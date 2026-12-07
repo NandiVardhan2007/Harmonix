@@ -198,12 +198,20 @@ export default function AccountModal({ onClose }) {
               {/* Concentric User Profile Card */}
               <div className="apple-concentric-card rounded-[20px] p-5 flex items-center gap-4">
                 <div className="w-[68px] h-[68px] rounded-full border border-white/[0.10] bg-white/[0.03] flex items-center justify-center flex-shrink-0">
-                  <div
-                    className="w-13 h-13 rounded-full flex items-center justify-center font-black text-xl text-white shadow-lg"
-                    style={{ background: activeAccent.hex }}
-                  >
-                    {(currentUser?.displayName || currentUser?.email || 'H')[0].toUpperCase()}
-                  </div>
+                  {currentUser?.photoUrl ? (
+                    <img
+                      src={currentUser.photoUrl}
+                      alt={currentUser.displayName || 'Avatar'}
+                      className="w-13 h-13 rounded-full object-cover shadow-lg"
+                    />
+                  ) : (
+                    <div
+                      className="w-13 h-13 rounded-full flex items-center justify-center font-black text-xl text-white shadow-lg"
+                      style={{ background: activeAccent.hex }}
+                    >
+                      {(currentUser?.displayName || currentUser?.email || 'H')[0].toUpperCase()}
+                    </div>
+                  )}
                 </div>
                 <div className="truncate flex-1">
                   <div className="font-extrabold text-base text-white truncate">

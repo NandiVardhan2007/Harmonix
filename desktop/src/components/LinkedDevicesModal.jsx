@@ -15,6 +15,7 @@ import { PairingService } from '../services/pairing';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import GoogleLogo from './GoogleLogo';
+import HarmonixLogo from './HarmonixLogo';
 
 export default function LinkedDevicesModal({ onClose, onOpenEmailAuth }) {
   const { openAuthModal, signInWithGoogle, authRequiredNotice } = useAuth();
@@ -252,12 +253,7 @@ export default function LinkedDevicesModal({ onClose, onOpenEmailAuth }) {
                     )}
 
                     <div className="absolute w-9 h-9 rounded-full bg-white/95 shadow-md flex items-center justify-center pointer-events-none">
-                      <div
-                        className="w-7 h-7 rounded-full flex items-center justify-center text-white"
-                        style={{ background: activeAccent.hex }}
-                      >
-                        <span className="font-bold text-[10px]">H</span>
-                      </div>
+                      <HarmonixLogo className="w-7 h-7 rounded-full" />
                     </div>
                   </div>
 

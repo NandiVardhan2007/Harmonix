@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import HarmonixLogo from './HarmonixLogo';
 
 /**
  * AnimatedSplash - Harmonix Google-style intro screen
@@ -107,34 +108,18 @@ export default function AnimatedSplash({ onFinished }) {
           transitionTimingFunction: 'cubic-bezier(0.215, 0.61, 0.355, 1)',
         }}
       >
-        {/* Harmonix Symbol Mark */}
+        {/* Harmonix Logo Mark inside Concentric Halo */}
         <div
           className="flex-shrink-0 transition-all duration-400"
           style={{
             opacity: isLogoVisible ? 1 : 0,
             transform: isLogoVisible ? 'scale(1)' : 'scale(0.68)',
-            transitionTimingFunction: 'cubic-bezier(0.34, 1.56, 0.64, 1)', // Bouncy spring
+            transitionTimingFunction: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
           }}
         >
-          <svg
-            viewBox="20 23 60 54"
-            className="w-16 h-14 md:w-20 md:h-[72px] drop-shadow-[0_4px_24px_rgba(255,45,45,0.35)]"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            {/* Left Pill (White) */}
-            <rect x="20" y="23" width="14" height="54" rx="7" fill="#FFFFFF" />
-            {/* Right Pill (White) */}
-            <rect x="66" y="23" width="14" height="54" rx="7" fill="#FFFFFF" />
-            {/* Play Triangle (Brand Red) */}
-            <path
-              d="M40 37L40 63L60 50Z"
-              fill="#FF0033"
-              stroke="#FF0033"
-              strokeWidth="4"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <div className="w-24 h-24 md:w-28 md:h-28 rounded-full border border-white/[0.08] bg-white/[0.02] flex items-center justify-center">
+            <HarmonixLogo className="w-16 h-16 md:w-20 md:h-20 rounded-[22px] shadow-[0_12px_36px_rgba(250,45,72,0.38)] border border-white/15" />
+          </div>
         </div>
 
         {/* Wordmark Container (Slides out from behind mark and expands group) */}

@@ -12,6 +12,7 @@ const DEFAULT_SETTINGS = {
   userCountry: 'India',
   fontStyle: 'default',
   appAccentIndex: 0, // 0: Red, 1: Spotify Green, 2: Cyan, 3: Emerald, 4: Amber, 5: Rose, 6: Violet
+  appLogo: 'vermilion',
   streamingQuality: '320', // '320' | '160' | '96'
   downloadQuality: '320',
   audioNormalization: true,

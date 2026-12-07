@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('harmonixDesktop', {
     return () => ipcRenderer.removeListener('window:maximized-change', handler);
   },
   getPlatform: () => process.platform,
+  setAppLogo: (logoFile) => ipcRenderer.invoke('app:setLogo', logoFile),
 
   // Dialogs
   chooseFolder: () => ipcRenderer.invoke('dialog:chooseFolder'),

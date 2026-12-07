@@ -37,13 +37,14 @@ import {
   Zap,
 } from 'lucide-react';
 import { Checkbox, Description, Surface } from '@heroui/react';
-import { useTheme, ACCENT_PALETTES, FONT_OPTIONS } from '../context/ThemeContext';
+import { HARMONIX_LOGOS, useTheme, ACCENT_PALETTES, FONT_OPTIONS } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { DiagnosticsService } from '../services/diagnostics';
 import { StorageService } from '../services/storage';
+import HarmonixLogo from '../components/HarmonixLogo';
 
 export default function SettingsScreen() {
-  const { settings, updateSettings, activeAccent, setAccentIndex } = useTheme();
+  const { settings, updateSettings, activeAccent, activeLogo, setAccentIndex, setAppLogo } = useTheme();
   const {
     currentUser,
     isAuthenticated,
@@ -391,6 +392,62 @@ export default function SettingsScreen() {
                     >
                       Harmonix Music Engine • 320kbps Lossless
                     </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* 1b. Harmonix Logo Collection Selector (12 Official Icons) */}
+        {(activeCategory === 'ALL' || activeCategory === 'APPEARANCE') && (
+          <div className="apple-concentric-card rounded-[24px] p-6 space-y-4 shadow-sm">
+            <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
+              <div className="flex items-center gap-2.5 font-semibold text-sm text-white">
+                <HarmonixLogo className="w-5 h-5 rounded-md border border-white/15" />
+                <span>Harmonix App Logo Collection</span>
+              </div>
+              <span className="text-xs font-medium text-white/65 bg-white/[0.06] px-3 py-0.5 rounded-full border border-white/[0.08]">
+                Active: {activeLogo.name}
+              </span>
+            </div>
+
+            <p className="text-xs text-white/55">
+              Choose your preferred Harmonix logo across the window title bar, splash screen, auth cards, and taskbar.
+            </p>
+
+            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-3">
+              {HARMONIX_LOGOS.map((logo) => {
+                const isSelected = activeLogo.id === logo.id;
+                return (
+                  <button
+                    key={logo.id}
+                    type="button"
+                    onClick={() => setAppLogo(logo.id)}
+                    className={`apple-tactile p-3 rounded-[16px] border flex flex-col items-center gap-2 cursor-pointer ${
+                      isSelected
+                        ? 'bg-white/[0.12] border-white/45 shadow-lg'
+                        : 'bg-white/[0.03] border-white/[0.08] hover:bg-white/[0.07]'
+                    }`}
+                  >
+                    <div className="relative w-12 h-12 rounded-full border border-white/[0.12] bg-black/40 flex items-center justify-center p-1">
+                      <img
+                        src={`./logos/${logo.file}`}
+                        alt={logo.name}
+                        className="w-10 h-10 rounded-[10px] object-cover"
+                      />
+                      {isSelected && (
+                        <span
+                          className="absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center text-white border border-black/40"
+                          style={{ background: activeAccent.hex }}
+                        >
+                          <Check size={10} />
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[11px] font-medium text-white/80 text-center leading-tight">
+                      {logo.name}
+                    </span>
                   </button>
                 );
               })}

@@ -25,6 +25,7 @@ import FmRadioScreen from './screens/FmRadioScreen';
 import StatsScreen from './screens/StatsScreen';
 import AiScreen from './screens/AiScreen';
 import SettingsScreen from './screens/SettingsScreen';
+import ProfileScreen from './screens/ProfileScreen';
 
 import { usePlayer } from './context/PlayerContext';
 import { useAuth } from './context/AuthContext';
@@ -462,6 +463,9 @@ export default function App() {
             {currentTab === 'radio' && <FmRadioScreen />}
             {currentTab === 'ai' && <AiScreen />}
             {currentTab === 'stats' && <StatsScreen />}
+            {currentTab === 'profile' && (
+              <ProfileScreen onNavigateSettings={() => navigateTo('settings')} />
+            )}
             {currentTab === 'settings' && <SettingsScreen />}
 
             {currentTab === 'album-detail' && selectedAlbum && (

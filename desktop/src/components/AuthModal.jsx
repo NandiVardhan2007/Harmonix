@@ -31,6 +31,7 @@ import { useTheme } from '../context/ThemeContext';
 import { DiagnosticsService } from '../services/diagnostics';
 import { StorageService } from '../services/storage';
 import GoogleLogo from './GoogleLogo';
+import HarmonixLogo from './HarmonixLogo';
 
 const MODE_META = {
   sign_in: {
@@ -378,23 +379,13 @@ export default function AuthModal({ onClose }) {
                 background: `radial-gradient(circle, ${activeAccent.hex}22 0%, rgba(255,255,255,0.03) 72%)`,
               }}
             >
-              <div className="w-12 h-12 rounded-full bg-black/85 border border-white/15 shadow-lg flex items-center justify-center">
+              <div className="w-12 h-12 rounded-full bg-black/85 border border-white/15 shadow-lg flex items-center justify-center overflow-hidden">
                 {mode === 'signup_otp' ? (
                   <ShieldCheck size={22} style={{ color: activeAccent.hex }} />
                 ) : mode === 'forgot_password' || mode === 'forgot_confirm' ? (
                   <KeyRound size={21} style={{ color: activeAccent.hex }} />
                 ) : (
-                  <svg viewBox="0 0 100 100" className="w-7 h-7" aria-hidden="true">
-                    <rect x="20" y="23" width="14" height="54" rx="7" fill="#FFFFFF" />
-                    <rect x="66" y="23" width="14" height="54" rx="7" fill="#FFFFFF" />
-                    <path
-                      d="M40 37L40 63L60 50Z"
-                      fill={activeAccent.hex}
-                      stroke={activeAccent.hex}
-                      strokeWidth="4"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
+                  <HarmonixLogo className="w-12 h-12 rounded-full" />
                 )}
               </div>
             </div>

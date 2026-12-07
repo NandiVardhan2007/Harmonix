@@ -1,11 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { Minus, X } from 'lucide-react';
-import { useTheme } from '../context/ThemeContext';
+import HarmonixLogo from './HarmonixLogo';
 
 export default function TitleBar() {
   const [isMax, setIsMax] = useState(false);
   const [trafficHover, setTrafficHover] = useState(false);
-  const { activeAccent } = useTheme();
 
   useEffect(() => {
     if (window.harmonixDesktop?.isMaximized) {
@@ -81,13 +80,9 @@ export default function TitleBar() {
           </button>
         </div>
 
-        {/* Apple Music Brand Wordmark */}
+        {/* Harmonix Brand Logo & Wordmark */}
         <div className="flex items-center gap-2 pl-1 border-l border-white/[0.08]">
-          <div className="w-5 h-5 rounded-md bg-gradient-to-tr from-[#FA2D48] to-[#FF4565] flex items-center justify-center shadow-sm">
-            <svg viewBox="0 0 24 24" className="w-3 h-3 text-white fill-current">
-              <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" />
-            </svg>
-          </div>
+          <HarmonixLogo className="w-5 h-5 rounded-[6px] shadow-sm border border-white/10" />
           <span className="font-semibold text-white/90 text-xs tracking-tight">Harmonix</span>
         </div>
       </div>
@@ -95,10 +90,10 @@ export default function TitleBar() {
       {/* Draggable Titlebar Region (Clean Apple macOS HIG Window Header) */}
       <div className="flex-1 h-full" />
 
-      {/* Right: Version / Engine Badge */}
+      {/* Right: Version Badge */}
       <div className="no-drag flex items-center gap-2 text-[11px] text-white/40">
         <span className="px-2 py-0.5 rounded-full bg-white/[0.04] border border-white/[0.06] text-white/60 font-mono text-[10px]">
-          v2.8.0
+          v3.0.0
         </span>
       </div>
     </header>

@@ -275,12 +275,20 @@ export default function TopBar({
             className="h-7 flex items-center gap-2 pl-1.5 pr-2.5 rounded-md bg-white/[0.06] hover:bg-white/[0.10] border border-white/[0.06] transition-all cursor-pointer"
             title="Account & Settings"
           >
-            <div
-              className="w-4.5 h-4.5 rounded-full flex items-center justify-center text-[10px] font-bold text-white shadow-xs"
-              style={{ background: activeAccent.hex }}
-            >
-              {displayName.charAt(0).toUpperCase()}
-            </div>
+            {currentUser?.photoUrl ? (
+              <img
+                src={currentUser.photoUrl}
+                alt={displayName}
+                className="w-5 h-5 rounded-full object-cover shadow-xs"
+              />
+            ) : (
+              <div
+                className="w-4.5 h-4.5 rounded-full flex items-center justify-center text-[10px] font-bold text-white shadow-xs"
+                style={{ background: activeAccent.hex }}
+              >
+                {displayName.charAt(0).toUpperCase()}
+              </div>
+            )}
             <span className="text-xs font-medium text-white/90 max-w-[90px] truncate">
               {displayName}
             </span>
