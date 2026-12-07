@@ -74,7 +74,11 @@ export function createApp() {
   // Strict request body limit to protect against memory exhaustion DoS
   app.use(express.json({ limit: '10mb' }));
 
-  // Public health check — verifies DB connectivity, not just process liveness
+  // Public root & health check — verifies DB connectivity and satisfies platform health probes
+  app.get('/', (_req, res) => {
+    res.json({ ok: true, service: 'harmonix-backend', status: 'healthy' });
+  });
+
   app.get('/health', async (_req, res) => {
     try {
       await getDb().command({ ping: 1 });

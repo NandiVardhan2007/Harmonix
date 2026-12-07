@@ -13,8 +13,8 @@ async function main() {
   await connectDb();
 
   const app = createApp();
-  const server = app.listen(config.port, () => {
-    console.log(`Harmonix backend listening on :${config.port}`);
+  const server = app.listen(config.port, '0.0.0.0', () => {
+    console.log(`Harmonix backend listening on 0.0.0.0:${config.port}`);
   });
 
   // Attach Jam (Listen Together) WebSocket handler on /ws
