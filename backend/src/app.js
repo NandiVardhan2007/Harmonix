@@ -79,7 +79,7 @@ export function createApp() {
     res.json({ ok: true, service: 'harmonix-backend', status: 'healthy' });
   });
 
-  app.get('/health', async (_req, res) => {
+  app.get(['/health', '/healthz', '/api/health', '/api/v1/health'], async (_req, res) => {
     try {
       await getDb().command({ ping: 1 });
       res.json({ ok: true, status: 'healthy' });
