@@ -33,13 +33,13 @@ jobs:
         run: chmod +x gradlew
 
       - name: Lint
-        run: ./gradlew :app:lintDebug --stacktrace
+        run: ./gradlew :app:lintUniversalGmsDebug --stacktrace
 
       - name: Unit tests
-        run: ./gradlew :app:testDebugUnitTest --stacktrace
+        run: ./gradlew :app:testUniversalGmsDebugUnitTest --stacktrace
 
       - name: Assemble debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace
+        run: ./gradlew :app:assembleUniversalGmsDebug --stacktrace
 
   build-desktop:
     name: Build & Verify Desktop (Linux)
