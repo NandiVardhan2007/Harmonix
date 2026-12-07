@@ -75,6 +75,15 @@ export function createApp() {
   app.use(express.json({ limit: '10mb' }));
 
   // Public root & health check — verifies DB connectivity and satisfies platform health probes
+  app.use((req, res, next) => {
+    if (req.path === '/' || req.path.includes('health') || req.path === '/ping') {
+      res.on('finish', () => {
+        console.log(`[probe] ${req.method} ${req.originalUrl} -> ${res.statusCode}`);
+      });
+    }
+    next();
+  });
+
   app.get('/', (_req, res) => {
     res.json({ ok: true, service: 'harmonix-backend', status: 'healthy' });
   });
@@ -137,7 +146,10 @@ export function createApp() {
     res.sendFile(path.join(__dirname, 'admin', 'index.html'));
   });
 
-  app.use((_req, res) => res.status(404).json({ error: 'not_found' }));
+  app.use((req, res) => {
+    console.log(`[404] ${req.method} ${req.originalUrl}`);
+    res.status(404).json({ error: 'not_found' });
+  });
 
   // Central error handler — never leak stack traces or internal errors to client
   // eslint-disable-next-line no-unused-vars
