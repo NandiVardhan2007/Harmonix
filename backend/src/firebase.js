@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
-import admin from 'firebase-admin';
+import { applicationDefault, cert, getApps, initializeApp } from 'firebase-admin/app';
+import { getAuth as getFirebaseAuth } from 'firebase-admin/auth';
 import { config } from './config.js';
 
 let firebaseReady = false;
@@ -14,23 +15,23 @@ function buildCredential() {
         `FIREBASE_SERVICE_ACCOUNT_JSON is not valid JSON: ${err.message}`,
       );
     }
-    return admin.credential.cert(parsed);
+    return cert(parsed);
   }
   if (config.googleAppCredentials) {
     const raw = readFileSync(config.googleAppCredentials, 'utf8');
-    return admin.credential.cert(JSON.parse(raw));
+    return cert(JSON.parse(raw));
   }
-  return admin.credential.applicationDefault();
+  return applicationDefault();
 }
 
 export function initFirebase() {
-  if (admin.apps.length) {
+  if (getApps().length) {
     firebaseReady = true;
     return;
   }
   try {
     const credential = buildCredential();
-    admin.initializeApp({
+    initializeApp({
       credential,
       ...(process.env.FIREBASE_PROJECT_ID ? { projectId: process.env.FIREBASE_PROJECT_ID } : {}),
     });
@@ -48,5 +49,5 @@ export function isFirebaseReady() {
 
 export function getAuth() {
   if (!firebaseReady) return null;
-  return admin.auth();
+  return getFirebaseAuth();
 }
