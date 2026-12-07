@@ -54,7 +54,7 @@ android {
         .replace("\"", "\\\"")
 
     val harmonixApiUrl =
-      clientConfig("HARMONIX_API_URL").ifBlank { "https://harmonix-backend-uvh9.onrender.com" }
+      clientConfig("HARMONIX_API_URL").ifBlank { "https://harmonix-api-mqsh.onrender.com" }
     val firebaseApiKey =
       clientConfig("FIREBASE_API_KEY").ifBlank { "AIzaSyA7SkTtF0mP377ESqe34_tR5phWUMk4yOQ" }
 

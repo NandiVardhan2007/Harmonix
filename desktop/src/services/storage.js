@@ -34,7 +34,7 @@ const DEFAULT_SETTINGS = {
   scrobblingEnabled: false,
   listenBrainzToken: '',
   lastFmSession: '',
-  syncBaseUrl: 'https://harmonix-backend-uvh9.onrender.com',
+  syncBaseUrl: 'https://harmonix-api-mqsh.onrender.com',
 };
 
 export const StorageService = {
@@ -228,6 +228,7 @@ export const StorageService = {
       let modified = false;
       if (
         !settings.syncBaseUrl ||
+        String(settings.syncBaseUrl).trim().replace(/\/+$/, '') === 'https://harmonix-backend-uvh9.onrender.com' ||
         settings.syncBaseUrl.includes('localhost') ||
         settings.syncBaseUrl.includes('127.0.0.1')
       ) {

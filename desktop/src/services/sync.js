@@ -114,7 +114,7 @@ export const SyncService = {
 
   getBaseUrl() {
     const settings = StorageService.getSettings();
-    return (settings.syncBaseUrl || 'https://harmonix-backend-uvh9.onrender.com').trim().replace(/\/+$/, '');
+    return (settings.syncBaseUrl || 'https://harmonix-api-mqsh.onrender.com').trim().replace(/\/+$/, '');
   },
 
   // ---------------------------------------------------------------------------

@@ -18,7 +18,7 @@ import {
 
 const AUTH_STORAGE_KEY = 'harmonix_auth_user';
 const SESSION_ID_KEY = 'harmonix_session_id';
-const DEFAULT_BACKEND_URL = 'https://harmonix-backend-uvh9.onrender.com';
+const DEFAULT_BACKEND_URL = 'https://harmonix-api-mqsh.onrender.com';
 
 function getBackendUrl() {
   try {

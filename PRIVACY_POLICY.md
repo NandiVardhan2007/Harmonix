@@ -20,7 +20,7 @@ Harmonix uses **Firebase Authentication** (Google Sign-In and email/password) to
 ---
 
 ## 3. ☁️ Cloud Sync & Server Storage
-When signed in, your personal library (playlists, liked songs, recent history, and custom presets) synchronizes with the official Harmonix sync backend (`https://harmonix-backend-uvh9.onrender.com`) hosted in a secure MongoDB database:
+When signed in, your personal library (playlists, liked songs, recent history, and custom presets) synchronizes with the official Harmonix sync backend (`https://harmonix-api-mqsh.onrender.com`) hosted in a secure MongoDB database:
 * **Strict UID Authorization**: The server validates your Firebase ID token cryptographically on every request. Your library is only readable and writable by your own authenticated Firebase UID.
 * **Security & Rate Limiting**: All backend traffic is protected by strict HTTP security headers (HSTS, strict frameguards, MIME sniffing protection), progressive lockout rate limiting, and tight payload bounds to prevent abuse.
 * **Data Ownership & Deletion**: Your library document is stored as an opaque JSON backup. You can delete your account and all associated cloud data at any time from **Settings → Account → Delete Account**, which permanently purges your records from both the MongoDB database and Firebase Authentication.
