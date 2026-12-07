@@ -77,6 +77,8 @@ type Settings struct {
 	PairedPeerID       string            `json:"pairedPeerId,omitempty"`
 	PairedPeerName     string            `json:"pairedPeerName,omitempty"`
 	PairToken          string            `json:"pairToken,omitempty"`
+	CloudTermsAccepted bool              `json:"cloudTermsAccepted,omitempty"`
+	CloudAutoSync      *bool             `json:"cloudAutoSync,omitempty"`
 	Addons             []Addon           `json:"addons,omitempty"`
 	PreferAddons       *bool             `json:"preferExtensionAudio,omitempty"`
 	PreferredAddonID   string            `json:"preferredAddonId,omitempty"`

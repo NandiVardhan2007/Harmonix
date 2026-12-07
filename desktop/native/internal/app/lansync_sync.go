@@ -451,7 +451,7 @@ func (a *app) syncedLibrarySections() []youtube.MusicSection {
 			localItems = append(localItems, item)
 		}
 	}
-	var sections []youtube.MusicSection
+	sections := a.cloudLibrarySections()
 	if len(localItems) > 0 {
 		sections = append(sections, youtube.MusicSection{Title: "Local playlists", Items: localItems})
 	}

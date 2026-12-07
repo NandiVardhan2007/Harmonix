@@ -17,9 +17,18 @@ func (a *app) accountButton(c *ui.Context) {
 		button.Background(sc.OnSurface.Alpha(m3.StateHover))
 	}
 	current := a.account.session
+	cloudSess := a.cloud.session
 	button.Children(func() {
 		if current != nil {
 			a.avatar(c, current.name(), current.details.Thumbnail, 96, 36)
+			return
+		}
+		if cloudSess != nil {
+			name := cloudSess.User.DisplayName
+			if name == "" {
+				name = cloudSess.User.Email
+			}
+			a.avatar(c, name, cloudSess.User.PhotoURL, 96, 36)
 			return
 		}
 		ui.Box(c).Size(36, 36).Radius(m3.Full).Background(sc.SurfaceContainerHighest).Center().Children(func() {
@@ -30,6 +39,30 @@ func (a *app) accountButton(c *ui.Context) {
 		a.accountMenuOpen = !a.accountMenuOpen
 	}
 	m3.Menu(c, button, &a.accountMenuOpen, 280, func() {
+		if cloudSess != nil {
+			name := cloudSess.User.DisplayName
+			if name == "" {
+				name = cloudSess.User.Email
+			}
+			ui.Column(c).Padding(12, 12, 6).Gap(2).Children(func() {
+				m3.EmphasizedText(c, m3.TitleSmall, name).SingleLine()
+				if cloudSess.User.Email != "" {
+					m3.Text(c, m3.BodySmall, cloudSess.User.Email).SingleLine().TextColor(sc.OnSurfaceVariant)
+				}
+			})
+			if m3.MenuItem(c, "Sync cloud library", m3.IconRefresh).Clicked() {
+				a.accountMenuOpen = false
+				a.syncCloudLibrary(true)
+			}
+			if m3.MenuItem(c, "Sign out of Harmonix Cloud", m3.IconLogout).Clicked() {
+				a.accountMenuOpen = false
+				a.cloudSignOut()
+			}
+			ui.Divider(c)
+		} else if m3.MenuItem(c, "Sign in to Harmonix Cloud", m3.IconCloud).Clicked() {
+			a.accountMenuOpen = false
+			a.openCloudAuthDialog("signin")
+		}
 		if current != nil {
 			ui.Column(c).Padding(12, 12, 8).Gap(2).Children(func() {
 				m3.EmphasizedText(c, m3.TitleSmall, current.name()).SingleLine()

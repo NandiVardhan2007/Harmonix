@@ -109,6 +109,7 @@ func Run() {
 		a.desktop.win.OnMinimize(a.releaseArtwork)
 		a.syncSystemMedia()
 		a.restoreAccount()
+		a.startCloudAuth()
 		a.loadScrobbleSession()
 		a.loadHistory()
 		a.startPrivacy()
@@ -202,6 +203,7 @@ func (a *app) setup() {
 		a.colorsPath = filepath.Join(directory, "colors.json")
 		a.colors = a.readColors()
 		a.account.creds.store = &secretfile.File{Path: filepath.Join(directory, "cookie.txt"), Keychain: mygo.Secrets, Name: credentialsKey}
+		a.openCloudAuthStorage(secretfile.File{Path: filepath.Join(directory, "harmonix-cloud.json"), Keychain: mygo.Secrets, Name: credentialsKey}, filepath.Join(directory, "harmonix-cloud-library.json"))
 		a.historyPath = filepath.Join(directory, "history.json")
 		a.restorePlayback(filepath.Join(directory, "playback.json"))
 		a.openScrobbler(secretfile.File{Path: filepath.Join(directory, "lastfm-session.txt"), Keychain: mygo.Secrets, Name: credentialsKey}, filepath.Join(directory, "lastfm-pending.json"))
@@ -267,6 +269,7 @@ func (a *app) openAudioCache() {
 func (a *app) shutdown() {
 	a.shutdownOnce.Do(func() {
 		a.stopTicking()
+		a.stopCloudAuth()
 		a.closeMCP()
 		a.closeLANSync()
 		a.aiCheck.stop()

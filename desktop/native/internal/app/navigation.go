@@ -122,7 +122,7 @@ func (a *app) onNavigate() {
 	if r.isDetail() {
 		a.page.detail, _ = a.details.Get(a.path())
 	}
-	if r.load != nil && (r.needsAccount == nil || a.signedIn()) {
+	if r.load != nil && (r.needsAccount == nil || a.signedIn() || a.cloudSignedIn() || len(a.syncedLibrarySections()) > 0) {
 		a.loadPage(r, id)
 	}
 }
@@ -142,11 +142,21 @@ func (a *app) openTarget(target youtube.Target, heading detail) {
 }
 
 func (a *app) loadPage(r *route, id string) {
+	if r.id == routePlaylist && strings.HasPrefix(id, cloudPlaylistPrefix) {
+		if res := a.cloudPlaylistBrowseResult(id); res != nil {
+			a.applyPage(a.page, r, a.path(), a.client(), res, false)
+			return
+		}
+	}
 	if r.id == routePlaylist && strings.HasPrefix(id, "synced:") {
 		if res := a.syncedPlaylistBrowseResult(id); res != nil {
 			a.applyPage(a.page, r, a.path(), a.client(), res, false)
 			return
 		}
+	}
+	if r.id == routeLibrary && !a.signedIn() {
+		a.applyPage(a.page, r, a.path(), a.client(), &youtube.BrowseResult{Title: "Library"}, false)
+		return
 	}
 	client := a.client()
 	path := a.path()
@@ -352,6 +362,7 @@ func (a *app) applyPage(p *pageData, r *route, path string, client *youtube.Clie
 			p.feed.sections = append(p.feed.sections, extra...)
 		}
 	}
+	a.syncCloudLikesToUI()
 	p.feed.more = result.ContinuationToken
 	if partial {
 		p.feed.more = ""

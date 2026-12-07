@@ -42,6 +42,17 @@ func (a *app) createNewPlaylist() {
 	if d.busy || name == "" {
 		return
 	}
+	if !a.signedIn() && a.cloudSignedIn() {
+		song := d.song
+		newID := a.createCloudPlaylist(name, song)
+		a.newPlaylist = nil
+		a.showPlaylist(newID, name)
+		a.notice = "Created “" + name + "”"
+		if song.VideoID != "" {
+			a.notice = "Added “" + song.Title + "” to “" + name + "”"
+		}
+		return
+	}
 	client, song := a.client(), d.song
 	d.busy, d.err = true, ""
 	type created struct {
@@ -181,6 +192,13 @@ func (a *app) confirmDeletePlaylist() {
 		return
 	}
 	client, id, title := a.client(), d.id, d.title
+	if strings.HasPrefix(id, cloudPlaylistPrefix) {
+		a.deletePlaylist = nil
+		a.deleteCloudPlaylist(id)
+		a.forgetPlaylist(id)
+		a.notice = "Deleted “" + title + "”"
+		return
+	}
 	d.busy, d.err = true, ""
 	spawn(a, func() error {
 		ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
@@ -257,7 +275,13 @@ func (a *app) openAddToPlaylist(item youtube.MusicItem) {
 	a.addToPlaylist = d
 	client := a.client()
 	if known := a.knownPlaylists; known.client == client {
-		d.playlists = known.items
+		d.playlists = append(d.playlists, known.items...)
+	}
+	if a.cloudSignedIn() {
+		d.playlists = append(a.cloudAddToPlaylistChoices(), d.playlists...)
+	}
+	if !a.signedIn() {
+		return
 	}
 	startTask(a, &d.load, writeTimeout, func(ctx context.Context) (*youtube.BrowseResult, error) {
 		return client.StreamLibrary(ctx, nil)
@@ -268,8 +292,9 @@ func (a *app) openAddToPlaylist(item youtube.MusicItem) {
 			}
 			return
 		}
-		d.playlists = libraryPlaylists(library)
-		a.knownPlaylists = knownPlaylists{client: client, items: d.playlists}
+		ytPlaylists := libraryPlaylists(library)
+		a.knownPlaylists = knownPlaylists{client: client, items: ytPlaylists}
+		d.playlists = append(a.cloudAddToPlaylistChoices(), ytPlaylists...)
 	})
 }
 
@@ -312,6 +337,11 @@ func libraryPlaylists(library *youtube.BrowseResult) []youtube.MusicItem {
 }
 
 func (a *app) removeFromPlaylist(playlistID string, item youtube.MusicItem) {
+	if strings.HasPrefix(playlistID, cloudPlaylistPrefix) {
+		a.removeTrackFromCloudPlaylist(playlistID, item.VideoID)
+		a.notice = "Removed “" + item.Title + "” from playlist"
+		return
+	}
 	client := a.client()
 	spawn(a, func() error {
 		ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
@@ -333,6 +363,17 @@ func (a *app) choosePlaylist(playlist youtube.MusicItem) {
 	d := a.addToPlaylist
 	target := playlist.Target()
 	if d == nil || d.busy || d.item.VideoID == "" || target.ID == "" {
+		return
+	}
+	if strings.HasPrefix(target.ID, cloudPlaylistPrefix) {
+		item := d.item
+		added := a.addTrackToCloudPlaylist(target.ID, item)
+		a.dismissAddToPlaylist()
+		if added {
+			a.notice = "Added “" + item.Title + "” to “" + playlist.Title + "”"
+		} else {
+			a.notice = "“" + item.Title + "” is already in “" + playlist.Title + "”"
+		}
 		return
 	}
 	client, item := a.client(), d.item

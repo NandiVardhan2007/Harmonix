@@ -66,6 +66,7 @@ func (a *app) view(c *ui.Context) {
 		a.fullScreenView(c)
 	}
 	a.signInDialog(c)
+	a.cloudAuthDialog(c)
 	a.pairCodeDialog(c)
 	a.hostPairDialog(c)
 	a.newPlaylistDialog(c)
@@ -370,7 +371,7 @@ func (a *app) routerView(c *ui.Context) {
 		r, _ := matchRoute(page.Path())
 		page.Title(r.title)
 		switch {
-		case r.needsAccount != nil && !a.signedIn():
+		case r.needsAccount != nil && !a.signedIn() && !a.cloudSignedIn() && len(a.syncedLibrarySections()) == 0:
 			prompt := *r.needsAccount
 			if a.account.expired != "" {
 				prompt = signInPrompt{m3.IconLogin, "Your session expired", "Sign in again to see " + prompt.what + ".", prompt.what}

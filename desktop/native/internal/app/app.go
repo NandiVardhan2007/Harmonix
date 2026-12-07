@@ -88,6 +88,7 @@ type app struct {
 	playSave     playbackSave
 
 	account            accountState
+	cloud              cloudState
 	scrobble           scrobbler
 	addons             addonsState
 	contributors       []githubContributor
@@ -219,6 +220,7 @@ func newApp() *app {
 		keyboard:       keyboardState{hintDelay: hintDelay},
 	}
 	a.notifications = mygo.NotificationsSupported
+	a.cloud = newCloudState()
 	a.scrobble = newScrobbler()
 	a.playback = newPlayback(audio.NewURLs(resolveAudio(youtube.NewClient(youtube.Options{}), &a.audioAuth, &a.traces)), a.settings.Volume)
 	a.aiFilter = newAIFilter()

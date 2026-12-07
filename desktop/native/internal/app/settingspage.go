@@ -48,7 +48,8 @@ type settingsSearchState struct {
 
 var settingsRows = []settingsRow{
 	{key: "h-account", heading: "Account and Sync"},
-	{key: "account", search: "sign in profile account session", card: (*app).accountCard},
+	{key: "cloud", search: "harmonix cloud account email otp google reset password sync library cross device", card: (*app).cloudAccountCard},
+	{key: "account", search: "sign in profile account session youtube music", card: (*app).accountCard},
 	{key: "lastfm", search: "lastfm last.fm scrobble scrobbling api key secret profile", card: (*app).lastFMCard},
 	{key: "echo-connect", search: "Harmonix Connect lan sync pair code spotify playlists handoff remote phone", card: (*app).echoConnectCard},
 
@@ -211,9 +212,10 @@ type settingsCategory struct {
 var settingsCategories = []settingsCategory{
 	{
 		title:    "Account",
-		subtitle: "Manage your YouTube Music session, connected profile, and Last.fm scrobbling.",
+		subtitle: "Sign in to Harmonix Cloud, manage your YouTube Music session, and configure Last.fm scrobbling.",
 		icon:     m3.IconPerson,
 		render: func(a *app, c *ui.Context) {
+			a.cloudAccountCard(c)
 			a.accountCard(c)
 			a.lastFMCard(c)
 		},

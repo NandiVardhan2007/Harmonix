@@ -34,7 +34,7 @@ func likeLabel(item youtube.MusicItem) (label string, icon *ui.SVG) {
 }
 
 func (a *app) canLike(item youtube.MusicItem) bool {
-	return a.signedIn() && item.VideoID != ""
+	return (a.signedIn() || a.cloudSignedIn()) && item.VideoID != ""
 }
 
 func (a *app) toggleLike(item youtube.MusicItem) {
@@ -72,6 +72,11 @@ func (a *app) toggleRating(item youtube.MusicItem, rating youtube.LikeStatus) {
 func (a *app) rateTrack(item youtube.MusicItem, rating youtube.LikeStatus, done func(error)) {
 	id := item.VideoID
 	a.setLike(id, rating, false)
+	a.recordCloudLike(item, rating)
+	if !a.signedIn() {
+		done(nil)
+		return
+	}
 	a.writeBehind("like:"+id, func(ctx context.Context, client *youtube.Client) error {
 		return client.RateTrack(ctx, id, rating)
 	}, func(err error) {
@@ -113,6 +118,10 @@ func (a *app) setLike(videoID string, status youtube.LikeStatus, unknownOnly boo
 
 func (a *app) learnLikes(items []youtube.MusicItem) {
 	for _, item := range items {
+		if a.cloud.likeSet[item.VideoID] {
+			a.setLike(item.VideoID, youtube.Liked, false)
+			continue
+		}
 		if item.Like != youtube.LikeUnknown && !a.writing["like:"+item.VideoID] {
 			a.setLike(item.VideoID, item.Like, true)
 		}

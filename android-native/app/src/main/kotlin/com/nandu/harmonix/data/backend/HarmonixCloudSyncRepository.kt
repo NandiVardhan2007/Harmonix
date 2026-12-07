@@ -36,6 +36,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -178,16 +179,16 @@ constructor(
       resetSyncTrackingLocked()
     }
 
-    val cloudResponse = json.parseToJsonElement(request("GET", "/api/v1/library")).jsonObject
-    val revision = cloudResponse["revision"]?.jsonPrimitive?.longOrNull ?: 0L
-    val cloud = cloudResponse["doc"]?.jsonObject ?: emptyDoc()
+    val cloudResponse = parseLibraryJson(request("GET", "/api/v1/library"))
+    val revision = optLong(cloudResponse["revision"])
+    val cloud = optObj(cloudResponse["doc"]) ?: emptyDoc()
     cacheCloudExtras(cloud)
 
     val local = localDocument()
-    val localLikeIds = extractIds(local["likes"]?.jsonArray.orEmpty())
-    val localPlaylistIds = extractIds(local["playlists"]?.jsonArray.orEmpty())
-    val cloudLikeIds = extractIds(cloud["likes"]?.jsonArray.orEmpty())
-    val cloudPlaylistIds = extractIds(cloud["playlists"]?.jsonArray.orEmpty())
+    val localLikeIds = extractIds(optArr(local["likes"]))
+    val localPlaylistIds = extractIds(optArr(local["playlists"]))
+    val cloudLikeIds = extractIds(optArr(cloud["likes"]))
+    val cloudPlaylistIds = extractIds(optArr(cloud["playlists"]))
 
     val merged = merge(local, cloud)
     val localHasAdditions =
@@ -202,8 +203,8 @@ constructor(
         val nextRev = putLibraryWithConflictRetry(revision, merged)
         Timber.tag(TAG).i(
           "Initial merge pushed to cloud: likes=%d playlists=%d rev=%d",
-          merged["likes"]?.jsonArray?.size ?: 0,
-          merged["playlists"]?.jsonArray?.size ?: 0,
+          optArr(merged["likes"]).size,
+          optArr(merged["playlists"]).size,
           nextRev,
         )
         nextRev
@@ -233,18 +234,18 @@ constructor(
       val contentHash = contentHash(local)
       if (contentHash == lastSyncedContentHash) return@withLock
 
-      val currentLikeIds = extractIds(local["likes"]?.jsonArray.orEmpty())
-      val currentPlaylistIds = extractIds(local["playlists"]?.jsonArray.orEmpty())
+      val currentLikeIds = extractIds(optArr(local["likes"]))
+      val currentPlaylistIds = extractIds(optArr(local["playlists"]))
       val removedLikeIds = lastSyncedLikeIds - currentLikeIds
       val removedPlaylistIds = lastSyncedPlaylistIds - currentPlaylistIds
 
       val payload = buildJsonObject {
         put("version", 1)
-        put("likes", local["likes"]?.jsonArray ?: JsonArray(emptyList()))
-        put("playlists", local["playlists"]?.jsonArray ?: JsonArray(emptyList()))
+        put("likes", optArr(local["likes"]))
+        put("playlists", optArr(local["playlists"]))
         put(
           "history",
-          JsonArray(mergeById(local["history"]?.jsonArray.orEmpty(), cachedCloudHistory).take(200)),
+          JsonArray(mergeById(optArr(local["history"]), cachedCloudHistory).take(200)),
         )
         put("preferences", cachedCloudPreferences)
         put("tombstones", JsonArray(cachedCloudTombstones))
@@ -264,9 +265,9 @@ constructor(
     val body = buildPutBody(baseRev, doc)
     val (status, raw) = requestRaw("PUT", "/api/v1/library", body)
     if (status == 409) {
-      val cloudResponse = json.parseToJsonElement(request("GET", "/api/v1/library")).jsonObject
-      val latestRev = cloudResponse["revision"]?.jsonPrimitive?.longOrNull ?: 0L
-      val latestCloud = cloudResponse["doc"]?.jsonObject ?: emptyDoc()
+      val cloudResponse = parseLibraryJson(request("GET", "/api/v1/library"))
+      val latestRev = optLong(cloudResponse["revision"])
+      val latestCloud = optObj(cloudResponse["doc"]) ?: emptyDoc()
       val remerged = merge(doc, latestCloud)
       applyLocally(remerged)
       val (retryStatus, retryRaw) = requestRaw("PUT", "/api/v1/library", buildPutBody(latestRev, remerged))
@@ -286,29 +287,29 @@ constructor(
   ): Long {
     val (status, raw) = requestRaw("PUT", "/api/v1/library", buildPutBody(baseRev, payload))
     if (status == 409) {
-      val cloudResponse = json.parseToJsonElement(request("GET", "/api/v1/library")).jsonObject
-      val latestRev = cloudResponse["revision"]?.jsonPrimitive?.longOrNull ?: 0L
-      val latestCloud = cloudResponse["doc"]?.jsonObject ?: emptyDoc()
+      val cloudResponse = parseLibraryJson(request("GET", "/api/v1/library"))
+      val latestRev = optLong(cloudResponse["revision"])
+      val latestCloud = optObj(cloudResponse["doc"]) ?: emptyDoc()
       cacheCloudExtras(latestCloud)
 
       val filteredRemoteLikes =
-        latestCloud["likes"]?.jsonArray.orEmpty().filterNot { el ->
-          el.jsonObject["id"]?.jsonPrimitive?.contentOrNull in removedLikeIds
+        optArr(latestCloud["likes"]).filterNot { el ->
+          optStr(optObj(el)?.get("id")) in removedLikeIds
         }
       val filteredRemotePlaylists =
-        latestCloud["playlists"]?.jsonArray.orEmpty().filterNot { el ->
-          el.jsonObject["id"]?.jsonPrimitive?.contentOrNull in removedPlaylistIds
+        optArr(latestCloud["playlists"]).filterNot { el ->
+          optStr(optObj(el)?.get("id")) in removedPlaylistIds
         }
       val remerged = buildJsonObject {
         put("version", 1)
-        put("likes", JsonArray(mergeById(local["likes"]?.jsonArray.orEmpty(), filteredRemoteLikes)))
-        put("playlists", JsonArray(mergeById(local["playlists"]?.jsonArray.orEmpty(), filteredRemotePlaylists)))
+        put("likes", JsonArray(mergeById(optArr(local["likes"]), filteredRemoteLikes)))
+        put("playlists", JsonArray(mergeById(optArr(local["playlists"]), filteredRemotePlaylists)))
         put(
           "history",
-          JsonArray(mergeById(local["history"]?.jsonArray.orEmpty(), latestCloud["history"]?.jsonArray.orEmpty()).take(200)),
+          JsonArray(mergeById(optArr(local["history"]), optArr(latestCloud["history"])).take(200)),
         )
-        put("preferences", latestCloud["preferences"]?.jsonObject ?: JsonObject(emptyMap()))
-        put("tombstones", latestCloud["tombstones"]?.jsonArray ?: JsonArray(emptyList()))
+        put("preferences", optObj(latestCloud["preferences"]) ?: JsonObject(emptyMap()))
+        put("tombstones", optArr(latestCloud["tombstones"]))
       }
       applyLocally(remerged)
       val (retryStatus, retryRaw) = requestRaw("PUT", "/api/v1/library", buildPutBody(latestRev, remerged))
@@ -321,9 +322,9 @@ constructor(
 
   suspend fun preview(): CloudSyncPreview {
     require(isEnabled()) { "Enable cloud sync first" }
-    val cloudResponse = json.parseToJsonElement(request("GET", "/api/v1/library")).jsonObject
-    val revision = cloudResponse["revision"]?.jsonPrimitive?.longOrNull ?: 0L
-    val cloud = cloudResponse["doc"]?.jsonObject ?: emptyDoc()
+    val cloudResponse = parseLibraryJson(request("GET", "/api/v1/library"))
+    val revision = optLong(cloudResponse["revision"])
+    val cloud = optObj(cloudResponse["doc"]) ?: emptyDoc()
     cacheCloudExtras(cloud)
     val local = localDocument()
     return CloudSyncPreview(revision, merge(local, cloud))
@@ -447,19 +448,16 @@ constructor(
   }
 
   private fun merge(local: JsonObject, cloud: JsonObject): JsonObject {
-    val mergedLikes = mergeById(local["likes"]?.jsonArray.orEmpty(), cloud["likes"]?.jsonArray.orEmpty())
-    val mergedPlaylists =
-      mergeById(local["playlists"]?.jsonArray.orEmpty(), cloud["playlists"]?.jsonArray.orEmpty())
-    val mergedHistory =
-      mergeById(local["history"]?.jsonArray.orEmpty(), cloud["history"]?.jsonArray.orEmpty())
-        .take(200)
+    val mergedLikes = mergeById(optArr(local["likes"]), optArr(cloud["likes"]))
+    val mergedPlaylists = mergeById(optArr(local["playlists"]), optArr(cloud["playlists"]))
+    val mergedHistory = mergeById(optArr(local["history"]), optArr(cloud["history"])).take(200)
     return buildJsonObject {
       put("version", 1)
       put("likes", JsonArray(mergedLikes))
       put("playlists", JsonArray(mergedPlaylists))
       put("history", JsonArray(mergedHistory))
-      put("preferences", cloud["preferences"]?.jsonObject ?: JsonObject(emptyMap()))
-      put("tombstones", cloud["tombstones"]?.jsonArray ?: JsonArray(emptyList()))
+      put("preferences", optObj(cloud["preferences"]) ?: JsonObject(emptyMap()))
+      put("tombstones", optArr(cloud["tombstones"]))
     }
   }
 
@@ -469,26 +467,26 @@ constructor(
   ): List<JsonElement> {
     val map = LinkedHashMap<String, JsonElement>()
     for (el in local) {
-      val id = el.jsonObject["id"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: continue
+      val id = optStr(optObj(el)?.get("id"))?.takeIf { it.isNotBlank() } ?: continue
       map[id] = el
     }
     for (el in remote) {
-      val id = el.jsonObject["id"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: continue
+      val id = optStr(optObj(el)?.get("id"))?.takeIf { it.isNotBlank() } ?: continue
       if (!map.containsKey(id)) map[id] = el
     }
     return map.values.toList()
   }
 
   private suspend fun applyLocally(doc: JsonObject) {
-    val likeItems = doc["likes"]?.jsonArray.orEmpty()
-    val playlistItems = doc["playlists"]?.jsonArray.orEmpty()
+    val likeItems = optArr(doc["likes"])
+    val playlistItems = optArr(doc["playlists"])
     val allIds = buildSet {
       likeItems.forEach { el ->
-        el.jsonObject["id"]?.jsonPrimitive?.contentOrNull?.let(::add)
+        optStr(optObj(el)?.get("id"))?.takeIf { it.isNotBlank() }?.let(::add)
       }
       playlistItems.forEach { plEl ->
-        plEl.jsonObject["tracks"]?.jsonArray.orEmpty().forEach { trEl ->
-          trEl.jsonObject["id"]?.jsonPrimitive?.contentOrNull?.let(::add)
+        optArr(optObj(plEl)?.get("tracks")).forEach { trEl ->
+          optStr(optObj(trEl)?.get("id"))?.takeIf { it.isNotBlank() }?.let(::add)
         }
       }
     }.toList()
@@ -503,14 +501,14 @@ constructor(
     database.withTransaction {
       val now = LocalDateTime.now()
       likeItems.forEach { item ->
-        val obj = item.jsonObject
-        val id = obj["id"]?.jsonPrimitive?.contentOrNull ?: return@forEach
-        val title = obj["title"]?.jsonPrimitive?.contentOrNull ?: "Unknown"
-        val artistRaw = obj["artist"]?.jsonPrimitive?.contentOrNull.orEmpty()
-        val thumb = obj["thumbnailUrl"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
-        val duration = obj["durationSec"]?.jsonPrimitive?.intOrNull ?: -1
+        val obj = optObj(item) ?: return@forEach
+        val id = optStr(obj["id"])?.takeIf { it.isNotBlank() } ?: return@forEach
+        val title = optStr(obj["title"])?.takeIf { it.isNotBlank() } ?: "Unknown"
+        val artistRaw = optStr(obj["artist"]).orEmpty()
+        val thumb = optStr(obj["thumbnailUrl"])?.takeIf { it.isNotBlank() }
+        val duration = optInt(obj["durationSec"]) ?: -1
         val likedAt =
-          obj["likedAt"]?.jsonPrimitive?.contentOrNull?.let { iso ->
+          optStr(obj["likedAt"])?.let { iso ->
             runCatching { LocalDateTime.ofInstant(Instant.parse(iso), ZoneOffset.UTC) }.getOrNull()
           } ?: now
         val existing = existingSongsMap[id]
@@ -539,22 +537,22 @@ constructor(
       }
 
       playlistItems.forEach { item ->
-        val obj = item.jsonObject
-        val id = obj["id"]?.jsonPrimitive?.contentOrNull ?: return@forEach
-        val name = obj["name"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: return@forEach
+        val obj = optObj(item) ?: return@forEach
+        val id = optStr(obj["id"])?.takeIf { it.isNotBlank() } ?: return@forEach
+        val name = optStr(obj["name"])?.takeIf { it.isNotBlank() } ?: return@forEach
         val existingPl = playlist(id).first()
         if (existingPl == null) {
           insert(PlaylistEntity(id = id, name = name, isEditable = true, isLocal = true))
         }
         val currentSongs = playlistSongs(id).first().map { it.song.id }.toMutableSet()
         var pos = currentSongs.size
-        obj["tracks"]?.jsonArray.orEmpty().forEach { trackEl ->
-          val t = trackEl.jsonObject
-          val tid = t["id"]?.jsonPrimitive?.contentOrNull ?: return@forEach
-          val title = t["title"]?.jsonPrimitive?.contentOrNull ?: "Unknown"
-          val artistRaw = t["artist"]?.jsonPrimitive?.contentOrNull.orEmpty()
-          val thumb = t["thumbnailUrl"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
-          val duration = t["durationSec"]?.jsonPrimitive?.intOrNull ?: -1
+        optArr(obj["tracks"]).forEach { trackEl ->
+          val t = optObj(trackEl) ?: return@forEach
+          val tid = optStr(t["id"])?.takeIf { it.isNotBlank() } ?: return@forEach
+          val title = optStr(t["title"])?.takeIf { it.isNotBlank() } ?: "Unknown"
+          val artistRaw = optStr(t["artist"]).orEmpty()
+          val thumb = optStr(t["thumbnailUrl"])?.takeIf { it.isNotBlank() }
+          val duration = optInt(t["durationSec"]) ?: -1
           val existing = existingSongsMap[tid]
           if (existing == null) {
             val entity = SongEntity(id = tid, title = title, duration = duration, thumbnailUrl = thumb)
@@ -589,32 +587,32 @@ constructor(
   }
 
   private fun cacheCloudExtras(cloud: JsonObject) {
-    cachedCloudHistory = cloud["history"]?.jsonArray.orEmpty()
-    cachedCloudPreferences = cloud["preferences"]?.jsonObject ?: JsonObject(emptyMap())
-    cachedCloudTombstones = cloud["tombstones"]?.jsonArray.orEmpty()
+    cachedCloudHistory = optArr(cloud["history"])
+    cachedCloudPreferences = optObj(cloud["preferences"]) ?: JsonObject(emptyMap())
+    cachedCloudTombstones = optArr(cloud["tombstones"])
   }
 
   private fun extractIds(elements: List<JsonElement>): Set<String> =
-    elements.mapNotNull { it.jsonObject["id"]?.jsonPrimitive?.contentOrNull?.takeIf(String::isNotBlank) }.toSet()
+    elements.mapNotNull { optStr(optObj(it)?.get("id"))?.takeIf(String::isNotBlank) }.toSet()
 
   private fun contentHash(doc: JsonObject): String {
     val likes =
-      doc["likes"]?.jsonArray.orEmpty().mapNotNull { it.jsonObject["id"]?.jsonPrimitive?.contentOrNull }
+      optArr(doc["likes"]).mapNotNull { optStr(optObj(it)?.get("id")) }
     val playlists =
-      doc["playlists"]?.jsonArray.orEmpty().mapNotNull { pl ->
-        val obj = pl.jsonObject
-        val id = obj["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
-        val name = obj["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+      optArr(doc["playlists"]).mapNotNull { pl ->
+        val obj = optObj(pl) ?: return@mapNotNull null
+        val id = optStr(obj["id"]) ?: return@mapNotNull null
+        val name = optStr(obj["name"]).orEmpty()
         val tracks =
-          obj["tracks"]?.jsonArray.orEmpty().mapNotNull { it.jsonObject["id"]?.jsonPrimitive?.contentOrNull }
+          optArr(obj["tracks"]).mapNotNull { optStr(optObj(it)?.get("id")) }
         "$id:$name:[${tracks.joinToString(",")}]"
       }
     return "${likes.joinToString(",")}|${playlists.joinToString(";")}"
   }
 
   private fun recordSyncState(uid: String, revision: Long, doc: JsonObject) {
-    val likeIds = extractIds(doc["likes"]?.jsonArray.orEmpty())
-    val playlistIds = extractIds(doc["playlists"]?.jsonArray.orEmpty())
+    val likeIds = extractIds(optArr(doc["likes"]))
+    val playlistIds = extractIds(optArr(doc["playlists"]))
     initialSyncedUid = uid
     lastRevision = revision
     lastSyncedLikeIds = likeIds
@@ -662,8 +660,8 @@ constructor(
       .toString()
 
   private fun parseRevision(raw: String, fallback: Long): Long =
-    runCatching { json.parseToJsonElement(raw).jsonObject["revision"]?.jsonPrimitive?.longOrNull }
-      .getOrNull() ?: fallback
+    runCatching { optLong(optObj(json.parseToJsonElement(raw))?.get("revision"), fallback) }
+      .getOrDefault(fallback)
 
   private fun emptyDoc() = buildJsonObject {
     put("version", 1)
@@ -704,5 +702,21 @@ constructor(
 
   companion object {
     private const val TAG = "CloudSync"
+    private val safeJson = Json { ignoreUnknownKeys = true }
+
+    internal fun parseLibraryJson(raw: String): JsonObject =
+      optObj(safeJson.parseToJsonElement(raw)) ?: JsonObject(emptyMap())
+
+    internal fun optObj(el: JsonElement?): JsonObject? = el as? JsonObject
+
+    internal fun optArr(el: JsonElement?): JsonArray = el as? JsonArray ?: JsonArray(emptyList())
+
+    internal fun optStr(el: JsonElement?): String? =
+      (el as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull ?: (el as? JsonPrimitive)?.contentOrNull
+
+    internal fun optInt(el: JsonElement?): Int? = (el as? JsonPrimitive)?.intOrNull
+
+    internal fun optLong(el: JsonElement?, fallback: Long = 0L): Long =
+      (el as? JsonPrimitive)?.longOrNull ?: fallback
   }
 }
