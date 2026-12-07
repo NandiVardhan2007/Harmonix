@@ -31,14 +31,18 @@ export async function requireAuth(req, res, next) {
         uid: decoded.uid,
         email: decoded.email || null,
         name: decoded.name || null,
+        picture: decoded.picture || null,
+        provider: decoded.firebase?.sign_in_provider || 'firebase',
       };
     } else {
       // Decode JWT payload for local development when Firebase Admin key is not present
       if (token.startsWith('dev_')) {
         user = {
           uid: token,
-          email: 'dev@harmonix.local',
+          email: `${token}@harmonix.local`,
           name: 'Harmonix Dev',
+          picture: null,
+          provider: 'dev',
         };
       } else {
         try {
@@ -49,6 +53,8 @@ export async function requireAuth(req, res, next) {
               uid: payload.user_id || payload.sub || payload.uid,
               email: payload.email || null,
               name: payload.name || null,
+              picture: payload.picture || null,
+              provider: payload.firebase?.sign_in_provider || 'jwt',
             };
           }
         } catch {
@@ -84,6 +90,25 @@ export async function requireAuth(req, res, next) {
       } catch {
         // Non-blocking
       }
+    }
+
+    // Check if account is suspended
+    try {
+      const userDoc = await collections.users().findOne({ _id: user.uid });
+      if (userDoc?.status === 'suspended') {
+        return res.status(403).json({
+          error: 'account_suspended',
+          message: 'Your Harmonix account has been suspended by an administrator.',
+        });
+      }
+      if (userDoc) {
+        collections.users().updateOne(
+          { _id: user.uid },
+          { $set: { lastActiveAt: Date.now() } },
+        ).catch(() => {});
+      }
+    } catch {
+      // Non-blocking
     }
 
     req.user = user;

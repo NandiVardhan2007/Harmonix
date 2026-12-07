@@ -1,0 +1,370 @@
+import { Router } from 'express';
+import { collections, isMongoConnected } from '../db.js';
+import { requireAdmin } from '../middleware/adminAuth.js';
+import { getAuth, isFirebaseReady } from '../firebase.js';
+import { getEmailProviderStatus } from '../mailer.js';
+import { deleteFromR2, isR2Configured, listR2Objects } from '../r2.js';
+import { emitUserEvent } from '../syncEvents.js';
+
+export const adminRouter = Router();
+
+// Verify admin credentials for the Admin Panel UI
+adminRouter.post('/login', requireAdmin, (req, res) => {
+  res.json({ ok: true, admin: req.admin });
+});
+
+adminRouter.use(requireAdmin);
+
+// ---------------------------------------------------------------------------
+// Overview & Usage Analytics
+// ---------------------------------------------------------------------------
+
+adminRouter.get('/overview', async (_req, res, next) => {
+  try {
+    const now = Date.now();
+    const dayMs = 24 * 60 * 60 * 1000;
+
+    const [
+      users,
+      statsList,
+      sessions,
+      playlistsCount,
+      likedCount,
+      downloadsCount,
+      feedbackList,
+      filesList,
+    ] = await Promise.all([
+      collections.users().find({}).toArray(),
+      collections.userStats().find({}).toArray(),
+      collections.sessions().find({}).toArray(),
+      collections.playlists().countDocuments({}),
+      collections.likedSongs().countDocuments({}),
+      collections.userDownloads().countDocuments({}),
+      collections.feedback().find({}).toArray(),
+      collections.files().find({}).toArray(),
+    ]);
+
+    const activeUsers24h = users.filter((u) => u.lastActiveAt && now - u.lastActiveAt <= dayMs).length;
+    const activeUsers7d = users.filter((u) => u.lastActiveAt && now - u.lastActiveAt <= 7 * dayMs).length;
+    const activeUsers30d = users.filter((u) => u.lastActiveAt && now - u.lastActiveAt <= 30 * dayMs).length;
+
+    let totalPlays = 0;
+    let totalListeningMs = 0;
+    const dailyMap = new Map();
+
+    for (const st of statsList) {
+      totalPlays += Number(st.totalPlays) || 0;
+      totalListeningMs += Number(st.totalListeningMs) || 0;
+      if (st.dailyUsage && typeof st.dailyUsage === 'object') {
+        for (const [day, entry] of Object.entries(st.dailyUsage)) {
+          const cur = dailyMap.get(day) || { date: day, plays: 0, listeningMs: 0 };
+          cur.plays += Number(entry?.plays) || 0;
+          cur.listeningMs += Number(entry?.listeningMs) || 0;
+          dailyMap.set(day, cur);
+        }
+      }
+    }
+
+    const dailyUsage = [...dailyMap.values()]
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .slice(-14);
+
+    const activeSessions = sessions.filter((s) => !s.revoked);
+    const platforms = {};
+    for (const s of activeSessions) {
+      const p = String(s.platform || 'unknown').toLowerCase();
+      platforms[p] = (platforms[p] || 0) + 1;
+    }
+
+    const feedbackOpen = feedbackList.filter((f) => f.status === 'open' || f.status === 'in_progress').length;
+    const bugsOpen = feedbackList.filter((f) => f.type === 'bug' && (f.status === 'open' || f.status === 'in_progress')).length;
+    const filesSizeBytes = filesList.reduce((acc, f) => acc + (Number(f.sizeBytes) || 0), 0);
+
+    res.json({
+      totals: {
+        users: users.length,
+        activeUsers24h,
+        activeUsers7d,
+        activeUsers30d,
+        sessions: sessions.length,
+        activeSessions: activeSessions.length,
+        playlists: playlistsCount,
+        likedCollections: likedCount,
+        downloads: downloadsCount,
+        totalPlays,
+        totalListeningHours: Number((totalListeningMs / 3_600_000).toFixed(2)),
+        feedbackTotal: feedbackList.length,
+        feedbackOpen,
+        bugsOpen,
+        filesCount: filesList.length,
+        filesSizeBytes,
+      },
+      platforms,
+      dailyUsage,
+      integrations: {
+        mongodb: isMongoConnected() ? 'connected' : 'in-memory-fallback',
+        firebase: isFirebaseReady() ? 'connected' : 'dev-mode',
+        email: getEmailProviderStatus(),
+        r2: isR2Configured() ? 'configured' : 'not-configured',
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Users Management & Per-User Usage
+// ---------------------------------------------------------------------------
+
+adminRouter.get('/users', async (req, res, next) => {
+  try {
+    const q = String(req.query?.q || '').trim().toLowerCase();
+    const limit = Math.min(200, Math.max(1, Number(req.query?.limit) || 50));
+    const offset = Math.max(0, Number(req.query?.offset) || 0);
+
+    const [allUsers, allStats, allSessions, allPlaylists, allDownloads] = await Promise.all([
+      collections.users().find({}).sort({ lastActiveAt: -1 }).toArray(),
+      collections.userStats().find({}).toArray(),
+      collections.sessions().find({}).toArray(),
+      collections.playlists().find({}).toArray(),
+      collections.userDownloads().find({}).toArray(),
+    ]);
+
+    const statsMap = new Map(allStats.map((s) => [s._id, s]));
+    const sessionCounts = new Map();
+    for (const s of allSessions) {
+      if (!s.revoked) sessionCounts.set(s.uid, (sessionCounts.get(s.uid) || 0) + 1);
+    }
+    const playlistCounts = new Map();
+    for (const p of allPlaylists) {
+      playlistCounts.set(p.uid, (playlistCounts.get(p.uid) || 0) + 1);
+    }
+    const downloadCounts = new Map();
+    for (const d of allDownloads) {
+      downloadCounts.set(d.uid, (downloadCounts.get(d.uid) || 0) + 1);
+    }
+
+    const filtered = q
+      ? allUsers.filter(
+          (u) =>
+            String(u.username || '').toLowerCase().includes(q) ||
+            String(u.displayName || '').toLowerCase().includes(q) ||
+            String(u.email || '').toLowerCase().includes(q) ||
+            String(u._id || '').toLowerCase().includes(q),
+        )
+      : allUsers;
+
+    const items = filtered.slice(offset, offset + limit).map((u) => {
+      const st = statsMap.get(u._id);
+      return {
+        ...u,
+        usage: {
+          totalPlays: Number(st?.totalPlays) || 0,
+          totalListeningMs: Number(st?.totalListeningMs) || 0,
+          activeSessions: sessionCounts.get(u._id) || 0,
+          playlistsCount: playlistCounts.get(u._id) || 0,
+          downloadsCount: downloadCounts.get(u._id) || 0,
+        },
+      };
+    });
+
+    res.json({ total: filtered.length, users: items });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/users/:uid', async (req, res, next) => {
+  try {
+    const uid = req.params.uid;
+    const [profile, library, playlists, liked, stats, downloads, friends, taste, recs, sessions, feedback, files] =
+      await Promise.all([
+        collections.users().findOne({ _id: uid }),
+        collections.libraries().findOne({ _id: uid }),
+        collections.playlists().find({ uid }).toArray(),
+        collections.likedSongs().findOne({ _id: uid }),
+        collections.userStats().findOne({ _id: uid }),
+        collections.userDownloads().find({ uid }).toArray(),
+        collections.friends().find({ $or: [{ fromUid: uid }, { toUid: uid }] }).toArray(),
+        collections.tasteProfiles().findOne({ _id: uid }),
+        collections.recommendations().findOne({ _id: uid }),
+        collections.sessions().find({ uid }).toArray(),
+        collections.feedback().find({ uid }).toArray(),
+        collections.files().find({ uid }).toArray(),
+      ]);
+
+    if (!profile) {
+      return res.status(404).json({ error: 'user_not_found' });
+    }
+
+    res.json({
+      profile,
+      library: library?.doc || null,
+      playlists,
+      likedSongs: liked?.tracks || [],
+      stats: stats || null,
+      downloads,
+      friends,
+      tasteProfile: taste || null,
+      recommendations: recs || null,
+      sessions,
+      feedback,
+      files,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.patch('/users/:uid', async (req, res, next) => {
+  try {
+    const uid = req.params.uid;
+    const { role, status, displayName, username } = req.body || {};
+    const set = { updatedAt: Date.now() };
+    if (role && ['user', 'admin'].includes(role)) set.role = role;
+    if (status && ['active', 'suspended'].includes(status)) set.status = status;
+    if (typeof displayName === 'string') set.displayName = displayName.trim();
+    if (typeof username === 'string') set.username = username.trim().toLowerCase();
+
+    await collections.users().updateOne({ _id: uid }, { $set: set });
+
+    if (status === 'suspended') {
+      await collections.sessions().updateMany({ uid }, { $set: { revoked: true, revokedAt: Date.now() } });
+      emitUserEvent(uid, 'session_revoked', { allExceptCurrent: true, exceptSessionId: null });
+    }
+
+    const updated = await collections.users().findOne({ _id: uid });
+    res.json({ ok: true, user: updated });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.delete('/users/:uid', async (req, res, next) => {
+  try {
+    const uid = req.params.uid;
+    const profile = await collections.users().findOne({ _id: uid });
+    if (profile?.avatarKey) {
+      deleteFromR2(profile.avatarKey).catch(() => {});
+    }
+    await Promise.all([
+      collections.users().deleteOne({ _id: uid }),
+      collections.libraries().deleteOne({ _id: uid }),
+      collections.playlists().deleteMany({ uid }),
+      collections.likedSongs().deleteOne({ _id: uid }),
+      collections.userStats().deleteOne({ _id: uid }),
+      collections.userDownloads().deleteMany({ uid }),
+      collections.tasteProfiles().deleteOne({ _id: uid }),
+      collections.recommendations().deleteOne({ _id: uid }),
+      collections.friends().deleteMany({ $or: [{ fromUid: uid }, { toUid: uid }] }),
+      collections.sessions().deleteMany({ uid }),
+    ]);
+
+    if (isFirebaseReady() && getAuth()) {
+      await getAuth().deleteUser(uid).catch(() => {});
+    }
+    res.json({ deleted: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Sessions Management
+// ---------------------------------------------------------------------------
+
+adminRouter.get('/sessions', async (_req, res, next) => {
+  try {
+    const sessions = await collections.sessions().find({}).sort({ lastActive: -1 }).limit(200).toArray();
+    res.json({ sessions });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.delete('/sessions/:sessionId', async (req, res, next) => {
+  try {
+    const { sessionId } = req.params;
+    const doc = await collections.sessions().findOne({ sessionId });
+    if (!doc) return res.status(404).json({ error: 'session_not_found' });
+    await collections.sessions().updateOne({ sessionId }, { $set: { revoked: true, revokedAt: Date.now() } });
+    emitUserEvent(doc.uid, 'session_revoked', { sessionId });
+    res.json({ revoked: true, sessionId });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Feedback & Bug Reports Management
+// ---------------------------------------------------------------------------
+
+adminRouter.get('/feedback', async (req, res, next) => {
+  try {
+    const { type, status } = req.query || {};
+    const filter = {};
+    if (type && ['feedback', 'bug'].includes(type)) filter.type = type;
+    if (status && ['open', 'in_progress', 'resolved', 'closed'].includes(status)) filter.status = status;
+
+    const items = await collections.feedback().find(filter).sort({ createdAt: -1 }).limit(200).toArray();
+    res.json({ items });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.patch('/feedback/:id', async (req, res, next) => {
+  try {
+    const { status, adminNotes, severity } = req.body || {};
+    const set = { updatedAt: Date.now() };
+    if (status && ['open', 'in_progress', 'resolved', 'closed'].includes(status)) set.status = status;
+    if (typeof adminNotes === 'string') set.adminNotes = adminNotes.slice(0, 2000);
+    if (severity && ['low', 'medium', 'high', 'critical'].includes(severity)) set.severity = severity;
+
+    await collections.feedback().updateOne({ _id: req.params.id }, { $set: set });
+    const updated = await collections.feedback().findOne({ _id: req.params.id });
+    if (!updated) return res.status(404).json({ error: 'feedback_not_found' });
+    res.json({ ok: true, feedback: updated });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.delete('/feedback/:id', async (req, res, next) => {
+  try {
+    const result = await collections.feedback().deleteOne({ _id: req.params.id });
+    res.json({ deleted: result.deletedCount > 0 });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// R2 Storage / Files Management
+// ---------------------------------------------------------------------------
+
+adminRouter.get('/files', async (_req, res, next) => {
+  try {
+    const dbFiles = await collections.files().find({}).sort({ createdAt: -1 }).limit(200).toArray();
+    let r2Objects = [];
+    if (isR2Configured()) {
+      r2Objects = await listR2Objects({ maxKeys: 200 }).catch(() => []);
+    }
+    res.json({ files: dbFiles, r2Objects, r2Configured: isR2Configured() });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.delete('/files', async (req, res, next) => {
+  try {
+    const key = String(req.body?.key || req.query?.key || '').trim();
+    if (!key) return res.status(400).json({ error: 'missing_key' });
+    await deleteFromR2(key).catch(() => {});
+    await collections.files().deleteOne({ _id: key });
+    res.json({ deleted: true, key });
+  } catch (err) {
+    next(err);
+  }
+});

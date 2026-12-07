@@ -32,10 +32,10 @@ export function initFirebase() {
     const credential = buildCredential();
     admin.initializeApp({
       credential,
-      projectId: 'harmonix-d7bf0',
+      ...(process.env.FIREBASE_PROJECT_ID ? { projectId: process.env.FIREBASE_PROJECT_ID } : {}),
     });
     firebaseReady = true;
-    console.log('[firebase] Firebase Admin SDK initialized for harmonix-d7bf0');
+    console.log('[firebase] Firebase Admin SDK initialized');
   } catch (err) {
     console.warn(`[firebase] Firebase Admin not initialized (${err.message}). Running in development JWT verification mode.`);
     firebaseReady = false;

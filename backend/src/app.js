@@ -1,4 +1,6 @@
 import express from 'express';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import cors from 'cors';
 import helmet from 'helmet';
 import { config } from './config.js';
@@ -10,6 +12,12 @@ import { libraryRouter } from './routes/library.js';
 import { shareRouter } from './routes/share.js';
 import { pairRouter } from './routes/pair.js';
 import { authRouter } from './routes/auth.js';
+import { friendsRouter } from './routes/friends.js';
+import { feedbackRouter } from './routes/feedback.js';
+import { filesRouter } from './routes/files.js';
+import { adminRouter } from './routes/admin.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 /**
  * Builds the Express app with hardened security headers, rate limiting, and size boundaries.
@@ -43,7 +51,7 @@ export function createApp() {
     cors({
       origin: config.corsOrigins.length ? config.corsOrigins : false,
       methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Admin-Key', 'X-Session-Id'],
       maxAge: 86400,
     }),
   );
@@ -108,6 +116,22 @@ export function createApp() {
   app.use('/api/v1/me', requireAuth, authLimiter, meRouter);
   app.use('/library', requireAuth, authLimiter, libraryRouter);
   app.use('/api/v1/library', requireAuth, authLimiter, libraryRouter);
+  app.use('/friends', requireAuth, authLimiter, friendsRouter);
+  app.use('/api/v1/friends', requireAuth, authLimiter, friendsRouter);
+
+  // Feedback & bug reports (MongoDB)
+  app.use('/feedback', feedbackRouter);
+  app.use('/api/v1/feedback', feedbackRouter);
+
+  // Profile pictures & file uploads (Cloudflare R2)
+  app.use('/files', filesRouter);
+  app.use('/api/v1/files', filesRouter);
+
+  // Admin Panel API & Web Dashboard
+  app.use('/admin/api', adminRouter);
+  app.get('/admin', (_req, res) => {
+    res.sendFile(path.join(__dirname, 'admin', 'index.html'));
+  });
 
   app.use((_req, res) => res.status(404).json({ error: 'not_found' }));
 

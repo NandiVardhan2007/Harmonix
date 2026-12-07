@@ -21,7 +21,25 @@ export const config = {
   smtpUser: process.env.SMTP_USER || '',
   smtpPass: process.env.SMTP_PASS || '',
   smtpFrom: process.env.SMTP_FROM || process.env.SMTP_USER || 'Harmonix <no-reply@harmonix.app>',
+  brevoApiKey: process.env.BREVO_API_KEY || '',
+  brevoSenderEmail: process.env.BREVO_SENDER_EMAIL || process.env.SMTP_USER || 'no-reply@harmonix.app',
+  brevoSenderName: process.env.BREVO_SENDER_NAME || 'Harmonix',
   resendApiKey: process.env.RESEND_API_KEY || '',
+  r2AccountId: process.env.R2_ACCOUNT_ID || '',
+  r2AccessKeyId: process.env.R2_ACCESS_KEY_ID || '',
+  r2SecretAccessKey: process.env.R2_SECRET_ACCESS_KEY || '',
+  r2BucketName: process.env.R2_BUCKET_NAME || 'harmonix',
+  r2PublicUrl: (process.env.R2_PUBLIC_URL || '').replace(/\/+$/, ''),
+  r2Endpoint: process.env.R2_ENDPOINT || '',
+  adminApiKey: process.env.ADMIN_API_KEY || '',
+  adminEmails: (process.env.ADMIN_EMAILS || '')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean),
+  adminUids: (process.env.ADMIN_UIDS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
   nodeEnv: process.env.NODE_ENV || 'development',
 };
 

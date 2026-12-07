@@ -55,6 +55,41 @@ libraryRouter.put('/', async (req, res, next) => {
       { $set: { doc, updatedAt: stamp, revision: nextRevision, syncedAt: now } },
       { upsert: true },
     );
+
+    // Mirror likedSongs and playlists into normalized collections if present
+    if (Array.isArray(doc.likedSongs)) {
+      collections.likedSongs().updateOne(
+        { _id: uid },
+        { $set: { uid, tracks: doc.likedSongs, updatedAt: stamp } },
+        { upsert: true },
+      ).catch(() => {});
+    }
+    if (Array.isArray(doc.playlists)) {
+      Promise.all(
+        doc.playlists
+          .filter((p) => p && (p.id || p.playlistId))
+          .map((p) => {
+            const pid = String(p.id || p.playlistId);
+            return collections.playlists().updateOne(
+              { _id: `${uid}:${pid}` },
+              {
+                $set: {
+                  uid,
+                  playlistId: pid,
+                  name: String(p.name || 'Playlist'),
+                  description: String(p.description || ''),
+                  coverUrl: String(p.coverUrl || p.imageUrl || ''),
+                  tracks: Array.isArray(p.tracks) ? p.tracks : [],
+                  updatedAt: stamp,
+                },
+                $setOnInsert: { createdAt: stamp, isPublic: false },
+              },
+              { upsert: true },
+            );
+          }),
+      ).catch(() => {});
+    }
+
     emitUserEvent(
       uid,
       'library_updated',

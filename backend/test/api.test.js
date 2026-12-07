@@ -1,0 +1,253 @@
+import { describe, it, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+
+process.env.ADMIN_API_KEY = 'test-admin-secret-key';
+process.env.NODE_ENV = 'test';
+process.env.MONGODB_URI = '';
+process.env.R2_ACCESS_KEY_ID = '';
+process.env.R2_SECRET_ACCESS_KEY = '';
+process.env.BREVO_API_KEY = '';
+process.env.SMTP_HOST = '';
+process.env.GOOGLE_APPLICATION_CREDENTIALS = '';
+process.env.FIREBASE_SERVICE_ACCOUNT_JSON = '';
+
+const { createApp } = await import('../src/app.js');
+const { connectDb, closeDb } = await import('../src/db.js');
+
+let server;
+let baseUrl;
+
+const user1Headers = {
+  Authorization: 'Bearer dev_user_one',
+  'Content-Type': 'application/json',
+};
+
+const user2Headers = {
+  Authorization: 'Bearer dev_user_two',
+  'Content-Type': 'application/json',
+};
+
+const adminHeaders = {
+  'X-Admin-Key': 'test-admin-secret-key',
+  'Content-Type': 'application/json',
+};
+
+async function req(path, opts = {}) {
+  const res = await fetch(`${baseUrl}${path}`, opts);
+  const text = await res.text();
+  let json = null;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    json = text;
+  }
+  return { status: res.status, json, text };
+}
+
+describe('Harmonix Backend API & Admin Panel', () => {
+  before(async () => {
+    await connectDb();
+    const app = createApp();
+    await new Promise((resolve) => {
+      server = app.listen(0, '127.0.0.1', () => {
+        const addr = server.address();
+        baseUrl = `http://127.0.0.1:${addr.port}`;
+        resolve();
+      });
+    });
+  });
+
+  after(async () => {
+    if (server) await new Promise((r) => server.close(r));
+    await closeDb();
+  });
+
+  it('GET /health returns healthy', async () => {
+    const r = await req('/health');
+    assert.equal(r.status, 200);
+    assert.equal(r.json.ok, true);
+  });
+
+  it('User profile, username, and settings CRUD', async () => {
+    const me1 = await req('/me', { headers: user1Headers });
+    assert.equal(me1.status, 200);
+    assert.equal(me1.json._id, 'dev_user_one');
+
+    const me2 = await req('/me', { headers: user2Headers });
+    assert.equal(me2.status, 200);
+
+    const avail = await req('/me/username-available?username=nandu_music', { headers: user1Headers });
+    assert.equal(avail.json.available, true);
+
+    const upd = await req('/me', {
+      method: 'PUT',
+      headers: user1Headers,
+      body: JSON.stringify({ username: 'nandu_music', displayName: 'Nandu' }),
+    });
+    assert.equal(upd.status, 200);
+    assert.equal(upd.json.username, 'nandu_music');
+
+    const conflict = await req('/me', {
+      method: 'PUT',
+      headers: user2Headers,
+      body: JSON.stringify({ username: 'nandu_music' }),
+    });
+    assert.equal(conflict.status, 409);
+
+    const setRes = await req('/me/settings', {
+      method: 'PUT',
+      headers: user1Headers,
+      body: JSON.stringify({ streamingQuality: '320', gaplessPlayback: true }),
+    });
+    assert.equal(setRes.status, 200);
+    assert.equal(setRes.json.settings.streamingQuality, '320');
+  });
+
+  it('Playlists, liked songs, and library sync', async () => {
+    const pl = await req('/me/playlists', {
+      method: 'POST',
+      headers: user1Headers,
+      body: JSON.stringify({ name: 'Late Night Coding', tracks: [{ id: 't1', title: 'Track 1' }] }),
+    });
+    assert.equal(pl.status, 201);
+
+    const liked = await req('/me/liked-songs/toggle', {
+      method: 'POST',
+      headers: user1Headers,
+      body: JSON.stringify({ id: 't1', title: 'Track 1', artist: 'Artist A' }),
+    });
+    assert.equal(liked.status, 200);
+    assert.equal(liked.json.liked, true);
+
+    const libPut = await req('/library', {
+      method: 'PUT',
+      headers: user1Headers,
+      body: JSON.stringify({
+        doc: {
+          playlists: [{ id: 'p2', name: 'Roadtrip', tracks: [] }],
+          likedSongs: [{ id: 't2', title: 'Track 2' }],
+          history: [],
+        },
+      }),
+    });
+    assert.equal(libPut.status, 200);
+  });
+
+  it('Stats, downloads, taste engine, and recommendations', async () => {
+    const play = await req('/me/stats/play', {
+      method: 'POST',
+      headers: user1Headers,
+      body: JSON.stringify({ trackId: 't1', title: 'Track 1', artist: 'Artist A', genre: 'Synthwave', durationMs: 180000 }),
+    });
+    assert.equal(play.status, 200);
+    assert.equal(play.json.totalPlays, 1);
+
+    const dl = await req('/me/downloads', {
+      method: 'POST',
+      headers: user1Headers,
+      body: JSON.stringify({ trackId: 't1', title: 'Track 1', quality: '320', sizeBytes: 5120000 }),
+    });
+    assert.equal(dl.status, 201);
+
+    const taste = await req('/me/taste/signal', {
+      method: 'POST',
+      headers: user1Headers,
+      body: JSON.stringify({ action: 'like', trackId: 't1', artist: 'Artist A', genre: 'Synthwave' }),
+    });
+    assert.equal(taste.status, 200);
+    assert.equal(taste.json.genres.Synthwave, 2);
+
+    const recs = await req('/me/recommendations', {
+      method: 'PUT',
+      headers: user1Headers,
+      body: JSON.stringify({ items: [{ id: 't9', title: 'Recommended Song' }] }),
+    });
+    assert.equal(recs.status, 200);
+    assert.equal(recs.json.items.length, 1);
+  });
+
+  it('Friends search, request, accept, and list', async () => {
+    const search = await req('/friends/search?q=nandu', { headers: user2Headers });
+    assert.equal(search.status, 200);
+    assert.equal(search.json.users.length, 1);
+
+    const sendReq = await req('/friends/request', {
+      method: 'POST',
+      headers: user2Headers,
+      body: JSON.stringify({ username: 'nandu_music' }),
+    });
+    assert.equal(sendReq.status, 201);
+
+    const accept = await req('/friends/respond', {
+      method: 'POST',
+      headers: user1Headers,
+      body: JSON.stringify({ requestId: sendReq.json.requestId, action: 'accept' }),
+    });
+    assert.equal(accept.status, 200);
+
+    const list = await req('/friends', { headers: user1Headers });
+    assert.equal(list.json.friends.length, 1);
+  });
+
+  it('Feedback & bug reports stored in DB', async () => {
+    const fb = await req('/feedback', {
+      method: 'POST',
+      headers: user1Headers,
+      body: JSON.stringify({
+        type: 'bug',
+        title: 'Equalizer preset reset',
+        description: 'Preset resets after restart',
+        severity: 'high',
+        platform: 'windows',
+      }),
+    });
+    assert.equal(fb.status, 201);
+    assert.equal(fb.json.feedback.type, 'bug');
+
+    const mine = await req('/feedback/mine', { headers: user1Headers });
+    assert.equal(mine.json.items.length, 1);
+  });
+
+  it('OTP send & R2 graceful unconfigured response', async () => {
+    const otp = await req('/auth/otp/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'test@harmonix.app', purpose: 'signup' }),
+    });
+    assert.equal(otp.status, 200);
+
+    const avatar = await req('/files/avatar', {
+      method: 'POST',
+      headers: user1Headers,
+      body: JSON.stringify({ dataUrl: 'data:image/png;base64,iVBORw0KGgo=' }),
+    });
+    assert.equal(avatar.status, 503);
+    assert.equal(avatar.json.error, 'r2_not_configured');
+  });
+
+  it('Admin panel UI and protected Admin API', async () => {
+    const ui = await req('/admin');
+    assert.equal(ui.status, 200);
+    assert.ok(ui.text.includes('Harmonix Admin'));
+
+    const unauth = await req('/admin/api/overview');
+    assert.equal(unauth.status, 401);
+
+    const overview = await req('/admin/api/overview', { headers: adminHeaders });
+    assert.equal(overview.status, 200);
+    assert.ok(overview.json.totals.users >= 2);
+    assert.ok(overview.json.totals.totalPlays >= 1);
+    assert.ok(overview.json.totals.feedbackTotal >= 1);
+
+    const users = await req('/admin/api/users', { headers: adminHeaders });
+    assert.equal(users.status, 200);
+    assert.ok(users.json.users.length >= 2);
+
+    const detail = await req('/admin/api/users/dev_user_one', { headers: adminHeaders });
+    assert.equal(detail.status, 200);
+    assert.equal(detail.json.profile.username, 'nandu_music');
+    assert.ok(detail.json.tasteProfile);
+    assert.ok(detail.json.recommendations);
+    assert.ok(detail.json.stats);
+  });
+});

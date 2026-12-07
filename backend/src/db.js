@@ -14,8 +14,19 @@ class MemoryCollection {
   _matches(doc, filter) {
     if (!filter || Object.keys(filter).length === 0) return true;
     for (const [k, v] of Object.entries(filter)) {
-      if (v && typeof v === 'object' && v.$ne !== undefined) {
-        if (doc[k] === v.$ne) return false;
+      if (k === '$or' && Array.isArray(v)) {
+        if (!v.some((sub) => this._matches(doc, sub))) return false;
+        continue;
+      }
+      if (v && typeof v === 'object' && !Array.isArray(v) && !(v instanceof RegExp)) {
+        if (v.$ne !== undefined && doc[k] === v.$ne) return false;
+        if (v.$in !== undefined && !v.$in.includes(doc[k])) return false;
+        if (v.$gte !== undefined && !(doc[k] >= v.$gte)) return false;
+        if (v.$lte !== undefined && !(doc[k] <= v.$lte)) return false;
+        if (v.$regex !== undefined) {
+          const re = v.$regex instanceof RegExp ? v.$regex : new RegExp(v.$regex, v.$options || '');
+          if (!re.test(String(doc[k] ?? ''))) return false;
+        }
       } else if (doc[k] !== v) {
         return false;
       }
@@ -40,18 +51,50 @@ class MemoryCollection {
       }
     }
 
-    return {
+    let skipCount = 0;
+    let limitCount = 0;
+    const cursor = {
       sort: (sortSpec) => {
         if (sortSpec) {
           const [key, dir] = Object.entries(sortSpec)[0];
-          matched.sort((a, b) => (dir === -1 ? (b[key] > a[key] ? 1 : -1) : (a[key] > b[key] ? 1 : -1)));
+          matched.sort((a, b) => {
+            const av = a[key] ?? 0;
+            const bv = b[key] ?? 0;
+            if (av === bv) return 0;
+            return dir === -1 ? (bv > av ? 1 : -1) : (av > bv ? 1 : -1);
+          });
         }
-        return {
-          toArray: async () => matched,
-        };
+        return cursor;
       },
-      toArray: async () => matched,
+      skip: (n) => {
+        skipCount = Math.max(0, Number(n) || 0);
+        return cursor;
+      },
+      limit: (n) => {
+        limitCount = Math.max(0, Number(n) || 0);
+        return cursor;
+      },
+      toArray: async () => {
+        const sliced = skipCount ? matched.slice(skipCount) : matched;
+        return limitCount ? sliced.slice(0, limitCount) : sliced;
+      },
     };
+    return cursor;
+  }
+
+  async countDocuments(filter = {}) {
+    let count = 0;
+    for (const doc of this.docs.values()) {
+      if (this._matches(doc, filter)) count++;
+    }
+    return count;
+  }
+
+  async insertOne(doc) {
+    const key = doc._id || `mem_${Date.now()}_${Math.random()}`;
+    const copy = JSON.parse(JSON.stringify({ ...doc, _id: key }));
+    this.docs.set(key, copy);
+    return { insertedId: key };
   }
 
   async updateOne(filter, update, options = {}) {
@@ -78,6 +121,11 @@ class MemoryCollection {
 
     if (update.$set) {
       Object.assign(targetDoc, update.$set);
+    }
+    if (update.$inc) {
+      for (const [k, v] of Object.entries(update.$inc)) {
+        targetDoc[k] = (Number(targetDoc[k]) || 0) + Number(v);
+      }
     }
     if (update.$unset) {
       for (const k of Object.keys(update.$unset)) {
@@ -182,6 +230,10 @@ export function getDb() {
   return db;
 }
 
+export function isMongoConnected() {
+  return Boolean(db && db !== memoryDbInstance);
+}
+
 export async function closeDb() {
   await client?.close();
   client = undefined;
@@ -192,13 +244,32 @@ export async function closeDb() {
 export const collections = {
   users: () => getDb().collection('users'),
   libraries: () => getDb().collection('libraries'),
+  playlists: () => getDb().collection('playlists'),
+  likedSongs: () => getDb().collection('liked_songs'),
+  userStats: () => getDb().collection('user_stats'),
+  userDownloads: () => getDb().collection('user_downloads'),
+  friends: () => getDb().collection('friends'),
+  tasteProfiles: () => getDb().collection('taste_profiles'),
+  recommendations: () => getDb().collection('recommendations'),
+  feedback: () => getDb().collection('feedback'),
+  files: () => getDb().collection('files'),
   sessions: () => getDb().collection('sessions'),
   emailOtps: () => getDb().collection('email_otps'),
 };
 
 async function ensureIndexes(database) {
   try {
+    await database.collection('users').createIndex({ username: 1 }, { unique: true, sparse: true });
+    await database.collection('users').createIndex({ email: 1 });
+    await database.collection('users').createIndex({ lastActiveAt: -1 });
     await database.collection('libraries').createIndex({ updatedAt: -1 });
+    await database.collection('playlists').createIndex({ uid: 1, updatedAt: -1 });
+    await database.collection('user_downloads').createIndex({ uid: 1, downloadedAt: -1 });
+    await database.collection('friends').createIndex({ fromUid: 1, status: 1 });
+    await database.collection('friends').createIndex({ toUid: 1, status: 1 });
+    await database.collection('feedback').createIndex({ createdAt: -1 });
+    await database.collection('feedback').createIndex({ uid: 1, createdAt: -1 });
+    await database.collection('files').createIndex({ uid: 1, createdAt: -1 });
     await database.collection('sessions').createIndex({ uid: 1, lastActive: -1 });
     await database.collection('sessions').createIndex({ sessionId: 1 }, { unique: true });
     await database.collection('email_otps').createIndex({ expiresAtDate: 1 }, { expireAfterSeconds: 0 });

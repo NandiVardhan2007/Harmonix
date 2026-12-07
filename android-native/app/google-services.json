@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "403546435234",
+    "project_id": "harmonix-e51fd",
+    "storage_bucket": "harmonix-e51fd.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:403546435234:android:a8d76598c3a40ecf0f31fb",
+        "android_client_info": {
+          "package_name": "com.nandu.harmonix"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "403546435234-8m2dh56nsoddrvmc4k9k93c1veg39lnd.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.nandu.harmonix",
+            "certificate_hash": "4bb95f3313c17de5f5ee3a1c088694e2d6969178"
+          }
+        },
+        {
+          "client_id": "403546435234-bocjvin71ovbr800ue0ka8s4jk6qsdf4.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAxFORyi1IyCOVuC9RmoHzsblUqnHidM2I"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "403546435234-bocjvin71ovbr800ue0ka8s4jk6qsdf4.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
