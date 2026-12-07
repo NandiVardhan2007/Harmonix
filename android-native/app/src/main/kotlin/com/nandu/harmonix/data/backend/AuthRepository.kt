@@ -188,7 +188,29 @@ constructor(
   suspend fun accessToken(): String? {
     val session = store.load() ?: return null
     if (session.expiresAt > System.currentTimeMillis() / 1000 + 60) return session.accessToken
-    return runCatching { gateway.refresh(session).also(::setSession).accessToken }.getOrNull()
+    return try {
+      gateway.refresh(session).also(::setSession).accessToken
+    } catch (e: java.io.IOException) {
+      null
+    } catch (_: Exception) {
+      signOutLocal()
+      null
+    }
+  }
+
+  /** Validates the stored JWT session; refreshes if expired and signs out only if revoked/expired. */
+  suspend fun ensureValidSession(): Boolean {
+    val session = store.load() ?: return false
+    if (session.expiresAt > System.currentTimeMillis() / 1000 + 60) return true
+    return try {
+      gateway.refresh(session).also(::setSession)
+      true
+    } catch (_: java.io.IOException) {
+      true // Keep cached session when offline
+    } catch (_: Exception) {
+      signOutLocal()
+      false
+    }
   }
 
   fun currentSessionId(): String? =

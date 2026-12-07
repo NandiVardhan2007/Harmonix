@@ -754,6 +754,7 @@ class MainActivity : ComponentActivity() {
       pureBlack = pureBlack,
     ) {
       val cloudUser by authRepository.currentUser.collectAsState()
+      LaunchedEffect(Unit) { authRepository.ensureValidSession() }
       LaunchedEffect(intent) { handleOAuthCallbackIntent(intent) }
 
       if (cloudUser == null) {
