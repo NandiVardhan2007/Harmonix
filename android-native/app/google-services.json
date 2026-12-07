@@ -14,11 +14,11 @@
       },
       "oauth_client": [
         {
-          "client_id": "403546435234-8m2dh56nsoddrvmc4k9k93c1veg39lnd.apps.googleusercontent.com",
+          "client_id": "403546435234-0cc473vs694499nds9oeird249bpbnto.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.nandu.harmonix",
-            "certificate_hash": "4bb95f3313c17de5f5ee3a1c088694e2d6969178"
+            "certificate_hash": "f1c63e989494e8958856111ea674c346e0a54937"
           }
         },
         {
