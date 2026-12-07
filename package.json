@@ -1,6 +1,6 @@
 {
   "name": "harmonix",
-  "version": "2.6.0",
+  "version": "2.9.3",
   "description": "Multi-Source HD Music Streaming · Synced Live Lyrics · AI Sing-Along · Offline Downloads",
   "private": true,
   "scripts": {
