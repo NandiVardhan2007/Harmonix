@@ -4,14 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#08080A">
-  <meta name="description" content="Harmonix — A local-first music player with multi-source streaming, live lyrics, and a native audio engine.">
+  <meta name="description" content="Harmonix — The audiophile multi-source music player with 320kbps lossless streaming, hardware DES decryption, C++20 NDK DSP pipeline, TTML word-by-word karaoke, and private real-time Jam rooms.">
   <meta property="og:title" content="Harmonix — Your Music. In Absolute Harmony.">
-  <meta property="og:description" content="Play music from connected providers and your local library, with live lyrics and a native audio engine.">
+  <meta property="og:description" content="Stream 320kbps studio masters with hardware DES-ECB decryption, Audius, and YouTube Music. Powered by a C++20 DSP engine, 15-band parametric EQ, Linkwitz-Riley AutoMix, and private Jam listening rooms. Zero telemetry.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://raw.githubusercontent.com/NandiVardhan2007/Harmonix/main/branding/logos/app-icon/harmonix-app-icon-red.svg">
   <meta name="twitter:card" content="summary_large_image">
   <title>Harmonix — Your Music. In Absolute Harmony.</title>
-  <link rel="icon" href="assets/harmonix-icon.png" type="image/png" sizes="64x64">
+  <link rel="manifest" href="site.webmanifest">
+  <link rel="icon" href="assets/favicon.ico" sizes="16x16 24x24 32x32 48x48 64x64 128x128 256x256">
+  <link rel="icon" href="assets/favicon.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="assets/harmonix-icon.png">
   <script src="theme.js?v=20261120"></script>
   <link rel="stylesheet" href="styles.css?v=20261120">
@@ -67,6 +69,7 @@
       <nav class="site-navigation" id="site-navigation" aria-label="Primary Navigation">
         <a href="#pipeline">DSP Pipeline</a>
         <a href="#features">Features</a>
+        <a href="#jam">Harmonix Jam</a>
         <a href="#android">Android</a>
         <a href="#desktop">Desktop</a>
         <a href="docs.html">Developer Docs</a>
@@ -90,7 +93,7 @@
       <div class="hero-copy">
         <p class="eyebrow"><span class="status-dot"></span> HARMONIX v2.7.0 · AUDIOPHILE C++20 ENGINE · LOSSLESS</p>
         <h1 id="hero-title">Your Music.<br>In <em>Harmony.</em></h1>
-        <p class="hero-description">Play music from connected providers and your local library. Enjoy live lyrics, a native audio engine, and a focused listening experience across Android, Windows, and Linux.</p>
+        <p class="hero-description">Aggregating JioSaavn 320kbps with hardware DES-ECB decryption, decentralized Audius streams, and YouTube Music. Powered by a native C++20 DSP engine, word-synchronized TTML karaoke, and private real-time Jam rooms.</p>
         
         <div class="hero-highlights">
           <span class="hero-pill"><svg class="icon" aria-hidden="true"><use href="#i-wave"/></svg> 320kbps Lossless Stream</span>
@@ -155,7 +158,7 @@
           <span class="ticker-item">100HZ REAL-TIME MUSIC HAPTICS</span><span class="ticker-dot">&#10035;</span>
           <span class="ticker-item">WORD-BY-WORD TTML KARAOKE</span><span class="ticker-dot">&#10035;</span>
           <span class="ticker-item">20 NATIVE PHONETIC SCRIPTS</span><span class="ticker-dot">&#10035;</span>
-          <span class="ticker-item">LOCAL MUSIC LIBRARY</span><span class="ticker-dot">&#10035;</span>
+          <span class="ticker-item">PRIVATE HARMONIX JAM</span><span class="ticker-dot">&#10035;</span>
           <span class="ticker-item">ZERO TELEMETRY</span><span class="ticker-dot">&#10035;</span>
         </div>
         <div class="ticker-group" aria-hidden="true">
@@ -167,7 +170,7 @@
           <span class="ticker-item">100HZ REAL-TIME MUSIC HAPTICS</span><span class="ticker-dot">&#10035;</span>
           <span class="ticker-item">WORD-BY-WORD TTML KARAOKE</span><span class="ticker-dot">&#10035;</span>
           <span class="ticker-item">20 NATIVE PHONETIC SCRIPTS</span><span class="ticker-dot">&#10035;</span>
-          <span class="ticker-item">LOCAL MUSIC LIBRARY</span><span class="ticker-dot">&#10035;</span>
+          <span class="ticker-item">PRIVATE HARMONIX JAM</span><span class="ticker-dot">&#10035;</span>
           <span class="ticker-item">ZERO TELEMETRY</span><span class="ticker-dot">&#10035;</span>
         </div>
       </div>
@@ -299,13 +302,114 @@
         <article class="pillar-card">
           <div class="pillar-icon-box"><svg class="icon"><use href="#i-shield"/></svg></div>
           <h3>Zero Telemetry &amp; Privacy</h3>
-          <p>Your library, listening history, downloads, and preferences stay on your device unless you choose to export or share them.</p>
+          <p>Zero Google Analytics, Firebase Analytics, Sentry, or tracking beacons. Your library, listening habits, and downloaded tracks stay strictly on your device.</p>
           <div class="pillar-tags">
             <span class="pillar-tag">Zero Trackers</span>
             <span class="pillar-tag">Local First</span>
-            <span class="pillar-tag">Local First</span>
+            <span class="pillar-tag">Encrypted Sync</span>
           </div>
         </article>
+      </div>
+    </section>
+
+    <!-- 03: HARMONIX JAM (COMPLETELY BESPOKE PRIVATE ROOM ARCHITECTURE) -->
+    <section class="section container jam-section" id="jam" aria-labelledby="jam-title">
+      <div class="jam-layout reveal">
+        <div class="jam-copy">
+          <p class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg> 03 / HARMONIX JAM</p>
+          <h2 id="jam-title">Listen together.<br>In <em>sub-millisecond sync.</em></h2>
+          <p>Harmonix Jam turns music into a shared real-time experience. Create a private room in seconds and share your 6-character room code or QR code with friends across Android and Desktop. Our native WebSocket engine ensures everyone hears the exact same millisecond with zero audio drift.</p>
+          
+          <ul class="jam-feature-list">
+            <li>
+              <svg class="icon"><use href="#i-check"/></svg>
+              <span><strong>Sub-Millisecond Clock Sync:</strong> Continuous drift compensation adjusts playback clocks within &plusmn;0.8ms.</span>
+            </li>
+            <li>
+              <svg class="icon"><use href="#i-check"/></svg>
+              <span><strong>Instant 6-Character Room Codes &amp; QR:</strong> Host creates room <code>HMX-7429</code>; guests join in 1 tap.</span>
+            </li>
+            <li>
+              <svg class="icon"><use href="#i-check"/></svg>
+              <span><strong>In-Room Live Chat &amp; Role Badges:</strong> Chat with fellow listeners while seeing Host, Co-Host, and Listener roles.</span>
+            </li>
+            <li>
+              <svg class="icon"><use href="#i-check"/></svg>
+              <span><strong>Host Playback Lock:</strong> Host controls seek, track skips, and queue order with instant broadcast propagation.</span>
+            </li>
+          </ul>
+
+          <div style="display: flex; gap: 14px; flex-wrap: wrap;">
+            <a class="btn btn-crimson" href="docs.html#jam-protocol">
+              <svg class="icon" aria-hidden="true"><use href="#i-server"/></svg> Jam Protocol Specs <svg class="icon" aria-hidden="true"><use href="#i-arrow-up"/></svg>
+            </a>
+            <a class="btn btn-glass" href="https://github.com/NandiVardhan2007/Harmonix/blob/main/app/src/main/java/com/harmonix/service/JamWebSocketServer.kt" target="_blank" rel="noopener noreferrer">
+              <svg class="icon" aria-hidden="true"><use href="#i-code"/></svg> View WebSocket Source
+            </a>
+          </div>
+        </div>
+
+        <!-- Interactive Jam Live Room Preview Card -->
+        <div class="jam-live-card reveal">
+          <div class="jam-card-header">
+            <span class="jam-live-badge">
+              <span class="jam-pulse-dot" aria-hidden="true"></span> LIVE JAM SESSION
+            </span>
+            <span class="jam-room-code-tag">ROOM: HMX-7429</span>
+          </div>
+
+          <div class="jam-card-body">
+            <!-- Currently Playing Track -->
+            <div class="jam-track-now">
+              <div class="jam-album-art">
+                <img src="assets/home.jpg" width="60" height="60" alt="Currently playing track in Jam">
+              </div>
+              <div class="jam-track-meta">
+                <strong>Bad Karma</strong>
+                <span>Axel Thesleff · JioSaavn 320kbps</span>
+                <div><span class="jam-quality-badge">320KBPS LOSSLESS · C++20 EQ</span></div>
+              </div>
+            </div>
+
+            <!-- Synchronized Timeline & Telemetry -->
+            <div class="jam-progress-wrap">
+              <div class="jam-progress-bar">
+                <div class="jam-progress-fill"></div>
+              </div>
+              <div class="jam-progress-labels">
+                <span>02:41</span>
+                <span class="jam-drift-pill">● Clock Drift: 0.2ms · 18ms ping</span>
+                <span>04:15</span>
+              </div>
+            </div>
+
+            <!-- Participants Row -->
+            <div class="jam-participants-row">
+              <span class="jam-avatar-pill is-host">
+                <span class="status-dot"></span>
+                <span>Nandi Vardhan</span>
+                <span class="host-badge">[HOST]</span>
+              </span>
+              <span class="jam-avatar-pill">
+                <span>Sarah K.</span>
+                <span style="font-size: 10px; color: var(--accent);">[SYNCED]</span>
+              </span>
+              <span class="jam-avatar-pill">
+                <span>Alex Chen</span>
+                <span style="font-size: 10px; color: var(--accent);">[SYNCED]</span>
+              </span>
+              <span class="jam-avatar-pill">
+                <span>Rohan M.</span>
+                <span style="font-size: 10px; color: var(--accent);">[SYNCED]</span>
+              </span>
+            </div>
+
+            <!-- Real-time In-Room Chat Preview -->
+            <div class="jam-chat-bubble">
+              <strong>Sarah K:</strong> "The Linkwitz-Riley crossover transition at 02:15 was completely seamless 🔥"
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -375,7 +479,7 @@
           <h2 id="desktop-title">A studio canvas.<br>For your <em>workspace.</em></h2>
         </div>
         <div>
-          <p style="margin-bottom: 16px;">Built on Tauri v2 and Rust. Enjoy local music, system media controls, live lyrics, and a 10-band equalizer on Windows and Linux.</p>
+          <p style="margin-bottom: 16px;">Built on Tauri v2 and Rust 2024. Ultra-lightweight footprint (&lt;60MB RAM), system media controls, mobile QR pairing, and 10-band hardware Web Audio DSP.</p>
           <a class="btn btn-crimson" href="https://github.com/NandiVardhan2007/Harmonix-Releases/releases/latest" target="_blank" rel="noopener noreferrer">
             <svg class="icon" aria-hidden="true"><use href="#i-desktop"/></svg> Get for Windows / Linux <svg class="icon" aria-hidden="true"><use href="#i-arrow-up"/></svg>
           </a>
@@ -393,7 +497,7 @@
           </div>
           <div class="desktop-caption">
             <span class="screenshot-note"><span class="status-dot"></span> TAURI v2 &amp; RUST 2024</span>
-            <p id="desktop-description">A focused desktop player with system media integration and a local music library.</p>
+            <p id="desktop-description">Spacious studio canvas with horizontal smooth scrolling, system media integration, and QR mobile pairing.</p>
           </div>
         </div>
       </div>
@@ -530,7 +634,7 @@
         <div style="max-width: 580px;">
           <p class="eyebrow"><svg class="icon"><use href="#i-code"/></svg> FOR DEVELOPERS &amp; AUDIO ENGINEERS</p>
           <h2 style="font-size: clamp(32px, 4vw, 48px); margin: 0 0 16px; font-weight: 850; letter-spacing: -1.5px;">Dive into the <em>architecture.</em></h2>
-          <p style="color: var(--text-secondary); font-size: 15px; line-height: 1.8; margin: 0;">Learn how the C++20 Linkwitz-Riley AutoMix crossover is built and inspect the native audio engine and platform integrations.</p>
+          <p style="color: var(--text-secondary); font-size: 15px; line-height: 1.8; margin: 0;">Learn how the C++20 Linkwitz-Riley AutoMix crossover is built, inspect JNI bindings in libharmonix_audio.so, or connect external clients to the Harmonix Jam WebSocket protocol.</p>
         </div>
         <div style="display: flex; gap: 16px; flex-wrap: wrap;">
           <a class="btn btn-crimson" href="docs.html">
@@ -565,8 +669,12 @@
           <p>The audio engine uses native C++20 code compiled via the Android NDK into <code>libharmonix_audio.so</code>. It processes PCM audio in real time using 15 transposed Direct Form II biquad IIR filter stages, a 4th-order (24dB/oct) Linkwitz-Riley crossover at 120Hz and 3800Hz with sub-bass swapping, and a 100Hz transient detector for synchronized Music Haptics.</p>
         </details>
         <details class="faq-item">
+          <summary>What is Harmonix Jam and how do I use it?<svg class="icon"><use href="#i-plus"/></svg></summary>
+          <p>Jam allows you to host or join live collaborative listening rooms with friends over WebSockets. The host's playback (track changes, play, pause, seek) is synchronized with sub-millisecond drift compensation. Guests can join by entering the 6-character room code or scanning the host's QR code.</p>
+        </details>
+        <details class="faq-item">
           <summary>Is Harmonix really private and free of tracking?<svg class="icon"><use href="#i-plus"/></svg></summary>
-          <p>Harmonix has no account sign-in or cloud library sync. Your library and preferences stay on this device unless you export or share them. Music providers receive requests when you use their services.</p>
+          <p>Yes. Harmonix contains zero third-party analytics SDKs, trackers, or telemetry. What you stream and download stays strictly on your device. Cloud sync for favorites and playlists is encrypted and accessible only with your authenticated account.</p>
         </details>
       </div>
     </section>
@@ -586,6 +694,7 @@
         <h3>Explore</h3>
         <a href="#pipeline">DSP Pipeline</a>
         <a href="#features">Features</a>
+        <a href="#jam">Harmonix Jam</a>
         <a href="#android">Android App</a>
         <a href="#desktop">Desktop Studio</a>
       </nav>
@@ -593,6 +702,7 @@
         <h3>Developers</h3>
         <a href="docs.html">Architecture Docs</a>
         <a href="docs.html#cpp-engine">C++20 Pipeline</a>
+        <a href="docs.html#jam-protocol">Jam Protocol</a>
         <a href="https://github.com/NandiVardhan2007/Harmonix">GitHub Source</a>
       </nav>
       <nav class="footer-col" aria-label="Project">

@@ -1,0 +1,1 @@
+Harmonix Desktop is adapted from Echo Music Desktop, revision 6e76cc51b32236dcf4bcfd0d47debe6cb63211db (https://github.com/EchoMusicApp/Desktop). This directory is distributed under the attached GPL-3.0 license. Harmonix modifications include application identity, release links, assets and build integration.

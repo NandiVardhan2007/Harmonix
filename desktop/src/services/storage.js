@@ -5,11 +5,9 @@ const KEYS = {
   PLAY_STATS: 'harmonix_play_stats',
   SETTINGS: 'harmonix_settings',
   DOWNLOADS: 'harmonix_downloads',
-  SYNC_META: 'harmonix_sync_meta',
 };
 
 const DEFAULT_SETTINGS = {
-  cloudSyncEnabled: false,
   userName: '',
   userCountry: 'India',
   fontStyle: 'default',
@@ -36,6 +34,7 @@ const DEFAULT_SETTINGS = {
   scrobblingEnabled: false,
   listenBrainzToken: '',
   lastFmSession: '',
+  syncBaseUrl: 'https://harmonix-backend-uvh9.onrender.com',
 };
 
 export const StorageService = {
@@ -43,29 +42,6 @@ export const StorageService = {
     try {
       window.dispatchEvent(new CustomEvent('harmonix:storage-change', { detail: { key, data } }));
     } catch {}
-  },
-
-  getSyncMetadata() {
-    try { return JSON.parse(localStorage.getItem(KEYS.SYNC_META) || '{}'); }
-    catch { return {}; }
-  },
-
-  setSyncMetadata(metadata) {
-    localStorage.setItem(KEYS.SYNC_META, JSON.stringify(metadata || {}));
-  },
-
-  recordSyncChange({ type, id, source = '', playlistId = '', deleted = false }) {
-    const metadata = this.getSyncMetadata();
-    const key = `${id}|${source}`;
-    const timestamp = new Date().toISOString();
-    if (type === 'like') metadata.likeTimes = { ...(metadata.likeTimes || {}), [key]: timestamp };
-    if (type === 'playlist') metadata.playlistTimes = { ...(metadata.playlistTimes || {}), [id]: timestamp };
-    if (type === 'playlist_track') metadata.playlistTrackTimes = { ...(metadata.playlistTrackTimes || {}), [`${playlistId}|${key}`]: timestamp };
-    if (deleted) {
-      metadata.tombstones = (metadata.tombstones || []).filter((t) => !(t.type === type && t.id === id && t.source === source && t.playlistId === playlistId));
-      metadata.tombstones.push({ type, id, source, playlistId, deletedAt: timestamp });
-    }
-    this.setSyncMetadata(metadata);
   },
 
   // Liked songs
@@ -110,10 +86,8 @@ export const StorageService = {
     let isNowLiked = false;
     if (idx >= 0) {
       list.splice(idx, 1);
-      this.recordSyncChange({ type: 'like', id: cleanId, source: track.source || 'saavn', deleted: true });
     } else {
       list.unshift(cleanTrack);
-      this.recordSyncChange({ type: 'like', id: cleanId, source: cleanTrack.source });
       isNowLiked = true;
     }
     localStorage.setItem(KEYS.LIKED_SONGS, JSON.stringify(list));
@@ -143,18 +117,15 @@ export const StorageService = {
       name: name.trim() || 'My Playlist',
       description,
       createdAt: Date.now(),
-      updatedAt: new Date().toISOString(),
       tracks: [],
     };
     list.unshift(newPl);
-    this.recordSyncChange({ type: 'playlist', id: newPl.id });
     this.savePlaylists(list);
     return newPl;
   },
 
   deletePlaylist(playlistId) {
     const list = this.getPlaylists().filter((p) => p.id !== playlistId);
-    this.recordSyncChange({ type: 'playlist', id: playlistId, deleted: true });
     this.savePlaylists(list);
   },
 
@@ -181,9 +152,6 @@ export const StorageService = {
         copyright: track.copyright ? String(track.copyright) : null,
       };
       pl.tracks.push(cleanTrack);
-      pl.updatedAt = new Date().toISOString();
-      this.recordSyncChange({ type: 'playlist', id: pl.id });
-      this.recordSyncChange({ type: 'playlist_track', id: cleanTrack.id, source: cleanTrack.source, playlistId: pl.id });
       this.savePlaylists(list);
       return true;
     }
@@ -194,11 +162,7 @@ export const StorageService = {
     const list = this.getPlaylists();
     const pl = list.find((p) => p.id === playlistId);
     if (pl) {
-      const removed = pl.tracks.find((t) => t.id === trackId);
       pl.tracks = pl.tracks.filter((t) => t.id !== trackId);
-      pl.updatedAt = new Date().toISOString();
-      if (removed) this.recordSyncChange({ type: 'playlist_track', id: removed.id, source: removed.source || 'saavn', playlistId: pl.id, deleted: true });
-      this.recordSyncChange({ type: 'playlist', id: pl.id });
       this.savePlaylists(list);
     }
   },
@@ -215,9 +179,8 @@ export const StorageService = {
 
   addToHistory(track) {
     if (!track || !track.id) return;
-    const played = { ...track, playedAt: new Date().toISOString() };
-    const history = this.getHistory().filter((t) => t.id !== track.id || (t.source || 'saavn') !== (track.source || 'saavn'));
-    history.unshift(played);
+    const history = this.getHistory().filter((t) => t.id !== track.id);
+    history.unshift(track);
     localStorage.setItem(KEYS.HISTORY, JSON.stringify(history.slice(0, 50)));
     this.notifyChange('history', history);
 
@@ -261,7 +224,17 @@ export const StorageService = {
       const parsed = data ? JSON.parse(data) : {};
       const settings = { ...DEFAULT_SETTINGS, ...parsed };
 
+      // Migrate legacy localhost backend URL to production cloud backend
       let modified = false;
+      if (
+        !settings.syncBaseUrl ||
+        settings.syncBaseUrl.includes('localhost') ||
+        settings.syncBaseUrl.includes('127.0.0.1')
+      ) {
+        settings.syncBaseUrl = DEFAULT_SETTINGS.syncBaseUrl;
+        modified = true;
+      }
+
       // Migrate legacy hardcoded user name if present
       if (settings.userName === 'Nandi') {
         settings.userName = '';
@@ -285,14 +258,6 @@ export const StorageService = {
   },
 
   saveSettings(settings) {
-    const previous = this.getSettings();
-    const syncedKeys = ['userName', 'userCountry', 'fontStyle', 'appAccentIndex', 'streamingQuality', 'downloadQuality', 'audioNormalization', 'crossfadeDuration', 'gaplessPlayback', 'dataSaverMode', 'offlineMode', 'dynamicArtworkTheme', 'lyricsAlignment'];
-    const metadata = this.getSyncMetadata();
-    metadata.preferenceTimes = { ...(metadata.preferenceTimes || {}) };
-    for (const key of syncedKeys) {
-      if (JSON.stringify(previous[key]) !== JSON.stringify(settings[key])) metadata.preferenceTimes[key] = new Date().toISOString();
-    }
-    this.setSyncMetadata(metadata);
     localStorage.setItem(KEYS.SETTINGS, JSON.stringify(settings));
     this.notifyChange('settings', settings);
   },
@@ -370,34 +335,6 @@ export const StorageService = {
     } catch (err) {
       return { success: false, error: err.message };
     }
-  },
-
-  applySyncedLibrary(doc) {
-    const settings = this.getSettings();
-    for (const [key, entry] of Object.entries(doc.preferences || {})) {
-      if (!entry || !Object.hasOwn(entry, 'value')) continue;
-      if (key === 'dataSaverMode') settings.dataSaver = Boolean(entry.value);
-      else if (['streamingQuality', 'downloadQuality'].includes(key)) settings[key] = String(entry.value);
-      else if (Object.hasOwn(settings, key)) settings[key] = entry.value;
-    }
-    localStorage.setItem(KEYS.LIKED_SONGS, JSON.stringify((doc.likes || []).map((item) => item.track || item)));
-    localStorage.setItem(KEYS.PLAYLISTS, JSON.stringify((doc.playlists || []).map((item) => ({
-      ...item, createdAt: item.createdAt ? new Date(item.createdAt).getTime() : Date.now(),
-      tracks: (item.tracks || []).map(({ addedAt, updatedAt, ...track }) => track),
-    }))));
-    localStorage.setItem(KEYS.HISTORY, JSON.stringify((doc.history || []).map(({ playedAt, ...track }) => ({ ...track, playedAt }))));
-    this.saveSettings(settings);
-    const metadata = this.getSyncMetadata();
-    metadata.tombstones = doc.tombstones || [];
-    metadata.preferenceTimes = { ...(metadata.preferenceTimes || {}) };
-    for (const [key, entry] of Object.entries(doc.preferences || {})) metadata.preferenceTimes[key] = entry.updatedAt;
-    metadata.likeTimes = Object.fromEntries((doc.likes || []).map((item) => [`${(item.track || item).id}|${(item.track || item).source || 'saavn'}`, item.updatedAt]));
-    metadata.playlistTimes = Object.fromEntries((doc.playlists || []).map((item) => [item.id, item.updatedAt]));
-    metadata.playlistTrackTimes = Object.fromEntries((doc.playlists || []).flatMap((playlist) =>
-      (playlist.tracks || []).map((track) => [`${playlist.id}|${track.id}|${track.source || 'saavn'}`, track.addedAt || track.updatedAt]),
-    ));
-    this.setSyncMetadata(metadata);
-    this.notifyChange('all', doc);
   },
 };
 

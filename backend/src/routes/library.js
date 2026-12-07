@@ -1,31 +1,68 @@
-const express = require('express');
-const { SYNC_TITLE } = require('../services/library');
+import { Router } from 'express';
+import { collections } from '../db.js';
+import { emitUserEvent, subscribeUserEvents } from '../syncEvents.js';
 
-function asyncRoute(handler) {
-  return (req, res) => Promise.resolve(handler(req, res)).catch(() => res.status(503).json({ error: 'service_unavailable' }));
-}
+/**
+ * Whole-library document sync — one document per user, keyed by `_id = uid`.
+ * The app stores its library as a single JSON blob (playlists + liked + history,
+ * the same shape BackupRepository produces), so the server keeps that blob
+ * opaque and only tracks `updatedAt` for coarse conflict awareness. The client
+ * does the actual union merge; the server is durable storage + the fan-out
+ * point for other devices.
+ *
+ *   GET /library  → { updatedAt, doc }   (updatedAt 0 + doc null when none yet)
+ *   PUT /library  → upsert { doc, updatedAt }; body: { doc, updatedAt? }
+ */
+export const libraryRouter = Router();
 
-function createLibraryRouter({ library } = {}) {
-  const router = express.Router();
+libraryRouter.get('/events', (req, res) => {
+  subscribeUserEvents(req.user.uid, req.sessionId, req, res);
+});
 
-  router.get('/', asyncRoute(async (req, res) => {
-    const result = await library.read(req.userId, req.supabase);
-    return res.json(result);
-  }));
+libraryRouter.get('/', async (req, res, next) => {
+  try {
+    const { uid } = req.user;
+    const found = await collections.libraries().findOne({ _id: uid });
+    if (!found) return res.json({ updatedAt: 0, revision: 0, doc: null });
+    const revision = Number(found.revision) || Number(found.updatedAt) || 0;
+    res.json({ updatedAt: found.updatedAt || 0, revision, doc: found.doc ?? null });
+  } catch (err) {
+    next(err);
+  }
+});
 
-  router.put('/', asyncRoute(async (req, res) => {
-    const { baseRevision, doc } = req.body || {};
-    if (!Number.isSafeInteger(baseRevision) || baseRevision < 0 || !doc || typeof doc !== 'object' || Array.isArray(doc)) {
-      return res.status(400).json({ error: 'invalid_document' });
+libraryRouter.put('/', async (req, res, next) => {
+  try {
+    const { uid } = req.user;
+    const { doc, updatedAt, baseRevision } = req.body || {};
+    if (doc == null || typeof doc !== 'object' || Array.isArray(doc)) {
+      return res.status(400).json({ error: 'missing_doc' });
     }
-    const bytes = Buffer.byteLength(JSON.stringify(doc));
-    if (bytes > 512 * 1024) return res.status(413).json({ error: 'document_too_large' });
-    const result = await library.write(req.userId, req.supabase, baseRevision, doc);
-    if (result.conflict) return res.status(409).json({ revision: result.revision, doc: result.doc });
-    return res.json({ revision: result.revision, doc: result.doc });
-  }));
+    const libraries = collections.libraries();
+    if (baseRevision !== undefined) {
+      const existing = await libraries.findOne({ _id: uid });
+      const currentRev = existing ? (Number(existing.revision) || Number(existing.updatedAt) || 0) : 0;
+      if (Number(baseRevision) !== currentRev) {
+        return res.status(409).json({ error: 'revision_conflict', revision: currentRev });
+      }
+    }
+    const now = Date.now();
+    const stamp = Number(updatedAt) || now;
+    const nextRevision = now;
 
-  return router;
-}
-
-module.exports = { createLibraryRouter, SYNC_TITLE };
+    await libraries.updateOne(
+      { _id: uid },
+      { $set: { doc, updatedAt: stamp, revision: nextRevision, syncedAt: now } },
+      { upsert: true },
+    );
+    emitUserEvent(
+      uid,
+      'library_updated',
+      { revision: nextRevision, updatedAt: stamp, sourceSessionId: req.sessionId || null },
+      req.sessionId || null,
+    );
+    res.json({ updatedAt: stamp, revision: nextRevision, syncedAt: now });
+  } catch (err) {
+    next(err);
+  }
+});

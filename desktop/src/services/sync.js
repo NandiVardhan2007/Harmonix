@@ -1,100 +1,480 @@
-import { deviceLogin } from './deviceLogin';
+/**
+ * Harmonix Desktop Cloud Sync Service
+ * Bidirectional union merge + live-time SSE synchronization against Harmonix Backend.
+ * Normalized with com.nandu.harmonix.data.backend.HarmonixCloudSyncRepository
+ */
+
+import { AuthService } from './auth';
 import { StorageService } from './storage';
 
-const SYNCED_PREFERENCES = ['userName', 'userCountry', 'fontStyle', 'appAccentIndex', 'streamingQuality', 'downloadQuality', 'audioNormalization', 'crossfadeDuration', 'gaplessPlayback', 'dataSaverMode', 'offlineMode', 'dynamicArtworkTheme', 'lyricsAlignment'];
-const iso = (value) => {
-  if (!value) return '1970-01-01T00:00:00.000Z';
-  if (typeof value === 'number') return new Date(value).toISOString();
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? '1970-01-01T00:00:00.000Z' : parsed.toISOString();
+export const SyncStatus = {
+  IDLE: 'idle',
+  SYNCING: 'syncing',
+  SYNCED: 'synced',
+  ERROR: 'error',
+  NOT_SIGNED_IN: 'not_signed_in',
+  DISABLED: 'disabled',
 };
-const time = (value) => new Date(value || 0).getTime() || 0;
-const trackKey = (track) => `${String(track?.id || '').trim()}\u0000${String(track?.source || 'saavn').trim()}`;
 
-export function localLibraryDocument() {
-  const metadata = StorageService.getSyncMetadata();
-  const settings = StorageService.getSettings();
-  return {
-    version: 1,
-    likes: StorageService.getLikedSongs().map((track) => ({ track, updatedAt: iso(metadata.likeTimes?.[`${track.id}|${track.source || 'saavn'}`]) })),
-    playlists: StorageService.getPlaylists().map((playlist) => ({
-      ...playlist,
-      updatedAt: iso(metadata.playlistTimes?.[playlist.id] || playlist.updatedAt || playlist.createdAt),
-      createdAt: iso(playlist.createdAt),
-      tracks: (playlist.tracks || []).map((track) => ({ ...track, addedAt: iso(metadata.playlistTrackTimes?.[`${playlist.id}|${track.id}|${track.source || 'saavn'}`] || playlist.createdAt) })),
-    })),
-    history: StorageService.getHistory().map((track) => ({ ...track, playedAt: iso(track.playedAt) })),
-    preferences: Object.fromEntries(SYNCED_PREFERENCES.map((key) => [key, { value: key === 'dataSaverMode' ? settings.dataSaver : settings[key], updatedAt: iso(metadata.preferenceTimes?.[key]) }])),
-    tombstones: metadata.tombstones || [],
-  };
-}
+const SYNC_STATE_KEY = 'harmonix_sync_state';
 
-export function mergeLocalAndCloud(local, cloud, maxHistory = 500) {
-  const tombstoneKey = (item) => `${item.type}\u0000${item.playlistId || ''}\u0000${item.id}\u0000${item.source || ''}`;
-  const tombstones = new Map();
-  for (const item of [...(local.tombstones || []), ...(cloud.tombstones || [])]) {
-    const key = tombstoneKey(item);
-    if (!tombstones.has(key) || time(item.deletedAt) > time(tombstones.get(key).deletedAt)) tombstones.set(key, item);
-  }
-  const tombstoneList = [...tombstones.values()];
-  const deleted = new Map(tombstoneList.map((item) => [tombstoneKey(item), time(item.deletedAt)]));
-  const latestMap = (items, keyOf, stampOf) => {
-    const map = new Map();
-    for (const item of items) {
-      const key = keyOf(item);
-      if (!key) continue;
-      const previous = map.get(key);
-      if (!previous || time(stampOf(item)) >= time(stampOf(previous))) map.set(key, item);
+export const SyncService = {
+  listeners: new Set(),
+  currentStatus: SyncStatus.IDLE,
+  lastSyncTime: null,
+  lastError: null,
+  autoSyncTimer: null,
+  eventSource: null,
+  reconnectTimer: null,
+  reconnectDelayMs: 3000,
+  isSyncing: false,
+  pendingResync: false,
+  applyingRemote: false,
+
+  scheduleAutoSync(delayMs = 800) {
+    if (this.applyingRemote) return;
+    if (this.autoSyncTimer) clearTimeout(this.autoSyncTimer);
+    this.autoSyncTimer = setTimeout(() => {
+      const user = AuthService.getCurrentUser();
+      if (user) {
+        this.sync();
+      }
+    }, delayMs);
+  },
+
+  init() {
+    try {
+      const saved = localStorage.getItem(SYNC_STATE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        this.lastSyncTime = parsed.lastSyncTime;
+      }
+    } catch {}
+
+    // Auto-sync + connect live SSE stream on auth change
+    AuthService.subscribe((user) => {
+      if (user) {
+        this.sync();
+        this.connectLiveSync();
+      } else {
+        this.disconnectLiveSync();
+        this.updateStatus(SyncStatus.NOT_SIGNED_IN);
+      }
+    });
+
+    // Auto-sync on local user library mutations (like/unlike, playlists, history)
+    window.addEventListener('harmonix:storage-change', (e) => {
+      if (this.applyingRemote) return;
+      const key = e.detail?.key;
+      if (key === 'liked_songs' || key === 'playlists' || key === 'history') {
+        this.scheduleAutoSync();
+      }
+    });
+
+    // Refresh when window regains focus
+    window.addEventListener('focus', () => {
+      if (AuthService.getCurrentUser()) {
+        this.sync({ pullOnlyIfUnchanged: true });
+      }
+    });
+  },
+
+  subscribe(callback) {
+    this.listeners.add(callback);
+    callback({
+      status: this.currentStatus,
+      lastSyncTime: this.lastSyncTime,
+      lastError: this.lastError,
+    });
+    return () => this.listeners.delete(callback);
+  },
+
+  updateStatus(status, error = null) {
+    this.currentStatus = status;
+    this.lastError = error;
+    if (status === SyncStatus.SYNCED) {
+      this.lastSyncTime = Date.now();
+      localStorage.setItem(
+        SYNC_STATE_KEY,
+        JSON.stringify({ lastSyncTime: this.lastSyncTime })
+      );
     }
-    return map;
-  };
-  const likesById = latestMap([...(local.likes || []), ...(cloud.likes || [])], (item) => trackKey(item.track || item), (item) => item.updatedAt);
-  const likes = [...likesById.entries()].filter(([key, item]) => {
-    const [id, source] = key.split('\u0000');
-    const removal = deleted.get(`like\u0000\u0000${id}\u0000${source}`);
-    return !item.deletedAt && (removal === undefined || time(item.updatedAt) > removal);
-  }).map(([, item]) => item).sort((a, b) => time(b.updatedAt) - time(a.updatedAt));
+    this.listeners.forEach((cb) => {
+      try {
+        cb({
+          status: this.currentStatus,
+          lastSyncTime: this.lastSyncTime,
+          lastError: this.lastError,
+        });
+      } catch (e) {
+        console.warn('Sync listener error:', e);
+      }
+    });
+  },
 
-  const historyById = latestMap([...(local.history || []), ...(cloud.history || [])], (item) => `${trackKey(item)}\u0000${item.playedAt}`, (item) => item.playedAt);
-  const history = [...historyById.values()].filter((item) => !item.deletedAt).sort((a, b) => time(b.playedAt) - time(a.playedAt)).slice(0, maxHistory);
+  getBaseUrl() {
+    const settings = StorageService.getSettings();
+    return (settings.syncBaseUrl || 'https://harmonix-backend-uvh9.onrender.com').trim().replace(/\/+$/, '');
+  },
 
-  const playlistSources = [...(local.playlists || []), ...(cloud.playlists || [])];
-  const playlistsById = latestMap(playlistSources, (item) => String(item.id || ''), (item) => item.updatedAt || item.createdAt);
-  const playlists = [...playlistsById.entries()].flatMap(([id, metadata]) => {
-    const removed = deleted.get(`playlist\u0000\u0000${id}\u0000`);
-    if (metadata.deletedAt || (removed !== undefined && time(metadata.updatedAt || metadata.createdAt) <= removed)) return [];
-    const tracksById = latestMap(playlistSources.filter((item) => String(item.id) === id).flatMap((item) => item.tracks || []), trackKey, (item) => item.addedAt || item.updatedAt);
-    const tracks = [...tracksById.entries()].filter(([key, item]) => {
-      const [trackId, source] = key.split('\u0000');
-      const removal = deleted.get(`playlist_track\u0000${id}\u0000${trackId}\u0000${source}`);
-      return !item.deletedAt && (removal === undefined || time(item.addedAt || item.updatedAt) > removal);
-    }).map(([, item]) => item).sort((a, b) => time(a.addedAt) - time(b.addedAt));
-    return [{ ...metadata, tracks }];
-  }).sort((a, b) => time(b.updatedAt || b.createdAt) - time(a.updatedAt || a.createdAt));
+  // ---------------------------------------------------------------------------
+  // Live-Time Multi-Session SSE Connection
+  // ---------------------------------------------------------------------------
 
-  const preferences = {};
-  for (const key of new Set([...Object.keys(local.preferences || {}), ...Object.keys(cloud.preferences || {})])) {
-    const l = local.preferences?.[key], c = cloud.preferences?.[key];
-    preferences[key] = !c || (l && time(l.updatedAt) > time(c.updatedAt)) ? l : c;
-  }
-  return { version: 1, likes, playlists, history, preferences, tombstones: tombstoneList };
-}
+  async connectLiveSync() {
+    this.disconnectLiveSync();
 
-export function createSyncService({ api = deviceLogin, storage = StorageService } = {}) {
-  return {
-    async preview(session) {
-      const cloud = await api.getLibrary(session);
-      const local = localLibraryDocument();
-      return { revision: cloud.revision, cloud: cloud.doc, local, merged: mergeLocalAndCloud(local, cloud.doc) };
-    },
-    async apply(session, preview) {
-      const result = await api.putLibrary(session, preview.revision, preview.merged);
-      storage.applySyncedLibrary(result.doc);
-      return result;
-    },
-    exportAccount: (session) => api.exportAccount(session),
-    deleteAccount: (session) => api.deleteAccount(session),
-  };
-}
+    const base = this.getBaseUrl();
+    const user = AuthService.getCurrentUser();
+    if (!base || !user) return;
 
-export const syncService = createSyncService();
+    const token = await AuthService.getIdToken();
+    if (!token) return;
+
+    const sessionId = AuthService.getSessionId();
+    const url = `${base}/library/events?token=${encodeURIComponent(token)}&sessionId=${encodeURIComponent(sessionId)}`;
+
+    try {
+      const es = new EventSource(url);
+      this.eventSource = es;
+
+      es.addEventListener('connected', () => {
+        this.reconnectDelayMs = 3000;
+      });
+
+      es.addEventListener('library_updated', () => {
+        this.sync({ fromRemoteEvent: true });
+      });
+
+      es.addEventListener('profile_updated', (ev) => {
+        try {
+          const data = JSON.parse(ev.data || '{}');
+          if (data.displayName) {
+            const cur = AuthService.getCurrentUser();
+            if (cur && cur.displayName !== data.displayName) {
+              AuthService.setCurrentUser({ ...cur, displayName: data.displayName });
+            }
+          }
+          if (data.prefs && typeof data.prefs === 'object') {
+            const settings = StorageService.getSettings();
+            const updated = { ...settings };
+            if (data.prefs.accentIndex !== undefined) updated.appAccentIndex = data.prefs.accentIndex;
+            if (data.prefs.streamingQuality) updated.streamingQuality = data.prefs.streamingQuality;
+            if (data.prefs.downloadQuality) updated.downloadQuality = data.prefs.downloadQuality;
+            if (typeof data.prefs.audioNormalization === 'boolean') {
+              updated.audioNormalization = data.prefs.audioNormalization;
+            }
+            localStorage.setItem('harmonix_settings', JSON.stringify(updated));
+            StorageService.notifyChange('settings', updated);
+          }
+        } catch {}
+      });
+
+      es.addEventListener('session_registered', () => {
+        window.dispatchEvent(new CustomEvent('harmonix:sessions-changed'));
+      });
+
+      es.addEventListener('session_revoked', (ev) => {
+        try {
+          const data = JSON.parse(ev.data || '{}');
+          const currentSid = AuthService.getSessionId();
+          const revokedThis =
+            (data.sessionId && data.sessionId === currentSid) ||
+            (data.allExceptCurrent && data.exceptSessionId !== currentSid);
+          if (revokedThis) {
+            AuthService.handleRemoteRevocation();
+          } else {
+            window.dispatchEvent(new CustomEvent('harmonix:sessions-changed'));
+          }
+        } catch {}
+      });
+
+      es.onerror = () => {
+        if (this.eventSource) {
+          this.eventSource.close();
+          this.eventSource = null;
+        }
+        if (!AuthService.getCurrentUser()) return;
+        const delay = this.reconnectDelayMs;
+        this.reconnectDelayMs = Math.min(this.reconnectDelayMs * 1.5, 20000);
+        if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = setTimeout(() => {
+          this.connectLiveSync();
+        }, delay);
+      };
+    } catch (err) {
+      console.warn('Live sync EventSource unavailable:', err.message);
+    }
+  },
+
+  disconnectLiveSync() {
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    if (this.eventSource) {
+      try {
+        this.eventSource.close();
+      } catch {}
+      this.eventSource = null;
+    }
+  },
+
+  // ---------------------------------------------------------------------------
+  // Schema Normalization (Android <-> Desktop parity)
+  // ---------------------------------------------------------------------------
+
+  normalizeTrack(t) {
+    if (!t || !t.id) return null;
+    const id = String(t.id).trim();
+    const artist = t.artist || (Array.isArray(t.artists) ? t.artists.map((a) => a.name || a).join(', ') : '') || 'Unknown Artist';
+    const thumbnail = t.thumbnail || t.thumbnailUrl || '';
+    const duration = Number(t.duration ?? t.durationSec ?? 0) || 0;
+    return {
+      ...t,
+      id,
+      source: t.source || 'youtube',
+      title: t.title || 'Unknown Title',
+      artist,
+      thumbnail,
+      thumbnailUrl: thumbnail,
+      duration,
+      durationSec: duration,
+    };
+  },
+
+  normalizeTracks(list = []) {
+    return (Array.isArray(list) ? list : []).map((t) => this.normalizeTrack(t)).filter(Boolean);
+  },
+
+  normalizePlaylists(list = []) {
+    return (Array.isArray(list) ? list : [])
+      .filter((pl) => pl && pl.id)
+      .map((pl) => ({
+        ...pl,
+        id: String(pl.id),
+        name: pl.name || 'Playlist',
+        tracks: this.normalizeTracks(pl.tracks || []),
+      }));
+  },
+
+  /**
+   * Deduplicating union merge for track arrays, keeping local item first to preserve order.
+   */
+  mergeTracks(local = [], remote = []) {
+    const map = new Map();
+    for (const raw of local) {
+      const t = this.normalizeTrack(raw);
+      if (t) map.set(t.id, t);
+    }
+    for (const raw of remote) {
+      const t = this.normalizeTrack(raw);
+      if (t && !map.has(t.id)) {
+        map.set(t.id, t);
+      }
+    }
+    return Array.from(map.values());
+  },
+
+  /**
+   * Deduplicating union merge for playlists
+   */
+  mergePlaylists(local = [], remote = []) {
+    const map = new Map();
+    for (const pl of this.normalizePlaylists(local)) {
+      map.set(pl.id, { ...pl, tracks: [...pl.tracks] });
+    }
+    for (const rPl of this.normalizePlaylists(remote)) {
+      if (map.has(rPl.id)) {
+        const existing = map.get(rPl.id);
+        existing.tracks = this.mergeTracks(existing.tracks, rPl.tracks);
+      } else {
+        map.set(rPl.id, rPl);
+      }
+    }
+    return Array.from(map.values());
+  },
+
+  /**
+   * Main Sync Workflow: Pull -> Union Merge -> Apply Locally -> Push to Cloud
+   */
+  async sync({ fromRemoteEvent = false, pullOnlyIfUnchanged = false } = {}) {
+    if (this.isSyncing) {
+      this.pendingResync = true;
+      return { success: true, queued: true };
+    }
+
+    const base = this.getBaseUrl();
+    if (!base) {
+      this.updateStatus(SyncStatus.DISABLED);
+      return { success: false, reason: 'disabled' };
+    }
+
+    const user = AuthService.getCurrentUser();
+    if (!user) {
+      this.updateStatus(SyncStatus.NOT_SIGNED_IN);
+      return { success: false, reason: 'not_signed_in' };
+    }
+
+    this.isSyncing = true;
+    this.updateStatus(SyncStatus.SYNCING);
+
+    try {
+      const token = await AuthService.getIdToken();
+      if (!token) {
+        this.updateStatus(SyncStatus.NOT_SIGNED_IN);
+        return { success: false, reason: 'no_token' };
+      }
+
+      const sessionId = AuthService.getSessionId();
+      const headers = {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+        'x-session-id': sessionId,
+      };
+
+      // 1. Pull remote library document
+      let remoteDoc = null;
+      let remoteUpdatedAt = 0;
+      try {
+        const res = await fetch(`${base}/library`, { headers });
+        if (res.status === 401) {
+          const errBody = await res.json().catch(() => ({}));
+          if (errBody.error === 'session_revoked') {
+            AuthService.handleRemoteRevocation();
+            return { success: false, reason: 'session_revoked' };
+          }
+        }
+        if (res.ok) {
+          const data = await res.json();
+          remoteDoc = data.doc || {};
+          remoteUpdatedAt = data.updatedAt || 0;
+        } else if (res.status !== 404) {
+          console.warn('Remote library fetch status:', res.status);
+        }
+      } catch (pullErr) {
+        console.warn('Network issue fetching remote library:', pullErr.message);
+      }
+
+      // Support both Android (`likes`) and Desktop (`likedTracks`) keys
+      const remoteLiked = this.normalizeTracks(remoteDoc?.likes || remoteDoc?.likedTracks || []);
+      const remotePlaylists = this.normalizePlaylists(remoteDoc?.playlists || []);
+      const remoteHistory = this.normalizeTracks(remoteDoc?.history || []);
+
+      // 2. Union with local state
+      const localLiked = this.normalizeTracks(StorageService.getLikedSongs());
+      const localPlaylists = this.normalizePlaylists(StorageService.getPlaylists());
+      const localHistory = this.normalizeTracks(StorageService.getHistory());
+
+      const mergedLiked = this.mergeTracks(localLiked, remoteLiked);
+      const mergedPlaylists = this.mergePlaylists(localPlaylists, remotePlaylists);
+      const mergedHistory = this.mergeTracks(localHistory, remoteHistory).slice(0, 100);
+
+      // 3. Apply merged state locally without re-triggering autoSync
+      this.applyingRemote = true;
+      try {
+        localStorage.setItem('harmonix_liked_songs', JSON.stringify(mergedLiked));
+        localStorage.setItem('harmonix_playlists', JSON.stringify(mergedPlaylists));
+        localStorage.setItem('harmonix_history', JSON.stringify(mergedHistory));
+        StorageService.notifyChange('library', { mergedLiked, mergedPlaylists, mergedHistory });
+      } finally {
+        this.applyingRemote = false;
+      }
+
+      // 4. Push union back to cloud (skip redundant push if triggered by remote SSE and nothing new was added locally)
+      const shouldPush =
+        !fromRemoteEvent ||
+        !pullOnlyIfUnchanged ||
+        mergedLiked.length !== remoteLiked.length ||
+        mergedPlaylists.length !== remotePlaylists.length ||
+        mergedHistory.length !== remoteHistory.length;
+
+      if (shouldPush && !fromRemoteEvent) {
+        const newTimestamp = Math.max(Date.now(), remoteUpdatedAt + 1000);
+        const pushBody = {
+          doc: {
+            version: 1,
+            likes: mergedLiked,
+            likedTracks: mergedLiked,
+            playlists: mergedPlaylists,
+            history: mergedHistory,
+          },
+          updatedAt: newTimestamp,
+        };
+
+        try {
+          const pushRes = await fetch(`${base}/library`, {
+            method: 'PUT',
+            headers,
+            body: JSON.stringify(pushBody),
+          });
+          if (!pushRes.ok) {
+            console.warn('Library push returned non-OK status:', pushRes.status);
+          }
+        } catch (pushErr) {
+          console.warn('Error pushing library to backend:', pushErr.message);
+        }
+
+        // 5. Push profile preferences
+        try {
+          const settings = StorageService.getSettings();
+          await fetch(`${base}/me`, {
+            method: 'PUT',
+            headers,
+            body: JSON.stringify({
+              displayName: user.displayName || settings.userName || 'Harmonix User',
+              prefs: {
+                accentIndex: settings.appAccentIndex,
+                streamingQuality: settings.streamingQuality,
+                downloadQuality: settings.downloadQuality,
+                audioNormalization: settings.audioNormalization,
+              },
+            }),
+          });
+        } catch (profErr) {
+          console.warn('Error pushing profile:', profErr.message);
+        }
+      }
+
+      this.updateStatus(SyncStatus.SYNCED);
+      return {
+        success: true,
+        itemsCount: mergedLiked.length + mergedPlaylists.length + mergedHistory.length,
+      };
+    } catch (err) {
+      console.error('Cloud sync failed:', err);
+      this.updateStatus(SyncStatus.ERROR, err.message);
+      return { success: false, error: err.message };
+    } finally {
+      this.isSyncing = false;
+      if (this.pendingResync) {
+        this.pendingResync = false;
+        setTimeout(() => this.sync(), 250);
+      }
+    }
+  },
+
+  /**
+   * Delete user's remote cloud data
+   */
+  async deleteRemote() {
+    const base = this.getBaseUrl();
+    const token = await AuthService.getIdToken();
+    if (!base || !token) return false;
+
+    try {
+      const res = await fetch(`${base}/me`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  },
+};
+
+// Auto-initialize sync on load
+SyncService.init();

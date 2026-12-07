@@ -1,73 +1,172 @@
-# Harmonix v2.8.1 release
+# Releasing Harmonix
 
-This release ships the Android application and the native Windows and Linux desktop application.
+This document describes how a signed Harmonix release is cut and published. Releases
+are **fully automated through GitHub Actions** — you do not build or upload APKs by hand.
 
-| App | Version | Android version code |
-| --- | --- | ---: |
-| Android | 2.8.1 | 57 |
-| Windows and Linux desktop | 2.8.1 | — |
+- **Current version**: `versionName 2.8.0` / `versionCode 56` ([android-native/app/build.gradle.kts](android-native/app/build.gradle.kts))
+- **Application ID**: `com.nandu.harmonix`
+- **Source repo**: `NandiVardhan2007/Harmonix`
+- **Public download repo (mirror)**: `NandiVardhan2007/Harmonix-Releases`
+- **Workflows**: [.github/workflows/ci.yml](.github/workflows/ci.yml), [.github/workflows/release.yml](.github/workflows/release.yml)
 
-The public download mirror is [`NandiVardhan2007/Harmonix-Releases`](https://github.com/NandiVardhan2007/Harmonix-Releases). Desktop update checks query the mirror release feed. The app has no Harmonix-hosted backend, account sign-in, or cloud library sync. AI use requires a key entered by the user.
+---
 
-## Release requirements
+## 1. One-time setup: GitHub repo secrets
 
-The tag and version values must match. The Android version code must increase for each Play-compatible APK update.
+Set these on the **source** repo (`Settings → Secrets and variables → Actions`). Without
+the keystore secrets the release build **fails by design** (an unsigned/debug-signed
+"release" is forgeable and must never ship):
 
-GitHub Actions needs these repository secrets to sign Android releases:
+| Secret | What it is |
+|--------|-----------|
+| `KEYSTORE_BASE64` | Your release keystore, base64-encoded (see below) |
+| `KEYSTORE_PASSWORD` | Keystore store password |
+| `KEY_ALIAS` | Key alias inside the keystore |
+| `KEY_PASSWORD` | Key password for that alias |
+| `GH_RELEASE_TOKEN` | A PAT with `contents: write` on `Harmonix-Releases` (enables the public mirror step). Optional — omit it and only the source-repo release is published. |
 
-| Secret | Purpose |
-| --- | --- |
-| `KEYSTORE_BASE64` | Base64-encoded Android signing keystore |
-| `KEYSTORE_PASSWORD` | Keystore password |
-| `KEY_ALIAS` | Signing key alias |
-| `KEY_PASSWORD` | Signing key password |
-| `GH_RELEASE_TOKEN` | Optional token with write access to the public releases mirror |
-
-The Android signing key must be the same key used for the installed public APK. Keep the keystore and passwords in GitHub Secrets; never add them to the repository or release artifacts.
-
-## Release workflow
-
-Pushing a `v*` tag runs [`.github/workflows/release.yml`](.github/workflows/release.yml):
-
-1. Build and sign `Harmonix-Android.apk` with JDK 17 and the configured Android signing secrets.
-2. Build the Windows installer using Go and NSIS; publish it as `Harmonix-Setup.exe`.
-3. Build the Linux application and package `Harmonix-Linux.AppImage`, `Harmonix-Linux.deb`, and `Harmonix-Linux.rpm`.
-4. Upload the installer scripts, verify every expected asset, and publish the source release.
-5. If `GH_RELEASE_TOKEN` is configured, mirror assets and synchronize the current README, branding, and one-line installer scripts to the public downloads repository.
-
-The workflow publishes only after all three platform builds and the asset check succeed. `workflow_dispatch` can rebuild an existing tag by entering its exact tag name.
-
-## Create a release
-
-1. Update Android `versionName` and increment `versionCode` in `android-native/app/build.gradle.kts`.
-2. Set the desktop app version in `desktop/native/mygo.json` and its updater fallback in `desktop/native/internal/app/updates.go`.
-3. Update the version and notes in `README.md`, this document, and `PRIVACY_POLICY.md`.
-4. Run Android and desktop checks from the CI workflow, review the complete diff, and run a repository-wide secret scan.
-5. Commit the release changes and tag the commit with the matching version, for example `v2.8.1`.
-6. Push the commit and tag. Confirm the Actions workflow completed and the public mirror contains the assets and updated installer scripts.
-
-## Installers and update checks
-
-- `install.ps1` reads the latest public mirror release, locates its Windows setup executable, downloads it, and validates the downloaded size when GitHub provides one.
-- `install.sh` reads the latest release and installs the AppImage by default. `--deb` selects the Debian package.
-- The desktop app compares its running version with the public release tag and opens the mirror's latest-release page when an update is available.
-- Android's signed APK and update mechanism remain governed by the app's signing key and Android version code.
-
-## Local builds
-
-Android debug APK:
+Encode the keystore:
 
 ```bash
-cd android-native
-./gradlew :app:assembleDebug
+base64 -w0 release.keystore > keystore.b64
 ```
 
-Desktop tests and build (Go 1.27.3):
+Paste the contents of `keystore.b64` as the `KEYSTORE_BASE64` secret. **Never commit the
+keystore or `keystore.b64`** — both are covered by `.gitignore`.
+
+> If you don't have a keystore yet:
+> ```bash
+> keytool -genkeypair -v -keystore release.keystore -alias harmonix \
+>   -keyalg RSA -keysize 2048 -validity 10000
+> ```
+> Keep this file and its passwords safe and backed up — losing it means you can no longer
+> ship updates that the in-app updater will accept (the updater verifies the signing
+> certificate matches the installed app).
+
+---
+
+## 2. Cut a release
+
+1. **Bump the version across platforms** in [android-native/app/build.gradle.kts](android-native/app/build.gradle.kts), `desktop/package.json`, `desktop/src-tauri/Cargo.toml`, and `desktop/src-tauri/tauri.conf.json`:
+   - `versionCode` → +1 (must strictly increase for every release; Android rejects a
+     lower/equal code on update).
+   - `versionName` → the human version, e.g. `2.1.2`.
+2. Update `PRIVACY_POLICY.md`'s **App Version** line if it changed.
+3. Commit the bump:
+   ```bash
+   git add -A && git commit -m "chore: release v2.1.2"
+   git push origin main
+   ```
+4. **Tag and push** — this is what triggers the release workflow:
+   ```bash
+   git tag v2.1.2
+   git push origin v2.1.2
+   ```
+   (The tag name is what the workflow publishes under. It does not have to equal
+   `versionName`, but keeping them in sync is strongly recommended.)
+
+You can also run the workflow manually from the Actions tab via **workflow_dispatch**,
+supplying the tag name as an input.
+
+---
+
+## 3. What the workflow does
+
+`release.yml` runs on any `v*` tag push (or manual dispatch). Each platform job uploads
+its completed installer directly to a draft GitHub Release, so release builds do not rely
+on GitHub Actions artifact storage. The release is published only after every platform
+build has succeeded.
+
+1. **build-android** — checks out, sets up JDK 17, decodes `KEYSTORE_BASE64` to
+   `$RUNNER_TEMP/release.keystore`, and runs `./gradlew :app:assembleRelease` with the
+   signing env vars. Output: `app/build/outputs/apk/release/app-release.apk`, renamed to
+   `Harmonix-Android.apk`.
+2. **publish-release** — attaches the installer scripts, publishes the source-repo release,
+   and mirrors the finished release to the public downloads repo when the PAT is configured.
+3. **mirror** — if `GH_RELEASE_TOKEN` is set, publishes the same release to the public
+   `Harmonix-Releases` repo (the URL the in-app updater and the README download button
+   point at).
+
+`ci.yml` runs on every push/PR to `main`/`master`: `lintDebug`, `testDebugUnitTest`,
+`assembleDebug`. Keep it green before tagging.
+
+---
+
+## 4. Verify the release
+
+- **Actions tab**: confirm `build-android` → `publish-release` (→ mirror) all succeeded.
+- **Releases page**: the new tag is listed with `Harmonix-Android.apk` attached.
+- **In-app updater**: on a device running the previous release, the update prompt should
+  appear on next launch. The updater verifies the downloaded APK's **size, SHA-256, and
+  signing certificate** against the installed app before handing it to the installer, so
+  the new APK must be signed with the **same** keystore as the installed build — otherwise
+  it is rejected. This is why the keystore must stay stable across releases.
+
+---
+
+## 5. Local release build (testing only)
+
+A local release build also requires the keystore, by design:
 
 ```bash
-cd desktop/native
-node launch.mjs test
-node launch.mjs build
+export KEYSTORE_PATH=/abs/path/release.keystore
+export KEYSTORE_PASSWORD=... KEY_ALIAS=... KEY_PASSWORD=...
+cd android-native && ./gradlew :app:assembleRelease
 ```
 
-On Windows, use `gradlew.bat` for Android and ensure Git Bash and NSIS are installed for the native desktop build. Linux package builds additionally need `appimagetool`, `nfpm`, `dpkg-deb`, `rpm`, `rpm2cpio`, `cpio`, and ImageMagick.
+Without those env vars the build **fails** (`assembleRelease`, `bundleRelease`, and the
+aggregate `build`/`assemble`/`bundle` tasks). For a throwaway debug-signed release build
+on your own device only:
+
+```bash
+ALLOW_DEBUG_SIGNED_RELEASE=true ./gradlew :app:assembleRelease
+```
+
+A debug-signed APK will **not** be accepted by the in-app updater and must never be
+distributed.
+
+---
+
+## 5. Desktop (Linux & Windows) Release Build
+
+Harmonix Desktop is built and packaged using `electron-builder`:
+
+1. **Verify dependencies and build assets**:
+   ```bash
+   cd desktop
+   npm install
+   npm run build
+   ```
+
+2. **Package Linux distributions (AppImage & deb)**:
+   ```bash
+   npm run dist:linux
+   ```
+   Outputs to `desktop/release/`:
+   - `Harmonix-Linux.AppImage`: Universal zero-install executable for all Linux distributions.
+   - `Harmonix-Linux.deb`: Native Debian/Ubuntu package with desktop menu, icon, and MIME handler integration.
+   - `release/linux-unpacked/harmonix`: Unpacked binary for validation.
+
+3. **Package Windows executables**:
+   ```bash
+   npm run dist:win
+   ```
+   Outputs to `desktop/release/`:
+   - `Harmonix-Setup.exe`: Standard NSIS installer with desktop shortcuts and auto-launch capabilities.
+   - `release/win-unpacked/Harmonix.exe`: Unpacked binary for validation.
+
+4. **Attach to GitHub Release**:
+   The workflow automatically builds and attaches `Harmonix-Android.apk`, `Harmonix-Setup.exe`, `Harmonix-Linux.AppImage`, `Harmonix-Linux.deb`, and the installer scripts to the GitHub release. The desktop application's built-in updater queries GitHub Releases API, checks the version, downloads the matching OS installer/AppImage, and updates with 1 click.
+
+---
+
+## 6. Pre-release checklist
+
+- [ ] `versionCode` incremented, `versionName` set in `android-native/app/build.gradle.kts`
+- [ ] `version` updated in `desktop/package.json`, `desktop/src-tauri/Cargo.toml`, and `desktop/src-tauri/tauri.conf.json`
+- [ ] `ci.yml` green on `main`
+- [ ] All five release secrets present on the repo
+- [ ] `PRIVACY_POLICY.md` version/date current
+- [ ] Tag pushed (`vX.Y.Z`)
+- [ ] Actions run succeeded end to end
+- [ ] APK, Windows Setup EXE, and Linux AppImage/deb attached to the Release and mirrored to `Harmonix-Releases`

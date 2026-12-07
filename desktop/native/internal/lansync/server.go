@@ -656,7 +656,7 @@ func randomHexID() string {
 func defaultDeviceName() string {
 	h, err := os.Hostname()
 	if err != nil || h == "" {
-		return "Harmonix Desktop"
+		return "Echo Desktop"
 	}
 	h = strings.TrimSuffix(h, ".local")
 	return h

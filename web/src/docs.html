@@ -4,8 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0C0C0E">
-  <meta name="description" content="Harmonix developer reference — native audio engine, desktop architecture, and building from source.">
+  <meta name="description" content="Harmonix Architecture & Developer Reference — C++20 NDK DSP engine, JNI bindings, Jam WebSocket Protocol, and building from source.">
   <title>Architecture &amp; Developer Docs — Harmonix</title>
+  <link rel="manifest" href="site.webmanifest">
+  <link rel="icon" href="assets/favicon.ico" sizes="16x16 24x24 32x32 48x48 64x64 128x128 256x256">
   <link rel="icon" href="assets/harmonix-icon.png" type="image/png">
   <script src="theme.js?v=20261120"></script>
   <link rel="stylesheet" href="styles.css?v=20261120">
@@ -62,18 +64,21 @@
       <a href="#eq-spec" data-toc="eq-spec"><span>04</span>15-Band EQ</a>
       <a href="#automix" data-toc="automix"><span>05</span>Linkwitz-Riley</a>
       <a href="#haptics" data-toc="haptics"><span>06</span>Music Haptics</a>
-      <a href="#sources" data-toc="sources"><span>07</span>Multi-Source Decryption</a>
+      <p class="docs-toc-group">Networking</p>
+      <a href="#jam-protocol" data-toc="jam-protocol"><span>07</span>Jam Protocol</a>
+      <a href="#sources" data-toc="sources"><span>08</span>Multi-Source Decryption</a>
       <p class="docs-toc-group">Build</p>
-      <a href="#building" data-toc="building"><span>08</span>Build from Source</a>
+      <a href="#building" data-toc="building"><span>09</span>Build from Source</a>
     </nav>
 
     <article class="docs-article">
       <header class="docs-hero">
         <p class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-code"/></svg> HARMONIX DEVELOPER ARCHITECTURE</p>
         <h1>Inside the <em>engine.</em></h1>
-        <p class="docs-lead">Harmonix combines a native Android app and Windows/Linux desktop player with local-first libraries and platform audio features.</p>
+        <p class="docs-lead">Harmonix combines modern Android Jetpack Compose with a high-performance C++20 DSP engine, low-latency WebSocket Jam synchronization, and zero-telemetry cloud sync.</p>
         <div class="docs-hero-actions">
           <a class="button button-dark" href="#cpp-engine">C++20 DSP Pipeline <svg class="icon" aria-hidden="true"><use href="#i-arrow-up"/></svg></a>
+          <a class="button button-glass" href="#jam-protocol">Jam Protocol</a>
           <a class="button button-glass" href="#building">Building from Source</a>
         </div>
       </header>
@@ -97,8 +102,8 @@
           </div>
           <div class="docs-card">
             <svg class="icon"><use href="#i-server"/></svg>
-            <h3>Local-first data</h3>
-            <p>Libraries, playlists, downloads, and preferences are managed by each app on the user’s device.</p>
+            <h3>Cloud &amp; Jam Backend</h3>
+            <p>Node.js 20+ Express, MongoDB Atlas for encrypted library sync, and a high-performance WebSocket Jam relay on <code>/ws</code>.</p>
           </div>
         </div>
       </section>
@@ -131,6 +136,16 @@
                 <th scope="row">Media Engine</th>
                 <td>AndroidX Media3 1.5+</td>
                 <td>ExoPlayer, AudioSink buffer taps, MediaSessionService, gapless prefetch</td>
+              </tr>
+              <tr>
+                <th scope="row">Listen Together</th>
+                <td>WebSockets (`/ws`)</td>
+                <td>0ms drift synchronization, collaborative queues, and real-time room chat</td>
+              </tr>
+              <tr>
+                <th scope="row">Cloud Sync</th>
+                <td>MongoDB Atlas + Firebase</td>
+                <td>Cryptographically authenticated UID library synchronization</td>
               </tr>
             </tbody>
           </table>
@@ -205,9 +220,46 @@ Java_com_nandu_harmonix_playback_HarmonixNativeAudio_processAudio(
         <p>Implemented in <code>MusicHapticsAnalyzer.kt</code>. Audio buffers are intercepted directly from the playback audio sink and passed through a 100Hz low-pass biquad filter. When transient energy exceeds the rolling baseline by $1.45\times$, the controller triggers a latency-compensated tactile kick pulse via Android's <code>Vibrator</code> service.</p>
       </section>
 
+      <!-- SECTION 7: JAM PROTOCOL -->
+      <section class="docs-section" id="jam-protocol" aria-labelledby="jam-title">
+        <p class="eyebrow">07 / NETWORKING &amp; WEBSOCKETS</p>
+        <h2 id="jam-title">Harmonix Jam Protocol</h2>
+        <p>The Jam protocol connects clients to <code>wss://harmonix-backend-uvh9.onrender.com/ws</code> using JSON envelopes:</p>
+        
+        <div class="docs-code" data-lang="json">
+          <pre><code>{
+  "type": "playback_action",
+  "payload": {
+    "action": "play",
+    "track": {
+      "id": "track_10824",
+      "title": "Starboy",
+      "artist": "The Weeknd",
+      "artwork_url": "https://...",
+      "duration_ms": 230000
+    },
+    "position_ms": 45200,
+    "server_time_ms": 1732098230000,
+    "is_playing": true
+  }
+}</code></pre>
+        </div>
+
+        <h3 class="docs-sub">Drift Compensation Algorithm</h3>
+        <p>When a guest receives a <code>playback_action</code> or <code>sync_state</code> envelope, it computes the exact playback offset compensating for network latency:</p>
+        <div class="docs-code" data-lang="javascript">
+          <pre><code>const networkLatency = Math.max(0, Date.now() - payload.server_time_ms);
+const truePosition = payload.position_ms + (payload.is_playing ? networkLatency : 0);
+
+if (Math.abs(currentLocalPosition - truePosition) &gt; 150) {
+  audioPlayer.seekTo(truePosition);
+}</code></pre>
+        </div>
+      </section>
+
       <!-- SECTION 8: MULTI-SOURCE DECRYPTION -->
       <section class="docs-section" id="sources" aria-labelledby="sources-title">
-        <p class="eyebrow">07 / MULTI-SOURCE STREAMING</p>
+        <p class="eyebrow">08 / MULTI-SOURCE STREAMING</p>
         <h2 id="sources-title">Hardware 320kbps Decryption</h2>
         <p>JioSaavn provides uncompressed 320kbps MP4/AAC audio via encrypted stream URLs. Harmonix decrypts these URLs on the fly using DES-ECB with a cryptographic key:</p>
         <div class="docs-code" data-lang="kotlin">
@@ -223,7 +275,7 @@ Java_com_nandu_harmonix_playback_HarmonixNativeAudio_processAudio(
 
       <!-- SECTION 9: BUILDING FROM SOURCE -->
       <section class="docs-section" id="building" aria-labelledby="build-title">
-        <p class="eyebrow">08 / BUILD FROM SOURCE</p>
+        <p class="eyebrow">09 / BUILD FROM SOURCE</p>
         <h2 id="build-title">Building the Projects</h2>
 
         <h3 class="docs-sub">Android Native (APK)</h3>
@@ -242,6 +294,12 @@ npm run dist:win      # Builds Harmonix-Setup.exe
 npm run dist:linux    # Builds Harmonix-Linux.AppImage &amp; .deb</code></pre>
         </div>
 
+        <h3 class="docs-sub">Backend Server</h3>
+        <div class="docs-code" data-lang="bash">
+          <pre><code>cd backend
+npm install
+npm start             # Starts Express &amp; WebSocket Jam on :8080</code></pre>
+        </div>
       </section>
     </article>
   </main>
@@ -261,11 +319,13 @@ npm run dist:linux    # Builds Harmonix-Linux.AppImage &amp; .deb</code></pre>
         <a href="index.html#sound">Audio Engine</a>
         <a href="index.html#experience">Android App</a>
         <a href="index.html#desktop">Desktop App</a>
+        <a href="index.html#jam">Harmonix Jam</a>
       </nav>
       <nav class="footer-col" aria-label="Developers">
         <h3>Developers</h3>
         <a href="#cpp-engine">C++20 Pipeline</a>
         <a href="#eq-spec">15-Band EQ</a>
+        <a href="#jam-protocol">Jam Protocol</a>
         <a href="https://github.com/NandiVardhan2007/Harmonix">GitHub Source</a>
       </nav>
     </div>

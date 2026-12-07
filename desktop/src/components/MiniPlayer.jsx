@@ -21,6 +21,7 @@ import {
   Music,
 } from 'lucide-react';
 import { usePlayer, SHUFFLE_MODES, REPEAT_MODES } from '../context/PlayerContext';
+import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { StorageService } from '../services/storage';
 
@@ -72,6 +73,7 @@ export default function MiniPlayer() {
     setIsFullScreenNowPlaying,
   } = usePlayer();
 
+  const { isAuthenticated } = useAuth();
   const { activeAccent } = useTheme();
   const [isLiked, setIsLiked] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
@@ -110,8 +112,12 @@ export default function MiniPlayer() {
 
   const hasTrack = !!currentTrack;
   const progressPercent = duration > 0 ? (currentTime / duration) * 100 : 0;
-  const displayTitle = currentTrack?.title || 'Harmonix';
-  const displayArtist = currentTrack?.artist || 'Select music to play';
+  const displayTitle = currentTrack?.title || (isAuthenticated ? 'Harmonix Ready' : 'Sign In Required');
+  const displayArtist =
+    currentTrack?.artist ||
+    (isAuthenticated
+      ? 'Select any song to listen'
+      : 'Connect your phone or sign in to stream lossless audio');
 
   return (
     <footer className="h-[76px] apple-glass-player border-t border-white/[0.08] px-5 flex items-center justify-between z-40 select-none relative shadow-xl">

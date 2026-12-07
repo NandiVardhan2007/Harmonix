@@ -4,6 +4,7 @@ import { YouTubeService } from '../services/youtube';
 import { AudiusService } from '../services/audius';
 import { StorageService } from '../services/storage';
 import { EqualizerEngine } from '../services/equalizer';
+import { AuthService } from '../services/auth';
 import { LyricsService } from '../services/lyrics';
 import { useTheme } from './ThemeContext';
 

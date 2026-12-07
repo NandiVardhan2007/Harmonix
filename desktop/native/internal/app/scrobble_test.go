@@ -480,12 +480,12 @@ func TestWithoutAnApplicationKeyLastFmCannotBeConnected(t *testing.T) {
 	}
 }
 
-func TestHarmonixLastFMEnvVarsConfigureClient(t *testing.T) {
-	t.Setenv("HARMONIX_LASTFM_API_KEY", "test-key")
-	t.Setenv("HARMONIX_LASTFM_SECRET", "test-secret")
+func TestEchoLastFMEnvVarsConfigureClient(t *testing.T) {
+	t.Setenv("ECHO_LASTFM_API_KEY", "EchoKey99")
+	t.Setenv("ECHO_LASTFM_SECRET", "EchoSecret99")
 	c := lastFMClient()
-	if !c.Configured() || c.Key != "test-key" || c.Secret != "test-secret" {
-		t.Fatalf("lastFMClient() = %+v, want test-key/test-secret", c)
+	if !c.Configured() || c.Key != "EchoKey99" || c.Secret != "EchoSecret99" {
+		t.Fatalf("lastFMClient() = %+v, want EchoKey99/EchoSecret99", c)
 	}
 }
 

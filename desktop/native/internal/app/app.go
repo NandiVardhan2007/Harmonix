@@ -2,8 +2,8 @@ package app
 
 import (
 	"context"
+	"log"
 	"net/http"
-	"runtime"
 	"strconv"
 	"sync"
 	"time"
@@ -182,7 +182,6 @@ type app struct {
 	cacheDirError      string
 	report             task
 	reportError        string
-	supportForm        supportFormState
 	tools              report.Info
 	toolsLoaded        bool
 	toolsLookup        task
@@ -251,10 +250,13 @@ func newApp() *app {
 			return firstErr
 		}
 	}
-	a.sendCrash = func(_ sentry.Crash) error {
-		return postSupportCrash(context.Background(), supportAPIBase(), map[string]string{
-			"component": "desktop", "message": "Application crash", "appVersion": appVersion(), "os": runtime.GOOS, "arch": runtime.GOARCH,
-		})
+	if dsn := sentryDSN(); dsn != "" {
+		client, err := sentry.New(dsn, mygo.App.Version())
+		if err != nil {
+			log.Printf("setting up crash reports: %v", err)
+		} else {
+			a.sendCrash = client.Capture
+		}
 	}
 	a.hasPremium = ytdlp.HasPremium
 	a.openPath = func(path string) error { return a.desktop.openPath(path) }

@@ -1,13 +1,10 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('harmonixDesktop', {
-  openExternal: (url) => ipcRenderer.invoke('auth:openExternal', url),
-  onOAuthCallback: (callback) => {
-    const handler = (_event, url) => callback(url);
-    ipcRenderer.on('auth:oauth-callback', handler);
-    ipcRenderer.invoke('auth:oauthCallbackReady');
-    return () => ipcRenderer.removeListener('auth:oauth-callback', handler);
-  },
+  // Auth & Session
+  getPersistentSessionId: () => ipcRenderer.invoke('auth:getPersistentSessionId'),
+  resetPersistentSessionId: () => ipcRenderer.invoke('auth:resetPersistentSessionId'),
+
   // Window controls
   minimize: () => ipcRenderer.invoke('window:minimize'),
   maximize: () => ipcRenderer.invoke('window:maximize'),

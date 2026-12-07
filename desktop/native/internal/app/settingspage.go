@@ -48,7 +48,7 @@ type settingsSearchState struct {
 
 var settingsRows = []settingsRow{
 	{key: "h-account", heading: "Device sync"},
-	{key: "harmonix-connect", search: "harmonix connect lan sync pair code spotify playlists handoff remote phone", card: (*app).harmonixConnectCard},
+	{key: "echo-connect", search: "echo connect lan sync pair code spotify playlists handoff remote phone", card: (*app).echoConnectCard},
 
 	{key: "h-look", heading: "Appearance and sound"},
 	{key: "appearance", search: "theme appearance system light dark colour color colours colors violet indigo blue sky teal green lime amber orange red rose orchid hue palette tonal spot vibrant expressive neutral monochrome artwork dynamic matugen source wavy progress wave flat bar codec show codec on player bitrate", card: (*app).appearanceCard},
@@ -211,9 +211,9 @@ var settingsCategories = []settingsCategory{
 	{
 		title:    "Harmonix Connect",
 		subtitle: "Pair with your phone over Wi-Fi for playback handoff and playlist sync.",
-		icon:     m3.IconHarmonixConnect,
+		icon:     m3.IconEchoConnect,
 		render: func(a *app, c *ui.Context) {
-			a.harmonixConnectCard(c)
+			a.echoConnectCard(c)
 		},
 	},
 	{
@@ -284,8 +284,8 @@ var settingsCategories = []settingsCategory{
 	},
 }
 
-func (a *app) harmonixConnectCard(c *ui.Context) {
-	a.settingsCard(c, "Harmonix Connect", m3.IconHarmonixConnect, func() {
+func (a *app) echoConnectCard(c *ui.Context) {
+	a.settingsCard(c, "Harmonix Connect", m3.IconEchoConnect, func() {
 		a.lanSyncSetting(c)
 	})
 }

@@ -30,6 +30,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
+import okhttp3.FormBody
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -46,18 +47,16 @@ data class AuthSession(
   val expiresAt: Long,
 )
 
-interface SupabaseAuthGateway {
-  suspend fun signUp(email: String, password: String)
+interface AuthGateway {
+  suspend fun signUp(email: String, password: String): AuthSession
 
-  suspend fun verifySignupOtp(email: String, token: String): AuthSession
+  suspend fun verifySignupOtp(email: String, token: String)
 
   suspend fun signInWithPassword(email: String, password: String): AuthSession
 
   suspend fun requestPasswordReset(email: String)
 
-  suspend fun verifyRecoveryOtp(email: String, token: String): AuthSession
-
-  suspend fun updatePassword(session: AuthSession, password: String)
+  suspend fun confirmPasswordReset(email: String, token: String, newPassword: String)
 
   suspend fun refresh(session: AuthSession): AuthSession
 
@@ -86,19 +85,36 @@ interface AuthSessionStore {
 class AuthRepository
 @Inject
 constructor(
-  private val gateway: SupabaseAuthGateway,
+  private val gateway: AuthGateway,
   private val store: AuthSessionStore,
 ) {
   private val _currentUser = MutableStateFlow(store.load()?.user)
   val currentUser: StateFlow<AuthUser?> = _currentUser.asStateFlow()
 
-  fun isConfigured(): Boolean =
-    BuildConfig.SUPABASE_URL.startsWith("https://") && BuildConfig.SUPABASE_ANON_KEY.isNotBlank()
+  private var pendingSignupEmail: String? = null
+  private var pendingSignupSession: AuthSession? = null
 
-  suspend fun signUp(email: String, password: String) = gateway.signUp(email.trim(), password)
+  fun isConfigured(): Boolean =
+    BuildConfig.FIREBASE_API_KEY.isNotBlank() && BuildConfig.HARMONIX_API_URL.startsWith("http")
+
+  suspend fun signUp(email: String, password: String) {
+    val normalized = email.trim()
+    val session = gateway.signUp(normalized, password)
+    pendingSignupEmail = normalized.lowercase()
+    pendingSignupSession = session
+  }
 
   suspend fun confirmSignupOtp(email: String, token: String) {
-    setSession(gateway.verifySignupOtp(email.trim(), token.trim()))
+    val normalized = email.trim()
+    gateway.verifySignupOtp(normalized, token.trim())
+    val pending = pendingSignupSession
+    if (pending != null && pendingSignupEmail == normalized.lowercase()) {
+      pendingSignupSession = null
+      pendingSignupEmail = null
+      setSession(pending)
+    } else {
+      throw IllegalStateException("Email verified! Please sign in with your email and password.")
+    }
   }
 
   suspend fun signInWithPassword(email: String, password: String) {
@@ -108,12 +124,7 @@ constructor(
   suspend fun requestPasswordReset(email: String) = gateway.requestPasswordReset(email.trim())
 
   suspend fun confirmPasswordReset(email: String, token: String, newPassword: String) {
-    val temporary = gateway.verifyRecoveryOtp(email.trim(), token.trim())
-    try {
-      gateway.updatePassword(temporary, newPassword)
-    } finally {
-      runCatching { gateway.signOut(temporary) }
-    }
+    gateway.confirmPasswordReset(email.trim(), token.trim(), newPassword)
   }
 
   suspend fun acceptOAuthCallback(uri: Uri, verifier: String) {
@@ -190,7 +201,7 @@ constructor(
     if (session.expiresAt > System.currentTimeMillis() / 1000 + 60) return session.accessToken
     return try {
       gateway.refresh(session).also(::setSession).accessToken
-    } catch (e: java.io.IOException) {
+    } catch (_: java.io.IOException) {
       null
     } catch (_: Exception) {
       signOutLocal()
@@ -219,7 +230,8 @@ constructor(
         val payload = token.split('.').getOrNull(1) ?: return null
         val decoded =
           Base64.decode(payload, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
-        Json.parseToJsonElement(String(decoded)).jsonObject["session_id"]?.jsonPrimitive?.content
+        val obj = Json.parseToJsonElement(String(decoded)).jsonObject
+        obj["session_id"]?.jsonPrimitive?.content ?: obj["user_id"]?.jsonPrimitive?.content
       }
       .getOrNull()
 
@@ -229,6 +241,8 @@ constructor(
   }
 
   fun signOutLocal() {
+    pendingSignupSession = null
+    pendingSignupEmail = null
     store.clear()
     store.clearPkceVerifier()
     _currentUser.value = null
@@ -241,173 +255,217 @@ constructor(
 }
 
 @Singleton
-class SupabaseRestAuthGateway @Inject constructor() : SupabaseAuthGateway {
+class FirebaseRestAuthGateway @Inject constructor() : AuthGateway {
   private val json = Json {
     ignoreUnknownKeys = true
     encodeDefaults = true
   }
   private val http =
     OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).build()
-  private val base = BuildConfig.SUPABASE_URL.trimEnd('/')
-  private val key = BuildConfig.SUPABASE_ANON_KEY
+  private val firebaseApiKey = BuildConfig.FIREBASE_API_KEY
+  private val backendBase = BuildConfig.HARMONIX_API_URL.trimEnd('/')
 
-  override suspend fun signUp(email: String, password: String) {
-    request("POST", "/auth/v1/signup", body = authBody(email, password))
+  override suspend fun signUp(email: String, password: String): AuthSession {
+    val raw =
+      firebaseRequest(
+        "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$firebaseApiKey",
+        buildJsonObject {
+            put("email", email)
+            put("password", password)
+            put("returnSecureToken", true)
+          }
+          .toString(),
+      )
+    val session = parseFirebaseAuthResponse(raw, fallbackEmail = email)
+    // Send 6-digit email verification OTP via Harmonix backend (MongoDB + Mailer)
+    backendPost(
+      "/api/v1/auth/otp/send",
+      buildJsonObject {
+          put("email", email)
+          put("purpose", "signup")
+        }
+        .toString(),
+    )
+    return session
   }
 
-  override suspend fun verifySignupOtp(email: String, token: String) =
-    parseSession(
-      request(
-        "POST",
-        "/auth/v1/verify",
-        body =
-          buildJsonObject {
-              put("type", "signup")
-              put("email", email)
-              put("token", token)
-            }
-            .toString(),
-      ),
+  override suspend fun verifySignupOtp(email: String, token: String) {
+    backendPost(
+      "/api/v1/auth/otp/verify",
+      buildJsonObject {
+          put("email", email)
+          put("code", token)
+          put("purpose", "signup")
+        }
+        .toString(),
     )
+  }
 
-  override suspend fun signInWithPassword(email: String, password: String) =
-    parseSession(
-      request("POST", "/auth/v1/token?grant_type=password", body = authBody(email, password)),
-    )
+  override suspend fun signInWithPassword(email: String, password: String): AuthSession {
+    val raw =
+      firebaseRequest(
+        "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=$firebaseApiKey",
+        buildJsonObject {
+            put("email", email)
+            put("password", password)
+            put("returnSecureToken", true)
+          }
+          .toString(),
+      )
+    return parseFirebaseAuthResponse(raw, fallbackEmail = email)
+  }
 
   override suspend fun requestPasswordReset(email: String) {
-    request("POST", "/auth/v1/recover", body = buildJsonObject { put("email", email) }.toString())
-  }
-
-  override suspend fun verifyRecoveryOtp(email: String, token: String) =
-    parseSession(
-      request(
-        "POST",
-        "/auth/v1/verify",
-        body =
-          buildJsonObject {
-              put("type", "recovery")
-              put("email", email)
-              put("token", token)
-            }
-            .toString(),
-      ),
-    )
-
-  override suspend fun updatePassword(session: AuthSession, password: String) {
-    request(
-      "PUT",
-      "/auth/v1/user",
-      bearer = session.accessToken,
-      body = buildJsonObject { put("password", password) }.toString(),
+    backendPost(
+      "/api/v1/auth/password-reset/send",
+      buildJsonObject { put("email", email) }.toString(),
     )
   }
 
-  override suspend fun refresh(session: AuthSession) =
-    parseSession(
-      request(
-        "POST",
-        "/auth/v1/token?grant_type=refresh_token",
-        body = buildJsonObject { put("refresh_token", session.refreshToken) }.toString(),
-      ),
+  override suspend fun confirmPasswordReset(email: String, token: String, newPassword: String) {
+    backendPost(
+      "/api/v1/auth/password-reset/confirm",
+      buildJsonObject {
+          put("email", email)
+          put("code", token)
+          put("newPassword", newPassword)
+        }
+        .toString(),
     )
+  }
 
-  override suspend fun exchangeOAuthCode(code: String, verifier: String) =
-    parseSession(
-      request(
-        "POST",
-        "/auth/v1/token?grant_type=pkce",
-        body =
-          buildJsonObject {
-              put("auth_code", code)
-              put("code_verifier", verifier)
-            }
-            .toString(),
-      ),
-    )
+  override suspend fun refresh(session: AuthSession): AuthSession =
+    withContext(Dispatchers.IO) {
+      require(firebaseApiKey.isNotBlank()) { "Firebase API key is missing" }
+      val form =
+        FormBody.Builder()
+          .add("grant_type", "refresh_token")
+          .add("refresh_token", session.refreshToken)
+          .build()
+      val request =
+        Request.Builder()
+          .url("https://securetoken.googleapis.com/v1/token?key=$firebaseApiKey")
+          .post(form)
+          .build()
+      http.newCall(request).execute().use { response ->
+        val text = response.body.string()
+        if (!response.isSuccessful) {
+          throw IllegalStateException(parseFirebaseError(text, response.code))
+        }
+        val root = json.parseToJsonElement(text).jsonObject
+        val idToken =
+          root["id_token"]?.jsonPrimitive?.content
+            ?: throw IllegalStateException("Token refresh did not return an ID token")
+        val refreshToken =
+          root["refresh_token"]?.jsonPrimitive?.content ?: session.refreshToken
+        val uid = root["user_id"]?.jsonPrimitive?.content ?: session.user.id
+        val expiresIn = root["expires_in"]?.jsonPrimitive?.content?.toLongOrNull() ?: 3600L
+        AuthSession(
+          accessToken = idToken,
+          refreshToken = refreshToken,
+          user = session.user.copy(id = uid),
+          expiresAt = System.currentTimeMillis() / 1000 + expiresIn,
+        )
+      }
+    }
+
+  override suspend fun exchangeOAuthCode(code: String, verifier: String): AuthSession {
+    throw UnsupportedOperationException("Google OAuth redirect is not configured for Firebase REST")
+  }
 
   override suspend fun signOut(session: AuthSession) {
-    request("POST", "/auth/v1/logout", bearer = session.accessToken)
+    // Firebase ID tokens are stateless JWTs; clearing local session signs out the client.
   }
 
   override fun googleOAuthUrl(challenge: String): String {
-    require(base.startsWith("https://") && key.isNotBlank()) {
-      "Supabase client configuration is missing"
-    }
-    return "$base/auth/v1/authorize?provider=google&redirect_to=${enc(EncryptedAuthSessionStore.REDIRECT_URI)}&code_challenge=$challenge&code_challenge_method=s256&apikey=${enc(key)}"
+    throw IllegalStateException(
+      "Use Email & Password sign-in or Link Device from Harmonix Desktop for this build.",
+    )
   }
 
-  private fun authBody(email: String, password: String) =
-    buildJsonObject {
-        put("email", email)
-        put("password", password)
-      }
-      .toString()
-
-  private fun enc(value: String) = java.net.URLEncoder.encode(value, Charsets.UTF_8.name())
-
-  private suspend fun request(
-    method: String,
-    path: String,
-    bearer: String? = null,
-    body: String? = null,
-  ): String =
+  private suspend fun firebaseRequest(url: String, body: String): String =
     withContext(Dispatchers.IO) {
-      require(base.startsWith("https://") && key.isNotBlank()) {
-        "Supabase client configuration is missing"
-      }
-      val builder =
+      require(firebaseApiKey.isNotBlank()) { "Firebase API key is missing" }
+      val request =
         Request.Builder()
-          .url(base + path)
-          .header("apikey", key)
+          .url(url)
           .header("Accept", "application/json")
-      if (bearer != null) builder.header("Authorization", "Bearer $bearer")
-      val requestBody = body?.toRequestBody("application/json".toMediaType())
-      when (method) {
-        "POST" -> builder.post(requestBody ?: "".toRequestBody(null))
-        "PUT" -> builder.put(requestBody ?: "".toRequestBody(null))
-        else -> builder.method(method, requestBody)
+          .post(body.toRequestBody("application/json".toMediaType()))
+          .build()
+      http.newCall(request).execute().use { response ->
+        val text = response.body.string()
+        if (!response.isSuccessful) {
+          throw IllegalStateException(parseFirebaseError(text, response.code))
+        }
+        text
       }
-      http.newCall(builder.build()).execute().use { response ->
+    }
+
+  private suspend fun backendPost(path: String, body: String): String =
+    withContext(Dispatchers.IO) {
+      require(backendBase.startsWith("http")) { "Harmonix backend URL is missing" }
+      val request =
+        Request.Builder()
+          .url(backendBase + path)
+          .header("Accept", "application/json")
+          .post(body.toRequestBody("application/json".toMediaType()))
+          .build()
+      http.newCall(request).execute().use { response ->
         val text = response.body.string()
         if (!response.isSuccessful) {
           val message =
-            runCatching { json.parseToJsonElement(text).jsonObject["msg"]?.jsonPrimitive?.content }
-              .getOrNull() ?: "Supabase request failed (${response.code})"
+            runCatching { json.parseToJsonElement(text).jsonObject["message"]?.jsonPrimitive?.content }
+              .getOrNull()
+              ?: runCatching { json.parseToJsonElement(text).jsonObject["error"]?.jsonPrimitive?.content }
+                .getOrNull()
+              ?: "Backend request failed (${response.code})"
           throw IllegalStateException(message)
         }
         text
       }
     }
 
-  private fun parseSession(raw: String): AuthSession {
+  private fun parseFirebaseAuthResponse(raw: String, fallbackEmail: String): AuthSession {
     val root = json.parseToJsonElement(raw).jsonObject
-    val user =
-      root["user"]?.jsonObject
-        ?: throw IllegalStateException("Auth response did not include a user")
-    val access =
-      root["access_token"]?.jsonPrimitive?.content
-        ?: throw IllegalStateException("Auth response did not include a session")
+    val idToken =
+      root["idToken"]?.jsonPrimitive?.content
+        ?: throw IllegalStateException("Firebase auth response did not include an idToken")
+    val refreshToken = root["refreshToken"]?.jsonPrimitive?.content.orEmpty()
+    val uid = root["localId"]?.jsonPrimitive?.content.orEmpty()
+    val email = root["email"]?.jsonPrimitive?.content ?: fallbackEmail
+    val expiresIn = root["expiresIn"]?.jsonPrimitive?.content?.toLongOrNull() ?: 3600L
     return AuthSession(
-      accessToken = access,
-      refreshToken = root["refresh_token"]?.jsonPrimitive?.content.orEmpty(),
-      user =
-        AuthUser(
-          user["id"]?.jsonPrimitive?.content.orEmpty(),
-          user["email"]?.jsonPrimitive?.content.orEmpty(),
-        ),
-      expiresAt =
-        root["expires_at"]?.jsonPrimitive?.longOrNull
-          ?: (System.currentTimeMillis() / 1000 +
-            (root["expires_in"]?.jsonPrimitive?.longOrNull ?: 3600)),
+      accessToken = idToken,
+      refreshToken = refreshToken,
+      user = AuthUser(id = uid, email = email),
+      expiresAt = System.currentTimeMillis() / 1000 + expiresIn,
     )
+  }
+
+  private fun parseFirebaseError(raw: String, code: Int): String {
+    val rawMsg =
+      runCatching {
+          json.parseToJsonElement(raw).jsonObject["error"]?.jsonObject?.get("message")?.jsonPrimitive?.content
+        }
+        .getOrNull()
+    return when (rawMsg) {
+      "EMAIL_EXISTS" -> "An account with this email already exists. Please sign in."
+      "EMAIL_NOT_FOUND", "INVALID_PASSWORD", "INVALID_LOGIN_CREDENTIALS" ->
+        "Invalid email or password."
+      "USER_DISABLED" -> "This account has been disabled."
+      "TOO_MANY_ATTEMPTS_TRY_LATER" -> "Too many attempts. Please try again later."
+      "WEAK_PASSWORD" -> "Password must be at least 6 characters."
+      "INVALID_EMAIL" -> "Please enter a valid email address."
+      null -> "Firebase request failed ($code)"
+      else -> rawMsg
+    }
   }
 }
 
 @Singleton
 class EncryptedAuthSessionStore @Inject constructor(@ApplicationContext context: Context) :
   AuthSessionStore {
-  private val prefs = context.getSharedPreferences("supabase_session", Context.MODE_PRIVATE)
+  private val prefs = context.getSharedPreferences("harmonix_auth_session", Context.MODE_PRIVATE)
   private val json = Json { ignoreUnknownKeys = true }
 
   override fun load(): AuthSession? =
@@ -479,7 +537,7 @@ class EncryptedAuthSessionStore @Inject constructor(@ApplicationContext context:
   private fun b64d(value: String) = Base64.decode(value, Base64.NO_WRAP)
 
   companion object {
-    private const val KEY_ALIAS = "harmonix_supabase_session"
+    private const val KEY_ALIAS = "harmonix_firebase_session"
     const val REDIRECT_URI = "harmonix://auth/callback"
   }
 }

@@ -157,7 +157,7 @@ func (n *shownNotices) notify(item youtube.MusicItem, icon []byte) {
 
 func (n *shownNotices) dismissNotification() { n.dismissed++ }
 
-func TestTrackNotificationsSkipTracksStartedWhileHarmonixIsInFront(t *testing.T) {
+func TestTrackNotificationsSkipTracksStartedWhileEchoMusicIsInFront(t *testing.T) {
 	if runtime.GOOS == "darwin" {
 		t.Skip("macOS shows no track notifications")
 	}

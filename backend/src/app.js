@@ -1,55 +1,122 @@
-const express = require('express');
-const cors = require('cors');
-const helmet = require('helmet');
-const { requireAuth } = require('./middleware/require-auth');
-const { requireActiveSession } = require('./middleware/require-active-session');
-const { createDeviceLoginRouter, createDeviceLoginCompleteRouter, createDeviceLoginRecoverRouter, createMeDeviceLoginRouter } = require('./routes/device-login');
-const { createSessionRouter, createSessionRegisterRouter, createPushDeviceRouter } = require('./routes/sessions');
-const { createLibraryRouter } = require('./routes/library');
-const { createAccountRouter } = require('./routes/account');
-const { createSupportRouter } = require('./routes/support');
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import { config } from './config.js';
+import { getDb } from './db.js';
+import { requireAuth } from './middleware/auth.js';
+import { rateLimit } from './middleware/rateLimit.js';
+import { meRouter } from './routes/me.js';
+import { libraryRouter } from './routes/library.js';
+import { shareRouter } from './routes/share.js';
+import { pairRouter } from './routes/pair.js';
+import { authRouter } from './routes/auth.js';
 
-function createApp(dependencies = {}) {
+/**
+ * Builds the Express app with hardened security headers, rate limiting, and size boundaries.
+ * Kept separate from server.js so it can be imported in tests without binding a port.
+ */
+export function createApp() {
   const app = express();
-  const allowedOrigins = dependencies.allowedOrigins ??
-    (process.env.CORS_ORIGINS || '').split(',').map((origin) => origin.trim()).filter(Boolean);
-  const checkSupabase = dependencies.checkSupabase || (async () => false);
 
-  app.disable('x-powered-by');
+  // Behind Render's proxy — trust the first hop so req.ip / rate limiting see the
+  // real client address rather than the proxy's.
   app.set('trust proxy', 1);
-  app.use(helmet());
-  app.use(cors({
-    origin(origin, callback) {
-      const localDesktopOrigin = /^tauri:\/\/localhost$|^https?:\/\/(localhost|127\.0\.0\.1|tauri\.localhost)(:\d+)?$/i.test(origin || '');
-      callback(null, !origin || allowedOrigins.includes(origin) || localDesktopOrigin);
-    },
-  }));
-  app.use(express.json({ limit: '1mb' }));
 
-  app.get('/ping', (_request, response) => response.status(200).json({ ok: true }));
-  app.get('/api/v1/health', async (_request, response) => {
+  // Hardened security headers via Helmet
+  app.use(
+    helmet({
+      contentSecurityPolicy: false, // Disabled to allow external cover CDNs and previews to render
+      crossOriginEmbedderPolicy: false,
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+      dnsPrefetchControl: { allow: false },
+      frameguard: { action: 'deny' },
+      hidePoweredBy: true,
+      hsts: { maxAge: 31536000, includeSubDomains: true, preload: true },
+      ieNoOpen: true,
+      noSniff: true,
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+      xssFilter: true,
+    }),
+  );
+
+  app.use(
+    cors({
+      origin: config.corsOrigins.length ? config.corsOrigins : false,
+      methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
+      maxAge: 86400,
+    }),
+  );
+
+  // Global IP throttle: 120 requests per minute per IP
+  const globalLimiter = rateLimit({ windowMs: 60_000, max: 120, name: 'global' });
+  app.use(globalLimiter);
+
+  // Dedicated rate limiter for share and deep link preview scrapers: 30 requests per minute
+  const shareLimiter = rateLimit({ windowMs: 60_000, max: 30, name: 'share' });
+
+  // Tighter authenticated rate limit keyed by User UID: 60 requests per minute per account
+  const authLimiter = rateLimit({
+    windowMs: 60_000,
+    max: 60,
+    name: 'auth',
+    keyGenerator: (req) => req.user?.uid || req.ip,
+  });
+
+  // Strict request body limit to protect against memory exhaustion DoS
+  app.use(express.json({ limit: '10mb' }));
+
+  // Public health check — verifies DB connectivity, not just process liveness
+  app.get('/health', async (_req, res) => {
     try {
-      const connected = await checkSupabase();
-      return response.status(connected ? 200 : 503).json({ ok: Boolean(connected) });
+      await getDb().command({ ping: 1 });
+      res.json({ ok: true, status: 'healthy' });
     } catch {
-      return response.status(503).json({ ok: false });
+      res.status(503).json({ ok: false, error: 'db_unavailable' });
     }
   });
 
-  app.use('/api/v1/device-login-requests', createDeviceLoginRouter({ loginRequests: dependencies.loginRequests }));
-  app.use('/api/v1', createSupportRouter({ support: dependencies.support, optionalAuth: dependencies.optionalSupportAuth, rateLimit: dependencies.supportRateLimit }));
-  app.use('/api/v1', dependencies.requireAuth || requireAuth);
-  app.use('/api/v1/device-login-requests', createDeviceLoginCompleteRouter({ loginRequests: dependencies.loginRequests }));
-  app.use('/api/v1/device-login-requests', createDeviceLoginRecoverRouter({ loginRequests: dependencies.loginRequests }));
-  app.use('/api/v1/me/sessions', createSessionRegisterRouter({ sessions: dependencies.sessions }));
-  app.use('/api/v1', dependencies.requireActiveSession || requireActiveSession);
-  app.use('/api/v1/me', createMeDeviceLoginRouter({ loginRequests: dependencies.loginRequests }));
-  app.use('/api/v1/me/sessions', createSessionRouter({ sessions: dependencies.sessions }));
-  app.use('/api/v1/me', createPushDeviceRouter({ pushDevices: dependencies.pushDevices }));
-  app.use('/api/v1/library', createLibraryRouter({ library: dependencies.library }));
-  app.use('/api/v1/me', createAccountRouter({ account: dependencies.account }));
+  // Public deep-linking and OpenGraph preview landing pages with rate limiting
+  app.use('/share', shareLimiter, shareRouter);
+  app.use('/track', shareLimiter, (req, res, next) => {
+    req.url = '/track' + req.url;
+    shareRouter(req, res, next);
+  });
+  app.use('/playlist', shareLimiter, (req, res, next) => {
+    req.url = '/playlist' + req.url;
+    shareRouter(req, res, next);
+  });
+  app.use('/album', shareLimiter, (req, res, next) => {
+    req.url = '/album' + req.url;
+    shareRouter(req, res, next);
+  });
+  app.use('/artist', shareLimiter, (req, res, next) => {
+    req.url = '/artist' + req.url;
+    shareRouter(req, res, next);
+  });
+
+  // Device pairing for Harmonix Desktop & Mobile (QR Code & Linking Code)
+  app.use('/pair', pairRouter);
+  app.use('/api/v1/pair', pairRouter);
+
+  // Email OTP verification & password reset routes
+  app.use('/auth', authRouter);
+  app.use('/api/v1/auth', authRouter);
+
+  // Authenticated routes: requireAuth runs first so authLimiter throttles by user UID
+  app.use('/me', requireAuth, authLimiter, meRouter);
+  app.use('/api/v1/me', requireAuth, authLimiter, meRouter);
+  app.use('/library', requireAuth, authLimiter, libraryRouter);
+  app.use('/api/v1/library', requireAuth, authLimiter, libraryRouter);
+
+  app.use((_req, res) => res.status(404).json({ error: 'not_found' }));
+
+  // Central error handler — never leak stack traces or internal errors to client
+  // eslint-disable-next-line no-unused-vars
+  app.use((err, _req, res, _next) => {
+    console.error('[error]', err?.message || err);
+    res.status(500).json({ error: 'internal_error' });
+  });
 
   return app;
 }
-
-module.exports = { createApp };

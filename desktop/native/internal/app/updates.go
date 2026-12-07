@@ -16,8 +16,8 @@ import (
 )
 
 const (
-	updateDownloadURL      = "https://github.com/NandiVardhan2007/Harmonix-Releases/releases/latest"
-	githubLatestReleaseURL = "https://api.github.com/repos/NandiVardhan2007/Harmonix-Releases/releases/latest"
+	updateDownloadURL      = "https://github.com/NandiVardhan2007/Harmonix/releases/latest"
+	githubLatestReleaseURL = "https://api.github.com/repos/NandiVardhan2007/Harmonix/releases/latest"
 	updateCheckTimeout     = 10 * time.Second
 )
 
@@ -33,7 +33,7 @@ func currentAppVersion() string {
 	if v := strings.TrimSpace(mygo.App.Version()); v != "" {
 		return v
 	}
-	return "2.8.1"
+	return "2.8.0"
 }
 
 func (a *app) autoCheckUpdatesOn() bool {

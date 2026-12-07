@@ -399,7 +399,7 @@ func syncedPlaylistsPath() string {
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(dir, "harmonix_connect_playlists.json")
+	return filepath.Join(dir, "echo_connect_playlists.json")
 }
 
 func (a *app) loadSyncedPlaylists() {

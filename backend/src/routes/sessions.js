@@ -1,82 +1,221 @@
-const express = require('express');
+import { Router } from 'express';
+import crypto from 'crypto';
+import { collections } from '../db.js';
+import { emitUserEvent } from '../syncEvents.js';
 
-function asyncRoute(handler) {
-  return (req, res) => Promise.resolve(handler(req, res)).catch((error) => {
-    if (error.code === 'FORBIDDEN') return res.status(403).json({ error: 'forbidden' });
-    return res.status(503).json({ error: 'service_unavailable' });
-  });
-}
+export const sessionsRouter = Router();
 
-function createSessionRegisterRouter({ sessions } = {}) {
-  const router = express.Router();
+/**
+ * GET /me/sessions
+ * List all active sessions/devices for the authenticated user
+ */
+sessionsRouter.get('/', async (req, res, next) => {
+  try {
+    const { uid } = req.user;
+    const currentSessionId = req.sessionId;
 
-  router.post('/register', asyncRoute(async (req, res) => {
-    const metadata = req.body || {};
-    if (typeof metadata.device_name !== 'string' || typeof metadata.device_type !== 'string' ||
-        !['android', 'desktop'].includes(metadata.device_type)) {
-      return res.status(400).json({ error: 'invalid_request' });
+    const docs = await collections.sessions()
+      .find({ uid, revoked: { $ne: true } })
+      .sort({ lastActive: -1 })
+      .toArray();
+
+    // Deduplicate so only the most recent session per physical device is listed
+    const seenDevices = new Set();
+    const staleSessionIds = [];
+    const validDocs = [];
+
+    for (const s of docs) {
+      const key = `${s.platform || 'unknown'}:${s.deviceName || 'unknown'}`;
+      if (seenDevices.has(key)) {
+        staleSessionIds.push(s.sessionId);
+      } else {
+        seenDevices.add(key);
+        validDocs.push(s);
+      }
     }
-    const session = await sessions.register(req.userId, req.sessionId, {
-      device_name: metadata.device_name,
-      device_type: metadata.device_type,
-    }, req.supabase);
-    if (!session) return res.status(409).json({ error: 'session_not_registered' });
-    return res.json({ session });
-  }));
 
-  return router;
-}
-
-function createSessionRouter({ sessions, pushDevices } = {}) {
-  const router = express.Router();
-
-  router.post('/heartbeat', asyncRoute(async (req, res) => {
-    const updated = await sessions.heartbeat(req.userId, req.sessionId, req.supabase);
-    if (!updated) return res.status(409).json({ error: 'session_not_active' });
-    return res.status(204).end();
-  }));
-
-  router.get('/', asyncRoute(async (req, res) => {
-    return res.json({ sessions: await sessions.list(req.userId, req.supabase) });
-  }));
-
-  router.delete('/', asyncRoute(async (req, res) => {
-    if (req.query.scope !== 'others') return res.status(400).json({ error: 'invalid_scope' });
-    const revoked = await sessions.revokeOthers(req.userId, req.sessionId, req.supabase);
-    return res.json({ revoked });
-  }));
-
-  router.delete('/:id', asyncRoute(async (req, res) => {
-    const revoked = await sessions.revoke(req.userId, req.sessionId, req.params.id, req.supabase);
-    if (!revoked) return res.status(404).json({ error: 'session_not_found' });
-    return res.status(204).end();
-  }));
-
-  return router;
-}
-
-function createPushDeviceRouter({ pushDevices } = {}) {
-  const router = express.Router();
-  router.put('/push-devices', asyncRoute(async (req, res) => {
-    const { token, platform } = req.body || {};
-    if (typeof token !== 'string' || token.length < 10 || token.length > 4096 ||
-        !['android', 'ios', 'web'].includes(platform)) {
-      return res.status(400).json({ error: 'invalid_request' });
+    if (staleSessionIds.length > 0) {
+      collections.sessions().updateMany(
+        { sessionId: { $in: staleSessionIds } },
+        { $set: { revoked: true, revokedAt: Date.now() } }
+      ).catch(() => {});
     }
-    await pushDevices.register(req.userId, req.sessionId, { token, platform }, req.supabase);
-    return res.status(204).end();
-  }));
 
-  router.delete('/push-devices', asyncRoute(async (req, res) => {
-    const { token } = req.body || {};
-    if (typeof token !== 'string' || token.length < 10 || token.length > 4096) {
-      return res.status(400).json({ error: 'invalid_request' });
+    const sessions = validDocs.map((s) => ({
+      sessionId: s.sessionId,
+      deviceName: s.deviceName || 'Harmonix Client',
+      platform: s.platform || 'desktop',
+      ip: s.ip || '127.0.0.1',
+      clientVersion: s.clientVersion || '2.2.1',
+      createdAt: s.createdAt || s.lastActive,
+      lastActive: s.lastActive || Date.now(),
+      isCurrent: s.sessionId === currentSessionId,
+    }));
+
+    res.json({ ok: true, sessions });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /me/sessions/register
+ * Register or update the current client's device session
+ */
+sessionsRouter.post('/register', async (req, res, next) => {
+  try {
+    const { uid } = req.user;
+    const { sessionId, deviceName, platform, clientVersion } = req.body || {};
+
+    const sid = sessionId || req.sessionId || `hx_sess_${crypto.randomBytes(10).toString('hex')}`;
+    const now = Date.now();
+    const clientIp = req.ip || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '127.0.0.1';
+
+    await collections.sessions().updateOne(
+      { sessionId: sid },
+      {
+        $set: {
+          uid,
+          sessionId: sid,
+          deviceName: deviceName || 'Harmonix Client',
+          platform: platform || 'windows',
+          clientVersion: clientVersion || '2.2.1',
+          ip: clientIp,
+          userAgent: req.headers['user-agent'] || 'Harmonix',
+          lastActive: now,
+          revoked: false,
+        },
+        $unset: {
+          revokedAt: '',
+        },
+        $setOnInsert: {
+          createdAt: now,
+        },
+      },
+      { upsert: true }
+    );
+
+    // Prune older zombie sessions for the exact same device
+    if (deviceName) {
+      await collections.sessions().updateMany(
+        {
+          uid,
+          deviceName,
+          sessionId: { $ne: sid },
+          revoked: { $ne: true },
+        },
+        {
+          $set: {
+            revoked: true,
+            revokedAt: now,
+          },
+        }
+      ).catch(() => {});
     }
-    await pushDevices.remove(req.userId, req.sessionId, token, req.supabase);
-    return res.status(204).end();
-  }));
 
-  return router;
-}
+    emitUserEvent(
+      uid,
+      'session_registered',
+      { sessionId: sid, deviceName: deviceName || 'Harmonix Client', platform: platform || 'windows' },
+      sid,
+    );
 
-module.exports = { createSessionRouter, createSessionRegisterRouter, createPushDeviceRouter };
+    res.json({
+      ok: true,
+      sessionId: sid,
+      message: 'Session registered successfully',
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /me/sessions/heartbeat
+ * Keep-alive ping for active session
+ */
+sessionsRouter.post('/heartbeat', async (req, res, next) => {
+  try {
+    const sid = req.sessionId || req.body?.sessionId;
+    if (!sid) return res.status(400).json({ error: 'missing_session_id' });
+
+    await collections.sessions().updateOne(
+      { sessionId: sid, uid: req.user.uid },
+      { $set: { lastActive: Date.now() } }
+    );
+
+    res.json({ ok: true, timestamp: Date.now() });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * DELETE /me/sessions/:sessionId
+ * Remotely revoke a specific session (sign out that device)
+ */
+sessionsRouter.delete('/:sessionId', async (req, res, next) => {
+  try {
+    const { uid } = req.user;
+    const { sessionId } = req.params;
+
+    if (!sessionId) {
+      return res.status(400).json({ error: 'missing_session_id' });
+    }
+
+    await collections.sessions().updateOne(
+      { sessionId, uid },
+      {
+        $set: {
+          revoked: true,
+          revokedAt: Date.now(),
+        },
+      }
+    );
+
+    emitUserEvent(uid, 'session_revoked', { sessionId });
+
+    res.json({
+      ok: true,
+      message: 'Session revoked successfully. The device will be signed out.',
+      revokedSessionId: sessionId,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * DELETE /me/sessions
+ * Revoke all other sessions for this user (except the current one)
+ */
+sessionsRouter.delete('/', async (req, res, next) => {
+  try {
+    const { uid } = req.user;
+    const currentSessionId = req.sessionId || req.body?.currentSessionId || req.query?.currentSessionId || req.get('x-session-id');
+
+    const filter = { uid };
+    if (currentSessionId) {
+      filter.sessionId = { $ne: currentSessionId };
+    }
+
+    await collections.sessions().updateMany(
+      filter,
+      {
+        $set: {
+          revoked: true,
+          revokedAt: Date.now(),
+        },
+      }
+    );
+
+    emitUserEvent(uid, 'session_revoked', { allExceptCurrent: true, exceptSessionId: currentSessionId || null });
+
+    res.json({
+      ok: true,
+      message: 'All other device sessions have been revoked.',
+    });
+  } catch (err) {
+    next(err);
+  }
+});

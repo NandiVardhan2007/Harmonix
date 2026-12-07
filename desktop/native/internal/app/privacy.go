@@ -8,15 +8,14 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/m3"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/sentry"
-	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/settings"
+	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/m3"
 )
 
 var (
 	posthogProjectKey, sentryProjectDSN string
-	gaMeasurementID                     string
-	gaAPISecret                         string
+	gaMeasurementID string
+	gaAPISecret string
 )
 
 func posthogKey() string {
@@ -52,9 +51,6 @@ type privacyState struct {
 }
 
 func (a *app) startPrivacy() {
-	if a.settings.CrashReports && len(a.settings.PendingCrashReports) > 0 {
-		a.flushCrashQueue()
-	}
 	if a.capture == nil || a.settings.UsagePingSent {
 		return
 	}
@@ -127,42 +123,15 @@ func appVersion() string {
 
 func (a *app) reportCrash(crash sentry.Crash) bool {
 	send := a.sendCrash
-	if !a.settings.CrashReports || send == nil {
-		a.queueCrashSummary()
+	if send == nil || !a.settings.CrashReports {
 		return false
 	}
 	a.run(func() {
 		if err := send(crash); err != nil {
 			log.Printf("sending a crash report: %v", err)
-			a.update(func() { a.queueCrashSummary() })
 		}
 	})
 	return true
-}
-
-func (a *app) queueCrashSummary() {
-	queue := append(a.settings.PendingCrashReports, settings.CrashSummary{Component: "desktop", Message: "Application crash", AppVersion: appVersion(), OS: runtime.GOOS, Arch: runtime.GOARCH})
-	if len(queue) > 5 {
-		queue = queue[len(queue)-5:]
-	}
-	a.settings.PendingCrashReports = queue
-	a.saveSettings()
-}
-
-func (a *app) flushCrashQueue() {
-	if !a.settings.CrashReports || a.sendCrash == nil || len(a.settings.PendingCrashReports) == 0 {
-		return
-	}
-	pending := append([]settings.CrashSummary(nil), a.settings.PendingCrashReports...)
-	a.run(func() {
-		var remaining []settings.CrashSummary
-		for _, summary := range pending {
-			if err := a.sendCrash(sentry.Crash{Where: summary.Component, Message: summary.Message}); err != nil {
-				remaining = append(remaining, summary)
-			}
-		}
-		a.update(func() { a.settings.PendingCrashReports = remaining; a.saveSettings() })
-	})
 }
 
 func (a *app) privacyDialog(c *ui.Context) {
@@ -239,14 +208,11 @@ func (a *app) privacyCard(c *ui.Context) {
 		}
 		if a.sendCrash != nil {
 			ui.Row(c).Gap(16).AlignItems(ui.Center).Children(func() {
-				settingLabel(c, "Crash reports", "Crash summaries stay on this device until you enable sharing. After that, Harmonix sends a small report to support.").Grow(1)
+				settingLabel(c, "Crash reports", "When Harmonix crashes, send the details to Sentry. Passwords, cookies and web addresses are removed first. Off unless you turn it on.").Grow(1)
 				on := a.settings.CrashReports
 				if m3.Switch(c, &on, "Send crash reports").Changed() {
 					a.settings.CrashReports = on
 					a.saveSettings()
-					if on {
-						a.flushCrashQueue()
-					}
 				}
 			})
 		}

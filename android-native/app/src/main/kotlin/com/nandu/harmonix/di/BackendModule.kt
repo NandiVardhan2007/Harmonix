@@ -1,11 +1,11 @@
 package com.nandu.harmonix.di
 
+import com.nandu.harmonix.data.backend.AuthGateway
 import com.nandu.harmonix.data.backend.AuthSessionStore
 import com.nandu.harmonix.data.backend.DeviceLoginGateway
 import com.nandu.harmonix.data.backend.EncryptedAuthSessionStore
+import com.nandu.harmonix.data.backend.FirebaseRestAuthGateway
 import com.nandu.harmonix.data.backend.RenderDeviceLoginGateway
-import com.nandu.harmonix.data.backend.SupabaseAuthGateway
-import com.nandu.harmonix.data.backend.SupabaseRestAuthGateway
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -18,7 +18,7 @@ abstract class BackendModule {
 
   @Binds
   @Singleton
-  abstract fun bindSupabaseAuthGateway(impl: SupabaseRestAuthGateway): SupabaseAuthGateway
+  abstract fun bindAuthGateway(impl: FirebaseRestAuthGateway): AuthGateway
 
   @Binds
   @Singleton

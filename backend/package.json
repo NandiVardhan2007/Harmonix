@@ -1,21 +1,24 @@
 {
-  "name": "harmonix-api",
+  "name": "harmonix-backend",
   "version": "1.0.0",
-  "private": true,
+  "description": "Sync API for Harmonix — verifies Firebase ID tokens and persists per-user library data to MongoDB.",
+  "type": "module",
+  "main": "src/server.js",
   "engines": {
-    "node": ">=22"
+    "node": ">=20"
   },
   "scripts": {
     "start": "node src/server.js",
-    "test": "node --test test/*.test.js"
+    "dev": "node --watch src/server.js"
   },
   "dependencies": {
-    "cors": "^2.8.5",
-    "dotenv": "^16.6.1",
-    "express": "^5.1.0",
-    "helmet": "^8.1.0"
-  },
-  "devDependencies": {
-    "yaml": "^2.8.1"
+    "cors": "2.8.5",
+    "dotenv": "16.4.7",
+    "express": "5.1.0",
+    "firebase-admin": "13.0.2",
+    "helmet": "8.0.0",
+    "mongodb": "6.12.0",
+    "nodemailer": "6.9.16",
+    "ws": "8.18.0"
   }
 }

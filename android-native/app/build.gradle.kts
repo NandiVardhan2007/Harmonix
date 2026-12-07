@@ -53,9 +53,13 @@ android {
         .replace("\\", "\\\\")
         .replace("\"", "\\\"")
 
-    buildConfigField("String", "HARMONIX_API_URL", "\"${clientConfig("HARMONIX_API_URL")}\"")
-    buildConfigField("String", "SUPABASE_URL", "\"${clientConfig("SUPABASE_URL")}\"")
-    buildConfigField("String", "SUPABASE_ANON_KEY", "\"${clientConfig("SUPABASE_ANON_KEY")}\"")
+    val harmonixApiUrl =
+      clientConfig("HARMONIX_API_URL").ifBlank { "https://harmonix-backend-uvh9.onrender.com" }
+    val firebaseApiKey =
+      clientConfig("FIREBASE_API_KEY").ifBlank { "AIzaSyA7SkTtF0mP377ESqe34_tR5phWUMk4yOQ" }
+
+    buildConfigField("String", "HARMONIX_API_URL", "\"$harmonixApiUrl\"")
+    buildConfigField("String", "FIREBASE_API_KEY", "\"$firebaseApiKey\"")
 
     // LastFM API keys from local.properties or environment
     val lastFmKey =

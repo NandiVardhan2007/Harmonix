@@ -13,17 +13,17 @@ import (
 )
 
 const (
-	mdnsAddr      = "224.0.0.251:5353"
-	ServiceType   = "_harmonix._tcp.local."
-	dnsClassIN    = 1
-	dnsTypeA      = 1
-	dnsTypePTR    = 12
-	dnsTypeTXT    = 16
-	dnsTypeSRV    = 33
-	defaultTTL    = 120
-	peerExpiry    = 45 * time.Second
-	announceEvery = 15 * time.Second
-	queryEvery    = 5 * time.Second
+	mdnsAddr        = "224.0.0.251:5353"
+	ServiceType     = "_echomusic._tcp.local."
+	dnsClassIN      = 1
+	dnsTypeA        = 1
+	dnsTypePTR      = 12
+	dnsTypeTXT      = 16
+	dnsTypeSRV      = 33
+	defaultTTL      = 120
+	peerExpiry      = 45 * time.Second
+	announceEvery   = 15 * time.Second
+	queryEvery      = 5 * time.Second
 )
 
 type Peer struct {
@@ -220,7 +220,7 @@ func (m *mdnsService) instanceName() string {
 	if len(clean) > 12 {
 		clean = clean[:12]
 	}
-	return fmt.Sprintf("Harmonix-%s.%s", clean, ServiceType)
+	return fmt.Sprintf("EchoMusic-%s.%s", clean, ServiceType)
 }
 
 func (m *mdnsService) hostName() string {
@@ -228,7 +228,7 @@ func (m *mdnsService) hostName() string {
 	if len(clean) > 12 {
 		clean = clean[:12]
 	}
-	return fmt.Sprintf("harmonix-%s.local.", clean)
+	return fmt.Sprintf("echomusic-%s.local.", clean)
 }
 
 func (m *mdnsService) sendQuery(conn *net.UDPConn, maddr *net.UDPAddr) {

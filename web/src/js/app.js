@@ -151,7 +151,7 @@
       src: 'assets/desktop%20screen%20shots/photo_2026-10-25_19-17-18.jpg',
       label: 'Studio Canvas',
       alt: 'Harmonix Desktop full-screen player with album artwork, playback controls, and glassmorphic canvas',
-      description: 'A focused desktop player with system media integration and a local music library.'
+      description: 'Spacious studio canvas with horizontal smooth scrolling, system media integration, and QR mobile pairing.'
     },
     lyrics: {
       src: 'assets/desktop%20screen%20shots/photo_2026-10-25_19-17-06.jpg',
@@ -175,7 +175,7 @@
       src: 'assets/desktop%20screen%20shots/photo_2026-10-25_19-17-26.jpg',
       label: 'Queues & Offline',
       alt: 'Harmonix Desktop dark playlist screen showing cover artwork and a track list',
-      description: 'Seamless offline caching and lossless metadata tags.'
+      description: 'Seamless offline caching, encrypted MongoDB library sync, and lossless metadata tags.'
     }
   };
 

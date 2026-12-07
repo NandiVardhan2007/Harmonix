@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Palette,
   Volume2,
@@ -7,13 +7,18 @@ import {
   Shield,
   Info,
   Check,
+  User,
   HeartHandshake,
   Database,
   Download,
   Upload,
+  Cloud,
+  RefreshCw,
   CheckCircle2,
   AlertCircle,
+  LogOut,
   ExternalLink,
+  DownloadCloud,
   ArrowUpCircle,
   Loader2,
   Type,
@@ -32,18 +37,26 @@ import {
   Zap,
 } from 'lucide-react';
 import { useTheme, ACCENT_PALETTES, FONT_OPTIONS } from '../context/ThemeContext';
-import { StorageService } from '../services/storage';
 import { useAuth } from '../context/AuthContext';
-import { syncService } from '../services/sync';
-import { supportService } from '../services/support';
+import { StorageService } from '../services/storage';
 
 export default function SettingsScreen() {
   const { settings, updateSettings, activeAccent, setAccentIndex } = useTheme();
-  const { user, session, service: authService, configured } = useAuth();
+  const {
+    currentUser,
+    isAuthenticated,
+    openAuthModal,
+    openAccountModal,
+    signOut,
+    syncStatus,
+    lastSyncTime,
+    lastSyncError,
+    syncNow,
+  } = useAuth();
 
   const [activeCategory, setActiveCategory] = useState('ALL'); // 'ALL' | 'APPEARANCE' | 'AUDIO' | 'DOWNLOADS' | 'AI' | 'BACKUP' | 'UPDATES'
 
-  const [userName, setUserName] = useState(settings.userName || '');
+  const [userName, setUserName] = useState(settings.userName || currentUser?.displayName || '');
   const [groqKey, setGroqKey] = useState(settings.groqKey || '');
   const [openRouterKey, setOpenRouterKey] = useState(settings.openRouterKey || '');
   const [nimKey, setNimKey] = useState(settings.nimKey || '');
@@ -57,84 +70,7 @@ export default function SettingsScreen() {
   const [downloadsCleared, setDownloadsCleared] = useState(false);
   const [cacheCleared, setCacheCleared] = useState(false);
   const [savedFeedback, setSavedFeedback] = useState(false);
-  const [syncPreview, setSyncPreview] = useState(null);
-  const [syncBusy, setSyncBusy] = useState(false);
-  const [syncError, setSyncError] = useState('');
-  const [supportKind, setSupportKind] = useState('feedback');
-  const [supportName, setSupportName] = useState('');
-  const [supportEmail, setSupportEmail] = useState('');
-  const [supportMessage, setSupportMessage] = useState('');
-  const [supportBusy, setSupportBusy] = useState(false);
-  const [supportStatus, setSupportStatus] = useState('');
-
-  const sendSupportMessage = async (event) => {
-    event.preventDefault(); setSupportBusy(true); setSupportStatus('');
-    try {
-      if (supportKind === 'feedback') await supportService.feedback(supportMessage);
-      else await supportService.contact(supportName, supportEmail, supportMessage);
-      setSupportStatus('Message sent. Thank you.'); setSupportMessage('');
-    } catch (error) { setSupportStatus(error.message || 'Could not send your message.'); }
-    finally { setSupportBusy(false); }
-  };
-
-  useEffect(() => { setSyncPreview(null); }, [user?.id]);
-
-  useEffect(() => {
-    const key = 'harmonix.queued.crash-reports';
-    const readQueue = () => { try { return JSON.parse(localStorage.getItem(key) || '[]').slice(-5); } catch { return []; } };
-    const writeQueue = (items) => { try { localStorage.setItem(key, JSON.stringify(items.slice(-5))); } catch {} };
-    const sendQueued = async () => {
-      if (!settings.diagnosticsSharingEnabled) return;
-      const queued = readQueue(); const remaining = [];
-      for (const report of queued) { try { await supportService.crash(report); } catch { remaining.push(report); } }
-      writeQueue(remaining);
-    };
-    const onError = (event) => {
-      const report = { component: 'desktop', message: String(event.error?.name || 'Error').slice(0, 120), os: navigator.platform || 'unknown' };
-      const queue = readQueue(); queue.push(report); writeQueue(queue);
-      if (settings.diagnosticsSharingEnabled) void sendQueued();
-    };
-    window.addEventListener('error', onError);
-    void sendQueued();
-    return () => window.removeEventListener('error', onError);
-  }, [settings.diagnosticsSharingEnabled]);
-
-  const handleSyncPreview = async () => {
-    setSyncBusy(true); setSyncError('');
-    try { setSyncPreview(await syncService.preview(session)); }
-    catch (error) { setSyncError(error.message || 'Could not load cloud library.'); }
-    finally { setSyncBusy(false); }
-  };
-
-  const handleSyncApply = async () => {
-    if (!syncPreview) return;
-    setSyncBusy(true); setSyncError('');
-    try { await syncService.apply(session, syncPreview); setSyncPreview(null); }
-    catch (error) { setSyncError(error.status === 409 ? 'Cloud data changed. Preview again before applying.' : (error.message || 'Sync did not finish. Your local library is unchanged.')); }
-    finally { setSyncBusy(false); }
-  };
-
-  const handleAccountExport = async () => {
-    setSyncBusy(true); setSyncError('');
-    try {
-      const data = await syncService.exportAccount(session);
-      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-      const link = document.createElement('a'); link.href = url; link.download = 'Harmonix-account-export.json'; link.click(); URL.revokeObjectURL(url);
-    } catch (error) { setSyncError(error.message || 'Could not export account data.'); }
-    finally { setSyncBusy(false); }
-  };
-
-  const handleAccountDelete = async () => {
-    if (!window.confirm('Delete your Harmonix account and its cloud data? This cannot be undone. Your local music library and downloads will stay on this device.')) return;
-    setSyncBusy(true); setSyncError('');
-    try {
-      await syncService.deleteAccount(session);
-      updateSettings({ cloudSyncEnabled: false });
-      await authService.signOut({ scope: 'local', revoke: false });
-      setSyncPreview(null);
-    } catch (error) { setSyncError(error.message || 'Account deletion failed.'); }
-    finally { setSyncBusy(false); }
-  };
+  const [isSyncing, setIsSyncing] = useState(false);
 
   // Auto-Update State
   const [updateChecking, setUpdateChecking] = useState(false);
@@ -206,6 +142,12 @@ export default function SettingsScreen() {
     setTimeout(() => setSavedFeedback(false), 2000);
   };
 
+  const handleManualSync = async () => {
+    setIsSyncing(true);
+    await syncNow();
+    setIsSyncing(false);
+  };
+
   const handleSelectDownloadDir = async () => {
     if (window.harmonixDesktop?.chooseFolder) {
       const chosen = await window.harmonixDesktop.chooseFolder();
@@ -263,6 +205,12 @@ export default function SettingsScreen() {
     reader.readAsText(file);
   };
 
+  const formatSyncTime = (timestamp) => {
+    if (!timestamp) return 'Never synced';
+    const d = new Date(timestamp);
+    return `${d.toLocaleDateString()} at ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+  };
+
   const selectedFont = FONT_OPTIONS.find((f) => f.id === (settings.fontStyle || 'default')) || FONT_OPTIONS[0];
 
   return (
@@ -271,38 +219,9 @@ export default function SettingsScreen() {
       <header className="mb-5 border-b border-white/[0.06] pb-4">
         <h1 className="text-2xl lg:text-3xl font-bold text-white tracking-tight">Settings</h1>
         <p className="text-[12px] text-white/50 mt-0.5">
-          Audio processing, typography, offline downloads, and local preferences
+          Audio processing, typography, offline downloads, AI providers, and cloud synchronization
         </p>
       </header>
-
-      <section className="mb-6 max-w-4xl rounded-2xl border border-white/[0.08] bg-white/[0.04] p-5 space-y-3">
-        <div><h2 className="text-sm font-semibold text-white">Account and cloud sync</h2><p className="mt-1 text-xs text-white/50">Cloud sync is optional. Likes, playlists, listening history, and selected preferences are included. Downloads and local files stay on this device.</p></div>
-        {!configured && <p className="text-xs text-amber-200">Account services are not configured in this build.</p>}
-        {!user && configured && <p className="text-xs text-white/60">Sign in to manage account data and sync.</p>}
-        {user && <>
-          <p className="text-xs text-white/70">Signed in as {user.email}</p>
-          <label className="flex items-center gap-2 text-xs text-white/80"><input type="checkbox" checked={Boolean(settings.cloudSyncEnabled)} onChange={(event) => updateSettings({ cloudSyncEnabled: event.target.checked })} /> Enable cloud sync (manual preview and apply)</label>
-          <div className="flex flex-wrap gap-2">
-            {settings.cloudSyncEnabled && <button type="button" disabled={syncBusy} onClick={handleSyncPreview} className="rounded-lg bg-white px-3 py-2 text-xs font-semibold text-black disabled:opacity-50">{syncBusy ? 'Working…' : 'Preview sync'}</button>}
-            <button type="button" disabled={syncBusy} onClick={handleAccountExport} className="rounded-lg border border-white/15 px-3 py-2 text-xs text-white/80 disabled:opacity-50">Export account data</button>
-            <button type="button" disabled={syncBusy} onClick={handleAccountDelete} className="rounded-lg border border-rose-300/30 px-3 py-2 text-xs text-rose-200 disabled:opacity-50">Delete account</button>
-          </div>
-          {syncPreview && <div className="rounded-xl border border-white/10 bg-black/20 p-3 text-xs text-white/70"><p>Preview: {syncPreview.merged.likes.length} liked tracks, {syncPreview.merged.playlists.length} playlists, {syncPreview.merged.history.length} history entries.</p><p className="mt-1 text-white/45">Applying writes one revisioned cloud document, then updates this device. Conflicts require a fresh preview.</p><button type="button" disabled={syncBusy} onClick={handleSyncApply} className="mt-2 rounded-lg bg-emerald-400 px-3 py-2 font-semibold text-black disabled:opacity-50">Apply preview</button></div>}
-          {syncError && <p role="alert" className="text-xs text-rose-300">{syncError}</p>}
-        </>}
-      </section>
-
-      <section className="mb-6 max-w-4xl rounded-2xl border border-white/[0.08] bg-white/[0.04] p-5 space-y-3">
-        <div><h2 className="text-sm font-semibold text-white">Feedback and support</h2><p className="mt-1 text-xs text-white/50">Messages are stored securely and emailed to the support team. Crash reports stay on this device until sharing is enabled.</p></div>
-        <form onSubmit={sendSupportMessage} className="space-y-2">
-          <div className="flex gap-2"><button type="button" onClick={() => setSupportKind('feedback')} className={`rounded-lg px-3 py-2 text-xs ${supportKind === 'feedback' ? 'bg-white text-black' : 'border border-white/15 text-white/70'}`}>Feedback</button><button type="button" onClick={() => setSupportKind('contact')} className={`rounded-lg px-3 py-2 text-xs ${supportKind === 'contact' ? 'bg-white text-black' : 'border border-white/15 text-white/70'}`}>Contact support</button></div>
-          {supportKind === 'contact' && <div className="flex flex-wrap gap-2"><input maxLength={120} value={supportName} onChange={(e) => setSupportName(e.target.value)} placeholder="Name (optional)" className="rounded-lg border border-white/15 bg-black/20 px-3 py-2 text-xs text-white" /><input maxLength={254} value={supportEmail} onChange={(e) => setSupportEmail(e.target.value)} type="email" placeholder="Email (optional)" className="rounded-lg border border-white/15 bg-black/20 px-3 py-2 text-xs text-white" /></div>}
-          <textarea required maxLength={supportKind === 'feedback' ? 4000 : 10000} value={supportMessage} onChange={(e) => setSupportMessage(e.target.value)} placeholder={supportKind === 'feedback' ? 'Share a suggestion…' : 'How can we help?'} rows={3} className="w-full rounded-xl border border-white/15 bg-black/20 p-3 text-sm text-white outline-none focus:border-white/35" />
-          <div className="flex items-center justify-between gap-3"><label className="flex items-center gap-2 text-xs text-white/70"><input type="checkbox" checked={Boolean(settings.diagnosticsSharingEnabled)} onChange={(e) => updateSettings({ diagnosticsSharingEnabled: e.target.checked })} /> Send crash diagnostics automatically</label><button disabled={supportBusy || !supportMessage.trim()} className="rounded-lg bg-white px-3 py-2 text-xs font-semibold text-black disabled:opacity-50">{supportBusy ? 'Sending…' : 'Send message'}</button></div>
-          <p className="text-xs text-white/50">Diagnostics include only the error type, app area, and platform. They are sent only after you opt in.</p>
-          {supportStatus && <p role="status" className="text-xs text-white/70">{supportStatus}</p>}
-        </form>
-      </section>
 
       {/* Category Filter Pills (Apple Segmented Control) */}
       <div className="flex items-center gap-1.5 overflow-x-auto pb-4 mb-6 border-b border-white/[0.06] scrollbar-none">
@@ -334,6 +253,90 @@ export default function SettingsScreen() {
       </div>
 
       <form onSubmit={handleSave} className="space-y-6 max-w-4xl">
+        {/* Cloud Sync & Account Bar */}
+        {(activeCategory === 'ALL' || activeCategory === 'UPDATES') && (
+          <div className="bg-white/[0.04] border border-white/[0.08] rounded-2xl p-6 shadow-sm">
+            <div className="flex items-center justify-between border-b border-white/[0.06] pb-4 mb-4">
+              <div className="flex items-center gap-3">
+                <div
+                  className="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold"
+                  style={{ background: activeAccent.hex }}
+                >
+                  <Cloud size={20} />
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold text-white">Cloud Library & Device Sync</h3>
+                  <div className="text-xs text-white/50 mt-0.5">
+                    {isAuthenticated ? (
+                      <span className="flex items-center gap-1.5 text-emerald-400 font-medium">
+                        <CheckCircle2 size={13} />
+                        Connected as {currentUser?.displayName || currentUser?.email || 'Harmonix Listener'}
+                      </span>
+                    ) : (
+                      'Sign in to sync your playlists and favorites across Android and Desktop'
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {isAuthenticated ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleManualSync}
+                      disabled={isSyncing}
+                      className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold text-white shadow-xs transition-all hover:scale-105 active:scale-95 disabled:opacity-50 cursor-pointer"
+                      style={{ background: activeAccent.hex }}
+                    >
+                      <RefreshCw size={13} className={isSyncing ? 'animate-spin' : ''} />
+                      <span>{isSyncing ? 'Syncing...' : 'Sync Now'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={openAccountModal}
+                      className="px-3.5 py-1.5 bg-white/[0.08] hover:bg-white/[0.12] text-white rounded-lg text-xs font-medium cursor-pointer transition-all"
+                    >
+                      Manage Account
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={openAuthModal}
+                    className="px-4 py-1.5 rounded-lg text-xs font-semibold text-white shadow-xs transition-all hover:scale-105 active:scale-95 cursor-pointer"
+                    style={{ background: activeAccent.hex }}
+                  >
+                    Connect Account
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div>
+                <label className="text-white/60 font-medium block mb-1.5">Display Name</label>
+                <input
+                  type="text"
+                  value={userName}
+                  onChange={(e) => setUserName(e.target.value)}
+                  placeholder="Enter your name"
+                  className="w-full bg-white/[0.06] border border-white/[0.08] rounded-lg px-3 py-2 text-white outline-none focus:border-white/[0.24]"
+                />
+              </div>
+              <div>
+                <label className="text-white/60 font-medium block mb-1.5">Country / Region</label>
+                <input
+                  type="text"
+                  disabled
+                  value={settings.userCountry || 'India'}
+                  className="w-full bg-white/[0.03] border border-white/[0.06] rounded-lg px-3 py-2 text-white/40 cursor-not-allowed"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* 1. Typography & Font Style (Matching Android) */}
         {(activeCategory === 'ALL' || activeCategory === 'APPEARANCE') && (
           <div className="bg-white/[0.04] border border-white/[0.08] rounded-2xl p-6 space-y-4 shadow-sm">

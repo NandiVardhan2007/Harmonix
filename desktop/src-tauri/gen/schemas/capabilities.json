@@ -1,1 +1,1 @@
-{"default":{"identifier":"default","description":"Default Harmonix desktop permissions","local":true,"windows":["main"],"permissions":["core:default","deep-link:default","shell:allow-open"]}}
+{}

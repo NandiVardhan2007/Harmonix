@@ -193,7 +193,7 @@ func (d *desktop) setTray(on bool, mark settings.TrayMark, state trayState, mini
 		}
 		onOpenMiniPlayer := func() { d.update(func() { d.showMini(mini, shown) }) }
 		options := mygo.TrayOptions{
-			ID:             harmonixTrayID,
+			ID:             echoMusicTrayID,
 			Icon:           icon,
 			IconIsTemplate: trayIconTemplate(runtime.GOOS),
 			ToolTip:        state.tip,
@@ -230,9 +230,9 @@ func (d *desktop) setTray(on bool, mark settings.TrayMark, state trayState, mini
 	d.tray.SetToolTip(state.tip)
 }
 
-func linuxTrayMenu(openHarmonix func()) *mygo.Menu {
+func linuxTrayMenu(openEchoMusic func()) *mygo.Menu {
 	return mygo.NewMenu([]*mygo.MenuItem{
-		{Label: "Open Harmonix", Click: func(*mygo.MenuItem, *mygo.Window) { openHarmonix() }},
+		{Label: "Open Harmonix", Click: func(*mygo.MenuItem, *mygo.Window) { openEchoMusic() }},
 		mygo.Separator(),
 		{Role: mygo.RoleQuit},
 	})
@@ -369,7 +369,7 @@ func (d *desktop) close() {
 
 const appScheme = "harmonix"
 
-const harmonixTrayID = "harmonix-tray"
+const echoMusicTrayID = "harmonix-tray"
 
 func (a *app) setupDesktop() {
 	if runtime.GOOS == "darwin" {

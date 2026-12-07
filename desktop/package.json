@@ -1,6 +1,6 @@
 {
   "name": "harmonix-desktop",
-  "version": "2.8.1",
+  "version": "2.8.0",
   "description": "Multi-Source HD Music Streaming · Synced Live Lyrics · AI Sing-Along · Offline Downloads",
   "main": "electron/main.cjs",
   "author": {
@@ -20,17 +20,19 @@
     "tauri:build": "tauri build",
     "tauri:build:win": "tauri build --bundles nsis",
     "tauri:build:linux": "tauri build --bundles appimage,deb",
-    "start": "tauri dev",
+    "start": "node native/launch.mjs run",
     "electron": "electron .",
     "electron:dev": "concurrently -k \"vite\" \"wait-on tcp:5173 && electron .\"",
-    "package": "npm run build && electron-builder dir",
-    "package:win": "npm run build && electron-builder --win dir",
-    "package:linux": "npm run build && electron-builder --linux dir",
-    "dist": "npm run build && electron-builder",
-    "dist:win": "npm run build && electron-builder --win nsis",
-    "dist:linux": "npm run build && electron-builder --linux AppImage deb",
+    "package": "node native/launch.mjs build",
+    "package:win": "node native/launch.mjs build windows/amd64",
+    "package:linux": "node native/launch.mjs build linux/amd64",
+    "dist": "node native/launch.mjs build",
+    "dist:win": "node native/launch.mjs build windows/amd64",
+    "dist:linux": "node native/launch.mjs build linux/amd64",
     "dist:linux:all": "npm run build && electron-builder --linux AppImage deb rpm tar.gz",
-    "dist:all": "npm run build && electron-builder --win --linux"
+    "dist:all": "npm run build && electron-builder --win --linux",
+    "native:build": "node native/launch.mjs build",
+    "native:test": "node native/launch.mjs test"
   },
   "build": {
     "appId": "com.harmonix.music",
@@ -102,14 +104,13 @@
     }
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.120.0",
     "@tauri-apps/api": "^2.12.5",
-    "@tauri-apps/plugin-deep-link": "^2.6.3",
     "@tauri-apps/plugin-dialog": "^2.8.4",
-    "@tauri-apps/plugin-shell": "^2.6.0",
     "crypto-es": "^3.1.3",
     "discord-rpc": "^4.0.1",
+    "firebase": "^11.10.0",
     "lucide-react": "^0.453.0",
+    "qrcode": "^1.5.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

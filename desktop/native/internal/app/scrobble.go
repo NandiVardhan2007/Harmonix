@@ -20,10 +20,16 @@ var lastFMAPIKey, lastFMSecret string
 func lastFMClient() *lastfm.Client {
 	key, secret := lastFMAPIKey, lastFMSecret
 	if key == "" {
-		key = os.Getenv("HARMONIX_LASTFM_API_KEY")
+		key = os.Getenv("ECHO_LASTFM_API_KEY")
+	}
+	if key == "" {
+		key = os.Getenv("MEIRO_LASTFM_API_KEY")
 	}
 	if secret == "" {
-		secret = os.Getenv("HARMONIX_LASTFM_SECRET")
+		secret = os.Getenv("ECHO_LASTFM_SECRET")
+	}
+	if secret == "" {
+		secret = os.Getenv("MEIRO_LASTFM_SECRET")
 	}
 	return &lastfm.Client{Key: key, Secret: secret}
 }

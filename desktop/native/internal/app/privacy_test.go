@@ -143,9 +143,6 @@ func TestCrashReportsFollowTheSwitch(t *testing.T) {
 	if a.crash.reported || len(r.crashes) != 0 {
 		t.Fatalf("a crash was sent with reports off: reported=%v crashes=%v", a.crash.reported, r.crashes)
 	}
-	if len(a.settings.PendingCrashReports) != 1 {
-		t.Fatalf("reports-off crash queue = %d, want one local report", len(a.settings.PendingCrashReports))
-	}
 	a.crash = nil
 
 	a.settings.CrashReports = true
@@ -158,7 +155,7 @@ func TestCrashReportsFollowTheSwitch(t *testing.T) {
 	}
 	tt := ui.NewTester(a.view, 1000, 900)
 	tt.Frame()
-	if !tt.HasText("Crash reporting is enabled") || !tt.HasText("for support") {
+	if !tt.HasText("Crash reports are on") || !tt.HasText("to Sentry") {
 		t.Errorf("the crash dialog does not say the report was sent: %q", tt.Texts())
 	}
 }

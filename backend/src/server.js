@@ -1,57 +1,60 @@
-require('dotenv').config();
-const { createApp } = require('./app');
-const { loadConfig } = require('./config');
-const { createServiceRoleClient } = require('./supabase');
-const { createLoginRequests } = require('./services/login-requests');
-const { createPushService } = require('./services/push');
-const { createSessions, createPushDevices } = require('./services/sessions');
-const { createLibraryService } = require('./services/library');
-const { createAccountService } = require('./routes/account');
-const { createSupportService } = require('./routes/support');
-const { createBrevoService } = require('./services/brevo');
+import { config, assertConfig } from './config.js';
+import { connectDb, closeDb } from './db.js';
+import { createApp } from './app.js';
+import { initFirebase } from './firebase.js';
+import { setupJamWebSocket } from './jam/jamServer.js';
 
-const config = loadConfig();
-let checkSupabase = async () => false;
-if (config.supabaseUrl && (config.supabaseServiceRoleKey || config.supabaseAnonKey)) {
-  checkSupabase = async () => {
-    const useServiceRole = Boolean(config.supabaseServiceRoleKey);
-    const url = useServiceRole
-      ? `${config.supabaseUrl}/rest/v1/`
-      : `${config.supabaseUrl}/auth/v1/health`;
-    const headers = useServiceRole
-      ? { apikey: config.supabaseServiceRoleKey, accept: 'application/openapi+json' }
-      : { apikey: config.supabaseAnonKey };
-    const response = await fetch(url, {
-      headers,
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!response.ok) {
-      console.error(`Supabase health check failed with status ${response.status}`);
-    }
-    return response.ok;
+/** Boot: validate config → init Firebase → connect Mongo → listen. */
+async function main() {
+  assertConfig();
+  // Initialise Firebase here (not at import time) so a malformed/missing service
+  // account surfaces through main().catch below as a friendly "Fatal boot error".
+  initFirebase();
+  await connectDb();
+
+  const app = createApp();
+  const server = app.listen(config.port, () => {
+    console.log(`Harmonix backend listening on :${config.port}`);
+  });
+
+  // Attach Jam (Listen Together) WebSocket handler on /ws
+  setupJamWebSocket(server);
+
+  // A listen() failure (e.g. EADDRINUSE) is emitted on the server, not thrown into
+  // main(), so catch it here and exit cleanly instead of hanging with Mongo connected.
+  server.on('error', (err) => {
+    console.error('Server listen error:', err?.message || err);
+    closeDb().finally(() => process.exit(1));
+  });
+
+  let shuttingDown = false;
+  const shutdown = async (signal, code = 0) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`\n${signal} received, shutting down…`);
+    // Stop accepting new connections and WAIT for in-flight requests to drain
+    // before tearing down the DB — otherwise every Render deploy aborts live
+    // requests mid-flight.
+    await new Promise((resolve) => server.close(resolve));
+    await closeDb();
+    process.exit(code);
   };
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+
+  // Last-resort guards so an unexpected rejection/exception outside a route is logged
+  // and the process shuts down cleanly rather than dying silently.
+  process.on('unhandledRejection', (reason) => {
+    console.error('Unhandled promise rejection:', reason);
+  });
+  process.on('uncaughtException', (err) => {
+    console.error('Uncaught exception:', err?.message || err);
+    // Exit non-zero so the platform sees a crash, not a clean stop.
+    shutdown('uncaughtException', 1);
+  });
 }
 
-const env = {
-  SUPABASE_URL: config.supabaseUrl,
-  SUPABASE_ANON_KEY: config.supabaseAnonKey,
-  SUPABASE_SERVICE_ROLE_KEY: config.supabaseServiceRoleKey,
-};
-const adminClient = config.supabaseUrl && config.supabaseServiceRoleKey
-  ? createServiceRoleClient({ env })
-  : null;
-const push = createPushService({ serviceAccount: config.fcmServiceAccountJson ? JSON.parse(config.fcmServiceAccountJson) : null, adminClient });
-const loginRequests = adminClient ? createLoginRequests({ adminClient, push }) : null;
-const app = createApp({
-  allowedOrigins: config.allowedOrigins,
-  checkSupabase,
-  loginRequests,
-  sessions: createSessions(),
-  pushDevices: createPushDevices(),
-  library: createLibraryService(),
-  account: createAccountService({ adminClient }),
-  support: createSupportService({ adminClient, brevo: createBrevoService({ apiKey: config.brevoApiKey, supportInbox: config.supportInbox, senderEmail: config.brevoSenderEmail }) }),
-});
-app.listen(config.port, config.host, () => {
-  console.log(`Harmonix API listening on ${config.host}:${config.port}`);
+main().catch((err) => {
+  console.error('Fatal boot error:', err?.message || err);
+  process.exit(1);
 });
