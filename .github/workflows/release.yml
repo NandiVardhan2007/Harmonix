@@ -111,7 +111,7 @@ jobs:
         run: npm ci
 
       - name: Build and package Windows Desktop
-        run: npm run dist
+        run: npm run build && npx electron-builder --win
 
       - name: Upload installer to draft release
         shell: pwsh
@@ -151,7 +151,7 @@ jobs:
         run: npm ci
 
       - name: Build and package Linux Desktop
-        run: npm run dist:linux
+        run: npm run build && npx electron-builder --linux AppImage deb
 
       - name: Upload packages to draft release
         env:
