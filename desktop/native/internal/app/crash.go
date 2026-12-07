@@ -10,8 +10,8 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/applog"
-	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/sentry"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/m3"
+	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/sentry"
 )
 
 type crashState struct {

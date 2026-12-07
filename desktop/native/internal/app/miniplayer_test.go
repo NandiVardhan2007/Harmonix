@@ -22,9 +22,9 @@ import (
 
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/artwork"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/lyrics"
+	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/m3"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/playstate"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/settings"
-	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/m3"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/youtube"
 )
 

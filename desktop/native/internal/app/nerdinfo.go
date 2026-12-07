@@ -10,9 +10,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/ytdlp"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/m3"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/player"
+	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/ytdlp"
 )
 
 type resolveTrace struct {

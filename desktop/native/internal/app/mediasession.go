@@ -109,28 +109,8 @@ func (a *app) syncSystemMedia() {
 }
 
 func (a *app) syncDiscordPresence() {
-	if !a.settings.DiscordPresence {
-		a.closeDiscordPresence()
-		return
-	}
-	id, err := discordrpc.ParseApplicationID(discordPresenceApplicationID)
-	if err != nil {
-		a.closeDiscordPresence()
-		return
-	}
-	if a.desktop == nil {
-		return
-	}
-	if !a.player.Playing() || a.current.VideoID == "" {
-		if a.discord != nil {
-			a.discord.Update(discordrpc.State{})
-		}
-		return
-	}
-	if a.discord == nil {
-		a.discord = discordrpc.New(id)
-	}
-	a.discord.Update(discordPresenceState(a.current, a.player.Position(), a.total, a.seekVersion))
+	// Discord integration is disabled in Harmonix.
+	a.closeDiscordPresence()
 }
 
 func shownArtist(item youtube.MusicItem) string {

@@ -21,6 +21,7 @@ class MemoryCollection {
       if (v && typeof v === 'object' && !Array.isArray(v) && !(v instanceof RegExp)) {
         if (v.$ne !== undefined && doc[k] === v.$ne) return false;
         if (v.$in !== undefined && !v.$in.includes(doc[k])) return false;
+        if (v.$nin !== undefined && v.$nin.includes(doc[k])) return false;
         if (v.$gte !== undefined && !(doc[k] >= v.$gte)) return false;
         if (v.$lte !== undefined && !(doc[k] <= v.$lte)) return false;
         if (v.$regex !== undefined) {

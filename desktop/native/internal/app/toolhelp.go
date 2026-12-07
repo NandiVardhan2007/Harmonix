@@ -8,7 +8,7 @@ import (
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/m3"
 )
 
-const releasesURL = "https://github.com/NandiVardhan2007/Harmonix/releases"
+const releasesURL = "https://github.com/NandiVardhan2007/Harmonix-Releases/releases"
 
 type toolHelpState struct {
 	open bool

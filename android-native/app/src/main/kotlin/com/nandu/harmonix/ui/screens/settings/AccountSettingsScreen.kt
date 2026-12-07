@@ -409,8 +409,8 @@ fun AccountSettingsScreen(
                   Text(
                     when {
                       cloudSyncBusy -> "Syncing..."
-                      cloudSyncEnabled -> "Tap to sync now"
-                      else -> "Disabled (tap to enable & sync)"
+                      cloudSyncEnabled -> "Auto-sync active (tap to sync now)"
+                      else -> "Paused (tap to enable & sync)"
                     },
                   )
                 },

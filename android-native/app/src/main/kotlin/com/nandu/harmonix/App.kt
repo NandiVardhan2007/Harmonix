@@ -56,6 +56,7 @@ import timber.log.Timber
 class App : Application(), SingletonImageLoader.Factory, Configuration.Provider {
 
   @Inject @ApplicationScope lateinit var applicationScope: CoroutineScope
+  @Inject lateinit var cloudSyncRepository: com.nandu.harmonix.data.backend.HarmonixCloudSyncRepository
 
   override val workManagerConfiguration: Configuration
     get() =
@@ -120,6 +121,7 @@ class App : Application(), SingletonImageLoader.Factory, Configuration.Provider 
 
     AppContextHolder.initialize(this)
     NewEpisodesWorker.schedule(this)
+    cloudSyncRepository.startAutoSync(applicationScope)
     com.nandu.harmonix.utils.cipher.CipherDeobfuscator.initialize(this)
     com.nandu.harmonix.utils.YTPlayerUtils.initialize()
 

@@ -9,8 +9,8 @@ import (
 
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/audio"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/settings"
-	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/ytdlp"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/youtube"
+	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/ytdlp"
 )
 
 func resolveAudio(client *youtube.Client, auth *audioAuth, traces *resolveTraces) audio.Resolver {

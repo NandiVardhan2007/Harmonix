@@ -15,8 +15,8 @@ import (
 
 	"github.com/fsnotify/fsnotify"
 
-	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/settings"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/m3"
+	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/settings"
 )
 
 const settingsDebounce = 100 * time.Millisecond

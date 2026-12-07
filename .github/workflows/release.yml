@@ -7,15 +7,16 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Release Tag (for example, v2.8.0)'
+        description: 'Release Tag (for example, v3.0.0)'
         required: true
-        default: 'v2.8.0'
+        default: 'v3.0.0'
 
 permissions:
   contents: write
 
 env:
   RELEASE_TAG: ${{ github.event.inputs.tag_name || github.ref_name }}
+  GO_VERSION: '1.27.3'
 
 jobs:
   prepare-release:
@@ -91,75 +92,100 @@ jobs:
     name: Build Windows Desktop Installer
     needs: prepare-release
     runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: desktop
     steps:
       - name: Checkout release tag
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.inputs.tag_name || github.ref }}
 
-      - name: Setup Node.js 20
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: desktop/native/go.sum
+
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: 20
-          cache: npm
-          cache-dependency-path: desktop/package-lock.json
+          node-version: 22
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Install NSIS
+        run: choco install nsis --no-progress -y
 
-      - name: Build and package Windows Desktop
-        run: npm run build && npx electron-builder --win
+      - name: Build native Windows app
+        working-directory: desktop/native
+        run: node launch.mjs build windows/amd64
 
       - name: Upload installer to draft release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $exe = Get-ChildItem -Path release -Filter "Harmonix-Setup.exe" | Select-Object -First 1
-          if (-not $exe) {
-            $exe = Get-ChildItem -Path release -Filter "*.exe" | Where-Object { $_.Name -like "*Setup*" } | Select-Object -First 1
+          $built = Get-ChildItem desktop/native/build/windows-amd64 -Filter '*setup*.exe' | Select-Object -First 1
+          if (-not $built) {
+            throw 'Native Windows setup executable was not produced.'
           }
-          if (-not $exe) {
-            throw "No Windows installer executable found in desktop/release"
-          }
-          gh release upload $env:RELEASE_TAG $exe.FullName --repo $env:GITHUB_REPOSITORY --clobber
+          $target = Join-Path $env:RUNNER_TEMP 'Harmonix-Setup.exe'
+          Copy-Item $built.FullName $target
+          gh release upload $env:RELEASE_TAG $target --repo $env:GITHUB_REPOSITORY --clobber
 
   build-desktop-linux:
-    name: Build Linux Desktop Packages (AppImage & deb)
+    name: Build Linux Desktop Packages (AppImage, deb & rpm)
     needs: prepare-release
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: desktop
     steps:
       - name: Checkout release tag
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.inputs.tag_name || github.ref }}
 
-      - name: Setup Node.js 20
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: desktop/native/go.sum
+
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: 20
-          cache: npm
-          cache-dependency-path: desktop/package-lock.json
+          node-version: 22
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Install Linux package tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cpio file imagemagick rpm dpkg-dev ffmpeg libgtk-3-dev libayatana-appindicator3-dev libwebkit2gtk-4.1-dev
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.43.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
-      - name: Build and package Linux Desktop
-        run: npm run build && npx electron-builder --linux AppImage deb
+      - name: Install appimagetool
+        run: |
+          curl -fsSL --retry 3 \
+            https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage \
+            -o "$RUNNER_TEMP/appimagetool"
+          chmod +x "$RUNNER_TEMP/appimagetool"
 
-      - name: Upload packages to draft release
+      - name: Build native Linux app and packages
+        working-directory: desktop/native
+        env:
+          APPIMAGETOOL: ${{ runner.temp }}/appimagetool
+        run: |
+          pkgs="$(go list ./... | grep -v '/internal/app$')"
+          go test $pkgs
+          node launch.mjs build linux/amd64
+          bash scripts/package-linux.sh linux-amd64 "${RELEASE_TAG#v}" "$RUNNER_TEMP/linux-release" minimal
+
+      - name: Upload Linux packages to draft release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >-
-          gh release upload "$RELEASE_TAG"
-          release/Harmonix-Linux.AppImage release/Harmonix-Linux.deb
-          --repo "$GITHUB_REPOSITORY" --clobber
+        run: |
+          cp "$RUNNER_TEMP/linux-release"/*.AppImage "$RUNNER_TEMP/Harmonix-Linux.AppImage"
+          cp "$RUNNER_TEMP/linux-release"/*.deb "$RUNNER_TEMP/Harmonix-Linux.deb"
+          cp "$RUNNER_TEMP/linux-release"/*.rpm "$RUNNER_TEMP/Harmonix-Linux.rpm"
+          gh release upload "$RELEASE_TAG" \
+            "$RUNNER_TEMP/Harmonix-Linux.AppImage" \
+            "$RUNNER_TEMP/Harmonix-Linux.deb" \
+            "$RUNNER_TEMP/Harmonix-Linux.rpm" \
+            --repo "$GITHUB_REPOSITORY" --clobber
 
   publish-release:
     name: Publish Release (Android, Windows & Linux)
@@ -183,7 +209,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           assets=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
-          expected=("Harmonix-Android.apk" "Harmonix-Setup.exe" "Harmonix-Linux.AppImage" "Harmonix-Linux.deb" "install.ps1" "install.sh" "install.cmd")
+          expected=("Harmonix-Android.apk" "Harmonix-Setup.exe" "Harmonix-Linux.AppImage" "Harmonix-Linux.deb" "Harmonix-Linux.rpm" "install.ps1" "install.sh" "install.cmd")
           for asset in "${expected[@]}"; do
             if ! grep -Fxq "$asset" <<< "$assets"; then
               echo "::error::Release is missing required asset: $asset"

@@ -8,29 +8,29 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/sentry"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/m3"
+	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/sentry"
 )
 
 var (
 	posthogProjectKey, sentryProjectDSN string
-	gaMeasurementID string
-	gaAPISecret string
+	gaMeasurementID                     = "G-C1HWL9EJV6"
+	gaAPISecret                         = "17_lsfabQLSKruPR2v6P0w"
 )
 
 func posthogKey() string {
 	if posthogProjectKey != "" {
 		return posthogProjectKey
 	}
-	return os.Getenv("HARMONIX_POSTHOG_KEY")
+	return os.Getenv("MEIRO_POSTHOG_KEY")
 }
 
 func ga4Config() (string, string) {
 	id, secret := gaMeasurementID, gaAPISecret
-	if env := os.Getenv("HARMONIX_GA_MEASUREMENT_ID"); env != "" {
+	if env := os.Getenv("ECHO_GA_MEASUREMENT_ID"); env != "" {
 		id = env
 	}
-	if env := os.Getenv("HARMONIX_GA_API_SECRET"); env != "" {
+	if env := os.Getenv("ECHO_GA_API_SECRET"); env != "" {
 		secret = env
 	}
 	return id, secret
@@ -40,10 +40,10 @@ func sentryDSN() string {
 	if sentryProjectDSN != "" {
 		return sentryProjectDSN
 	}
-	return os.Getenv("HARMONIX_SENTRY_DSN")
+	return os.Getenv("MEIRO_SENTRY_DSN")
 }
 
-const privacyURL = "https://github.com/NandiVardhan2007/Harmonix/blob/main/desktop/native/docs/PRIVACY.md"
+const privacyURL = "https://github.com/NandiVardhan2007/Harmonix-Releases"
 
 type privacyState struct {
 	ask     bool

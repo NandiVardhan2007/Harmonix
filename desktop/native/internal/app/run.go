@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"fmt"
-	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/legacy"
 	"log"
 	"os"
 	"path/filepath"
@@ -109,6 +108,8 @@ func Run() {
 		a.desktop.win.OnHide(a.releaseArtwork)
 		a.desktop.win.OnMinimize(a.releaseArtwork)
 		a.syncSystemMedia()
+		a.restoreAccount()
+		a.loadScrobbleSession()
 		a.loadHistory()
 		a.startPrivacy()
 		a.startTicker()
@@ -196,10 +197,6 @@ const credentialsKey = "credentials-key"
 
 func (a *app) setup() {
 	if directory, err := mygo.App.Path(mygo.PathUserData); err == nil {
-		a.legacyPlaylists, err = legacy.Import(directory)
-		if err != nil {
-			log.Printf("importing previous desktop library: %v", err)
-		}
 		a.saver.Path = filepath.Join(directory, "settings.json")
 		a.settings = settings.Load(a.saver.Path)
 		a.colorsPath = filepath.Join(directory, "colors.json")

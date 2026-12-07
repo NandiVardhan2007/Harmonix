@@ -122,10 +122,6 @@ func (a *app) onNavigate() {
 	if r.isDetail() {
 		a.page.detail, _ = a.details.Get(a.path())
 	}
-	if r.id == routeLibrary && !a.signedIn() && len(a.legacyPlaylists)+len(a.syncedPlaylists) > 0 {
-		a.page.feed.sections = a.syncedLibrarySections()
-		return
-	}
 	if r.load != nil && (r.needsAccount == nil || a.signedIn()) {
 		a.loadPage(r, id)
 	}

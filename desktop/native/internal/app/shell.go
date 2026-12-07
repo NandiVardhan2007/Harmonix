@@ -50,6 +50,7 @@ func (a *app) view(c *ui.Context) {
 		}
 		a.notice, a.noticeHelp, a.noticePremium = "", false, false
 	}
+	a.syncSignInDialog()
 
 	bar := c.TitleBar()
 	shell := ui.Row(c).Fill().AlignItems(ui.Stretch)
@@ -64,6 +65,7 @@ func (a *app) view(c *ui.Context) {
 	if a.fullScreen.open && a.current.VideoID != "" {
 		a.fullScreenView(c)
 	}
+	a.signInDialog(c)
 	a.pairCodeDialog(c)
 	a.hostPairDialog(c)
 	a.newPlaylistDialog(c)
@@ -220,11 +222,8 @@ func (a *app) attachAurora(c *ui.Context, el ui.Element, full bool) {
 		if r.W <= 0 || r.H <= 0 {
 			return
 		}
-		t := 0.0
-		if !p.Preferences().ReduceMotion {
-			p.AnimationFrameRate(15)
-			t = float64(p.Now().UnixNano()) / 1e9
-		}
+		p.AnimationFrameRate(30)
+		t := float64(p.Now().UnixNano()) / 1e9
 		a1, a2, a3 := float32(0.24)*fade, float32(0.18)*fade, float32(0.16)*fade
 		if !sc.Dark {
 			a1, a2, a3 = 0.14*fade, 0.11*fade, 0.09*fade
@@ -362,6 +361,7 @@ func (a *app) topBar(c *ui.Context) {
 		var bar, field ui.Element
 		a.hinted(c, func() { bar, field = a.searchBar(c) }, keymap.Search).Width(520).Shrink(1).MinWidth(0)
 		a.searchSuggestions(c, bar, field)
+		a.accountButton(c)
 	})
 }
 
@@ -370,6 +370,14 @@ func (a *app) routerView(c *ui.Context) {
 		r, _ := matchRoute(page.Path())
 		page.Title(r.title)
 		switch {
+		case r.needsAccount != nil && !a.signedIn():
+			prompt := *r.needsAccount
+			if a.account.expired != "" {
+				prompt = signInPrompt{m3.IconLogin, "Your session expired", "Sign in again to see " + prompt.what + ".", prompt.what}
+			}
+			ui.Column(c).Fill().Center().Children(func() {
+				a.message(c, prompt.icon, prompt.title, prompt.body, "Sign in", a.openSignIn)
+			})
 		case r.view != nil:
 			r.view(a, c)
 		default:

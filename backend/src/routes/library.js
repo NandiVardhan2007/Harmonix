@@ -23,8 +23,18 @@ libraryRouter.get('/', async (req, res, next) => {
   try {
     const { uid } = req.user;
     const found = await collections.libraries().findOne({ _id: uid });
-    if (!found) return res.json({ updatedAt: 0, revision: 0, doc: null });
+    if (!found) {
+      console.log(`[library] GET uid=${uid.slice(0, 8)} -> empty`);
+      return res.json({ updatedAt: 0, revision: 0, doc: null });
+    }
     const revision = Number(found.revision) || Number(found.updatedAt) || 0;
+    const likesCount = Array.isArray(found.doc?.likes)
+      ? found.doc.likes.length
+      : Array.isArray(found.doc?.likedSongs)
+        ? found.doc.likedSongs.length
+        : 0;
+    const plsCount = Array.isArray(found.doc?.playlists) ? found.doc.playlists.length : 0;
+    console.log(`[library] GET uid=${uid.slice(0, 8)} rev=${revision} likes=${likesCount} playlists=${plsCount}`);
     res.json({ updatedAt: found.updatedAt || 0, revision, doc: found.doc ?? null });
   } catch (err) {
     next(err);
@@ -71,7 +81,11 @@ libraryRouter.put('/', async (req, res, next) => {
     }
     if (Array.isArray(doc.playlists)) {
       const validPlaylists = doc.playlists.filter((p) => p && (p.id || p.playlistId));
+      const validIds = validPlaylists.map((p) => String(p.id || p.playlistId));
       const playlistsColl = collections.playlists();
+      if (typeof playlistsColl.deleteMany === 'function') {
+        playlistsColl.deleteMany({ uid, playlistId: { $nin: validIds } }).catch(() => {});
+      }
       if (validPlaylists.length > 0 && typeof playlistsColl.bulkWrite === 'function') {
         const ops = validPlaylists.map((p) => {
           const pid = String(p.id || p.playlistId);
@@ -119,6 +133,10 @@ libraryRouter.put('/', async (req, res, next) => {
         ).catch(() => {});
       }
     }
+
+    const likesCount = likedArray ? likedArray.length : 0;
+    const plsCount = Array.isArray(doc.playlists) ? doc.playlists.length : 0;
+    console.log(`[library] PUT uid=${uid.slice(0, 8)} rev=${nextRevision} likes=${likesCount} playlists=${plsCount}`);
 
     emitUserEvent(
       uid,

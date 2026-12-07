@@ -3,9 +3,9 @@ package app
 import (
 	"strings"
 
-	"github.com/egoist/mygo/ui"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/m3"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/youtube"
+	"github.com/egoist/mygo/ui"
 )
 
 func (a *app) detailWash(sc m3.Scheme) ui.Color {

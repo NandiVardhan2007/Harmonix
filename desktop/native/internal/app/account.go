@@ -46,16 +46,6 @@ type accountState struct {
 	switching task
 }
 
-type signInState struct {
-	err string
-	try task
-}
-
-func (s *signInState) reset() {
-	s.try.stop()
-	s.err = ""
-}
-
 func newAccountState(newClient func(*youtube.CookieAuth) *youtube.Client, sources func() []cookies.Source) accountState {
 	return accountState{
 		public: youtube.NewClient(youtube.Options{}), newClient: newClient, sources: sources,

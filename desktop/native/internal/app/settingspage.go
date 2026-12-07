@@ -47,23 +47,24 @@ type settingsSearchState struct {
 }
 
 var settingsRows = []settingsRow{
-	{key: "h-account", heading: "Device sync"},
-	{key: "echo-connect", search: "echo connect lan sync pair code spotify playlists handoff remote phone", card: (*app).echoConnectCard},
+	{key: "h-account", heading: "Account and Sync"},
+	{key: "account", search: "sign in profile account session", card: (*app).accountCard},
+	{key: "lastfm", search: "lastfm last.fm scrobble scrobbling api key secret profile", card: (*app).lastFMCard},
+	{key: "echo-connect", search: "Harmonix Connect lan sync pair code spotify playlists handoff remote phone", card: (*app).echoConnectCard},
 
 	{key: "h-look", heading: "Appearance and sound"},
 	{key: "appearance", search: "theme appearance system light dark colour color colours colors violet indigo blue sky teal green lime amber orange red rose orchid hue palette tonal spot vibrant expressive neutral monochrome artwork dynamic matugen source wavy progress wave flat bar codec show codec on player bitrate", card: (*app).appearanceCard},
 	{key: "sound", search: "sound audio normalize loudness logarithmic equaliser equalizer bass treble preset volume", card: (*app).soundCard},
 
 	{key: "h-playback", heading: "Playback"},
-	{key: "playback", search: "auto skip disliked songs", card: (*app).playbackCard},
+	{key: "playback", search: "auto skip disliked songs thumbs down premium account bitrate quality cookies yt-dlp authenticated", card: (*app).playbackCard},
 	{key: "audio-quality", search: "audio quality streaming bitrate kbps low medium high lossless opus auto data saver loudness preset quiet normal loud aggressive", card: (*app).audioQualityCard},
-	{key: "extensions", search: "extensions extension add-on addon addons plugin plugins third party lossless flac 320kbps server source bitchord", card: (*app).extensionsCards},
 	{key: "crossfade", search: "crossfade fade transition gap between tracks songs seconds", card: (*app).crossfadeCard},
 	{key: "ai", search: "ai artificial intelligence generated exclude skip filter songs", card: (*app).aiFilterCard},
 
 	{key: "h-system", heading: "System"},
 	{key: "ai-control", search: "mcp ai control agent claude cursor antigravity server prompt", card: (*app).aiControlCard},
-	{key: "desktop", search: "desktop linux notifications discord rich presence activity status tray icon wordmark o mark low key subtle notch macbook lyrics", card: (*app).desktopCard},
+	{key: "desktop", search: "desktop linux notifications tray icon wordmark o mark low key subtle notch macbook lyrics", card: (*app).desktopCard},
 	{key: "keyboard", search: "keyboard shortcuts keys", card: (*app).keyboardCard},
 
 	{key: "h-data", heading: "Storage and privacy"},
@@ -209,8 +210,17 @@ type settingsCategory struct {
 
 var settingsCategories = []settingsCategory{
 	{
+		title:    "Account",
+		subtitle: "Manage your YouTube Music session, connected profile, and Last.fm scrobbling.",
+		icon:     m3.IconPerson,
+		render: func(a *app, c *ui.Context) {
+			a.accountCard(c)
+			a.lastFMCard(c)
+		},
+	},
+	{
 		title:    "Harmonix Connect",
-		subtitle: "Pair with your phone over Wi-Fi for playback handoff and playlist sync.",
+		subtitle: "Pair with your phone over Wi-Fi for playback handoff, account login, and playlist sync.",
 		icon:     m3.IconEchoConnect,
 		render: func(a *app, c *ui.Context) {
 			a.echoConnectCard(c)
@@ -237,14 +247,6 @@ var settingsCategories = []settingsCategory{
 		},
 	},
 	{
-		title:    "Extensions",
-		subtitle: "Add third-party audio add-ons, such as lossless servers, and choose when playback uses them.",
-		icon:     m3.IconExtension,
-		render: func(a *app, c *ui.Context) {
-			a.extensionsCards(c)
-		},
-	},
-	{
 		title:    "AI Control",
 		subtitle: "Connect local AI assistants via Model Context Protocol (MCP) to control playback and queues.",
 		icon:     m3.IconAutoAwesome,
@@ -254,7 +256,7 @@ var settingsCategories = []settingsCategory{
 	},
 	{
 		title:    "Desktop & Shortcuts",
-		subtitle: "System integrations, Discord Rich Presence, and keyboard shortcuts.",
+		subtitle: "System integrations and keyboard shortcuts.",
 		icon:     m3.IconComputer,
 		render: func(a *app, c *ui.Context) {
 			a.desktopCard(c)
@@ -716,6 +718,15 @@ func formatDB(db float64) string {
 func (a *app) playbackCard(c *ui.Context) {
 	a.settingsCard(c, "Playback", m3.IconMusicNote, func() {
 		ui.Row(c).Gap(16).AlignItems(ui.Center).Children(func() {
+			settingLabel(c, "Play audio as my account", "Gives YouTube Premium its higher bitrate. Needs sign-in; starting a song takes a few seconds longer.").Grow(1)
+			on := a.settings.AccountAudio
+			if m3.Switch(c, &on, "Play audio as my account").Changed() {
+				a.settings.AccountAudio = on
+				a.syncAudioAuth()
+				a.saveSettings()
+			}
+		})
+		ui.Row(c).Gap(16).AlignItems(ui.Center).Children(func() {
 			settingLabel(c, "Auto-skip disliked songs", "Only songs known to be disliked are skipped.").Grow(1)
 			on := a.settings.AutoSkipDisliked
 			if m3.Switch(c, &on, "Skip disliked songs").Changed() {
@@ -857,6 +868,34 @@ func (a *app) styleTile(c *ui.Context, style m3.Style) bool {
 	return b.Clicked()
 }
 
+func (a *app) accountCard(c *ui.Context) {
+	sc := m3.Of(c).Scheme
+	a.settingsCard(c, "Account", m3.IconPerson, func() {
+		ui.Row(c).Gap(16).AlignItems(ui.Center).Children(func() {
+			if current := a.account.session; current != nil {
+				a.avatar(c, current.name(), current.details.Thumbnail, 128, 56)
+				ui.Column(c).Gap(2).Grow(1).MinWidth(0).Children(func() {
+					m3.EmphasizedText(c, m3.TitleMedium, current.name()).SingleLine()
+					if current.details.Email != "" {
+						m3.Text(c, m3.BodyMedium, current.details.Email).SingleLine().TextColor(sc.OnSurfaceVariant)
+					}
+				})
+				if m3.Button(c, m3.ButtonSpec{Label: "Sign out", Icon: m3.IconLogout, Kind: m3.Tonal, Size: m3.Small40, Key: "sign-out"}).Clicked() {
+					a.signOut()
+				}
+				return
+			}
+			settingLabel(c, "Not signed in", "Sign in to see your library. Browsing and playing work without it.").Grow(1)
+			if m3.Button(c, m3.ButtonSpec{Label: "Sign in", Icon: m3.IconLogin, Size: m3.Small40, Key: "sign-in"}).Clicked() {
+				a.openSignIn()
+			}
+		})
+		if s := &a.account.signIn; s.err != "" && !s.open {
+			m3.Text(c, m3.BodyMedium, s.err).TextColor(sc.Error).MaxLines(3)
+		}
+	})
+}
+
 func (a *app) chooseAudioCacheDirectory() {
 	defaultRoot, _ := mygo.App.Path(mygo.PathCache)
 	current := a.cacheDirectoryText
@@ -973,11 +1012,6 @@ func (a *app) desktopCard(c *ui.Context) {
 				a.settings.GlobalShortcut, func(on bool) {
 					a.settings.GlobalShortcut = on
 					a.syncShortcut()
-				})
-			a.desktopSwitch(c, "Discord Rich Presence", "Share the track, artist, cover and elapsed time while music plays. The status clears when playback pauses or stops.",
-				a.settings.DiscordPresence, func(on bool) {
-					a.settings.DiscordPresence = on
-					a.syncSystemMedia()
 				})
 			a.desktopSwitch(c, "Open at login", "Start Harmonix when you log in.",
 				a.settings.OpenAtLogin, func(on bool) {

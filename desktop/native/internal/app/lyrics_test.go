@@ -10,8 +10,8 @@ import (
 
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/credits"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/lyrics"
-	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/playstate"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/m3"
+	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/playstate"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/youtube"
 )
 

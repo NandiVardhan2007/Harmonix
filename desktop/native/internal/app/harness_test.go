@@ -18,10 +18,10 @@ import (
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/artwork"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/audio"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/lyrics"
+	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/player"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/proc"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/report"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/secretfile"
-	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/player"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/youtube"
 )
 

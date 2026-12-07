@@ -63,3 +63,30 @@ jobs:
 
       - name: Build Desktop (Vite)
         run: npm run build
+
+  build-desktop-native:
+    name: Test & Build Native Desktop (Go)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: desktop/native
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: desktop/native/go.mod
+          cache-dependency-path: desktop/native/go.sum
+
+      - name: Install native deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg libgtk-3-dev libayatana-appindicator3-dev libwebkit2gtk-4.1-dev
+
+      - name: Test & Build native desktop
+        run: |
+          pkgs="$(go list ./... | grep -v '/internal/app$')"
+          go test $pkgs
+          go build ./...

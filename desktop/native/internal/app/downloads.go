@@ -12,8 +12,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/offline"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/m3"
+	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/offline"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/youtube"
 )
 

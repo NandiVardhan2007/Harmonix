@@ -495,7 +495,7 @@ func (a *app) renderDeviceMenu(c *ui.Context, anchor ui.Element, open *bool, key
 			}
 			if a.lanSyncEnabled() && len(a.lanPeers) > 0 {
 				ui.Row(c).Padding(8, 14, 4, 14).Children(func() {
-					m3.Text(c, m3.LabelSmall, "ECHO CONNECT").TextColor(sc.Primary).FontFeatures("case")
+					m3.Text(c, m3.LabelSmall, "Harmonix Connect").TextColor(sc.Primary).FontFeatures("case")
 				})
 				for _, peer := range a.lanPeers {
 					p := peer

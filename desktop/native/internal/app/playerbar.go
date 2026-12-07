@@ -4,10 +4,10 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/keymap"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/m3"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/youtube"
+	"github.com/egoist/mygo/ui"
 )
 
 func (a *app) transport(c *ui.Context, size float32, gap float32) {
