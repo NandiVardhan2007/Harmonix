@@ -145,7 +145,7 @@ object PodcastVideoProvider {
           val bestAudio =
             streamingData.adaptiveFormats
               .filter { it.mimeType.startsWith("audio/") && !it.url.isNullOrBlank() }
-              .maxByOrNull { it.bitrate ?: 0 }
+              .maxByOrNull { it.bitrate }
               ?.url
 
           // Muxed formats (audio + video combined)

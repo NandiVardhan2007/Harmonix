@@ -83,8 +83,9 @@ class ModuleManager(
               throw Exception("HTTP ${resp.code} from ${redactModuleUrl(sourceUrl)}")
             }
             val body =
-              resp.body?.string()
-                ?: throw Exception("Empty body from ${redactModuleUrl(sourceUrl)}")
+              resp.body.string().ifEmpty {
+                throw Exception("Empty body from ${redactModuleUrl(sourceUrl)}")
+              }
             val modules = ModuleIndex.parseModules(json, body)
             Timber.tag(TAG).d("  Parsed %d modules", modules.size)
             modules
@@ -145,7 +146,7 @@ class ModuleManager(
             if (!resp.isSuccessful) {
               throw Exception("HTTP ${resp.code} downloading module ${module.id}")
             }
-            resp.body?.string() ?: throw Exception("Empty body for module ${module.id}")
+            resp.body.string().ifEmpty { throw Exception("Empty body for module ${module.id}") }
           }
         val baseUrl = downloadUrl.substringBeforeLast("/")
 

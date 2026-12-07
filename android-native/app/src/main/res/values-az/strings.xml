@@ -392,11 +392,8 @@
     <string name="harmonix_brain_learning_level">Öyrənmə səviyyəsi</string>
     <string name="harmonix_brain_initiate">Başlat</string>
     <string name="harmonix_brain_total_interactions">Ümumi qarşılıqlı əlaqələr</string>
-    <string name="harmonix_brain_interactions_tracked">İzlənilən qarşılıqlı əlaqələr</string>
     <string name="harmonix_brain_discovered_genres">Aşkarlanan janrlar</string>
-    <string name="harmonix_brain_distinct_genres_identified">Müəyyən edilmiş fərqli janrlar</string>
     <string name="harmonix_brain_analyzed_artists">Təhlil edilən ifaçılar</string>
-    <string name="harmonix_brain_artists_mapped">Xəritələnən ifaçılar</string>
     <string name="harmonix_brain_data_management">Məlumatların idarə edilməsi</string>
     <string name="harmonix_brain_export_profile">Profili ixrac et</string>
     <string name="harmonix_brain_export_profile_desc">Harmonix Brain profilinizi fayl kimi ixrac edin</string>

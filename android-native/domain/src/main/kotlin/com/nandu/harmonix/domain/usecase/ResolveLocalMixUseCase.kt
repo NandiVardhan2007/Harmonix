@@ -29,11 +29,8 @@ class ResolveLocalMixUseCase(
         // Bonus if candidate shares an artist with the seed song
         val sharesArtist =
           candidate.artists.any { artist ->
-            if (artist.id != null && seedArtistIds.contains(artist.id)) {
-              true
-            } else {
+            (artist.id.isNotBlank() && seedArtistIds.contains(artist.id)) ||
               seedArtistNames.contains(artist.name.trim().lowercase())
-            }
           }
         val artistBonus = if (sharesArtist) 100.0 else 0.0
         val likedBonus = if (candidate.liked) 30.0 else 0.0

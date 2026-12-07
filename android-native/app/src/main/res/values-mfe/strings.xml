@@ -401,11 +401,8 @@
     <string name="harmonix_brain_learning_level">Nivo aprantisaz</string>
     <string name="harmonix_brain_initiate">Inisie</string>
     <string name="harmonix_brain_total_interactions">Total interaksion</string>
-    <string name="harmonix_brain_interactions_tracked">%1$d interaksion swiv</string>
     <string name="harmonix_brain_discovered_genres">Zanr dekouver</string>
-    <string name="harmonix_brain_distinct_genres_identified">%1$d zanr diferan idantifie</string>
     <string name="harmonix_brain_analyzed_artists">Artis analize</string>
-    <string name="harmonix_brain_artists_mapped">%1$d artis kartografie</string>
     <string name="harmonix_brain_data_management">Zestion done</string>
     <string name="harmonix_brain_export_profile">Eksport profil</string>
     <string name="harmonix_brain_export_profile_desc">Anrezistre ou kart neural dan enn fisie</string>

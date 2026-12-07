@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { AuthService } from '../services/auth';
+import { DiagnosticsService } from '../services/diagnostics';
 import { SyncService, SyncStatus } from '../services/sync';
 
 const AuthContext = createContext(null);
@@ -69,6 +70,7 @@ export function AuthProvider({ children }) {
       setAuthRequiredNotice(null);
       SyncService.sync();
       loadActiveSessions();
+      DiagnosticsService.flushQueuedReports();
     }
     return res;
   };
@@ -81,6 +83,7 @@ export function AuthProvider({ children }) {
       setAuthRequiredNotice(null);
       SyncService.sync();
       loadActiveSessions();
+      DiagnosticsService.flushQueuedReports();
     }
     return res;
   };
@@ -93,8 +96,13 @@ export function AuthProvider({ children }) {
       setAuthRequiredNotice(null);
       SyncService.sync();
       loadActiveSessions();
+      DiagnosticsService.flushQueuedReports();
     }
     return res;
+  };
+
+  const resendSignupOtp = async (email) => {
+    return await AuthService.resendSignupOtp(email);
   };
 
   const sendPasswordReset = async (email) => {
@@ -113,6 +121,7 @@ export function AuthProvider({ children }) {
       setAuthRequiredNotice(null);
       SyncService.sync();
       loadActiveSessions();
+      DiagnosticsService.flushQueuedReports();
     }
     return res;
   };
@@ -203,6 +212,7 @@ export function AuthProvider({ children }) {
         signInWithEmail,
         registerWithEmail,
         confirmSignupOtp,
+        resendSignupOtp,
         sendPasswordReset,
         confirmPasswordReset,
         signInWithGoogle,

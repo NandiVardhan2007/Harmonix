@@ -310,7 +310,7 @@ private constructor(
       if (httpCode != 200) {
         onInitializationErrorCloseAndCancel(PoTokenException("Invalid response code: $httpCode"))
       } else {
-        val body = withContext(Dispatchers.IO) { response.body!!.string() }
+        val body = withContext(Dispatchers.IO) { response.body.string() }
         handleResponseBody(body)
       }
     }

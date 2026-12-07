@@ -270,11 +270,12 @@ fun LoginScreen(navController: NavController) {
               val isYouTubeHost =
                 url?.startsWith("https://music.youtube.com") == true ||
                   url?.contains("youtube.com") == true
+              val cookieValue = effectiveCookie
               val hasSapisid =
-                effectiveCookie != null && "SAPISID" in parseCookieString(effectiveCookie)
+                cookieValue != null && "SAPISID" in parseCookieString(cookieValue)
 
-              if (isYouTubeHost && hasSapisid && !hasCompletedLogin) {
-                processSuccessfulAuth(effectiveCookie!!)
+              if (isYouTubeHost && cookieValue != null && hasSapisid && !hasCompletedLogin) {
+                processSuccessfulAuth(cookieValue)
               }
             }
           }
@@ -307,7 +308,6 @@ fun LoginScreen(navController: NavController) {
         settings.apply {
           javaScriptEnabled = true
           domStorageEnabled = true
-          databaseEnabled = true
           javaScriptCanOpenWindowsAutomatically = true
           setSupportMultipleWindows(true)
           allowFileAccess = false

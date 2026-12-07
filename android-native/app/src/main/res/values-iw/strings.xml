@@ -421,11 +421,8 @@
     <string name="harmonix_brain_learning_level">רמת הלמידה</string>
     <string name="harmonix_brain_initiate">אתחול</string>
     <string name="harmonix_brain_total_interactions">סך כל האינטראקציות</string>
-    <string name="harmonix_brain_interactions_tracked">בוצע מעקב אחר %1$d אינטראקציות</string>
     <string name="harmonix_brain_discovered_genres">סגנונות שהתגלו</string>
-    <string name="harmonix_brain_distinct_genres_identified">זוהו %1$d סגנונות שונים</string>
     <string name="harmonix_brain_analyzed_artists">אמנים שנותחו</string>
-    <string name="harmonix_brain_artists_mapped">מופו %1$d אמנים</string>
     <string name="harmonix_brain_data_management">ניהול נתונים</string>
     <string name="harmonix_brain_export_profile">ייצוא הפרופיל</string>
     <string name="harmonix_brain_export_profile_desc">שמירת המפה העצבית שלך בקובץ</string>

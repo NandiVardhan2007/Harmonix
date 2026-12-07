@@ -1038,7 +1038,7 @@ constructor(
     val playlist = extra(MEDIA_EXTRA_PLAYLIST)
     val kind =
       when (focus) {
-        MediaStore.Audio.Playlists.ENTRY_CONTENT_TYPE -> "playlist"
+        "vnd.android.cursor.dir/playlist" -> "playlist"
         MediaStore.Audio.Albums.ENTRY_CONTENT_TYPE -> "album"
         MediaStore.Audio.Artists.ENTRY_CONTENT_TYPE -> "artist"
         MediaStore.Audio.Media.ENTRY_CONTENT_TYPE -> "song"

@@ -59,7 +59,7 @@ fun CreateFromTasteDialog(
             color = MaterialTheme.colorScheme.primary,
           )
           Text(
-            text = generationLog ?: "Analyzing taste...",
+            text = generationLog.ifBlank { "Analyzing taste..." },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )

@@ -411,11 +411,8 @@
     <string name="harmonix_brain_learning_level">Ниво на обучение</string>
     <string name="harmonix_brain_initiate">Стартиране</string>
     <string name="harmonix_brain_total_interactions">Общо взаимодействия</string>
-    <string name="harmonix_brain_interactions_tracked">Проследени взаимодействия: %1$d</string>
     <string name="harmonix_brain_discovered_genres">Открити жанрове</string>
-    <string name="harmonix_brain_distinct_genres_identified">Разпознати отделни жанрове: %1$d</string>
     <string name="harmonix_brain_analyzed_artists">Анализирани изпълнители</string>
-    <string name="harmonix_brain_artists_mapped">Картографирани изпълнители: %1$d</string>
     <string name="harmonix_brain_data_management">Управление на данните</string>
     <string name="harmonix_brain_export_profile">Експортиране на профила</string>
     <string name="harmonix_brain_export_profile_desc">Запазване на невронната ви карта във файл</string>

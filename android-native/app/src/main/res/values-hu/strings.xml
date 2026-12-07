@@ -411,11 +411,8 @@
     <string name="harmonix_brain_learning_level">Tanulási szint</string>
     <string name="harmonix_brain_initiate">Kezdeti</string>
     <string name="harmonix_brain_total_interactions">Összes interakció</string>
-    <string name="harmonix_brain_interactions_tracked">%1$d interakció követve</string>
     <string name="harmonix_brain_discovered_genres">Felfedezett műfajok</string>
-    <string name="harmonix_brain_distinct_genres_identified">%1$d különböző műfaj azonosítva</string>
     <string name="harmonix_brain_analyzed_artists">Elemzett előadók</string>
-    <string name="harmonix_brain_artists_mapped">%1$d előadó feltérképezve</string>
     <string name="harmonix_brain_data_management">Adatkezelés</string>
     <string name="harmonix_brain_export_profile">Profil exportálása</string>
     <string name="harmonix_brain_export_profile_desc">A neurális térképed mentése fájlba</string>

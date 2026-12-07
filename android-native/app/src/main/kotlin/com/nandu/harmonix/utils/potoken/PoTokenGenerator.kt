@@ -2,8 +2,9 @@ package com.nandu.harmonix.utils.potoken
 
 import android.webkit.CookieManager
 import com.nandu.harmonix.utils.cipher.CipherDeobfuscator
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -24,9 +25,11 @@ class PoTokenGenerator {
   private var webPoTokenStreamingPot: String? = null
   private var webPoTokenGenerator: PoTokenWebView? = null
 
+  private val initScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
   fun initialize() {
     if (!webViewSupported || webViewBadImpl) return
-    kotlinx.coroutines.GlobalScope.launch(Dispatchers.Main) {
+    initScope.launch {
       try {
         webPoTokenGenLock.withLock {
           if (webPoTokenGenerator == null) {

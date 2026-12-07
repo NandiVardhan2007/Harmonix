@@ -421,11 +421,8 @@
     <string name="harmonix_brain_learning_level">Nivell d\'aprenentatge</string>
     <string name="harmonix_brain_initiate">Inicia</string>
     <string name="harmonix_brain_total_interactions">Interaccions totals</string>
-    <string name="harmonix_brain_interactions_tracked">%1$d interaccions registrades</string>
     <string name="harmonix_brain_discovered_genres">Gèneres descoberts</string>
-    <string name="harmonix_brain_distinct_genres_identified">%1$d gèneres diferents identificats</string>
     <string name="harmonix_brain_analyzed_artists">Artistes analitzats</string>
-    <string name="harmonix_brain_artists_mapped">%1$d artistes mapats</string>
     <string name="harmonix_brain_data_management">Gestió de dades</string>
     <string name="harmonix_brain_export_profile">Exporta el perfil</string>
     <string name="harmonix_brain_export_profile_desc">Desa el vostre mapa neuronal en un fitxer</string>

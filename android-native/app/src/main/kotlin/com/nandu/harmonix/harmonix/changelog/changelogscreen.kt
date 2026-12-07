@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.ClickableText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Error
@@ -141,9 +140,9 @@ fun ChangelogScreen(
             val changelogJson = connection.inputStream.bufferedReader().use { it.readText() }
             val changelogData = JSONObject(changelogJson)
 
-            val desc = changelogData.optString("description", null)
-            val imageUrl = changelogData.optString("image", null)
-            val warning = changelogData.optString("warning", null)
+            val desc = changelogData.optString("description").takeIf { it.isNotBlank() }
+            val imageUrl = changelogData.optString("image").takeIf { it.isNotBlank() }
+            val warning = changelogData.optString("warning").takeIf { it.isNotBlank() }
             val changelogArray = changelogData.optJSONArray("changelog")
 
             val sections = mutableListOf<ChangelogSection>()
@@ -430,16 +429,8 @@ fun ChangelogScreen(
                               .size(6.dp)
                               .background(MaterialTheme.colorScheme.primary, CircleShape),
                         )
-                        ClickableText(
+                        Text(
                           text = annotatedText,
-                          onClick = { offset ->
-                            annotatedText
-                              .getStringAnnotations("URL", offset, offset)
-                              .firstOrNull()
-                              ?.let {
-                                context.safeOpenUri(it.item)
-                              }
-                          },
                           style =
                             MaterialTheme.typography.bodyLarge.copy(
                               color = MaterialTheme.colorScheme.onSurface,
@@ -588,9 +579,9 @@ private fun loadChangelogFromCache(context: Context, versionTag: String): Cached
 
     CachedChangelogData(
       sections = sections,
-      image = cacheData.optString("image", null).takeIf { !it.isNullOrBlank() },
-      description = cacheData.optString("description", null).takeIf { !it.isNullOrBlank() },
-      warning = cacheData.optString("warning", null).takeIf { !it.isNullOrBlank() },
+      image = cacheData.optString("image").takeIf { it.isNotBlank() },
+      description = cacheData.optString("description").takeIf { it.isNotBlank() },
+      warning = cacheData.optString("warning").takeIf { it.isNotBlank() },
     )
   } catch (e: Exception) {
     null

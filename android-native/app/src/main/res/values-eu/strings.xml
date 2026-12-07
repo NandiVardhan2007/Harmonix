@@ -402,11 +402,8 @@
     <string name="harmonix_brain_learning_level">Ikaskuntza-maila</string>
     <string name="harmonix_brain_initiate">Hasi</string>
     <string name="harmonix_brain_total_interactions">Interakzioak guztira</string>
-    <string name="harmonix_brain_interactions_tracked">%1$d interakzioren jarraipena egin da</string>
     <string name="harmonix_brain_discovered_genres">Aurkitutako generoak</string>
-    <string name="harmonix_brain_distinct_genres_identified">%1$d genero desberdin identifikatu dira</string>
     <string name="harmonix_brain_analyzed_artists">Aztertutako artistak</string>
-    <string name="harmonix_brain_artists_mapped">%1$d artista mapatu dira</string>
     <string name="harmonix_brain_data_management">Datuen kudeaketa</string>
     <string name="harmonix_brain_export_profile">Esportatu profila</string>
     <string name="harmonix_brain_export_profile_desc">Gorde zure mapa neurala fitxategi batean</string>

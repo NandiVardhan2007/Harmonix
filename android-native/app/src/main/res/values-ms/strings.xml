@@ -392,11 +392,8 @@
     <string name="harmonix_brain_learning_level">Tahap Pembelajaran</string>
     <string name="harmonix_brain_initiate">Mulakan</string>
     <string name="harmonix_brain_total_interactions">Jumlah Interaksi</string>
-    <string name="harmonix_brain_interactions_tracked">%1$d interaksi dijejaki</string>
     <string name="harmonix_brain_discovered_genres">Genre Ditemui</string>
-    <string name="harmonix_brain_distinct_genres_identified">%1$d genre berbeza dikenal pasti</string>
     <string name="harmonix_brain_analyzed_artists">Artis Dianalisis</string>
-    <string name="harmonix_brain_artists_mapped">%1$d artis dipetakan</string>
     <string name="harmonix_brain_data_management">Pengurusan Data</string>
     <string name="harmonix_brain_export_profile">Eksport Profil</string>
     <string name="harmonix_brain_export_profile_desc">Simpan peta neural anda ke fail</string>

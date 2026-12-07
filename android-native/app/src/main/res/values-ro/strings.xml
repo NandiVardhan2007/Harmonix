@@ -422,11 +422,8 @@
     <string name="harmonix_brain_learning_level">Nivel de învățare</string>
     <string name="harmonix_brain_initiate">Inițiază</string>
     <string name="harmonix_brain_total_interactions">Total interacțiuni</string>
-    <string name="harmonix_brain_interactions_tracked">Număr de interacțiuni monitorizate: %1$d</string>
     <string name="harmonix_brain_discovered_genres">Genuri descoperite</string>
-    <string name="harmonix_brain_distinct_genres_identified">Număr de genuri distincte identificate: %1$d</string>
     <string name="harmonix_brain_analyzed_artists">Artiști analizați</string>
-    <string name="harmonix_brain_artists_mapped">Număr de artiști cartografiați: %1$d</string>
     <string name="harmonix_brain_data_management">Gestionarea datelor</string>
     <string name="harmonix_brain_export_profile">Exportă profilul</string>
     <string name="harmonix_brain_export_profile_desc">Salvează harta neuronală într-un fișier</string>

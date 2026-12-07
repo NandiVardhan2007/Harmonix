@@ -176,15 +176,15 @@ constructor(
   fun generatePlaylist(context: Context, onPlaylistCreated: (String) -> Unit) {
     val currentPrompt = _prompt.value
     val weatherState = _weatherUiState.value
-    val isWeatherActive = _weatherEnabled.value && weatherState is WeatherUiState.Success
+    val activeWeatherInfo =
+      if (_weatherEnabled.value && weatherState is WeatherUiState.Success) weatherState.data
+      else null
+    val isWeatherActive = activeWeatherInfo != null
 
     if (!isWeatherActive && currentPrompt.isBlank()) return
 
     _isGenerating.value = true
     _errorLog.value = null
-
-    val activeWeatherInfo =
-      if (isWeatherActive) (weatherState as WeatherUiState.Success).data else null
 
     viewModelScope.launch {
       val playlistId =

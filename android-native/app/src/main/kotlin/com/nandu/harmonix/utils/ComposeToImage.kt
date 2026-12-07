@@ -99,7 +99,7 @@ object ComposeToImage {
                 val blurRect = RectF(0f, 0f, imageWidth.toFloat(), imageHeight.toFloat())
                 canvas.drawBitmap(blurredBitmap, null, blurRect, null)
 
-                val overlayPaint = Paint().apply { color = 0x4D000000.toInt() }
+                val overlayPaint = Paint().apply { color = 0x4D000000 }
                 canvas.drawRect(blurRect, overlayPaint)
               }
             } catch (e: Exception) {

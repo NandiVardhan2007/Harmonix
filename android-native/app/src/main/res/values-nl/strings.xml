@@ -411,11 +411,8 @@
     <string name="harmonix_brain_learning_level">Leerniveau</string>
     <string name="harmonix_brain_initiate">Initialiseren</string>
     <string name="harmonix_brain_total_interactions">Totaal aantal interacties</string>
-    <string name="harmonix_brain_interactions_tracked">%1$d interacties bijgehouden</string>
     <string name="harmonix_brain_discovered_genres">Ontdekte genres</string>
-    <string name="harmonix_brain_distinct_genres_identified">%1$d verschillende genres geïdentificeerd</string>
     <string name="harmonix_brain_analyzed_artists">Geanalyseerde artiesten</string>
-    <string name="harmonix_brain_artists_mapped">%1$d artiesten in kaart gebracht</string>
     <string name="harmonix_brain_data_management">Gegevensbeheer</string>
     <string name="harmonix_brain_export_profile">Profiel exporteren</string>
     <string name="harmonix_brain_export_profile_desc">Sla je neurale kaart op in een bestand</string>

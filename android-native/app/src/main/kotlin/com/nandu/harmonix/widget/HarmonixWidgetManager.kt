@@ -306,6 +306,7 @@ constructor(
           }
 
         appWidgetManager.updateAppWidget(widgetId, finalViews)
+        @Suppress("DEPRECATION")
         appWidgetManager.notifyAppWidgetViewDataChanged(widgetId, R.id.widget_queue_list)
       }
     }
@@ -894,7 +895,7 @@ constructor(
     if (hasShadow) {
       val shadowPaint =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-          color = 0x30000000.toInt()
+          color = 0x30000000
         }
       canvas.drawCircle(center + 2f, center + 4f, radius, shadowPaint)
     }
@@ -915,7 +916,7 @@ constructor(
       Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 1.2f
-        color = 0x22FFFFFF.toInt()
+        color = 0x22FFFFFF
       }
     val minGroove = radius * 0.48f
     val maxGroove = radius * 0.94f
@@ -932,7 +933,7 @@ constructor(
           SweepGradient(
             center,
             center,
-            intArrayOf(0x00FFFFFF, 0x1EFFFFFF.toInt(), 0x00FFFFFF, 0x1EFFFFFF.toInt(), 0x00FFFFFF),
+            intArrayOf(0x00FFFFFF, 0x1EFFFFFF, 0x00FFFFFF, 0x1EFFFFFF, 0x00FFFFFF),
             floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f),
           )
         style = Paint.Style.FILL
@@ -966,7 +967,7 @@ constructor(
       Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 2.5f
-        color = 0x55FFFFFF.toInt()
+        color = 0x55FFFFFF
       }
     canvas.drawCircle(center, center, labelRadius, rimPaint)
 
@@ -1407,6 +1408,7 @@ constructor(
         putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
         data = Uri.parse("widget://adaptive/queue/$widgetId")
       }
+    @Suppress("DEPRECATION")
     views.setRemoteAdapter(R.id.widget_queue_list, serviceIntent)
     views.setEmptyView(R.id.widget_queue_list, R.id.widget_queue_empty)
 

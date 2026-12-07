@@ -411,11 +411,8 @@
     <string name="harmonix_brain_learning_level">అభ్యాస స్థాయి</string>
     <string name="harmonix_brain_initiate">ప్రారంభించండి</string>
     <string name="harmonix_brain_total_interactions">మొత్తం పరస్పర చర్యలు</string>
-    <string name="harmonix_brain_interactions_tracked">%1$d పరస్పర చర్యలు ట్రాక్ చేయబడ్డాయి</string>
     <string name="harmonix_brain_discovered_genres">కనుగొన్న శైలులు</string>
-    <string name="harmonix_brain_distinct_genres_identified">%1$d విభిన్న శైలులు గుర్తించబడ్డాయి</string>
     <string name="harmonix_brain_analyzed_artists">విశ్లేషించిన కళాకారులు</string>
-    <string name="harmonix_brain_artists_mapped">%1$d కళాకారులు మ్యాప్ చేయబడ్డారు</string>
     <string name="harmonix_brain_data_management">డేటా నిర్వహణ</string>
     <string name="harmonix_brain_export_profile">ప్రొఫైల్‌ను ఎగుమతి చేయండి</string>
     <string name="harmonix_brain_export_profile_desc">మీ న్యూరల్ మ్యాప్‌ను ఫైల్‌లో సేవ్ చేయండి</string>

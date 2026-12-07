@@ -432,11 +432,8 @@
     <string name="harmonix_brain_learning_level">Уровень обучения</string>
     <string name="harmonix_brain_initiate">Запустить</string>
     <string name="harmonix_brain_total_interactions">Общее количество взаимодействий</string>
-    <string name="harmonix_brain_interactions_tracked">Отслежено взаимодействий: %1$d</string>
     <string name="harmonix_brain_discovered_genres">Обнаруженные жанры</string>
-    <string name="harmonix_brain_distinct_genres_identified">Обнаружено %1$d различных жанров</string>
     <string name="harmonix_brain_analyzed_artists">Проанализированные исполнители</string>
-    <string name="harmonix_brain_artists_mapped">Сопоставлено исполнителей: %1$d</string>
     <string name="harmonix_brain_data_management">Управление данными</string>
     <string name="harmonix_brain_export_profile">Экспорт профиля</string>
     <string name="harmonix_brain_export_profile_desc">Сохранить вашу нейронную карту в файл</string>

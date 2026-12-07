@@ -571,9 +571,9 @@ fun NavGraphBuilder.navigationBuilder(
       }
     val viewModel: com.nandu.harmonix.spotifyimport.SpotifyImportViewModel =
       if (parentEntry != null) {
-        androidx.hilt.navigation.compose.hiltViewModel(parentEntry)
+        androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel(parentEntry)
       } else {
-        androidx.hilt.navigation.compose.hiltViewModel()
+        androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
       }
     SpotifyLoginScreen(
       navController = navController,

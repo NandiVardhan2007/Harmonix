@@ -424,11 +424,8 @@
     <string name="harmonix_brain_learning_level">Antas ng Pagkatuto</string>
     <string name="harmonix_brain_initiate">Simulan</string>
     <string name="harmonix_brain_total_interactions">Kabuuang mga Interaksyon</string>
-    <string name="harmonix_brain_interactions_tracked">%1$d interaksyon ang nasubaybayan</string>
     <string name="harmonix_brain_discovered_genres">Mga Natuklasang Genre</string>
-    <string name="harmonix_brain_distinct_genres_identified">%1$d natatanging genre ang natukoy</string>
     <string name="harmonix_brain_analyzed_artists">Mga Nasuring Artist</string>
-    <string name="harmonix_brain_artists_mapped">%1$d artist ang na-map</string>
     <string name="harmonix_brain_data_management">Pamamahala ng Data</string>
     <string name="harmonix_brain_export_profile">I-export ang Profile</string>
     <string name="harmonix_brain_export_profile_desc">I-save ang iyong neural map sa isang file</string>

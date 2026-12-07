@@ -747,8 +747,11 @@ fun ProfileScreen(
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
                   )
                 }
-                val live = friend.listeningStatus
-                val isListening = live?.isListening == true && !live.title.isNullOrBlank()
+                val activeLive =
+                  friend.listeningStatus?.takeIf {
+                    it.isListening && !it.title.isNullOrBlank()
+                  }
+                val isListening = activeLive != null
                 Row(
                   modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                   verticalAlignment = Alignment.CenterVertically,
@@ -790,7 +793,7 @@ fun ProfileScreen(
                       }
                     }
 
-                    if (isListening) {
+                    if (activeLive != null) {
                       Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -803,7 +806,10 @@ fun ProfileScreen(
                         )
                         Text(
                           text =
-                            listOfNotNull(live?.title, live?.artist?.takeIf { it.isNotBlank() })
+                            listOfNotNull(
+                                activeLive.title,
+                                activeLive.artist?.takeIf { it.isNotBlank() },
+                              )
                               .joinToString(" · "),
                           style = MaterialTheme.typography.bodySmall,
                           color = MaterialTheme.colorScheme.primary,
@@ -821,11 +827,12 @@ fun ProfileScreen(
                     }
                   }
 
-                  if (isListening && !live?.trackId.isNullOrBlank() && playerConnection != null) {
+                  val trackId = activeLive?.trackId?.takeIf { it.isNotBlank() }
+                  if (trackId != null && playerConnection != null) {
                     IconButton(
                       onClick = {
                         playerConnection.playQueue(
-                          YouTubeQueue(WatchEndpoint(videoId = live!!.trackId!!)),
+                          YouTubeQueue(WatchEndpoint(videoId = trackId)),
                         )
                       },
                     ) {

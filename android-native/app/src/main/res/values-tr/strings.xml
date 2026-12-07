@@ -430,11 +430,8 @@
     <string name="harmonix_brain_learning_level">Öğrenme Düzeyi</string>
     <string name="harmonix_brain_initiate">Başlat</string>
     <string name="harmonix_brain_total_interactions">Toplam Etkileşim</string>
-    <string name="harmonix_brain_interactions_tracked">%1$d etkileşim izlendi</string>
     <string name="harmonix_brain_discovered_genres">Keşfedilen Türler</string>
-    <string name="harmonix_brain_distinct_genres_identified">%1$d farklı tür belirlendi</string>
     <string name="harmonix_brain_analyzed_artists">Analiz Edilen Sanatçılar</string>
-    <string name="harmonix_brain_artists_mapped">%1$d sanatçı eşlendi</string>
     <string name="harmonix_brain_data_management">Veri Yönetimi</string>
     <string name="harmonix_brain_export_profile">Profili Dışa Aktar</string>
     <string name="harmonix_brain_export_profile_desc">Sinirsel haritanızı bir dosyaya kaydedin</string>

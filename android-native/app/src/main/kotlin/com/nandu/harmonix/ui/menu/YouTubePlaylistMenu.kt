@@ -150,7 +150,7 @@ fun YouTubePlaylistMenu(
                   songTitle = song.title,
                   songArtist = song.artists.joinToString { it.name },
                   songAlbum = song.album?.name ?: "",
-                  artworkUrl = song.thumbnail ?: "",
+                  artworkUrl = song.thumbnail,
                   targetDirectoryUri = exportDirectoryUri,
                 )
               }
@@ -670,7 +670,7 @@ fun YouTubePlaylistMenu(
                               songTitle = song.title,
                               songArtist = song.artists.joinToString { it.name },
                               songAlbum = song.album?.name ?: "",
-                              artworkUrl = song.thumbnail ?: "",
+                              artworkUrl = song.thumbnail,
                               targetDirectoryUri = exportDirectoryUri,
                             )
                           }

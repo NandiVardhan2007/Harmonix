@@ -451,11 +451,8 @@
     <string name="harmonix_brain_learning_level">مستوى التعلم</string>
     <string name="harmonix_brain_initiate">بدء</string>
     <string name="harmonix_brain_total_interactions">إجمالي التفاعلات</string>
-    <string name="harmonix_brain_interactions_tracked">تم تتبع %1$d تفاعل</string>
     <string name="harmonix_brain_discovered_genres">الأنواع الموسيقية المكتشفة</string>
-    <string name="harmonix_brain_distinct_genres_identified">تم تحديد %1$d نوع موسيقي مميز</string>
     <string name="harmonix_brain_analyzed_artists">الفنانون الذين تم تحليلهم</string>
-    <string name="harmonix_brain_artists_mapped">تمت مطابقة %1$d فنان</string>
     <string name="harmonix_brain_data_management">إدارة البيانات</string>
     <string name="harmonix_brain_export_profile">تصدير الملف الشخصي</string>
     <string name="harmonix_brain_export_profile_desc">حفظ خريطتك العصبية في ملف</string>

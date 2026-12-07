@@ -194,7 +194,7 @@ class AudioExportService : Service() {
 
     httpClient.newCall(request).execute().use { response ->
       if (!response.isSuccessful) error("Stream request failed with ${response.code}")
-      val body = response.body ?: error("No response body")
+      val body = response.body
       totalBytes = body.contentLength().takeIf { it > 0 } ?: totalLength
       val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
       body.byteStream().use { input ->
@@ -224,7 +224,7 @@ class AudioExportService : Service() {
     return runCatching {
       httpClient.newCall(Request.Builder().url(artworkUrl).build()).execute().use { response ->
         if (!response.isSuccessful) return@use
-        response.body?.byteStream()?.use { input ->
+        response.body.byteStream().use { input ->
           destFile.outputStream().use { output ->
             input.copyTo(output)
             output.flush()
@@ -326,19 +326,21 @@ class AudioExportService : Service() {
   override fun onBind(intent: Intent?): IBinder? = null
 
   private fun finishExports() {
-    serviceScope.launch(NonCancellable) {
-      try {
-        dataStore.edit { preferences ->
-          if (exports.isIdle) {
-            preferences.remove(ExportingSongIdsKey)
-            preferences.remove(ExportProgressKey)
+    serviceScope.launch(Dispatchers.IO) {
+      withContext(NonCancellable) {
+        try {
+          dataStore.edit { preferences ->
+            if (exports.isIdle) {
+              preferences.remove(ExportingSongIdsKey)
+              preferences.remove(ExportProgressKey)
+            }
           }
-        }
-      } catch (e: Exception) {
-        Timber.e(e, "Unable to clear export state")
-      } finally {
-        withContext(Dispatchers.Main.immediate) {
-          if (exports.isIdle) stopSelf()
+        } catch (e: Exception) {
+          Timber.e(e, "Unable to clear export state")
+        } finally {
+          withContext(Dispatchers.Main.immediate) {
+            if (exports.isIdle) stopSelf()
+          }
         }
       }
     }

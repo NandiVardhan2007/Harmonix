@@ -29,6 +29,7 @@ import SettingsScreen from './screens/SettingsScreen';
 import { usePlayer } from './context/PlayerContext';
 import { useAuth } from './context/AuthContext';
 import { CollectionService } from './services/collections';
+import { DiagnosticsService } from './services/diagnostics';
 import { StorageService } from './services/storage';
 
 export default function App() {
@@ -80,6 +81,11 @@ export default function App() {
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
 
   // Automatic check for updates on startup (matching Android HarmonixRoot)
+  useEffect(() => {
+    DiagnosticsService.installGlobalHandlers();
+    DiagnosticsService.flushQueuedReports();
+  }, []);
+
   useEffect(() => {
     let isMounted = true;
     const runUpdateCheck = async () => {

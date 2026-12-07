@@ -139,7 +139,7 @@ object AutomotiveArtwork {
         fetchJpeg(context, url, PROVIDER_SIZE_PX, PROVIDER_JPEG_QUALITY, PROVIDER_LOAD_TIMEOUT_MS)
       } ?: return null
     // Write then rename, so a concurrent reader never sees a partial file.
-    val tmp = File(dir, "${file.name}.${Thread.currentThread().id}.tmp")
+    val tmp = File(dir, "${file.name}.${System.nanoTime()}.tmp")
     try {
       tmp.writeBytes(data)
       if (!tmp.renameTo(file)) tmp.delete()

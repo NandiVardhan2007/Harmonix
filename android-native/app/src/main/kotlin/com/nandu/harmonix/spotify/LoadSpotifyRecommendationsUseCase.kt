@@ -113,7 +113,7 @@ constructor(
                         com.nandu.harmonix.db.entities.ArtistEntity(
                           id = topArtist.id,
                           name = topArtist.name,
-                          thumbnailUrl = topArtist.images?.firstOrNull()?.url,
+                          thumbnailUrl = topArtist.images.firstOrNull()?.url,
                         ),
                       songCount = 0,
                     )

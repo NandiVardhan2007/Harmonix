@@ -402,11 +402,8 @@
     <string name="harmonix_brain_learning_level">Læringsnivå</string>
     <string name="harmonix_brain_initiate">Start</string>
     <string name="harmonix_brain_total_interactions">Samla tal på interaksjonar</string>
-    <string name="harmonix_brain_interactions_tracked">%1$d interaksjonar registrerte</string>
     <string name="harmonix_brain_discovered_genres">Oppdaga sjangrar</string>
-    <string name="harmonix_brain_distinct_genres_identified">%1$d ulike sjangrar identifiserte</string>
     <string name="harmonix_brain_analyzed_artists">Analyserte artistar</string>
-    <string name="harmonix_brain_artists_mapped">%1$d artistar kartlagde</string>
     <string name="harmonix_brain_data_management">Datahandsaming</string>
     <string name="harmonix_brain_export_profile">Eksporter profil</string>
     <string name="harmonix_brain_export_profile_desc">Lagre det nevrale kartet ditt i ei fil</string>

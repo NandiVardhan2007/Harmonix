@@ -424,11 +424,8 @@
     <string name="harmonix_brain_learning_level">سطح یادگیری</string>
     <string name="harmonix_brain_initiate">آغاز</string>
     <string name="harmonix_brain_total_interactions">مجموع تعامل‌ها</string>
-    <string name="harmonix_brain_interactions_tracked">%1$d تعامل ثبت شده است</string>
     <string name="harmonix_brain_discovered_genres">سبک‌های کشف‌شده</string>
-    <string name="harmonix_brain_distinct_genres_identified">%1$d سبک متمایز شناسایی شده است</string>
     <string name="harmonix_brain_analyzed_artists">هنرمندان تحلیل‌شده</string>
-    <string name="harmonix_brain_artists_mapped">%1$d هنرمند نگاشت شده است</string>
     <string name="harmonix_brain_data_management">مدیریت داده‌ها</string>
     <string name="harmonix_brain_export_profile">برون‌بری نمایه</string>
     <string name="harmonix_brain_export_profile_desc">نقشهٔ عصبی خود را در یک فایل ذخیره کنید</string>

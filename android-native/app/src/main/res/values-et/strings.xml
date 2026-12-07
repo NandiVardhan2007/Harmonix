@@ -411,11 +411,8 @@
     <string name="harmonix_brain_learning_level">Õppetase</string>
     <string name="harmonix_brain_initiate">Algata</string>
     <string name="harmonix_brain_total_interactions">Interaktsioone kokku</string>
-    <string name="harmonix_brain_interactions_tracked">%1$d interaktsiooni jälgitud</string>
     <string name="harmonix_brain_discovered_genres">Avastatud žanrid</string>
-    <string name="harmonix_brain_distinct_genres_identified">%1$d erinevat žanri tuvastatud</string>
     <string name="harmonix_brain_analyzed_artists">Analüüsitud artistid</string>
-    <string name="harmonix_brain_artists_mapped">%1$d artisti kaardistatud</string>
     <string name="harmonix_brain_data_management">Andmehaldus</string>
     <string name="harmonix_brain_export_profile">Ekspordi profiil</string>
     <string name="harmonix_brain_export_profile_desc">Salvesta oma närvikaart faili</string>

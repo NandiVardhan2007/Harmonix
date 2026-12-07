@@ -430,11 +430,8 @@
     <string name="harmonix_brain_learning_level">Leibhéal foghlama</string>
     <string name="harmonix_brain_initiate">Tosaigh</string>
     <string name="harmonix_brain_total_interactions">Idirghníomhaíochtaí iomlána</string>
-    <string name="harmonix_brain_interactions_tracked">Rianaíodh %1$d idirghníomhaíocht</string>
     <string name="harmonix_brain_discovered_genres">Seánraí aimsithe</string>
-    <string name="harmonix_brain_distinct_genres_identified">Aithníodh %1$d seánra ar leith</string>
     <string name="harmonix_brain_analyzed_artists">Ealaíontóirí anailísithe</string>
-    <string name="harmonix_brain_artists_mapped">Mapáladh %1$d ealaíontóir</string>
     <string name="harmonix_brain_data_management">Bainistiú sonraí</string>
     <string name="harmonix_brain_export_profile">Easpórtáil próifíl</string>
     <string name="harmonix_brain_export_profile_desc">Sábháil do léarscáil néarach i gcomhad</string>

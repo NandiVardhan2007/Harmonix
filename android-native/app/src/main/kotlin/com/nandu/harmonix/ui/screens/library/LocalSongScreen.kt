@@ -477,7 +477,7 @@ fun LocalSongScreen(
               }
             },
             colors =
-              TopAppBarDefaults.largeTopAppBarColors(
+              TopAppBarDefaults.topAppBarColors(
                 containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
                 scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
               ),
@@ -1038,10 +1038,10 @@ private fun LocalSongScanSheet(
       scanState.isScanning -> stringResource(R.string.scanning_device)
       hasError -> stringResource(R.string.local_songs_scan_failed)
       !hasStoragePermission -> stringResource(R.string.local_songs_permission_body)
-      hasSummary ->
+      lastSummary != null ->
         stringResource(
           R.string.local_songs_scan_summary,
-          lastSummary!!.scannedSongs,
+          lastSummary.scannedSongs,
           lastSummary.removedSongs,
         )
       else -> stringResource(R.string.local_songs_ready_desc)

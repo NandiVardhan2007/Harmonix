@@ -154,7 +154,7 @@ constructor(
               val canvasUrl =
                 AppleMusicCanvasProvider.getBySongArtist(
                     song = item.title,
-                    artist = page.artist?.title ?: "",
+                    artist = page.artist.title,
                   )
                   ?.preferredAnimationUrl
 

@@ -193,6 +193,19 @@ export const AuthService = {
         idToken: token,
       };
 
+      await this.resendSignupOtp(cleanEmail, { throwOnError: true });
+
+      this._pendingSignupEmail = cleanEmail.toLowerCase();
+      this._pendingSignupUser = user;
+      return { success: true, needsOtp: true };
+    } catch (err) {
+      return { success: false, error: this.formatAuthError(err) };
+    }
+  },
+
+  async resendSignupOtp(email, { throwOnError = false } = {}) {
+    try {
+      const cleanEmail = email.trim();
       const baseUrl = getBackendUrl();
       const otpRes = await fetch(`${baseUrl}/api/v1/auth/otp/send`, {
         method: 'POST',
@@ -201,13 +214,13 @@ export const AuthService = {
       });
       if (!otpRes.ok) {
         const errBody = await otpRes.json().catch(() => ({}));
-        throw new Error(errBody.message || 'Could not send verification email');
+        const message = errBody.message || 'Could not send verification email';
+        if (throwOnError) throw new Error(message);
+        return { success: false, error: message };
       }
-
-      this._pendingSignupEmail = cleanEmail.toLowerCase();
-      this._pendingSignupUser = user;
-      return { success: true, needsOtp: true };
+      return { success: true };
     } catch (err) {
+      if (throwOnError) throw err;
       return { success: false, error: this.formatAuthError(err) };
     }
   },

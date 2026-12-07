@@ -164,7 +164,8 @@ class BluetoothAudioTracker(private val context: Context) {
     }
 
     try {
-      val adapter = BluetoothAdapter.getDefaultAdapter()
+      val manager = context.getSystemService(android.bluetooth.BluetoothManager::class.java)
+      val adapter = manager?.adapter
       adapter?.getProfileProxy(context, profileListener, BluetoothProfile.A2DP)
     } catch (e: Throwable) {
       Log.w(TAG, "Failed to bind A2DP profile proxy", e)
@@ -186,7 +187,8 @@ class BluetoothAudioTracker(private val context: Context) {
     val proxy = a2dpProfile
     if (proxy != null) {
       try {
-        BluetoothAdapter.getDefaultAdapter()?.closeProfileProxy(BluetoothProfile.A2DP, proxy)
+        val manager = context.getSystemService(android.bluetooth.BluetoothManager::class.java)
+        manager?.adapter?.closeProfileProxy(BluetoothProfile.A2DP, proxy)
       } catch (_: Throwable) {}
       a2dpProfile = null
     }
@@ -311,7 +313,7 @@ class BluetoothAudioTracker(private val context: Context) {
         )
       } else {
         @Suppress("DEPRECATION") intent.getParcelableExtra(EXTRA_CODEC_STATUS)
-      } ?: intent.extras?.get(EXTRA_CODEC_STATUS)
+      }
 
     if (codecStatus != null) {
       val parsed = parseCodecStatusObject(codecStatus, deviceName)
@@ -347,6 +349,7 @@ class BluetoothAudioTracker(private val context: Context) {
     codecConfig: android.bluetooth.BluetoothCodecConfig,
     deviceName: String,
   ): BluetoothTelemetry {
+    @Suppress("DEPRECATION")
     val codecType = codecConfig.codecType
     val sampleRateMask = codecConfig.sampleRate
     val bitsMask = codecConfig.bitsPerSample

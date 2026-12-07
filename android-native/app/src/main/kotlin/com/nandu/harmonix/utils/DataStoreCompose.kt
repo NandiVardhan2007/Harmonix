@@ -39,7 +39,7 @@ fun <T> rememberPreference(
             ) {
               defaultValue
             } else {
-              (value ?: defaultValue) as T
+              value ?: defaultValue
             }
           }
           .distinctUntilChanged()
@@ -79,9 +79,7 @@ inline fun <reified T : Enum<T>> rememberEnumPreference(
               } catch (e: Exception) {
                 null
               }
-            (if (value != null && value !is String) null else value as String?).toEnum(
-              defaultValue = defaultValue,
-            )
+            value.toEnum(defaultValue = defaultValue)
           }
           .distinctUntilChanged()
       }

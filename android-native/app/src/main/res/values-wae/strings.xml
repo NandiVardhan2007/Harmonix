@@ -401,11 +401,8 @@
     <string name="harmonix_brain_learning_level">Lärnstufe</string>
     <string name="harmonix_brain_initiate">Starte</string>
     <string name="harmonix_brain_total_interactions">Interaktione insgesamt</string>
-    <string name="harmonix_brain_interactions_tracked">%1$d Interaktione erfasst</string>
     <string name="harmonix_brain_discovered_genres">Entdeckti Genres</string>
-    <string name="harmonix_brain_distinct_genres_identified">%1$d verschideni Genres erkannt</string>
     <string name="harmonix_brain_analyzed_artists">Analysierti Künschtler</string>
-    <string name="harmonix_brain_artists_mapped">%1$d Künschtler zugeordnet</string>
     <string name="harmonix_brain_data_management">Dateverwaltig</string>
     <string name="harmonix_brain_export_profile">Profil exportiere</string>
     <string name="harmonix_brain_export_profile_desc">Dini neural Charte in ere Datei speichere</string>

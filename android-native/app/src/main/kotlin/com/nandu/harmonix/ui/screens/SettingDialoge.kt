@@ -91,7 +91,7 @@ fun SettingDialoge(
     profileUser?.avatarUrl?.takeIf { it.isNotBlank() } ?: accountImageUrl
   val displayAccountName =
     when {
-      !profileUser?.displayName.isNullOrBlank() -> profileUser!!.displayName
+      profileUser != null && profileUser.displayName.isNotBlank() -> profileUser.displayName
       isYtmLoggedIn && accountName.isNotBlank() && accountName != "Guest" -> accountName
       isYtmLoggedIn && accountNamePref.isNotBlank() -> accountNamePref
       cloudUser != null -> cloudUser!!.email.substringBefore('@').ifBlank { "Harmonix User" }
@@ -99,8 +99,8 @@ fun SettingDialoge(
     }
   val displayAccountSubtitle =
     when {
-      !profileUser?.username.isNullOrBlank() ->
-        profileUser!!.username.let { u -> if (u.startsWith("@")) u else "@$u" }
+      profileUser != null && profileUser.username.isNotBlank() ->
+        profileUser.username.let { u -> if (u.startsWith("@")) u else "@$u" }
       isYtmLoggedIn -> accountEmail.ifEmpty { cloudUser?.email ?: "Logged In" }
       cloudUser != null -> cloudUser!!.email.ifEmpty { "Logged In" }
       else -> "Not Logged In"

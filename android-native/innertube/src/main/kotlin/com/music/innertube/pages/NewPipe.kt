@@ -259,7 +259,7 @@ object NewPipeExtractor {
       val list = mutableListOf<NewPipeVideoTrack>()
 
       for (vs in streamInfo.videoStreams) {
-        val url = vs.content ?: continue
+        val url = vs.content.takeIf { it.isNotBlank() } ?: continue
         val h = if (vs.height > 0) vs.height else 360
         list.add(
           NewPipeVideoTrack(
@@ -273,7 +273,7 @@ object NewPipeExtractor {
       }
 
       for (vs in streamInfo.videoOnlyStreams) {
-        val url = vs.content ?: continue
+        val url = vs.content.takeIf { it.isNotBlank() } ?: continue
         val h = if (vs.height > 0) vs.height else 720
         list.add(
           NewPipeVideoTrack(

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.ClickableText
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -31,11 +30,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.nandu.harmonix.ui.utils.safeOpenUri
@@ -172,6 +174,7 @@ fun detachedItemShape(): RoundedCornerShape = RoundedCornerShape(EndCornerRadius
  */
 @Composable
 fun String.parseMarkdown(): androidx.compose.ui.text.AnnotatedString {
+  val context = LocalContext.current
   val cleanText =
     this.replace(Regex("^(?:[-*+•]|\\d+\\.)\\s+"), "")
       .replace(Regex("\\[\\[([^\\]]+)\\]\\(([^)]+)\\)\\](?:\\([^)]+\\))?"), "[$1]($2)")
@@ -179,6 +182,10 @@ fun String.parseMarkdown(): androidx.compose.ui.text.AnnotatedString {
   var currentIndex = 0
   val primaryColor = MaterialTheme.colorScheme.primary
   val codeBgColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
+  val linkStyles =
+    TextLinkStyles(
+      style = SpanStyle(color = primaryColor, textDecoration = TextDecoration.Underline),
+    )
 
   val pattern =
     Regex(
@@ -210,24 +217,28 @@ fun String.parseMarkdown(): androidx.compose.ui.text.AnnotatedString {
       match.groups[7] != null -> { // [link](url)
         val text = match.groups[8]!!.value
         val url = match.groups[9]!!.value
-        val startIndex = builder.length
-        builder.withStyle(
-          SpanStyle(color = primaryColor, textDecoration = TextDecoration.Underline),
+        builder.withLink(
+          LinkAnnotation.Url(
+            url = url,
+            styles = linkStyles,
+            linkInteractionListener = { context.safeOpenUri(url) },
+          ),
         ) {
           append(text)
         }
-        builder.addStringAnnotation("URL", url, startIndex, builder.length)
       }
       match.groups[10] != null -> { // bare url
         val url = match.groups[10]!!.value
-        val startIndex = builder.length
         val fullUrl = if (url.startsWith("http")) url else "https://$url"
-        builder.withStyle(
-          SpanStyle(color = primaryColor, textDecoration = TextDecoration.Underline),
+        builder.withLink(
+          LinkAnnotation.Url(
+            url = fullUrl,
+            styles = linkStyles,
+            linkInteractionListener = { context.safeOpenUri(fullUrl) },
+          ),
         ) {
           append(url)
         }
-        builder.addStringAnnotation("URL", fullUrl, startIndex, builder.length)
       }
     }
     currentIndex = match.range.last + 1
@@ -272,13 +283,8 @@ fun ChangelogItem(
             .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50)),
       )
       androidx.compose.foundation.layout.Spacer(modifier = Modifier.size(16.dp))
-      ClickableText(
+      Text(
         text = annotatedText,
-        onClick = { offset ->
-          annotatedText.getStringAnnotations("URL", offset, offset).firstOrNull()?.let {
-            context.safeOpenUri(it.item)
-          }
-        },
         style =
           MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
       )

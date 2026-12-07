@@ -36,8 +36,10 @@ import {
   WifiOff,
   Zap,
 } from 'lucide-react';
+import { Checkbox, Description, Surface } from '@heroui/react';
 import { useTheme, ACCENT_PALETTES, FONT_OPTIONS } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
+import { DiagnosticsService } from '../services/diagnostics';
 import { StorageService } from '../services/storage';
 
 export default function SettingsScreen() {
@@ -67,6 +69,9 @@ export default function SettingsScreen() {
   const [lastFmSession, setLastFmSession] = useState(settings.lastFmSession || '');
 
   const [downloadCount, setDownloadCount] = useState(() => StorageService.getDownloads().length);
+  const [queuedDiagnosticsCount, setQueuedDiagnosticsCount] = useState(
+    () => DiagnosticsService.getQueuedReports().length,
+  );
   const [downloadsCleared, setDownloadsCleared] = useState(false);
   const [cacheCleared, setCacheCleared] = useState(false);
   const [savedFeedback, setSavedFeedback] = useState(false);
@@ -232,6 +237,7 @@ export default function SettingsScreen() {
           { id: 'DOWNLOADS', label: 'Storage' },
           { id: 'AI', label: 'AI Services' },
           { id: 'BACKUP', label: 'Backup' },
+          { id: 'PRIVACY', label: 'Privacy & Diagnostics' },
           { id: 'UPDATES', label: 'About & Updates' },
         ].map((cat) => {
           const isSelected = activeCategory === cat.id;
@@ -959,7 +965,97 @@ export default function SettingsScreen() {
           </div>
         )}
 
-        {/* 9. Software Updates & Releases */}
+        {/* 9. Privacy, Crash Logs & Diagnostics Agreement */}
+        {(activeCategory === 'ALL' || activeCategory === 'PRIVACY') && (
+          <Surface className="flex w-full flex-col gap-4 rounded-2xl border border-border/80 bg-[#181820] p-6 shadow-sm">
+            <div className="flex items-center justify-between border-b border-[#242430] pb-3">
+              <div className="flex items-center gap-2.5 font-bold text-sm text-white">
+                <Shield size={18} style={{ color: activeAccent.hex }} />
+                <span>User Agreement, Crash Logs &amp; Diagnostics</span>
+              </div>
+              <span className="text-[11px] font-medium text-muted">
+                {settings.diagnosticsConsent ? 'Sharing Enabled' : 'Sharing Disabled'}
+              </span>
+            </div>
+
+            <div className="flex flex-col gap-4">
+              <Checkbox
+                id="settings-user-agreement"
+                isSelected={Boolean(settings.termsAccepted)}
+                name="termsAccepted"
+                variant="secondary"
+                onChange={(selected) =>
+                  updateSettings({
+                    termsAccepted: selected,
+                    termsAcceptedAt: selected ? Date.now() : null,
+                  })
+                }
+              >
+                <Checkbox.Content className="items-start gap-3">
+                  <Checkbox.Control className="mt-0.5 border border-border/80 bg-default data-[selected=true]:border-accent before:bg-accent">
+                    <Checkbox.Indicator />
+                  </Checkbox.Control>
+                  <span className="text-xs font-semibold text-foreground">
+                    Harmonix User Agreement &amp; Privacy Notice
+                  </span>
+                </Checkbox.Content>
+                <Description className="text-xs text-muted">
+                  Confirms acceptance of Harmonix usage and cross-device cloud sync terms.
+                </Description>
+              </Checkbox>
+
+              <Checkbox
+                id="settings-diagnostics-consent"
+                isSelected={Boolean(settings.diagnosticsConsent)}
+                name="diagnosticsConsent"
+                variant="secondary"
+                onChange={(selected) => {
+                  updateSettings({
+                    diagnosticsConsent: selected,
+                    diagnosticsUpdatedAt: Date.now(),
+                  });
+                  if (selected) {
+                    DiagnosticsService.flushQueuedReports().then((res) => {
+                      setQueuedDiagnosticsCount(res.remaining);
+                    });
+                  }
+                }}
+              >
+                <Checkbox.Content className="items-start gap-3">
+                  <Checkbox.Control className="mt-0.5 border border-border/80 bg-default data-[selected=true]:border-accent before:bg-accent">
+                    <Checkbox.Indicator />
+                  </Checkbox.Control>
+                  <span className="text-xs font-semibold text-foreground">
+                    Share crash log data &amp; diagnostics for future improvements
+                  </span>
+                </Checkbox.Content>
+                <Description className="text-xs text-muted">
+                  Sends anonymized stack traces, audio engine errors, and version info to help improve stability. Tokens, emails, and library data are stripped before logging.
+                </Description>
+              </Checkbox>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#242430] pt-3 text-xs">
+              <span className="text-muted">
+                Queued local reports: <span className="font-semibold text-foreground">{queuedDiagnosticsCount}</span>
+              </span>
+              {queuedDiagnosticsCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    DiagnosticsService.clearQueuedReports();
+                    setQueuedDiagnosticsCount(0);
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-[#22222E] hover:bg-[#2C2C3A] text-white font-semibold transition-colors cursor-pointer"
+                >
+                  Clear Local Crash Logs
+                </button>
+              )}
+            </div>
+          </Surface>
+        )}
+
+        {/* 10. Software Updates & Releases */}
         {(activeCategory === 'ALL' || activeCategory === 'UPDATES') && (
           <div className="bg-[#181820] border border-[#282836] rounded-2xl p-6 space-y-4 shadow-sm">
             <div className="flex items-center justify-between border-b border-[#242430] pb-3">
@@ -968,7 +1064,7 @@ export default function SettingsScreen() {
                 <span>Harmonix Updates & In-Place Upgrades</span>
               </div>
               <span className="text-xs font-mono text-gray-400 bg-[#121216] px-2.5 py-1 rounded-md border border-[#262634]">
-                v{updateInfo?.currentVersion || '2.2.7'}
+                v{updateInfo?.currentVersion || '3.0.0'}
               </span>
             </div>
 
@@ -1097,7 +1193,7 @@ export default function SettingsScreen() {
 
         {/* About App Footer */}
         <div className="pt-6 border-t border-[#242430] flex flex-col sm:flex-row items-center justify-between text-gray-500 text-xs">
-          <div>Harmonix Desktop v2.2.7 • 320kbps Lossless Audio Engine</div>
+          <div>Harmonix Desktop v3.0.0 • 320kbps Lossless Audio Engine</div>
           <div>Developed by Nandi Vardhan</div>
         </div>
       </form>

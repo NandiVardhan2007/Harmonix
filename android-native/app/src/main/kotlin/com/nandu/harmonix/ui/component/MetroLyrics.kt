@@ -1001,7 +1001,7 @@ private fun WordLevelCanvasLyrics(
               }
             },
           ) {
-            if (shouldGlow && wordItem != null) {
+            if (shouldGlow) {
               val sMs = wordItem.startTime * 1000
               val eMs = wordItem.endTime * 1000
               val dur = eMs - sMs

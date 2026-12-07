@@ -150,7 +150,9 @@ constructor(
                   }
 
                   try {
-                    val dbPath = database.openHelper.writableDatabase.path
+                    val dbPath =
+                      database.openHelper.writableDatabase.path
+                        ?: throw IllegalStateException("Writable database path is unavailable")
                     database.checkpoint()
                     database.close()
                     Timber.tag("RESTORE").i("Overwriting DB at path: $dbPath")

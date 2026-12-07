@@ -34,6 +34,10 @@ const DEFAULT_SETTINGS = {
   scrobblingEnabled: false,
   listenBrainzToken: '',
   lastFmSession: '',
+  termsAccepted: false,
+  termsAcceptedAt: null,
+  diagnosticsConsent: false,
+  diagnosticsUpdatedAt: null,
   syncBaseUrl: 'https://harmonix-api-mqsh.onrender.com',
 };
 
@@ -302,7 +306,7 @@ export const StorageService = {
   // Backup & Restore
   exportBackup() {
     const backup = {
-      version: '2.2.4',
+      version: '3.0.0',
       exportedAt: new Date().toISOString(),
       likedSongs: this.getLikedSongs(),
       playlists: this.getPlaylists(),

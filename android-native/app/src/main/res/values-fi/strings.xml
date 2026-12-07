@@ -411,11 +411,8 @@
     <string name="harmonix_brain_learning_level">Oppimistaso</string>
     <string name="harmonix_brain_initiate">Aloita</string>
     <string name="harmonix_brain_total_interactions">Vuorovaikutuksia yhteensä</string>
-    <string name="harmonix_brain_interactions_tracked">%1$d vuorovaikutusta seurattu</string>
     <string name="harmonix_brain_discovered_genres">Löydetyt tyylilajit</string>
-    <string name="harmonix_brain_distinct_genres_identified">%1$d eri tyylilajia tunnistettu</string>
     <string name="harmonix_brain_analyzed_artists">Analysoidut artistit</string>
-    <string name="harmonix_brain_artists_mapped">%1$d artistia kartoitettu</string>
     <string name="harmonix_brain_data_management">Tietojen hallinta</string>
     <string name="harmonix_brain_export_profile">Vie profiili</string>
     <string name="harmonix_brain_export_profile_desc">Tallenna neuroverkkokarttasi tiedostoon</string>

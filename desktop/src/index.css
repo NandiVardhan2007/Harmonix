@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "@heroui/styles";
 
 @theme {
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
@@ -24,6 +25,7 @@
   
   /* Harmonix signature coral */
   --accent: #FA2D48;
+  --accent-foreground: #FFFFFF;
   --accent-warm: #DC1F3A;
   --accent-glow: rgba(250, 45, 72, 0.35);
   --ambient-art: rgba(250, 45, 72, 0.12);
@@ -261,4 +263,77 @@ input[type="range"]:hover::-webkit-slider-thumb {
 .scrollbar-none {
   -ms-overflow-style: none !important;
   scrollbar-width: none !important;
+}
+
+/* Apple Design: Translucent Sheet Materiality, Concentric Surfaces & Tactile Press */
+@keyframes appleSheetEnter {
+  0% {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes appleStepEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.apple-sheet {
+  background: rgba(24, 24, 30, 0.84);
+  backdrop-filter: blur(36px) saturate(185%);
+  -webkit-backdrop-filter: blur(36px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 32px 80px -16px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  animation: appleSheetEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.apple-concentric-card {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.apple-auth-step {
+  animation: appleStepEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.apple-tactile {
+  transition:
+    transform 100ms ease-out,
+    background-color 140ms ease,
+    border-color 140ms ease,
+    opacity 140ms ease;
+}
+
+.apple-tactile:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .apple-sheet {
+    background: #16161B;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .apple-sheet {
+    border-color: rgba(255, 255, 255, 0.3);
+  }
+  .apple-concentric-card {
+    border-color: rgba(255, 255, 255, 0.24);
+  }
 }

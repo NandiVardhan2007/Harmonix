@@ -24,6 +24,8 @@ class SupportRepository @Inject constructor(@ApplicationContext context: Context
     OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).build()
   private val _diagnosticsSharing = MutableStateFlow(prefs.getBoolean(KEY_DIAGNOSTICS, false))
   val diagnosticsSharing = _diagnosticsSharing.asStateFlow()
+  private val _userAgreementAccepted = MutableStateFlow(prefs.getBoolean(KEY_USER_AGREEMENT, false))
+  val userAgreementAccepted = _userAgreementAccepted.asStateFlow()
 
   fun isConfigured(): Boolean {
     val base = BuildConfig.HARMONIX_API_URL.trimEnd('/')
@@ -41,6 +43,11 @@ class SupportRepository @Inject constructor(@ApplicationContext context: Context
         .put("email", email.trim())
         .put("message", message.trim()),
     )
+
+  fun setUserAgreementAccepted(accepted: Boolean) {
+    prefs.edit().putBoolean(KEY_USER_AGREEMENT, accepted).apply()
+    _userAgreementAccepted.value = accepted
+  }
 
   suspend fun setDiagnosticsSharingEnabled(enabled: Boolean) {
     prefs.edit().putBoolean(KEY_DIAGNOSTICS, enabled).apply()
@@ -115,6 +122,7 @@ class SupportRepository @Inject constructor(@ApplicationContext context: Context
 
   private companion object {
     const val KEY_DIAGNOSTICS = "diagnostics_sharing_enabled"
+    const val KEY_USER_AGREEMENT = "user_agreement_accepted"
     const val KEY_QUEUE = "queued_crash_reports"
   }
 }

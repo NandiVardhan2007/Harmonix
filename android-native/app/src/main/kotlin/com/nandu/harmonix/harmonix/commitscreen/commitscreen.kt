@@ -130,11 +130,11 @@ fun CommitScreen(navController: NavController, scrollBehavior: TopAppBarScrollBe
 
           val authorLogin =
             if (!obj.isNull("author")) {
-              obj.getJSONObject("author").optString("login", null)
+              obj.getJSONObject("author").optString("login").takeIf { it.isNotBlank() }
             } else null
           val authorAvatarUrl =
             if (!obj.isNull("author")) {
-              obj.getJSONObject("author").optString("avatar_url", null)
+              obj.getJSONObject("author").optString("avatar_url").takeIf { it.isNotBlank() }
             } else null
 
           list.add(

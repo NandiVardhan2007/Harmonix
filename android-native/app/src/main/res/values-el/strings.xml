@@ -411,11 +411,8 @@
     <string name="harmonix_brain_learning_level">Επίπεδο εκμάθησης</string>
     <string name="harmonix_brain_initiate">Έναρξη</string>
     <string name="harmonix_brain_total_interactions">Συνολικές αλληλεπιδράσεις</string>
-    <string name="harmonix_brain_interactions_tracked">Καταγράφηκαν %1$d αλληλεπιδράσεις</string>
     <string name="harmonix_brain_discovered_genres">Είδη που ανακαλύφθηκαν</string>
-    <string name="harmonix_brain_distinct_genres_identified">Αναγνωρίστηκαν %1$d διαφορετικά είδη</string>
     <string name="harmonix_brain_analyzed_artists">Αναλυμένοι καλλιτέχνες</string>
-    <string name="harmonix_brain_artists_mapped">Χαρτογραφήθηκαν %1$d καλλιτέχνες</string>
     <string name="harmonix_brain_data_management">Διαχείριση δεδομένων</string>
     <string name="harmonix_brain_export_profile">Εξαγωγή προφίλ</string>
     <string name="harmonix_brain_export_profile_desc">Αποθήκευση του νευρωνικού χάρτη σας σε αρχείο</string>

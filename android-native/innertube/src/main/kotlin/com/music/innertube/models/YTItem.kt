@@ -153,7 +153,6 @@ fun <T : YTItem> List<T>.filterBlockedArtists(
             ?: false
         is PlaylistItem ->
           blockedIds.contains(item.author?.id) || blockedNames.contains(item.author?.name)
-        else -> false
       }
     }
   } else {

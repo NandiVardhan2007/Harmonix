@@ -421,11 +421,8 @@
     <string name="harmonix_brain_learning_level">Úroveň učení</string>
     <string name="harmonix_brain_initiate">Zahájit</string>
     <string name="harmonix_brain_total_interactions">Celkový počet interakcí</string>
-    <string name="harmonix_brain_interactions_tracked">Sledovaných interakcí: %1$d</string>
     <string name="harmonix_brain_discovered_genres">Objevené žánry</string>
-    <string name="harmonix_brain_distinct_genres_identified">Rozpoznaných různých žánrů: %1$d</string>
     <string name="harmonix_brain_analyzed_artists">Analyzovaní interpreti</string>
-    <string name="harmonix_brain_artists_mapped">Zmapovaných interpretů: %1$d</string>
     <string name="harmonix_brain_data_management">Správa dat</string>
     <string name="harmonix_brain_export_profile">Exportovat profil</string>
     <string name="harmonix_brain_export_profile_desc">Uložit neuronovou mapu do souboru</string>

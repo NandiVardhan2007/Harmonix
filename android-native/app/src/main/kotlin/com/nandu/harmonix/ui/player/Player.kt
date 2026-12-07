@@ -1169,17 +1169,16 @@ fun BottomSheetPlayer(
   }
 
   LaunchedEffect(showPlayerMenuRequested, mediaMetadata) {
-    if (showPlayerMenuRequested && mediaMetadata != null) {
+    val activeMeta = mediaMetadata
+    if (showPlayerMenuRequested && activeMeta != null) {
       state.expandSoft()
       menuState.show {
         PlayerMenu(
-          mediaMetadata = mediaMetadata!!,
+          mediaMetadata = activeMeta,
           navController = navController,
           playerBottomSheetState = state,
           onShowDetailsDialog = {
-            mediaMetadata?.id?.let { id ->
-              bottomSheetPageState.show { ShowMediaInfo(id) }
-            }
+            bottomSheetPageState.show { ShowMediaInfo(activeMeta.id) }
           },
           onDismiss = menuState::dismiss,
         )
@@ -2024,32 +2023,31 @@ fun BottomSheetPlayer(
               } else {
                 FilledIconButton(
                   onClick = {
-                    mediaMetadata?.let { meta ->
-                      when (download?.state) {
-                        Download.STATE_COMPLETED,
-                        Download.STATE_QUEUED,
-                        Download.STATE_DOWNLOADING -> {
-                          DownloadService.sendRemoveDownload(
-                            context,
-                            ExoDownloadService::class.java,
-                            meta.id,
-                            false,
-                          )
-                        }
-                        else -> {
-                          database.transaction { insert(meta) }
-                          val downloadRequest =
-                            DownloadRequest.Builder(meta.id, meta.id.toUri())
-                              .setCustomCacheKey(meta.id)
-                              .setData(meta.title.toByteArray())
-                              .build()
-                          DownloadService.sendAddDownload(
-                            context,
-                            ExoDownloadService::class.java,
-                            downloadRequest,
-                            false,
-                          )
-                        }
+                    val meta = mediaMetadata
+                    when (download?.state) {
+                      Download.STATE_COMPLETED,
+                      Download.STATE_QUEUED,
+                      Download.STATE_DOWNLOADING -> {
+                        DownloadService.sendRemoveDownload(
+                          context,
+                          ExoDownloadService::class.java,
+                          meta.id,
+                          false,
+                        )
+                      }
+                      else -> {
+                        database.transaction { insert(meta) }
+                        val downloadRequest =
+                          DownloadRequest.Builder(meta.id, meta.id.toUri())
+                            .setCustomCacheKey(meta.id)
+                            .setData(meta.title.toByteArray())
+                            .build()
+                        DownloadService.sendAddDownload(
+                          context,
+                          ExoDownloadService::class.java,
+                          downloadRequest,
+                          false,
+                        )
                       }
                     }
                   },

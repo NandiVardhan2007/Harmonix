@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.ClickableText
 import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -148,7 +147,7 @@ fun UpdateScreen(navController: NavHostController) {
       WorkManager.getInstance(context).getWorkInfosForUniqueWorkLiveData("update_download")
     val observer =
       androidx.lifecycle.Observer<List<WorkInfo>> { workInfos ->
-        val workInfo = workInfos?.firstOrNull() ?: return@Observer
+        val workInfo = workInfos.firstOrNull() ?: return@Observer
 
         when (workInfo.state) {
           WorkInfo.State.RUNNING -> {
@@ -265,7 +264,7 @@ fun UpdateScreen(navController: NavHostController) {
         },
         scrollBehavior = scrollBehavior,
         colors =
-          TopAppBarDefaults.largeTopAppBarColors(
+          TopAppBarDefaults.topAppBarColors(
             containerColor = MaterialTheme.colorScheme.background,
             scrolledContainerColor = MaterialTheme.colorScheme.background,
             titleContentColor = MaterialTheme.colorScheme.onBackground,
@@ -347,7 +346,7 @@ fun UpdateScreen(navController: NavHostController) {
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                           }
-                        runCatching { ContextCompat.startActivity(context, installIntent, null) }
+                        runCatching { context.startActivity(installIntent) }
                           .onFailure {
                             scope.launch {
                               snackbarHostState.showSnackbar(
@@ -497,16 +496,8 @@ fun UpdateScreen(navController: NavHostController) {
                   if (!currentStatus.description.isNullOrBlank()) {
                     val annotatedText = currentStatus.description.parseMarkdown()
 
-                    ClickableText(
+                    Text(
                       text = annotatedText,
-                      onClick = { offset ->
-                        annotatedText
-                          .getStringAnnotations("URL", offset, offset)
-                          .firstOrNull()
-                          ?.let {
-                            context.safeOpenUri(it.item)
-                          }
-                      },
                       style =
                         MaterialTheme.typography.bodyMedium.copy(
                           color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -546,7 +537,7 @@ fun UpdateScreen(navController: NavHostController) {
                   if (isDownloading) {
                     if (downloadProgress > 0f) {
                       androidx.compose.material3.LinearProgressIndicator(
-                        progress = downloadProgress,
+                        progress = { downloadProgress },
                         modifier =
                           Modifier.fillMaxWidth()
                             .height(8.dp)

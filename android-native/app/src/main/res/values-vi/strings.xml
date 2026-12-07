@@ -398,11 +398,8 @@
     <string name="harmonix_brain_learning_level">Mức độ học hỏi</string>
     <string name="harmonix_brain_initiate">Khởi tạo</string>
     <string name="harmonix_brain_total_interactions">Tổng số lượt tương tác</string>
-    <string name="harmonix_brain_interactions_tracked">Đã theo dõi %1$d lượt tương tác</string>
     <string name="harmonix_brain_discovered_genres">Thể loại đã khám phá</string>
-    <string name="harmonix_brain_distinct_genres_identified">Đã xác định %1$d thể loại riêng biệt</string>
     <string name="harmonix_brain_analyzed_artists">Nghệ sĩ đã phân tích</string>
-    <string name="harmonix_brain_artists_mapped">Đã lập bản đồ %1$d nghệ sĩ</string>
     <string name="harmonix_brain_data_management">Quản lý dữ liệu</string>
     <string name="harmonix_brain_export_profile">Xuất hồ sơ</string>
     <string name="harmonix_brain_export_profile_desc">Lưu bản đồ nơ-ron của bạn vào một tệp</string>

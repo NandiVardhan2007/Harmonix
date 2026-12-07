@@ -249,7 +249,6 @@ fun RecognitionScreen(navController: NavController) {
                 is RecognitionStatus.Error -> {
                   ErrorState(message = status.message, onTryAgain = { startRecognition() })
                 }
-                else -> Unit
               }
             }
           }

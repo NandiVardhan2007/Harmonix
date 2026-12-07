@@ -214,7 +214,7 @@ class CastConnectionHandler(
         Timber.d("Cast queue status updated")
         val status = remoteMediaClient?.mediaStatus
         if (status != null) {
-          _queueItems.value = status.queueItems?.toList() ?: emptyList()
+          _queueItems.value = status.queueItems.toList()
         }
         pendingSyncOperation?.complete(Unit)
       }
@@ -761,7 +761,7 @@ class CastConnectionHandler(
                 execute(client)
               } catch (e: Exception) {
                 Timber.e(e, "Cast queue op ($opName) threw")
-                if (cont.isActive) cont.resume(false) {}
+                if (cont.isActive) cont.resume(false) { _, _, _ -> }
                 return@suspendCancellableCoroutine
               }
             pending.setResultCallback { result ->
@@ -770,7 +770,7 @@ class CastConnectionHandler(
                 Timber.w(
                   "Cast queue op ($opName) rejected by receiver: code=${result.status.statusCode}",
                 )
-              if (cont.isActive) cont.resume(ok) {}
+              if (cont.isActive) cont.resume(ok) { _, _, _ -> }
             }
           }
         } ?: false

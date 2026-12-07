@@ -232,7 +232,7 @@ Output MUST be a JSON array with EXACTLY $lineCount strings."""
 
           onLog?.invoke("Calling OpenRouter API (Attempt ${currentAttempt + 1})...")
           val response = client.newCall(request).execute()
-          val responseBody = response.body?.string() ?: ""
+          val responseBody = response.body.string()
 
           if (!response.isSuccessful) {
 
@@ -244,7 +244,7 @@ Output MUST be a JSON array with EXACTLY $lineCount strings."""
 
             val errorMsg =
               try {
-                JSONObject(responseBody ?: "").optJSONObject("error")?.optString("message")
+                JSONObject(responseBody).optJSONObject("error")?.optString("message")
                   ?: "HTTP ${response.code}: ${response.message}"
               } catch (e: Exception) {
                 "HTTP ${response.code}: ${response.message}"
@@ -345,7 +345,7 @@ Output MUST be a JSON array with EXACTLY $lineCount strings."""
           )
 
         val response = client.newCall(request).execute()
-        val responseBody = response.body?.string() ?: ""
+        val responseBody = response.body.string()
 
         if (!response.isSuccessful) {
           val errorMsg =

@@ -135,19 +135,24 @@ export default function AccountModal({ onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 select-none animate-in fade-in duration-150">
-      <div className="bg-[#141418] border border-[#282834] rounded-3xl w-full max-w-xl overflow-hidden shadow-2xl flex flex-col relative max-h-[90vh]">
+    <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xl flex items-center justify-center p-4 select-none">
+      <div className="apple-sheet rounded-[34px] w-full max-w-xl overflow-hidden flex flex-col relative max-h-[90vh]">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-[#242430] flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <User size={18} style={{ color: activeAccent.hex }} />
-            <h2 className="font-bold text-sm text-white">Harmonix Account & Security</h2>
+        <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-full border border-white/[0.12] bg-white/[0.04] flex items-center justify-center">
+              <User size={15} style={{ color: activeAccent.hex }} />
+            </div>
+            <h2 className="font-semibold text-[15px] tracking-[-0.015em] text-white">
+              Harmonix Account &amp; Security
+            </h2>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-full text-gray-400 hover:text-white hover:bg-[#22222E] transition-colors cursor-pointer"
+            aria-label="Close"
+            className="apple-tactile w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-white/55 hover:text-white flex items-center justify-center cursor-pointer"
           >
-            <X size={16} />
+            <X size={15} />
           </button>
         </div>
 
@@ -190,13 +195,15 @@ export default function AccountModal({ onClose }) {
         <div className="p-6 overflow-y-auto space-y-6">
           {activeTab === 'account' ? (
             <>
-              {/* User Profile Card */}
-              <div className="bg-[#1A1A22] border border-[#282836] rounded-2xl p-5 flex items-center gap-4">
-                <div
-                  className="w-14 h-14 rounded-2xl flex items-center justify-center font-black text-xl text-white shadow-lg flex-shrink-0"
-                  style={{ background: activeAccent.hex }}
-                >
-                  {(currentUser?.displayName || currentUser?.email || 'H')[0].toUpperCase()}
+              {/* Concentric User Profile Card */}
+              <div className="apple-concentric-card rounded-[20px] p-5 flex items-center gap-4">
+                <div className="w-[68px] h-[68px] rounded-full border border-white/[0.10] bg-white/[0.03] flex items-center justify-center flex-shrink-0">
+                  <div
+                    className="w-13 h-13 rounded-full flex items-center justify-center font-black text-xl text-white shadow-lg"
+                    style={{ background: activeAccent.hex }}
+                  >
+                    {(currentUser?.displayName || currentUser?.email || 'H')[0].toUpperCase()}
+                  </div>
                 </div>
                 <div className="truncate flex-1">
                   <div className="font-extrabold text-base text-white truncate">
@@ -208,7 +215,7 @@ export default function AccountModal({ onClose }) {
               </div>
 
               {/* Cloud Sync Status */}
-              <div className="bg-[#1A1A22] border border-[#282836] rounded-2xl p-5 space-y-4">
+              <div className="apple-concentric-card rounded-[20px] p-5 space-y-4">
                 <div className="flex items-center justify-between border-b border-[#242430] pb-3">
                   <div className="flex items-center gap-2 font-bold text-xs text-white">
                     <Cloud size={16} style={{ color: activeAccent.hex }} />
