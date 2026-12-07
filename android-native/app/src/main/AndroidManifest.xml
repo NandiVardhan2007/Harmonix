@@ -248,6 +248,45 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <activity-alias
+            android:name=".WaveMono"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/wave_mono"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/wave_mono"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".WaveCoral"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/wave_coral"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/wave_coral"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".WaveViolet"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/wave_violet"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/wave_violet"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.FileProvider"

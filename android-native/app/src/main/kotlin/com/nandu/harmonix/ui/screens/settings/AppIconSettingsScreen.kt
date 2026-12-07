@@ -31,10 +31,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -51,10 +53,8 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.navigation.NavController
 import com.nandu.harmonix.LocalPlayerAwareWindowInsets
 import com.nandu.harmonix.R
-import com.nandu.harmonix.constants.AppIconTypeKey
 import com.nandu.harmonix.utils.AppIconType
 import com.nandu.harmonix.utils.IconUtils
-import com.nandu.harmonix.utils.rememberEnumPreference
 import kotlinx.coroutines.launch
 
 @Composable
@@ -63,31 +63,14 @@ fun AppIconSettingsScreen(
   activity: Activity,
   snackbarHostState: SnackbarHostState,
 ) {
-  val (appIconType, onAppIconTypeChange) =
-    rememberEnumPreference(AppIconTypeKey, defaultValue = AppIconType.DEFAULT)
-  val coroutineScope = rememberCoroutineScope()
+  var appIconType by remember { mutableStateOf(IconUtils.getIconType(activity)) }
+  val scope = rememberCoroutineScope()
 
   fun handleIconChange(iconType: AppIconType) {
     if (appIconType == iconType) return
-    onAppIconTypeChange(iconType)
     IconUtils.setIcon(activity, iconType)
-    coroutineScope.launch {
-      val result =
-        snackbarHostState.showSnackbar(
-          message = "Icon updated, restart to apply",
-          actionLabel = "Restart",
-        )
-      if (result == SnackbarResult.ActionPerformed) {
-        val packageManager = activity.packageManager
-        val intent = packageManager.getLaunchIntentForPackage(activity.packageName)
-        if (intent != null) {
-          val componentName = intent.component
-          val mainIntent = android.content.Intent.makeRestartActivityTask(componentName)
-          activity.startActivity(mainIntent)
-          Runtime.getRuntime().exit(0)
-        }
-      }
-    }
+    appIconType = iconType
+    scope.launch { snackbarHostState.showSnackbar("Launcher icon updated") }
   }
 
   Scaffold(
@@ -113,6 +96,9 @@ fun AppIconSettingsScreen(
           "The official Harmonix launcher icon",
           R.mipmap.ic_launcher,
         ),
+        AppIconOption(AppIconType.VIOLET, "Waveform Violet", "Harmonix waveform in violet", R.mipmap.wave_violet),
+        AppIconOption(AppIconType.CORAL, "Waveform Coral", "Harmonix waveform in coral", R.mipmap.wave_coral),
+        AppIconOption(AppIconType.MONO, "Waveform Mono", "Harmonix waveform in mono", R.mipmap.wave_mono),
       )
 
     Column(

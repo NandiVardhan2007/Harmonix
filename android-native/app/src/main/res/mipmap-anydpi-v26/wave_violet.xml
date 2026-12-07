@@ -1,0 +1,5 @@
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="#34205F"/>
+    <foreground android:drawable="@drawable/wave_violet_mark"/>
+    <monochrome android:drawable="@drawable/wave_violet_mark"/>
+</adaptive-icon>
