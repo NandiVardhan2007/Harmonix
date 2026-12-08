@@ -4,13 +4,29 @@ import { getAuth, isFirebaseReady } from '../firebase.js';
 import { sessionsRouter } from './sessions.js';
 import { emitUserEvent, hasUserClients } from '../syncEvents.js';
 import { deleteFromR2 } from '../r2.js';
-import { config } from '../config.js';
 import { invalidateAuthCaches } from '../middleware/auth.js';
+import { isAllowlistedAdmin } from '../middleware/adminAuth.js';
 import { fitAndScoreCandidates } from '../taste/tasteModel.js';
 
 export const meRouter = Router();
 
 const PRESENCE_TTL_MS = 3 * 60_000;
+const uidLocks = new Map();
+
+function withUidLock(uid, fn) {
+  const prev = uidLocks.get(uid) || Promise.resolve();
+  const next = prev.then(fn, fn);
+  const tail = next.then(
+    () => {
+      if (uidLocks.get(uid) === tail) uidLocks.delete(uid);
+    },
+    () => {
+      if (uidLocks.get(uid) === tail) uidLocks.delete(uid);
+    },
+  );
+  uidLocks.set(uid, tail);
+  return next;
+}
 
 // Active multi-device session tracking & remote revocation
 meRouter.use('/sessions', sessionsRouter);
@@ -30,12 +46,6 @@ function defaultUsername(email, name, uid) {
     String(uid || '').replace(/[^a-z0-9]/gi, '').slice(-4).toLowerCase() ||
     String(Math.floor(1000 + Math.random() * 9000));
   return `${base.slice(0, 18)}.${suffix}`;
-}
-
-function isInitialAdmin(uid, email) {
-  if (uid && config.adminUids.includes(uid)) return true;
-  if (email && config.adminEmails.includes(String(email).toLowerCase())) return true;
-  return false;
 }
 
 async function ensureUserDoc(reqUser) {
@@ -65,7 +75,7 @@ async function ensureUserDoc(reqUser) {
             prefs: {},
             settings: {},
             listeningStatus: null,
-            role: isInitialAdmin(uid, email) ? 'admin' : 'user',
+            role: isAllowlistedAdmin(uid, email) ? 'admin' : 'user',
             status: 'active',
             authProvider: provider || 'firebase',
             createdAt: now,
@@ -152,7 +162,7 @@ meRouter.put('/', async (req, res, next) => {
     if (email) set.email = email;
     if (typeof displayName === 'string') set.displayName = displayName.trim().slice(0, 80);
     if (typeof country === 'string') set.country = country.trim().slice(0, 64);
-    if (typeof avatarUrl === 'string') set.avatarUrl = avatarUrl.trim().slice(0, 5_000_000);
+    if (typeof avatarUrl === 'string') set.avatarUrl = avatarUrl.trim().slice(0, 65_536);
     if (prefs && typeof prefs === 'object' && !Array.isArray(prefs)) set.prefs = prefs;
     if (settings && typeof settings === 'object' && !Array.isArray(settings)) set.settings = settings;
 
@@ -431,23 +441,26 @@ meRouter.post('/liked-songs/toggle', async (req, res, next) => {
       return res.status(400).json({ error: 'invalid_track', message: 'track with id is required.' });
     }
     const uid = req.user.uid;
-    const existing = await collections.likedSongs().findOne({ _id: uid });
-    const tracks = Array.isArray(existing?.tracks) ? [...existing.tracks] : [];
-    const idx = tracks.findIndex((t) => String(t.id) === String(track.id));
-    let liked = false;
-    if (idx >= 0) {
-      tracks.splice(idx, 1);
-    } else {
-      tracks.unshift({ ...track, likedAt: Date.now() });
-      liked = true;
-    }
-    const now = Date.now();
-    await collections.likedSongs().updateOne(
-      { _id: uid },
-      { $set: { uid, tracks, updatedAt: now } },
-      { upsert: true },
-    );
-    res.json({ ok: true, liked, count: tracks.length, updatedAt: now });
+    const out = await withUidLock(uid, async () => {
+      const existing = await collections.likedSongs().findOne({ _id: uid });
+      const tracks = Array.isArray(existing?.tracks) ? [...existing.tracks] : [];
+      const idx = tracks.findIndex((t) => String(t.id) === String(track.id));
+      let liked = false;
+      if (idx >= 0) {
+        tracks.splice(idx, 1);
+      } else {
+        tracks.unshift({ ...track, likedAt: Date.now() });
+        liked = true;
+      }
+      const now = Date.now();
+      await collections.likedSongs().updateOne(
+        { _id: uid },
+        { $set: { uid, tracks, updatedAt: now } },
+        { upsert: true },
+      );
+      return { ok: true, liked, count: tracks.length, updatedAt: now };
+    });
+    res.json(out);
   } catch (err) {
     next(err);
   }
@@ -508,98 +521,101 @@ meRouter.post('/stats/play', async (req, res, next) => {
   try {
     const uid = req.user.uid;
     const { trackId, title, artist, genre, durationMs = 0 } = req.body || {};
-    const now = Date.now();
-    const today = new Date(now).toISOString().slice(0, 10);
-    const existing = (await collections.userStats().findOne({ _id: uid })) || {
-      _id: uid,
-      uid,
-      totalPlays: 0,
-      totalListeningMs: 0,
-      topArtists: [],
-      topTracks: [],
-      topGenres: [],
-      dailyUsage: {},
-      streakDays: 0,
-      lastPlayedAt: null,
-    };
+    const out = await withUidLock(uid, async () => {
+      const now = Date.now();
+      const today = new Date(now).toISOString().slice(0, 10);
+      const existing = (await collections.userStats().findOne({ _id: uid })) || {
+        _id: uid,
+        uid,
+        totalPlays: 0,
+        totalListeningMs: 0,
+        topArtists: [],
+        topTracks: [],
+        topGenres: [],
+        dailyUsage: {},
+        streakDays: 0,
+        lastPlayedAt: null,
+      };
 
-    const addMs = Math.max(0, Number(durationMs) || 0);
-    const yesterday = new Date(now - 86_400_000).toISOString().slice(0, 10);
-    const lastDay = existing.lastPlayedAt ? new Date(existing.lastPlayedAt).toISOString().slice(0, 10) : null;
-    let streakDays = Number(existing.streakDays) || 0;
-    if (lastDay === today) {
-      streakDays = Math.max(1, streakDays);
-    } else if (lastDay === yesterday) {
-      streakDays = streakDays + 1;
-    } else {
-      streakDays = 1;
-    }
-
-    const bumpCount = (list, keyField, keyVal, extra = {}) => {
-      if (!keyVal) return list;
-      const arr = Array.isArray(list) ? [...list] : [];
-      const idx = arr.findIndex((item) => item[keyField] === keyVal);
-      if (idx >= 0) {
-        arr[idx] = { ...arr[idx], ...extra, count: (arr[idx].count || 0) + 1 };
+      const addMs = Math.max(0, Number(durationMs) || 0);
+      const yesterday = new Date(now - 86_400_000).toISOString().slice(0, 10);
+      const lastDay = existing.lastPlayedAt ? new Date(existing.lastPlayedAt).toISOString().slice(0, 10) : null;
+      let streakDays = Number(existing.streakDays) || 0;
+      if (lastDay === today) {
+        streakDays = Math.max(1, streakDays);
+      } else if (lastDay === yesterday) {
+        streakDays = streakDays + 1;
       } else {
-        arr.push({ [keyField]: keyVal, ...extra, count: 1 });
+        streakDays = 1;
       }
-      return arr.sort((a, b) => (b.count || 0) - (a.count || 0)).slice(0, 50);
-    };
 
-    const topArtists = bumpCount(existing.topArtists, 'name', artist);
-    const topGenres = bumpCount(existing.topGenres, 'name', genre);
-    const topTracks = bumpCount(existing.topTracks, 'trackId', trackId, { title: title || '', artist: artist || '' });
+      const bumpCount = (list, keyField, keyVal, extra = {}) => {
+        if (!keyVal) return list;
+        const arr = Array.isArray(list) ? [...list] : [];
+        const idx = arr.findIndex((item) => item[keyField] === keyVal);
+        if (idx >= 0) {
+          arr[idx] = { ...arr[idx], ...extra, count: (arr[idx].count || 0) + 1 };
+        } else {
+          arr.push({ [keyField]: keyVal, ...extra, count: 1 });
+        }
+        return arr.sort((a, b) => (b.count || 0) - (a.count || 0)).slice(0, 50);
+      };
 
-    if (isMongoConnected()) {
-      await collections.userStats().updateOne(
-        { _id: uid },
-        {
-          $inc: {
-            totalPlays: 1,
-            totalListeningMs: addMs,
-            [`dailyUsage.${today}.plays`]: 1,
-            [`dailyUsage.${today}.listeningMs`]: addMs,
+      const topArtists = bumpCount(existing.topArtists, 'name', artist);
+      const topGenres = bumpCount(existing.topGenres, 'name', genre);
+      const topTracks = bumpCount(existing.topTracks, 'trackId', trackId, { title: title || '', artist: artist || '' });
+
+      if (isMongoConnected()) {
+        await collections.userStats().updateOne(
+          { _id: uid },
+          {
+            $inc: {
+              totalPlays: 1,
+              totalListeningMs: addMs,
+              [`dailyUsage.${today}.plays`]: 1,
+              [`dailyUsage.${today}.listeningMs`]: addMs,
+            },
+            $set: {
+              uid,
+              topArtists,
+              topTracks,
+              topGenres,
+              streakDays,
+              lastPlayedAt: now,
+              updatedAt: now,
+            },
           },
-          $set: {
-            uid,
-            topArtists,
-            topTracks,
-            topGenres,
-            streakDays,
-            lastPlayedAt: now,
-            updatedAt: now,
-          },
-        },
-        { upsert: true },
-      );
-      const updatedDoc = await collections.userStats().findOne({ _id: uid });
-      return res.json({ ok: true, ...updatedDoc });
-    }
+          { upsert: true },
+        );
+        const updatedDoc = await collections.userStats().findOne({ _id: uid });
+        return { ok: true, ...updatedDoc };
+      }
 
-    const totalPlays = (Number(existing.totalPlays) || 0) + 1;
-    const totalListeningMs = (Number(existing.totalListeningMs) || 0) + addMs;
-    const dailyUsage = { ...(existing.dailyUsage || {}) };
-    const dayEntry = dailyUsage[today] || { plays: 0, listeningMs: 0 };
-    dailyUsage[today] = {
-      plays: (dayEntry.plays || 0) + 1,
-      listeningMs: (dayEntry.listeningMs || 0) + addMs,
-    };
+      const totalPlays = (Number(existing.totalPlays) || 0) + 1;
+      const totalListeningMs = (Number(existing.totalListeningMs) || 0) + addMs;
+      const dailyUsage = { ...(existing.dailyUsage || {}) };
+      const dayEntry = dailyUsage[today] || { plays: 0, listeningMs: 0 };
+      dailyUsage[today] = {
+        plays: (dayEntry.plays || 0) + 1,
+        listeningMs: (dayEntry.listeningMs || 0) + addMs,
+      };
 
-    const updated = {
-      uid,
-      totalPlays,
-      totalListeningMs,
-      topArtists,
-      topTracks,
-      topGenres,
-      dailyUsage,
-      streakDays,
-      lastPlayedAt: now,
-      updatedAt: now,
-    };
-    await collections.userStats().updateOne({ _id: uid }, { $set: updated }, { upsert: true });
-    res.json({ ok: true, ...updated });
+      const updated = {
+        uid,
+        totalPlays,
+        totalListeningMs,
+        topArtists,
+        topTracks,
+        topGenres,
+        dailyUsage,
+        streakDays,
+        lastPlayedAt: now,
+        updatedAt: now,
+      };
+      await collections.userStats().updateOne({ _id: uid }, { $set: updated }, { upsert: true });
+      return { ok: true, ...updated };
+    });
+    res.json(out);
   } catch (err) {
     next(err);
   }
@@ -710,36 +726,39 @@ meRouter.post('/taste/signal', async (req, res, next) => {
   try {
     const uid = req.user.uid;
     const { action = 'play', trackId, artist, genre, mood, weight = 1 } = req.body || {};
-    const now = Date.now();
-    const existing = (await collections.tasteProfiles().findOne({ _id: uid })) || {
-      _id: uid,
-      uid,
-      genres: {},
-      artists: {},
-      moods: {},
-      audioFeatures: {},
-      recentSignals: [],
-    };
+    const out = await withUidLock(uid, async () => {
+      const now = Date.now();
+      const existing = (await collections.tasteProfiles().findOne({ _id: uid })) || {
+        _id: uid,
+        uid,
+        genres: {},
+        artists: {},
+        moods: {},
+        audioFeatures: {},
+        recentSignals: [],
+      };
 
-    const delta = action === 'skip' ? -0.5 : action === 'like' ? 2 * Number(weight) : Number(weight) || 1;
-    const genres = { ...(existing.genres || {}) };
-    const artists = { ...(existing.artists || {}) };
-    const moods = { ...(existing.moods || {}) };
-    if (genre) genres[genre] = Math.max(0, (Number(genres[genre]) || 0) + delta);
-    if (artist) artists[artist] = Math.max(0, (Number(artists[artist]) || 0) + delta);
-    if (mood) moods[mood] = Math.max(0, (Number(moods[mood]) || 0) + delta);
+      const delta = action === 'skip' ? -0.5 : action === 'like' ? 2 * Number(weight) : Number(weight) || 1;
+      const genres = { ...(existing.genres || {}) };
+      const artists = { ...(existing.artists || {}) };
+      const moods = { ...(existing.moods || {}) };
+      if (genre) genres[genre] = Math.max(0, (Number(genres[genre]) || 0) + delta);
+      if (artist) artists[artist] = Math.max(0, (Number(artists[artist]) || 0) + delta);
+      if (mood) moods[mood] = Math.max(0, (Number(moods[mood]) || 0) + delta);
 
-    const recentSignals = [
-      { action, trackId: trackId || null, artist: artist || null, genre: genre || null, mood: mood || null, ts: now },
-      ...(Array.isArray(existing.recentSignals) ? existing.recentSignals : []),
-    ].slice(0, 200);
+      const recentSignals = [
+        { action, trackId: trackId || null, artist: artist || null, genre: genre || null, mood: mood || null, ts: now },
+        ...(Array.isArray(existing.recentSignals) ? existing.recentSignals : []),
+      ].slice(0, 200);
 
-    await collections.tasteProfiles().updateOne(
-      { _id: uid },
-      { $set: { uid, genres, artists, moods, recentSignals, updatedAt: now } },
-      { upsert: true },
-    );
-    res.json({ ok: true, genres, artists, moods, updatedAt: now });
+      await collections.tasteProfiles().updateOne(
+        { _id: uid },
+        { $set: { uid, genres, artists, moods, recentSignals, updatedAt: now } },
+        { upsert: true },
+      );
+      return { ok: true, genres, artists, moods, updatedAt: now };
+    });
+    res.json(out);
   } catch (err) {
     next(err);
   }

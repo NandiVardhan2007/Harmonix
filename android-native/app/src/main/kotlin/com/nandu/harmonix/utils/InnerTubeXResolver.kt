@@ -26,7 +26,6 @@ import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.serialization.kotlinx.json.json
-import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -65,14 +64,12 @@ object InnerTubeXResolver {
 
   private var prefs: SharedPreferences? = null
   private var poTokens: PoTokenGenerator? = null
-  private var playerDir: File? = null
   private var warmup: Job? = null
 
   fun init(context: Context) {
     val app = context.applicationContext
     prefs = app.getSharedPreferences("innertubex_player_config", Context.MODE_PRIVATE)
     poTokens = PoTokenGenerator()
-    playerDir = File(app.filesDir, "innertubex_players").apply { mkdirs() }
     scope.launch { warm(WARM_DELAY_MS) }
   }
 
@@ -96,36 +93,9 @@ object InnerTubeXResolver {
         .onFailure { if (it is CancellationException) throw it }
         .onFailure { Timber.tag(TAG).w("InnerTubeX warm-up failed: ${it.message}") }
         .onSuccess {
-          Timber.tag(TAG).d(TAG, "InnerTubeX warmed in ${SystemClock.elapsedRealtime() - start}ms")
+          Timber.tag(TAG).d("InnerTubeX warmed in ${SystemClock.elapsedRealtime() - start}ms")
         }
     }
-  }
-
-  /**
-   * EJS preprocessed players, kept across processes. Solving a player from scratch is the 8.7s
-   * step; a preprocessed one is reused per player version, so only the first launch after YouTube
-   * rotates its player pays it.
-   */
-  private fun readPlayer(key: String): String? =
-    playerDir?.let { File(it, key) }?.takeIf { it.isFile }?.readText()
-
-  private fun writePlayer(key: String, value: String?) {
-    val dir = playerDir ?: return
-    val file = File(dir, key)
-    if (value == null) {
-      file.delete()
-      return
-    }
-    val tmp = File(dir, "$key.tmp")
-    tmp.writeText(value)
-    tmp.renameTo(file)
-    // Players rotate every few days; only the newest are worth their megabytes.
-    dir
-      .listFiles()
-      ?.filter { !it.name.endsWith(".tmp") }
-      ?.sortedByDescending { it.lastModified() }
-      ?.drop(KEPT_PLAYERS)
-      ?.forEach { it.delete() }
   }
 
   /**
@@ -345,5 +315,4 @@ object InnerTubeXResolver {
   private const val MAX_REMEMBERED = 64
   /** Off the cold-start path; the first tap on a track is rarely sooner. */
   private const val WARM_DELAY_MS = 2_000L
-  private const val KEPT_PLAYERS = 3
 }

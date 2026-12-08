@@ -122,8 +122,6 @@ class App : Application(), SingletonImageLoader.Factory, Configuration.Provider 
     AppContextHolder.initialize(this)
     NewEpisodesWorker.schedule(this)
     cloudSyncRepository.startAutoSync(applicationScope)
-    com.nandu.harmonix.utils.cipher.CipherDeobfuscator.initialize(this)
-    com.nandu.harmonix.utils.YTPlayerUtils.initialize()
 
     if (BuildConfig.DEBUG) {
       Timber.plant(Timber.DebugTree())
@@ -218,16 +216,6 @@ class App : Application(), SingletonImageLoader.Factory, Configuration.Provider 
     YouTube.useLoginForBrowse = settings[UseLoginForBrowse] ?: true
     YouTube.ipVersion =
       settings[IpVersionKey]?.toEnum(defaultValue = IpVersion.AUTO) ?: IpVersion.AUTO
-
-    // Set playback engine preference
-    val engineName = settings[com.nandu.harmonix.constants.PlaybackEngineKey]
-    com.nandu.harmonix.utils.YTPlayerUtils.playbackEngine =
-      try {
-        if (engineName != null) com.nandu.harmonix.constants.PlaybackEngine.valueOf(engineName)
-        else com.nandu.harmonix.constants.PlaybackEngine.AUTO
-      } catch (_: Exception) {
-        com.nandu.harmonix.constants.PlaybackEngine.AUTO
-      }
 
     val channel =
       NotificationChannel(

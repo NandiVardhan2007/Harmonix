@@ -14,8 +14,8 @@ import (
 
 var (
 	posthogProjectKey, sentryProjectDSN string
-	gaMeasurementID                     = "G-C1HWL9EJV6"
-	gaAPISecret                         = "17_lsfabQLSKruPR2v6P0w"
+	gaMeasurementID                     string
+	gaAPISecret                         string
 )
 
 func posthogKey() string {
@@ -43,7 +43,7 @@ func sentryDSN() string {
 	return os.Getenv("MEIRO_SENTRY_DSN")
 }
 
-const privacyURL = "https://github.com/NandiVardhan2007/Harmonix-Releases"
+const privacyURL = "https://github.com/NandiVardhan2007/Harmonix-Releases/blob/main/PRIVACY_POLICY.md"
 
 type privacyState struct {
 	ask     bool

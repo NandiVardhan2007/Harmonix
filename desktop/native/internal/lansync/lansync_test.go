@@ -51,8 +51,8 @@ func (f *fakeHandler) ApplySyncBundle(b SyncBundle) SyncBundle { return b }
 func TestMDNSPacketRoundtrip(t *testing.T) {
 	pkt := buildServiceResponse(
 		ServiceType,
-		"EchoMusic-abc123._echomusic._tcp.local.",
-		"echomusic-abc123.local.",
+		"Harmonix-abc123._harmonix._tcp.local.",
+		"harmonix-abc123.local.",
 		42420,
 		net.IPv4(192, 168, 1, 55),
 		map[string]string{
@@ -102,6 +102,13 @@ func TestHTTPControlHandoffAndEpisodeSync(t *testing.T) {
 	peer := Peer{ID: "desk-1", Name: "Mac", Host: "127.0.0.1", Port: mgr.Port(), LastSeen: time.Now()}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
+
+	// Unauthenticated control request must be rejected with 401.
+	if _, unauthErr := mgr.SendControl(ctx, peer, ControlCommand{Action: "volume", Volume: 0.2}); unauthErr == nil {
+		t.Fatal("expected unauthenticated SendControl to fail")
+	}
+
+	mgr.SetPairToken("test-pair-token")
 
 	st, err := mgr.SendControl(ctx, peer, ControlCommand{Action: "volume", Volume: 0.85})
 	if err != nil || st.Volume != 0.85 {

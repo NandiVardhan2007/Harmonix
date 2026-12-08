@@ -4,12 +4,9 @@ import (
 	"log"
 	"time"
 
-	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/discordrpc"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/systemmedia"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/youtube"
 )
-
-const discordPresenceApplicationID = "1575061768483504221"
 
 func (a *app) systemMediaControls() systemmedia.Controls {
 	on := func(fn func()) func() { return func() { a.update(fn) } }
@@ -58,7 +55,6 @@ func repeatFromLoop(loop systemmedia.Loop) repeatMode {
 
 func (a *app) syncSystemMedia() {
 	a.syncDesktop()
-	a.syncDiscordPresence()
 	if a.media == nil {
 		return
 	}
@@ -108,11 +104,6 @@ func (a *app) syncSystemMedia() {
 	}
 }
 
-func (a *app) syncDiscordPresence() {
-	// Discord integration is disabled in Harmonix.
-	a.closeDiscordPresence()
-}
-
 func shownArtist(item youtube.MusicItem) string {
 	if item.Artists != "" {
 		return item.Artists
@@ -124,26 +115,4 @@ func shownArtist(item youtube.MusicItem) string {
 		return ""
 	}
 	return item.Subtitle
-}
-
-func discordPresenceState(item youtube.MusicItem, position, total time.Duration, seekVersion uint64) discordrpc.State {
-	return discordrpc.State{
-		VideoID:     item.VideoID,
-		Title:       item.Title,
-		Artist:      shownArtist(item),
-		ArtworkURL:  item.Thumbnail,
-		Position:    position,
-		Duration:    total,
-		SeekVersion: seekVersion,
-		Playing:     true,
-	}
-}
-
-func (a *app) closeDiscordPresence() {
-	if a.discord == nil {
-		return
-	}
-	session := a.discord
-	a.discord = nil
-	a.run(session.Close)
 }

@@ -283,10 +283,6 @@ func (a *app) shutdown() {
 		a.scrobble.outbox.Wait()
 		a.scrobble.credits.Wait()
 		a.desktop.close()
-		if a.discord != nil {
-			a.discord.Close()
-			a.discord = nil
-		}
 		if a.media != nil {
 			if err := a.media.Close(); err != nil {
 				log.Printf("close system media controls: %v", err)

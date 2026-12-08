@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/subtle"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -100,6 +102,12 @@ func MaskResetEmail(raw string) string {
 
 // GoogleOAuthURL builds the Google OAuth implicit-ID-token URL authorized for Harmonix's Firebase web client.
 func (c *Client) GoogleOAuthURL() string {
+	u, _ := c.GoogleOAuthURLWithNonce()
+	return u
+}
+
+// GoogleOAuthURLWithNonce builds the Google OAuth URL along with the generated nonce for ID token verification.
+func (c *Client) GoogleOAuthURLWithNonce() (string, string) {
 	var b [16]byte
 	_, _ = rand.Read(b[:])
 	nonce := hex.EncodeToString(b[:])
@@ -110,7 +118,32 @@ func (c *Client) GoogleOAuthURL() string {
 	v.Set("scope", "openid email profile")
 	v.Set("prompt", "select_account")
 	v.Set("nonce", nonce)
-	return "https://accounts.google.com/o/oauth2/v2/auth?" + v.Encode()
+	return "https://accounts.google.com/o/oauth2/v2/auth?" + v.Encode(), nonce
+}
+
+// VerifyIDTokenNonce checks that an OAuth JWT's payload nonce claim matches expectedNonce.
+func VerifyIDTokenNonce(idToken, expectedNonce string) error {
+	if expectedNonce == "" {
+		return nil
+	}
+	parts := strings.Split(idToken, ".")
+	if len(parts) < 2 {
+		return errors.New("Google sign-in returned a malformed ID token")
+	}
+	payloadBytes, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return errors.New("Google sign-in returned an unreadable ID token")
+	}
+	var claims struct {
+		Nonce string `json:"nonce"`
+	}
+	if err := json.Unmarshal(payloadBytes, &claims); err != nil {
+		return errors.New("Google sign-in returned invalid ID token claims")
+	}
+	if subtle.ConstantTimeCompare([]byte(claims.Nonce), []byte(expectedNonce)) != 1 {
+		return errors.New("Google sign-in nonce mismatch")
+	}
+	return nil
 }
 
 // ExtractIDToken parses Google OAuth's callback URL and returns the id_token or error.
@@ -441,6 +474,8 @@ func formatFirebaseError(raw []byte, code int) string {
 		return "Password must be at least 6 characters."
 	case "INVALID_EMAIL":
 		return "Please enter a valid email address."
+	case "TOKEN_EXPIRED", "INVALID_REFRESH_TOKEN", "USER_NOT_FOUND":
+		return "Your session expired. Please sign in again."
 	case "":
 		return fmt.Sprintf("Firebase request failed (%d)", code)
 	default:

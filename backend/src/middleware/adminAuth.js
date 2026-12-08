@@ -10,6 +10,13 @@ function safeEqual(a, b) {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
+export function isAllowlistedAdmin(uid, email) {
+  return (
+    (uid && config.adminUids.includes(uid)) ||
+    (email && config.adminEmails.includes(String(email).toLowerCase()))
+  );
+}
+
 /**
  * Admin authorization middleware.
  * Accepts:
@@ -45,7 +52,7 @@ export async function requireAdmin(req, res, next) {
         req.admin = { type: 'firebase_claim', uid, email };
         return next();
       }
-    } else if (token.startsWith('dev_')) {
+    } else if (config.nodeEnv !== 'production' && token.startsWith('dev_')) {
       uid = token;
       email = `${token}@harmonix.local`;
     }
@@ -54,12 +61,9 @@ export async function requireAdmin(req, res, next) {
       return res.status(401).json({ error: 'invalid_admin_token' });
     }
 
-    const isAllowlisted =
-      config.adminUids.includes(uid) ||
-      (email && config.adminEmails.includes(String(email).toLowerCase()));
     const userDoc = await collections.users().findOne({ _id: uid });
 
-    if (isAllowlisted || userDoc?.role === 'admin') {
+    if (isAllowlistedAdmin(uid, email) || userDoc?.role === 'admin') {
       req.admin = { type: 'user_role', uid, email };
       return next();
     }

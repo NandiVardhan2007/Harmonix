@@ -185,12 +185,40 @@ constructor(
     cacheCloudExtras(cloud)
 
     val local = localDocument()
-    val localLikeIds = extractIds(optArr(local["likes"]))
-    val localPlaylistIds = extractIds(optArr(local["playlists"]))
+    val remotelyRemovedLikes =
+      if (lastRevision > 0L && revision > lastRevision) lastSyncedLikeIds - extractIds(optArr(cloud["likes"]))
+      else emptySet()
+    val remotelyRemovedPlaylists =
+      if (lastRevision > 0L && revision > lastRevision) lastSyncedPlaylistIds - extractIds(optArr(cloud["playlists"]))
+      else emptySet()
+    val filteredLocal = buildJsonObject {
+      put("version", 1)
+      put(
+        "likes",
+        JsonArray(
+          optArr(local["likes"]).filterNot { el ->
+            optStr(optObj(el)?.get("id")) in remotelyRemovedLikes
+          },
+        ),
+      )
+      put(
+        "playlists",
+        JsonArray(
+          optArr(local["playlists"]).filterNot { el ->
+            optStr(optObj(el)?.get("id")) in remotelyRemovedPlaylists
+          },
+        ),
+      )
+      put("history", optArr(local["history"]))
+      put("preferences", optObj(local["preferences"]) ?: JsonObject(emptyMap()))
+      put("tombstones", optArr(local["tombstones"]))
+    }
+    val localLikeIds = extractIds(optArr(filteredLocal["likes"]))
+    val localPlaylistIds = extractIds(optArr(filteredLocal["playlists"]))
     val cloudLikeIds = extractIds(optArr(cloud["likes"]))
     val cloudPlaylistIds = extractIds(optArr(cloud["playlists"]))
 
-    val merged = merge(local, cloud)
+    val merged = merge(filteredLocal, cloud)
     val localHasAdditions =
       (localLikeIds - cloudLikeIds).isNotEmpty() ||
         (localPlaylistIds - cloudPlaylistIds).isNotEmpty() ||
@@ -330,7 +358,9 @@ constructor(
     return CloudSyncPreview(revision, merge(local, cloud))
   }
 
-  suspend fun apply(preview: CloudSyncPreview) {
+  suspend fun apply(preview: CloudSyncPreview) = syncMutex.withLock { applyLocked(preview) }
+
+  private suspend fun applyLocked(preview: CloudSyncPreview) {
     require(isEnabled()) { "Enable cloud sync first" }
     val (status, raw) = requestRaw("PUT", "/api/v1/library", buildPutBody(preview.revision, preview.doc))
     if (status == 409) {
@@ -351,7 +381,7 @@ constructor(
         syncOnLoginOrStartupLocked(uid)
       }
       val p = preview()
-      apply(p)
+      applyLocked(p)
       p
     }
 
@@ -498,7 +528,13 @@ constructor(
         mutableMapOf()
       }
 
+    val desiredLikeIds = extractIds(likeItems)
+    val unlikedIds = lastSyncedLikeIds - desiredLikeIds
+
     database.withTransaction {
+      unlikedIds.forEach { removedId ->
+        updateLikedStatus(removedId, false, null)
+      }
       val now = LocalDateTime.now()
       likeItems.forEach { item ->
         val obj = optObj(item) ?: return@forEach
@@ -575,7 +611,7 @@ constructor(
     songId: String,
     artistRaw: String,
   ): List<ArtistEntity> {
-    val names = artistRaw.split(",").map { it.trim() }.filter { it.isNotBlank() }
+    val names = artistRaw.split(", ").map { it.trim() }.filter { it.isNotBlank() }
     if (names.isEmpty()) return emptyList()
     return names.mapIndexed { pos, singleName ->
       val artist =

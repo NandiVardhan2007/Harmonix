@@ -253,4 +253,118 @@ describe('Harmonix Backend API & Admin Panel', () => {
     assert.ok(detail.json.recommendations);
     assert.ok(detail.json.stats);
   });
+
+  it('Protects private R2 files, enforces library baseRevision, persists pairing, and blocks prod dev_ admin tokens', async () => {
+    // 1. Private R2 object route requires auth and ownership
+    const privUnauth = await req('/files/object/' + encodeURIComponent('uploads/dev_user_one/bug.png'));
+    assert.equal(privUnauth.status, 401);
+
+    const avatarUnauth = await req('/files/object/' + encodeURIComponent('avatars/dev_user_one/a.png'));
+    assert.equal(avatarUnauth.status, 503); // passes auth gate, hits r2_not_configured in test env
+
+    // 2. Atomic library baseRevision conflict detection
+    const lib0 = await req('/library', { headers: user2Headers });
+    const rev0 = lib0.json.revision || 0;
+    const putOk = await req('/library', {
+      method: 'PUT',
+      headers: user2Headers,
+      body: JSON.stringify({ baseRevision: rev0, doc: { playlists: [], likedSongs: [{ id: 's1' }], history: [] } }),
+    });
+    assert.equal(putOk.status, 200);
+    const stalePut = await req('/library', {
+      method: 'PUT',
+      headers: user2Headers,
+      body: JSON.stringify({ baseRevision: rev0, doc: { playlists: [], likedSongs: [], history: [] } }),
+    });
+    assert.equal(stalePut.status, 409);
+
+    // 3. Pairing flow via DB-backed pairSessions
+    const sess = await req('/pair/session', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clientInfo: 'Harmonix Test' }),
+    });
+    assert.equal(sess.status, 200);
+    assert.match(sess.json.pairingCode, /^HX-\d{3}-\d{3}$/);
+
+    const authPair = await req('/pair/authorize', {
+      method: 'POST',
+      headers: user1Headers,
+      body: JSON.stringify({ pairingCode: sess.json.pairingCode, deviceName: 'Pixel' }),
+    });
+    assert.equal(authPair.status, 200);
+
+    const statusRes = await req(
+      `/pair/status?sessionId=${encodeURIComponent(sess.json.sessionId)}&secret=${encodeURIComponent(sess.json.secret)}`,
+    );
+    assert.equal(statusRes.status, 200);
+    assert.equal(statusRes.json.status, 'authorized');
+    assert.equal(statusRes.json.user.uid, 'dev_user_one');
+
+    // 4. Admin dev_ token blocked when config.nodeEnv === 'production'
+    const { config } = await import('../src/config.js');
+    const prevEnv = config.nodeEnv;
+    config.nodeEnv = 'production';
+    try {
+      const blockedAdmin = await req('/admin/api/overview', {
+        headers: { Authorization: 'Bearer dev_user_one' },
+      });
+      assert.equal(blockedAdmin.status, 401);
+    } finally {
+      config.nodeEnv = prevEnv;
+    }
+  });
+
+  it('Admin UI ships switchable skins, broadcast endpoints send mails, and /sponsor exposes UPI config', async () => {
+    const ui = await req('/admin');
+    assert.equal(ui.status, 200);
+    assert.ok(ui.text.includes('data-skin="daylight"'));
+    assert.ok(ui.text.includes('data-skin="slate"'));
+    assert.ok(ui.text.includes('data-skin="synth"'));
+    assert.ok(ui.text.includes('sendBroadcastBtn'));
+
+    // Broadcast recipient counts & send
+    const pre = await req('/admin/api/broadcasts', { headers: adminHeaders });
+    assert.equal(pre.status, 200);
+    assert.ok(pre.json.audiences.all >= 1);
+
+    const bad = await req('/admin/api/broadcast', {
+      method: 'POST',
+      headers: adminHeaders,
+      body: JSON.stringify({ subject: '', message: 'Hi' }),
+    });
+    assert.equal(bad.status, 400);
+
+    const sent = await req('/admin/api/broadcast', {
+      method: 'POST',
+      headers: adminHeaders,
+      body: JSON.stringify({
+        subject: 'Harmonix Release v3.0.0',
+        message: 'Check out dedicated Profile & Friends screens.',
+        audience: 'all',
+      }),
+    });
+    assert.equal(sent.status, 200);
+    assert.equal(sent.json.ok, true);
+    assert.ok(sent.json.broadcast.sentCount >= 1);
+    assert.equal(sent.json.broadcast.failedCount, 0);
+
+    const after = await req('/admin/api/broadcasts', { headers: adminHeaders });
+    assert.equal(after.status, 200);
+    assert.ok(after.json.broadcasts.some((b) => b.subject === 'Harmonix Release v3.0.0'));
+
+    // Sponsor UPI configuration endpoint
+    const { config } = await import('../src/config.js');
+    const prevUpi = config.sponsorUpiId;
+    config.sponsorUpiId = 'harmonix@okicici';
+    try {
+      const sp = await req('/sponsor');
+      assert.equal(sp.status, 200);
+      assert.equal(sp.json.configured, true);
+      assert.equal(sp.json.upiId, 'harmonix@okicici');
+      assert.ok(sp.json.upiUri.startsWith('upi://pay?pa=harmonix%40okicici'));
+    } finally {
+      config.sponsorUpiId = prevUpi;
+    }
+  });
 });

@@ -220,13 +220,49 @@ filesRouter.get('/mine', requireAuth, async (req, res, next) => {
 
 filesRouter.get('/object/:key', async (req, res, next) => {
   try {
-    if (!isR2Configured()) {
-      return res.status(503).json({ error: 'r2_not_configured' });
-    }
-    const key = decodeURIComponent(req.params.key || '');
+    const key = decodeURIComponent(req.params.key || '').replace(/^\/+/, '');
     if (!key) return res.status(400).json({ error: 'missing_key' });
-    const signedUrl = await createPresignedDownloadUrl({ key, expiresIn: 3600 });
-    res.redirect(302, signedUrl);
+
+    const sendSignedRedirect = async () => {
+      if (!isR2Configured()) {
+        return res.status(503).json({ error: 'r2_not_configured' });
+      }
+      const signedUrl = await createPresignedDownloadUrl({ key, expiresIn: 3600 });
+      return res.redirect(302, signedUrl);
+    };
+
+    // Avatars are referenced directly from <img> tags across profiles and friends lists.
+    if (key.startsWith('avatars/')) {
+      return await sendSignedRedirect();
+    }
+
+    return requireAuth(req, res, async () => {
+      try {
+        const record = await collections.files().findOne({ _id: key });
+        if (!record || record.uid !== req.user.uid) {
+          return res.status(404).json({ error: 'file_not_found' });
+        }
+        return await sendSignedRedirect();
+      } catch (err) {
+        return next(err);
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+filesRouter.delete('/', requireAuth, async (req, res, next) => {
+  try {
+    const key = decodeURIComponent(String(req.query?.key || req.body?.key || '')).replace(/^\/+/, '');
+    if (!key) return res.status(400).json({ error: 'missing_key' });
+    const record = await collections.files().findOne({ _id: key });
+    if (!record || record.uid !== req.user.uid) {
+      return res.status(404).json({ error: 'file_not_found' });
+    }
+    await deleteFromR2(key).catch(() => {});
+    await collections.files().deleteOne({ _id: key });
+    res.json({ deleted: true });
   } catch (err) {
     next(err);
   }

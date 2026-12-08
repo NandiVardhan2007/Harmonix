@@ -3,7 +3,7 @@
 This document describes how a signed Harmonix release is cut and published. Releases
 are **fully automated through GitHub Actions** — you do not build or upload APKs by hand.
 
-- **Current version**: `versionName 2.8.0` / `versionCode 56` ([android-native/app/build.gradle.kts](android-native/app/build.gradle.kts))
+- **Current version**: `versionName 3.0.1` / `versionCode 60` ([android-native/app/build.gradle.kts](android-native/app/build.gradle.kts))
 - **Application ID**: `com.nandu.harmonix`
 - **Source repo**: `NandiVardhan2007/Harmonix`
 - **Public download repo (mirror)**: `NandiVardhan2007/Harmonix-Releases`
@@ -47,10 +47,10 @@ keystore or `keystore.b64`** — both are covered by `.gitignore`.
 
 ## 2. Cut a release
 
-1. **Bump the version across platforms** in [android-native/app/build.gradle.kts](android-native/app/build.gradle.kts), `desktop/package.json`, `desktop/src-tauri/Cargo.toml`, and `desktop/src-tauri/tauri.conf.json`:
+1. **Bump the version across platforms** in [android-native/app/build.gradle.kts](android-native/app/build.gradle.kts), `desktop/package.json`, `desktop/native/mygo.json`, and `web/package.json`:
    - `versionCode` → +1 (must strictly increase for every release; Android rejects a
      lower/equal code on update).
-   - `versionName` → the human version, e.g. `2.1.2`.
+   - `versionName` → the human version, e.g. `3.0.0`.
 2. Update `PRIVACY_POLICY.md`'s **App Version** line if it changed.
 3. Commit the bump:
    ```bash
@@ -77,18 +77,16 @@ its completed installer directly to a draft GitHub Release, so release builds do
 on GitHub Actions artifact storage. The release is published only after every platform
 build has succeeded.
 
-1. **build-android** — checks out, sets up JDK 17, decodes `KEYSTORE_BASE64` to
-   `$RUNNER_TEMP/release.keystore`, and runs `./gradlew :app:assembleRelease` with the
-   signing env vars. Output: `app/build/outputs/apk/release/app-release.apk`, renamed to
-   `Harmonix-Android.apk`.
-2. **publish-release** — attaches the installer scripts, publishes the source-repo release,
-   and mirrors the finished release to the public downloads repo when the PAT is configured.
-3. **mirror** — if `GH_RELEASE_TOKEN` is set, publishes the same release to the public
-   `Harmonix-Releases` repo (the URL the in-app updater and the README download button
-   point at).
+1. **build-android** — checks out, sets up JDK 21, decodes `KEYSTORE_BASE64` to
+   `$RUNNER_TEMP/release.keystore`, and runs `./gradlew :app:assembleUniversalGmsRelease` with the
+   signing env vars. Output: `app/build/outputs/apk/universalGms/release/app-universal-gms-release.apk`,
+   renamed to `Harmonix-Android.apk`.
+2. **build-desktop / build-desktop-linux** — builds the native Go + `mygo` desktop client (`desktop/native`)
+   into `Harmonix-Setup.exe`, `Harmonix-Linux.AppImage`, `Harmonix-Linux.deb`, and `Harmonix-Linux.rpm`.
+3. **publish-release** — attaches the installer scripts and `SHA256SUMS.txt`, publishes the source-repo
+   release, and mirrors the finished release + docs to `Harmonix-Releases` when `GH_RELEASE_TOKEN` is configured.
 
-`ci.yml` runs on every push/PR to `main`/`master`: `lintDebug`, `testDebugUnitTest`,
-`assembleDebug`. Keep it green before tagging.
+`ci.yml` runs on every push/PR to `main`/`master`: Android lint/test/assemble, backend tests, and Go desktop tests/build. Keep it green before tagging.
 
 ---
 
@@ -129,41 +127,25 @@ distributed.
 
 ## 5. Desktop (Linux & Windows) Release Build
 
-Harmonix Desktop is built and packaged using `electron-builder`:
+Harmonix Desktop (`desktop/native`) is built in Go with `mygo` (`dux-go`):
 
-1. **Verify dependencies and build assets**:
+1. **Run tests and build for your host OS**:
    ```bash
    cd desktop
-   npm install
-   npm run build
+   npm test
+   npm run build:windows   # Windows x64 installer under desktop/native/build/windows-amd64
+   npm run build:linux     # Linux binary, AppImage/deb/rpm packaged via scripts/package-linux.sh
    ```
 
-2. **Package Linux distributions (AppImage & deb)**:
-   ```bash
-   npm run dist:linux
-   ```
-   Outputs to `desktop/release/`:
-   - `Harmonix-Linux.AppImage`: Universal zero-install executable for all Linux distributions.
-   - `Harmonix-Linux.deb`: Native Debian/Ubuntu package with desktop menu, icon, and MIME handler integration.
-   - `release/linux-unpacked/harmonix`: Unpacked binary for validation.
-
-3. **Package Windows executables**:
-   ```bash
-   npm run dist:win
-   ```
-   Outputs to `desktop/release/`:
-   - `Harmonix-Setup.exe`: Standard NSIS installer with desktop shortcuts and auto-launch capabilities.
-   - `release/win-unpacked/Harmonix.exe`: Unpacked binary for validation.
-
-4. **Attach to GitHub Release**:
-   The workflow automatically builds and attaches `Harmonix-Android.apk`, `Harmonix-Setup.exe`, `Harmonix-Linux.AppImage`, `Harmonix-Linux.deb`, and the installer scripts to the GitHub release. The desktop application's built-in updater queries GitHub Releases API, checks the version, downloads the matching OS installer/AppImage, and updates with 1 click.
+2. **Attach to GitHub Release**:
+   The workflow builds and attaches `Harmonix-Android.apk`, `Harmonix-Setup.exe`, `Harmonix-Linux.AppImage`, `Harmonix-Linux.deb`, `Harmonix-Linux.rpm`, `SHA256SUMS.txt`, and the installer scripts to the GitHub release.
 
 ---
 
 ## 6. Pre-release checklist
 
 - [ ] `versionCode` incremented, `versionName` set in `android-native/app/build.gradle.kts`
-- [ ] `version` updated in `desktop/package.json`, `desktop/src-tauri/Cargo.toml`, and `desktop/src-tauri/tauri.conf.json`
+- [ ] `version` updated in `desktop/package.json`, `desktop/native/mygo.json`, and `web/package.json`
 - [ ] `ci.yml` green on `main`
 - [ ] All five release secrets present on the repo
 - [ ] `PRIVACY_POLICY.md` version/date current

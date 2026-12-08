@@ -14,8 +14,10 @@ import org.junit.Test
 class FakeSongPlayStatsDao : SongPlayStatsDao {
   val map = mutableMapOf<String, SongPlayStatsEntity>()
   var shouldThrow = false
+  var insertAttempts = 0
 
   override suspend fun upsert(entity: SongPlayStatsEntity) {
+    insertAttempts++
     if (shouldThrow) throw RuntimeException("Simulated SQLite write error")
     map[entity.trackKey] = entity
   }
@@ -189,6 +191,6 @@ class SongPlayStatsRepositoryTest {
       artworkUrl = null,
       listenedMs = 5_000L,
     )
-    assertTrue(true)
+    assertEquals(2, fakeDao.insertAttempts)
   }
 }

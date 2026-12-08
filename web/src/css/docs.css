@@ -107,7 +107,7 @@
 .docs-flow p { margin: 0; font-size: 12.5px; line-height: 1.65; }
 
 .docs-endpoint { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin: 0 0 14px !important; }
-.docs-endpoint b { font-size: 11px; font-weight: 700; letter-spacing: 1px; color: var(--on-lime); background: var(--lime); padding: 4px 9px; border-radius: 6px; }
+.docs-endpoint b { font-size: 11px; font-weight: 700; letter-spacing: 1px; color: var(--on-accent); background: var(--accent); padding: 4px 9px; border-radius: 6px; }
 .docs-endpoint code { font-size: 13.5px; }
 .docs-endpoint span { font-size: 13px; color: var(--muted); }
 
@@ -116,7 +116,7 @@
 .docs-code pre { margin: 0; padding: 34px 18px 18px; overflow-x: auto; }
 .docs-section .docs-code code { display: block; padding: 0; border: 0; border-radius: 0; background: none; font-size: 12.5px; line-height: 1.75; color: #e7ecdc; white-space: pre; }
 .docs-copy { position: absolute; right: 10px; top: 8px; padding: 4px 10px; border: 1px solid #2c3326; border-radius: 6px; background: #181c14; color: #c9d1bc; font-size: 11px; font-weight: 600; cursor: pointer; transition: color .2s ease, border-color .2s ease; }
-.docs-copy:hover { color: var(--lime); border-color: var(--lime); }
+.docs-copy:hover { color: var(--accent); border-color: var(--accent); }
 .docs-panel .docs-code { margin-bottom: 0; }
 
 .docs-checklist { list-style: none; margin: 0 0 18px; padding: 0; display: flex; flex-direction: column; gap: 10px; }

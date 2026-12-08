@@ -54,7 +54,8 @@ func readChromiumCookies(ctx context.Context, profile string, aesKey []byte) (st
 	}
 	defer fsutil.RemoveAll(directory)
 	copied := filepath.Join(directory, "Cookies")
-	if out, err := proc.Command(ctx, sqlite, database, ".backup "+copied).CombinedOutput(); err != nil {
+	backupCmd := `.backup "` + strings.ReplaceAll(filepath.ToSlash(copied), `"`, `""`) + `"`
+	if out, err := proc.Command(ctx, sqlite, database, backupCmd).CombinedOutput(); err != nil {
 		return "", fmt.Errorf("snapshot the browser cookie database: %w: %s", err, strings.TrimSpace(string(out)))
 	}
 

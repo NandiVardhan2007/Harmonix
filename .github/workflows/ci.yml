@@ -22,11 +22,11 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Setup Java 17
+      - name: Setup Java 21
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
           cache: gradle
 
       - name: Grant execute permission for gradlew
@@ -36,17 +36,17 @@ jobs:
         run: ./gradlew :app:lintUniversalGmsDebug --stacktrace
 
       - name: Unit tests
-        run: ./gradlew :app:testUniversalGmsDebugUnitTest --stacktrace
+        run: ./gradlew :dsp-core:test :domain:test :metadata:test :canvas:test :audio-dsp:testDebugUnitTest :usbaudio:testDebugUnitTest :core:testDebugUnitTest :innertube:testDebugUnitTest :lrclib:testDebugUnitTest :lyrics:testDebugUnitTest :playback:testGmsDebugUnitTest :app:testUniversalGmsDebugUnitTest --stacktrace
 
       - name: Assemble debug APK
         run: ./gradlew :app:assembleUniversalGmsDebug --stacktrace
 
-  build-desktop:
-    name: Build & Verify Desktop (Linux)
+  test-backend:
+    name: Test Backend (Node.js)
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: desktop
+        working-directory: backend
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -56,13 +56,13 @@ jobs:
         with:
           node-version: 20
           cache: 'npm'
-          cache-dependency-path: desktop/package-lock.json
+          cache-dependency-path: backend/package-lock.json
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Build Desktop (Vite)
-        run: npm run build
+      - name: Run unit tests
+        run: npm test
 
   build-desktop-native:
     name: Test & Build Native Desktop (Go)
@@ -83,10 +83,9 @@ jobs:
       - name: Install native deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ffmpeg libgtk-3-dev libayatana-appindicator3-dev libwebkit2gtk-4.1-dev
+          sudo apt-get install -y --no-install-recommends ffmpeg libgtk-3-dev libayatana-appindicator3-dev libwebkit2gtk-4.1-dev xvfb
 
       - name: Test & Build native desktop
         run: |
-          pkgs="$(go list ./... | grep -v '/internal/app$')"
-          go test $pkgs
+          xvfb-run -a go test -p 1 ./...
           go build ./...

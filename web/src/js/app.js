@@ -1,4 +1,4 @@
-// LastWave Main Application Logic
+// Harmonix Main Application Logic
 // Handles theme switching, mobile menu, desktop showcase & lightbox, FAQ linking, and scroll reveals
 
 (() => {
@@ -163,7 +163,7 @@
       src: 'assets/desktop%20screen%20shots/photo_2026-10-25_19-17-09.jpg',
       label: 'Hardware DSP & EQ',
       alt: 'Harmonix Desktop sound settings with a ten-band hardware equalizer and audio presets',
-      description: 'Precision Web Audio DSP engine with 10-band parametric equalization and -14 LUFS broadcast mastering limiter.'
+      description: '10-band native equalizer (±12 dB), preset profiles, and loudness normalization.'
     },
     home: {
       src: 'assets/desktop%20screen%20shots/photo_2026-10-25_19-17-22.jpg',
@@ -217,7 +217,7 @@
       desktopFullImage.alt = screen.alt;
     }
     if (desktopLightboxTitle) {
-      desktopLightboxTitle.textContent = `LastWave Desktop — ${screen.label}`;
+      desktopLightboxTitle.textContent = `Harmonix Desktop — ${screen.label}`;
     }
   }
 
@@ -326,12 +326,6 @@
       elementBeforeModal?.focus?.({ preventScroll: true });
     });
   }
-
-  // --- Avatar error handling ---
-  document.querySelectorAll('img[data-avatar]').forEach(img => {
-    img.addEventListener('error', () => img.remove(), { once: true });
-    if (img.complete && !img.naturalWidth) img.remove();
-  });
 
   // --- FAQ Navigation Linking ---
   const faqElement = document.querySelector('#audio-faq');

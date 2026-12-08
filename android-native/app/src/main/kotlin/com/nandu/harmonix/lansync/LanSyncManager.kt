@@ -43,6 +43,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
@@ -406,6 +407,10 @@ class LanSyncManager private constructor(private val appContext: Context) {
     running = false
     syncLoopJob?.cancel()
     syncLoopJob = null
+    observerJob?.cancel()
+    observerJob = null
+    remotePollJob?.cancel()
+    remotePollJob = null
     serverJob?.cancel()
     serverJob = null
     try {
@@ -832,9 +837,11 @@ class LanSyncManager private constructor(private val appContext: Context) {
         val path = parts[1].substringBefore("?")
         var contentLength = 0
         var authHeader: String? = null
-        while (true) {
+        var headerCount = 0
+        while (headerCount < 64) {
           val header = readLine(input) ?: break
           if (header.isEmpty()) break
+          headerCount++
           if (header.startsWith("Content-Length:", ignoreCase = true)) {
             contentLength = header.substringAfter(":").trim().toIntOrNull() ?: 0
           } else if (header.startsWith("Authorization:", ignoreCase = true)) {
@@ -846,8 +853,12 @@ class LanSyncManager private constructor(private val appContext: Context) {
           writeHttpResponse(sock, 401, "Unauthorized", """{"error":"unauthorized"}""")
           return
         }
+        if (contentLength < 0 || contentLength >= 4 * 1024 * 1024) {
+          writeHttpResponse(sock, 413, "Payload Too Large", """{"error":"payload_too_large"}""")
+          return
+        }
         val bodyBytes =
-          if (contentLength > 0 && contentLength < 4 * 1024 * 1024) {
+          if (contentLength > 0) {
             ByteArray(contentLength).also { buf ->
               var read = 0
               while (read < contentLength) {
@@ -950,7 +961,7 @@ class LanSyncManager private constructor(private val appContext: Context) {
   }
 
   private val secureRandom = SecureRandom()
-  @Volatile private var pairVerifyFailedAttempts = 0
+  private val pairVerifyFailedAttempts = AtomicInteger(0)
 
   private fun isAuthorizedRequest(authHeader: String?): Boolean {
     val expected =
@@ -966,7 +977,7 @@ class LanSyncManager private constructor(private val appContext: Context) {
 
   private fun readLine(input: BufferedInputStream): String? {
     val out = ByteArrayOutputStream()
-    while (true) {
+    while (out.size() < 8192) {
       val b = input.read()
       if (b == -1) return if (out.size() == 0) null else out.toString(StandardCharsets.UTF_8.name())
       if (b == '\n'.code) break
@@ -1279,7 +1290,7 @@ class LanSyncManager private constructor(private val appContext: Context) {
     pairingJob?.cancel()
     pairingJob = scope.launch {
       while (isActive && _pairedPeerId.value != peer.id) {
-        pairVerifyFailedAttempts = 0
+        pairVerifyFailedAttempts.set(0)
         val code = (100_000 + secureRandom.nextInt(900_000)).toString()
         val expiresAt = System.currentTimeMillis() + 60_000L
         _pairingSession.value =
@@ -1361,7 +1372,6 @@ class LanSyncManager private constructor(private val appContext: Context) {
 
   fun unpair(peer: LanPeer?) {
     val target = peer ?: _peers.value.firstOrNull { it.id == _pairedPeerId.value }
-    clearPairingStorage("Unpaired")
     if (target != null) {
       scope.launch {
         try {
@@ -1370,8 +1380,12 @@ class LanSyncManager private constructor(private val appContext: Context) {
             "/v1/pair/unpair",
             JSONObject().put("deviceId", deviceId).toString(),
           )
-        } catch (_: Exception) {}
+        } catch (_: Exception) {} finally {
+          clearPairingStorage("Unpaired")
+        }
       }
+    } else {
+      clearPairingStorage("Unpaired")
     }
   }
 
@@ -1396,7 +1410,7 @@ class LanSyncManager private constructor(private val appContext: Context) {
         .put("ok", false)
         .put("error", "Code expired. Check your phone for the new code.")
     }
-    if (pairVerifyFailedAttempts >= 5) {
+    if (pairVerifyFailedAttempts.get() >= 5) {
       cancelPairing()
       return JSONObject()
         .put("ok", false)
@@ -1408,10 +1422,10 @@ class LanSyncManager private constructor(private val appContext: Context) {
         session.code.toByteArray(StandardCharsets.UTF_8),
       )
     if (!codeMatch) {
-      pairVerifyFailedAttempts++
+      pairVerifyFailedAttempts.incrementAndGet()
       return JSONObject().put("ok", false).put("error", "Incorrect 6-digit code.")
     }
-    pairVerifyFailedAttempts = 0
+    pairVerifyFailedAttempts.set(0)
     val token = UUID.randomUUID().toString().replace("-", "")
     val boundId = peerId.ifBlank { session.peer.id }
     val boundName = peerName.ifBlank { session.peer.name }
@@ -1610,52 +1624,51 @@ class LanSyncManager private constructor(private val appContext: Context) {
     var mergedPlaylists = 0
     val db = database
     if (localArr != null && db != null) {
-      val existing = runCatching { db.playlistsByCreateDateAsc().first() }.getOrDefault(emptyList())
-      for (i in 0 until localArr.length()) {
-        val plObj = localArr.optJSONObject(i) ?: continue
-        val title = plObj.optString("title").trim()
-        if (title.isBlank()) continue
-        val match = existing.firstOrNull {
-          (it.playlist.isLocal || it.playlist.browseId.isNullOrBlank()) &&
-            it.playlist.name.equals(title, ignoreCase = true)
-        }
-        val playlistId =
-          match?.playlist?.id
-            ?: PlaylistEntity.generatePlaylistId().also { newId ->
-              db.insert(
-                PlaylistEntity(
-                  id = newId,
-                  name = title,
-                  thumbnailUrl = plObj.optString("thumbnail").takeIf { it.isNotBlank() },
-                  isLocal = true,
+      db.withTransaction {
+        val existing = runCatching { playlistsByCreateDateAsc().first() }.getOrDefault(emptyList())
+        for (i in 0 until localArr.length()) {
+          val plObj = localArr.optJSONObject(i) ?: continue
+          val title = plObj.optString("title").trim()
+          if (title.isBlank()) continue
+          val match = existing.firstOrNull {
+            (it.playlist.isLocal || it.playlist.browseId.isNullOrBlank()) &&
+              it.playlist.name.equals(title, ignoreCase = true)
+          }
+          val playlistId =
+            match?.playlist?.id
+              ?: PlaylistEntity.generatePlaylistId().also { newId ->
+                insert(
+                  PlaylistEntity(
+                    id = newId,
+                    name = title,
+                    thumbnailUrl = plObj.optString("thumbnail").takeIf { it.isNotBlank() },
+                    isLocal = true,
+                  ),
+                )
+              }
+          val tracksArr = plObj.optJSONArray("tracks")
+          if (tracksArr != null) {
+            val curSongs = runCatching { playlistSongs(playlistId).first() }.getOrDefault(emptyList())
+            val existingIds = curSongs.map { it.song.song.id }.toMutableSet()
+            var pos = curSongs.size
+            for (j in 0 until tracksArr.length()) {
+              val t = tracksArr.optJSONObject(j) ?: continue
+              val vid = t.optString("videoId")
+              if (vid.isBlank() || existingIds.contains(vid)) continue
+              insert(
+                SongEntity(
+                  id = vid,
+                  title = t.optString("title"),
+                  duration = t.optInt("durationSec", 0),
+                  thumbnailUrl = t.optString("thumbnail").takeIf { it.isNotBlank() },
                 ),
               )
+              insert(PlaylistSongMap(playlistId = playlistId, songId = vid, position = pos++))
+              existingIds.add(vid)
             }
-        val tracksArr = plObj.optJSONArray("tracks")
-        if (tracksArr != null) {
-          val curSongs = runCatching {
-            db.playlistSongs(playlistId).first()
           }
-            .getOrDefault(emptyList())
-          val existingIds = curSongs.map { it.song.song.id }.toMutableSet()
-          var pos = curSongs.size
-          for (j in 0 until tracksArr.length()) {
-            val t = tracksArr.optJSONObject(j) ?: continue
-            val vid = t.optString("videoId")
-            if (vid.isBlank() || existingIds.contains(vid)) continue
-            db.insert(
-              SongEntity(
-                id = vid,
-                title = t.optString("title"),
-                duration = t.optInt("durationSec", 0),
-                thumbnailUrl = t.optString("thumbnail").takeIf { it.isNotBlank() },
-              ),
-            )
-            db.insert(PlaylistSongMap(playlistId = playlistId, songId = vid, position = pos++))
-            existingIds.add(vid)
-          }
+          mergedPlaylists++
         }
-        mergedPlaylists++
       }
     }
 

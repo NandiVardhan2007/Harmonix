@@ -77,6 +77,8 @@ fun SpotifyLoginScreen(
           )
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
+        settings.allowFileAccess = false
+        settings.allowContentAccess = false
         settings.setSupportZoom(true)
         settings.builtInZoomControls = true
         settings.displayZoomControls = false
@@ -122,6 +124,11 @@ fun SpotifyLoginScreen(
               view: WebView,
               request: WebResourceRequest,
             ): Boolean {
+              val host = request.url?.host?.lowercase().orEmpty()
+              val scheme = request.url?.scheme?.lowercase().orEmpty()
+              if (scheme != "https" || (!host.endsWith(".spotify.com") && host != "spotify.com" && !host.endsWith(".scdn.co") && !host.endsWith(".google.com") && !host.endsWith(".facebook.com") && !host.endsWith(".apple.com"))) {
+                return true
+              }
               tryCapture()
               return false
             }
@@ -131,6 +138,12 @@ fun SpotifyLoginScreen(
               view: WebView,
               url: String?,
             ): Boolean {
+              val parsed = url?.let { runCatching { android.net.Uri.parse(it) }.getOrNull() }
+              val host = parsed?.host?.lowercase().orEmpty()
+              val scheme = parsed?.scheme?.lowercase().orEmpty()
+              if (scheme != "https" || (!host.endsWith(".spotify.com") && host != "spotify.com" && !host.endsWith(".scdn.co") && !host.endsWith(".google.com") && !host.endsWith(".facebook.com") && !host.endsWith(".apple.com"))) {
+                return true
+              }
               tryCapture()
               return false
             }

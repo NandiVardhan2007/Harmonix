@@ -1,6 +1,6 @@
 {
   "name": "harmonix-website",
-  "version": "2.6.0",
+  "version": "3.0.1",
   "private": true,
   "description": "Harmonix official landing website, showcase, and developer architecture docs",
   "scripts": {

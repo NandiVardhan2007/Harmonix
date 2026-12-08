@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -154,13 +155,14 @@ type Manager struct {
 	platform   string
 	handler    Handler
 
-	mu     sync.Mutex
-	cancel context.CancelFunc
-	srv    *http.Server
-	ln     net.Listener
-	mdns   *mdnsService
-	port   int
-	client *http.Client
+	mu        sync.Mutex
+	cancel    context.CancelFunc
+	srv       *http.Server
+	ln        net.Listener
+	mdns      *mdnsService
+	port      int
+	pairToken string
+	client    *http.Client
 }
 
 func NewManager(deviceID, deviceName, platform string, handler Handler) *Manager {
@@ -184,6 +186,37 @@ func NewManager(deviceID, deviceName, platform string, handler Handler) *Manager
 
 func (m *Manager) DeviceID() string   { return m.deviceID }
 func (m *Manager) DeviceName() string { return m.deviceName }
+
+func (m *Manager) SetPairToken(token string) {
+	m.mu.Lock()
+	m.pairToken = strings.TrimSpace(token)
+	m.mu.Unlock()
+}
+
+func (m *Manager) PairToken() string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.pairToken
+}
+
+func (m *Manager) requireAuth(w http.ResponseWriter, r *http.Request) bool {
+	expected := m.PairToken()
+	if expected == "" {
+		http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
+		return false
+	}
+	auth := strings.TrimSpace(r.Header.Get("Authorization"))
+	if !strings.HasPrefix(auth, "Bearer ") {
+		http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
+		return false
+	}
+	provided := strings.TrimSpace(strings.TrimPrefix(auth, "Bearer "))
+	if subtle.ConstantTimeCompare([]byte(provided), []byte(expected)) != 1 {
+		http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
+		return false
+	}
+	return true
+}
 
 func (m *Manager) Port() int {
 	m.mu.Lock()
@@ -362,12 +395,18 @@ func (m *Manager) handleState(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
+	if !m.requireAuth(w, r) {
+		return
+	}
 	writeJSON(w, m.handler.GetState())
 }
 
 func (m *Manager) handleControl(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if !m.requireAuth(w, r) {
 		return
 	}
 	var cmd ControlCommand
@@ -383,6 +422,9 @@ func (m *Manager) handleHandoff(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
+	if !m.requireAuth(w, r) {
+		return
+	}
 	var payload HandoffPayload
 	if err := decodeJSONBody(r.Body, &payload); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -394,6 +436,9 @@ func (m *Manager) handleHandoff(w http.ResponseWriter, r *http.Request) {
 func (m *Manager) handleEpisodesSync(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if !m.requireAuth(w, r) {
 		return
 	}
 	var payload EpisodesSyncPayload
@@ -414,6 +459,11 @@ func (m *Manager) handlePairStart(w http.ResponseWriter, r *http.Request) {
 	if err := decodeJSONBody(r.Body, &payload); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
+	}
+	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil && host != "" {
+		if payload.Host == "" || !isSafeLANHost(payload.Host) {
+			payload.Host = host
+		}
 	}
 	m.handler.OnPairStart(payload)
 	writeJSON(w, map[string]any{"ok": true})
@@ -437,6 +487,9 @@ func (m *Manager) handlePairUnpair(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
+	if !m.requireAuth(w, r) {
+		return
+	}
 	var payload struct {
 		DeviceID string `json:"deviceId"`
 	}
@@ -448,6 +501,9 @@ func (m *Manager) handlePairUnpair(w http.ResponseWriter, r *http.Request) {
 func (m *Manager) handleSync(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if !m.requireAuth(w, r) {
 		return
 	}
 	var bundle SyncBundle
@@ -481,6 +537,9 @@ func (m *Manager) fetchStateURL(ctx context.Context, url string) (PeerState, err
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return out, err
+	}
+	if tok := m.PairToken(); tok != "" {
+		req.Header.Set("Authorization", "Bearer "+tok)
 	}
 	resp, err := m.client.Do(req)
 	if err != nil {
@@ -557,6 +616,11 @@ func (m *Manager) postJSON(ctx context.Context, url string, body any, out any) e
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	if !strings.HasSuffix(url, "/v1/pair/start") && !strings.HasSuffix(url, "/v1/pair/verify") {
+		if tok := m.PairToken(); tok != "" {
+			req.Header.Set("Authorization", "Bearer "+tok)
+		}
+	}
 	resp, err := m.client.Do(req)
 	if err != nil {
 		return err
@@ -656,7 +720,7 @@ func randomHexID() string {
 func defaultDeviceName() string {
 	h, err := os.Hostname()
 	if err != nil || h == "" {
-		return "Echo Desktop"
+		return "Harmonix Desktop"
 	}
 	h = strings.TrimSuffix(h, ".local")
 	return h

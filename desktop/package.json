@@ -1,131 +1,26 @@
 {
   "name": "harmonix-desktop",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "Multi-Source HD Music Streaming · Synced Live Lyrics · AI Sing-Along · Offline Downloads",
-  "main": "electron/main.cjs",
+  "private": true,
   "author": {
     "name": "Nandi Vardhan",
     "email": "harmonixapplication@gmail.com"
   },
   "homepage": "https://github.com/NandiVardhan2007/Harmonix-Releases",
-  "desktopName": "harmonix.desktop",
-  "license": "Proprietary",
+  "license": "GPL-3.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview",
-    "tauri": "tauri",
-    "tauri:dev": "tauri dev",
-    "tauri:build": "tauri build",
-    "tauri:build:win": "tauri build --bundles nsis",
-    "tauri:build:linux": "tauri build --bundles appimage,deb",
     "start": "node native/launch.mjs run",
-    "electron": "electron .",
-    "electron:dev": "concurrently -k \"vite\" \"wait-on tcp:5173 && electron .\"",
+    "test": "node native/launch.mjs test",
+    "build": "node native/launch.mjs build",
     "package": "node native/launch.mjs build",
     "package:win": "node native/launch.mjs build windows/amd64",
     "package:linux": "node native/launch.mjs build linux/amd64",
     "dist": "node native/launch.mjs build",
     "dist:win": "node native/launch.mjs build windows/amd64",
     "dist:linux": "node native/launch.mjs build linux/amd64",
-    "dist:linux:all": "npm run build && electron-builder --linux AppImage deb rpm tar.gz",
-    "dist:all": "npm run build && electron-builder --win --linux",
     "native:build": "node native/launch.mjs build",
     "native:test": "node native/launch.mjs test"
-  },
-  "build": {
-    "appId": "com.harmonix.music",
-    "productName": "Harmonix",
-    "copyright": "Copyright © 2026 Nandi Vardhan",
-    "directories": {
-      "output": "release"
-    },
-    "npmRebuild": false,
-    "files": [
-      "dist/**/*",
-      "electron/**/*",
-      "assets/**/*",
-      "package.json"
-    ],
-    "win": {
-      "target": [
-        "nsis"
-      ],
-      "icon": "assets/icon.ico"
-    },
-    "nsis": {
-      "oneClick": true,
-      "perMachine": false,
-      "allowElevation": true,
-      "allowToChangeInstallationDirectory": false,
-      "shortcutName": "Harmonix",
-      "createDesktopShortcut": "always",
-      "createStartMenuShortcut": true,
-      "runAfterFinish": true,
-      "deleteAppDataOnUninstall": false,
-      "artifactName": "Harmonix-Setup.${ext}"
-    },
-    "linux": {
-      "target": [
-        "AppImage",
-        "deb"
-      ],
-      "icon": "assets/icon.png",
-      "category": "Audio",
-      "executableName": "harmonix",
-      "maintainer": "Nandi Vardhan <harmonixapplication@gmail.com>",
-      "syncDesktopName": true,
-      "artifactName": "Harmonix-Linux.${ext}",
-      "synopsis": "Multi-Source HD Music Streaming & Synced Live Lyrics",
-      "description": "Multi-Source HD Music Streaming · Synced Live Lyrics · AI Sing-Along · Offline Downloads",
-      "desktop": {
-        "entry": {
-          "Name": "Harmonix",
-          "Comment": "Multi-Source HD Music Streaming & Synced Live Lyrics",
-          "GenericName": "Music Player",
-          "Categories": "AudioVideo;Audio;Player;Music;",
-          "Keywords": "music;streaming;lyrics;player;audio;harmonix;",
-          "StartupWMClass": "harmonix"
-        }
-      }
-    },
-    "appImage": {
-      "artifactName": "Harmonix-Linux.${ext}"
-    },
-    "deb": {
-      "packageCategory": "sound",
-      "priority": "optional",
-      "artifactName": "Harmonix-Linux.${ext}"
-    },
-    "rpm": {
-      "packageCategory": "Applications/Multimedia",
-      "artifactName": "Harmonix-Linux.${ext}"
-    }
-  },
-  "dependencies": {
-    "@heroui/react": "^3.2.8",
-    "@heroui/styles": "^3.2.8",
-    "@tauri-apps/api": "^2.12.5",
-    "@tauri-apps/plugin-dialog": "^2.8.4",
-    "crypto-es": "^3.1.3",
-    "firebase": "^11.10.0",
-    "lucide-react": "^0.453.0",
-    "qrcode": "^1.5.4",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1"
-  },
-  "devDependencies": {
-    "@tailwindcss/vite": "^4.3.3",
-    "@tauri-apps/cli": "^2.12.5",
-    "@vitejs/plugin-react": "^4.3.3",
-    "autoprefixer": "^10.6.1",
-    "concurrently": "^9.0.1",
-    "electron": "^33.2.0",
-    "electron-builder": "^26.15.3",
-    "postcss": "^8.5.31",
-    "tailwindcss": "^4.3.3",
-    "vite": "^5.4.10",
-    "wait-on": "^8.0.1"
   }
 }

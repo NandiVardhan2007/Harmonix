@@ -313,6 +313,7 @@ func newTestApp(t testing.TB) *app {
 	a.thumbs.Close()
 	a.thumbs = artwork.New(&http.Client{Transport: noArtwork{}}, func() {})
 	t.Cleanup(a.thumbs.Close)
+	t.Cleanup(closeAddonStreams)
 	a.streams = audio.NewURLs(func(context.Context, string) (string, time.Duration, error) {
 		return "", 0, errors.New("no network in tests")
 	})

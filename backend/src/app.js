@@ -97,24 +97,40 @@ export function createApp() {
     }
   });
 
+  // Public sponsor endpoint returning configured UPI payment intent / link
+  app.get(['/sponsor', '/api/v1/sponsor'], (req, res) => {
+    const upiId = config.sponsorUpiId || null;
+    const payeeName = config.sponsorPayeeName || '';
+    const sponsorUrl = config.sponsorUrl || null;
+    const upiUri = upiId
+      ? (() => {
+          const params = new URLSearchParams({ pa: upiId, tn: 'Sponsor Harmonix', cu: 'INR' });
+          if (payeeName) params.set('pn', payeeName);
+          return `upi://pay?${params.toString()}`;
+        })()
+      : null;
+
+    if (req.query.redirect === '1' && (upiUri || sponsorUrl)) {
+      return res.redirect(302, upiUri || sponsorUrl);
+    }
+
+    res.json({
+      configured: Boolean(upiUri || sponsorUrl),
+      upiId,
+      payeeName,
+      upiUri,
+      sponsorUrl,
+    });
+  });
+
   // Public deep-linking and OpenGraph preview landing pages with rate limiting
   app.use('/share', shareLimiter, shareRouter);
-  app.use('/track', shareLimiter, (req, res, next) => {
-    req.url = '/track' + req.url;
-    shareRouter(req, res, next);
-  });
-  app.use('/playlist', shareLimiter, (req, res, next) => {
-    req.url = '/playlist' + req.url;
-    shareRouter(req, res, next);
-  });
-  app.use('/album', shareLimiter, (req, res, next) => {
-    req.url = '/album' + req.url;
-    shareRouter(req, res, next);
-  });
-  app.use('/artist', shareLimiter, (req, res, next) => {
-    req.url = '/artist' + req.url;
-    shareRouter(req, res, next);
-  });
+  for (const prefix of ['/track', '/playlist', '/album', '/artist']) {
+    app.use(prefix, shareLimiter, (req, res, next) => {
+      req.url = prefix + req.url;
+      shareRouter(req, res, next);
+    });
+  }
 
   // Device pairing for Harmonix Desktop & Mobile (QR Code & Linking Code)
   app.use('/pair', pairRouter);

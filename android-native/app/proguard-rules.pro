@@ -6,19 +6,11 @@
 #   http://developer.android.com/guide/developing/tools/proguard.html
 
 # WEB_REMIX Streaming - WebView JavaScript interfaces
--keepclassmembers class com.nandu.harmonix.utils.sabr.EjsNTransformSolver$SolverWebView {
-    @android.webkit.JavascriptInterface public *;
-}
--keepclassmembers class com.nandu.harmonix.utils.cipher.CipherWebView {
-    @android.webkit.JavascriptInterface public *;
-}
 -keepclassmembers class com.nandu.harmonix.utils.potoken.PoTokenWebView {
     @android.webkit.JavascriptInterface public *;
 }
 
 # Keep streaming utility classes
--keep class com.nandu.harmonix.utils.cipher.** { *; }
--keep class com.nandu.harmonix.utils.sabr.** { *; }
 -keep class com.nandu.harmonix.utils.potoken.** { *; }
 
 # Keep coroutine continuation for WebView callbacks
@@ -154,11 +146,7 @@
 ## JSoup re2j optional dependency
 -dontwarn com.google.re2j.**
 
-# Vibra fingerprint & USB Audio JNI
--keep class com.nandu.harmonix.recognition.VibraSignature { *; }
--keepclassmembers class com.nandu.harmonix.recognition.VibraSignature {
-    native <methods>;
-}
+# USB Audio JNI
 -keep class com.nandu.harmonix.usbaudio.UsbAudioDriver { *; }
 -keepclassmembers class com.nandu.harmonix.usbaudio.UsbAudioDriver {
     native <methods>;

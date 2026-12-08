@@ -19,8 +19,6 @@ import com.nandu.harmonix.constants.AudioQuality
 import com.nandu.harmonix.utils.YTPlayerUtils.MAIN_CLIENT
 import com.nandu.harmonix.utils.YTPlayerUtils.STREAM_FALLBACK_CLIENTS
 import com.nandu.harmonix.utils.YTPlayerUtils.validateStatus
-import com.nandu.harmonix.utils.cipher.CipherDeobfuscator
-import com.nandu.harmonix.utils.potoken.PoTokenGenerator
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -33,17 +31,7 @@ object YTPlayerUtils {
   private const val logTag = "YTPlayerUtils"
   private const val TAG = "YTPlayerUtils"
 
-  /**
-   * Which stream resolution engine to prefer.
-   * - POTOKEN: Use Meld's PoToken + CipherDeobfuscator (default, most reliable)
-   * - BRAVEPIPE: Use NewPipeExtractor (BravePipe) as primary
-   * - AUTO: Try PoToken first, fall back to BravePipe automatically
-   */
   @Volatile var forceOpusEnabled: Boolean = false
-
-  @Volatile
-  var playbackEngine: com.nandu.harmonix.constants.PlaybackEngine =
-    com.nandu.harmonix.constants.PlaybackEngine.AUTO
 
   private val httpClient =
     OkHttpClient.Builder()
@@ -53,12 +41,6 @@ object YTPlayerUtils {
       .writeTimeout(20, TimeUnit.SECONDS)
       .retryOnConnectionFailure(true)
       .build()
-
-  private val poTokenGenerator = PoTokenGenerator()
-
-  fun initialize() {
-    poTokenGenerator.initialize()
-  }
 
   /**
    * Size of the first media chunk ExoPlayer requests. Must stay in sync with
@@ -455,176 +437,6 @@ object YTPlayerUtils {
       reportException(e)
     }
     return false
-  }
-
-  data class SignatureTimestampResult(val timestamp: Int?, val isAgeRestricted: Boolean)
-
-  private suspend fun getSignatureTimestampOrNull(videoId: String): SignatureTimestampResult {
-    Timber.tag(logTag).d("Getting signature timestamp for videoId: $videoId")
-    val result = extractionMutex.withLock { NewPipeExtractor.getSignatureTimestamp(videoId) }
-    return result.fold(
-      onSuccess = { timestamp ->
-        Timber.tag(logTag).d("Signature timestamp obtained: $timestamp")
-        SignatureTimestampResult(timestamp, isAgeRestricted = false)
-      },
-      onFailure = { error ->
-        val isAgeRestricted =
-          error.message?.contains("age-restricted", ignoreCase = true) == true ||
-            error.cause?.message?.contains("age-restricted", ignoreCase = true) == true
-        if (isAgeRestricted) {
-          Timber.tag(logTag).d("Age-restricted content detected from NewPipe")
-          Timber.tag(TAG).i("Age-restricted detected early via NewPipe: videoId=$videoId")
-        } else {
-          Timber.tag(logTag).e(error, "Failed to get signature timestamp")
-          reportException(error)
-        }
-        SignatureTimestampResult(null, isAgeRestricted)
-      },
-    )
-  }
-
-  private suspend fun findUrlOrNull(
-    format: PlayerResponse.StreamingData.Format,
-    videoId: String,
-    playerResponse: PlayerResponse,
-    skipNewPipe: Boolean = false,
-  ): Pair<String, Map<String, String>?>? {
-    val engine = playbackEngine
-    Timber.tag(logTag)
-      .d(
-        "Finding stream URL for format: ${format.mimeType}, videoId: $videoId, engine: $engine, skipNewPipe: $skipNewPipe",
-      )
-
-    // First check if format already has a URL
-    if (!format.url.isNullOrEmpty()) {
-      Timber.tag(logTag).d("Using URL from format directly")
-      return format.url!! to null
-    }
-
-    // --- InnerTubeX Path ---
-    try {
-      val extracted = InnerTubeXResolver.extract(videoId, format.bitrate / 1000)
-      if (extracted != null) {
-        Timber.tag(logTag).d("Stream URL obtained via InnerTubeX (client: ${extracted.clientName})")
-        return extracted.url to extracted.headers
-      }
-    } catch (e: Exception) {
-      Timber.tag(logTag).e(e, "InnerTubeX extraction failed")
-    }
-
-    // --- PoToken / CipherDeobfuscator path ---
-    val useCipher =
-      engine == com.nandu.harmonix.constants.PlaybackEngine.POTOKEN ||
-        engine == com.nandu.harmonix.constants.PlaybackEngine.AUTO
-    if (useCipher) {
-      val signatureCipher = format.signatureCipher ?: format.cipher
-      if (!signatureCipher.isNullOrEmpty()) {
-        Timber.tag(logTag)
-          .d("Format has signatureCipher, using custom deobfuscation (engine=$engine)")
-        try {
-          val customDeobfuscatedUrl =
-            CipherDeobfuscator.deobfuscateStreamUrl(signatureCipher, videoId)
-          if (customDeobfuscatedUrl != null) {
-            Timber.tag(logTag).d("Stream URL obtained via custom cipher deobfuscation")
-            return customDeobfuscatedUrl to null
-          }
-        } catch (e: Exception) {
-          Timber.tag(logTag).e(e, "Custom cipher deobfuscation failed")
-        }
-        Timber.tag(logTag).d("Custom cipher deobfuscation failed or returned null")
-      }
-    }
-
-    // --- BravePipe / NewPipeExtractor path ---
-    val useBravePipe =
-      engine == com.nandu.harmonix.constants.PlaybackEngine.BRAVEPIPE ||
-        engine == com.nandu.harmonix.constants.PlaybackEngine.AUTO
-    if (useBravePipe) {
-      if (skipNewPipe) {
-        Timber.tag(logTag).d("Skipping NewPipe methods for age-restricted content")
-      } else {
-        // Try to get URL using NewPipeExtractor signature deobfuscation
-        try {
-          val deobfuscatedUrl = extractionMutex.withLock {
-            NewPipeExtractor.getStreamUrl(format, videoId)
-          }
-          if (deobfuscatedUrl != null) {
-            Timber.tag(logTag).d("Stream URL obtained via NewPipe deobfuscation")
-            return deobfuscatedUrl to null
-          }
-        } catch (e: Exception) {
-          Timber.tag(logTag).e(e, "NewPipe deobfuscation failed")
-        }
-
-        // Fallback: try to get URL from StreamInfo
-        Timber.tag(logTag).d("Trying StreamInfo fallback for URL")
-        try {
-          val streamUrls = extractionMutex.withLock { YouTube.getNewPipeStreamUrls(videoId) }
-          if (streamUrls.isNotEmpty()) {
-            val streamUrl = streamUrls.find { it.first == format.itag }?.second
-            if (streamUrl != null) {
-              Timber.tag(logTag).d("Stream URL obtained from StreamInfo")
-              return streamUrl to null
-            }
-
-            // If exact itag not found, try to find any audio stream
-            val audioStream =
-              streamUrls
-                .find { urlPair ->
-                  playerResponse.streamingData?.adaptiveFormats?.any {
-                    it.itag == urlPair.first && it.isAudio
-                  } == true
-                }
-                ?.second
-
-            if (audioStream != null) {
-              Timber.tag(logTag).d("Audio stream URL obtained from StreamInfo (different itag)")
-              return audioStream to null
-            }
-          }
-        } catch (e: Exception) {
-          Timber.tag(logTag).e(e, "StreamInfo fallback failed")
-        }
-      }
-    }
-
-    // --- Emergency Piped API Fallback ---
-    Timber.tag(logTag).d("Trying Emergency Piped API Fallback")
-    try {
-      val pipedUrl = "https://pipedapi.kavin.rocks/streams/$videoId"
-      val request = okhttp3.Request.Builder().url(pipedUrl).build()
-      httpClient.newCall(request).execute().use { response ->
-        if (response.isSuccessful) {
-          val body = response.body.string()
-          val json = org.json.JSONObject(body)
-          val audioStreams = json.optJSONArray("audioStreams")
-          if (audioStreams != null && audioStreams.length() > 0) {
-            var bestUrl: String? = null
-            var bestBitrate = 0
-            for (i in 0 until audioStreams.length()) {
-              val stream = audioStreams.optJSONObject(i)
-              if (stream != null) {
-                val url = stream.optString("url").takeIf { it.isNotEmpty() }
-                val bitrate = stream.optInt("bitrate", 0)
-                if (url != null && bitrate > bestBitrate) {
-                  bestBitrate = bitrate
-                  bestUrl = url
-                }
-              }
-            }
-            if (bestUrl != null) {
-              Timber.tag(logTag).d("Stream URL obtained via Emergency Piped API")
-              return bestUrl to null
-            }
-          }
-        }
-      }
-    } catch (e: Exception) {
-      Timber.tag(logTag).e(e, "Piped API fallback failed")
-    }
-
-    Timber.tag(logTag).e("Failed to get stream URL")
-    return null
   }
 
   fun forceRefreshForVideo(videoId: String) {

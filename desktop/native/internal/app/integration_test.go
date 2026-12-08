@@ -71,67 +71,6 @@ func signedInApp(t *testing.T) *app {
 	return a
 }
 
-func TestDiscordPresenceNamesEveryCreditedArtist(t *testing.T) {
-	item := youtube.MusicItem{
-		VideoID:   "track-1",
-		Title:     "Song",
-		Subtitle:  "Song • Artist, Guest • Album • 3:42",
-		Artist:    "Artist",
-		Artists:   "Artist, Guest",
-		Thumbnail: "https://i.ytimg.com/cover.jpg",
-	}
-	got := discordPresenceState(item, 42*time.Second, 222*time.Second, 3)
-	if got.Artist != "Artist, Guest" {
-		t.Errorf("Discord artist = %q, want every credited artist", got.Artist)
-	}
-	if got.VideoID != item.VideoID || got.Title != item.Title || got.ArtworkURL != item.Thumbnail {
-		t.Fatalf("Discord state = %+v, want fields from the track", got)
-	}
-	if got.Position != 42*time.Second || got.Duration != 222*time.Second || got.SeekVersion != 3 || !got.Playing {
-		t.Errorf("Discord playback state = %+v, want position 42s, length 3:42, seek version 3, playing", got)
-	}
-}
-
-func TestDiscordPresenceFallsBackToTheFirstArtistOfASavedQueue(t *testing.T) {
-	item := youtube.MusicItem{
-		VideoID:  "track-2",
-		Title:    "Song",
-		Subtitle: "Song • Artist",
-		Artist:   "Artist",
-	}
-	got := discordPresenceState(item, 0, 200*time.Second, 1)
-	if got.Artist != "Artist" {
-		t.Errorf("Discord artist = %q, want the first artist of a saved queue item", got.Artist)
-	}
-}
-
-func TestDiscordPresenceShowsTheBylineWhenNoArtistIsLinked(t *testing.T) {
-	item := youtube.MusicItem{
-		VideoID:  "track-3",
-		Title:    "きっとコースター - Kitto Coaster",
-		Subtitle: "Ado",
-		Kind:     youtube.KindTrack,
-		Duration: "2:59",
-	}
-	got := discordPresenceState(item, 0, 179*time.Second, 1)
-	if got.Artist != "Ado" {
-		t.Errorf("Discord artist = %q, want the artist the byline names", got.Artist)
-	}
-}
-
-func TestDiscordPresenceKeepsAnEpisodeBylineOutOfTheArtistLine(t *testing.T) {
-	item := youtube.MusicItem{
-		VideoID:  "episode-1",
-		Title:    "Episode 4",
-		Subtitle: "Episode • Show • 1 hr 30 min",
-		Kind:     youtube.KindEpisode,
-	}
-	got := discordPresenceState(item, 0, time.Minute, 1)
-	if got.Artist != "" {
-		t.Errorf("Discord artist = %q, want no artist for an episode", got.Artist)
-	}
-}
-
 func TestEveryPageLoadsAndDraws(t *testing.T) {
 	pages := []struct {
 		path string

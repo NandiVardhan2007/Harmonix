@@ -61,7 +61,12 @@ if (fs.existsSync(jsSrc)) {
   console.log('[build] Copied JS files to dist/ and dist/js/');
 }
 
-// 4. Copy HTML files
+// 4. Copy manifest and HTML files
+const manifestSrc = path.join(srcDir, 'site.webmanifest');
+if (fs.existsSync(manifestSrc)) {
+  fs.copyFileSync(manifestSrc, path.join(distDir, 'site.webmanifest'));
+}
+
 const indexHtmlSrc = path.join(srcDir, 'index.html');
 if (fs.existsSync(indexHtmlSrc)) {
   fs.copyFileSync(indexHtmlSrc, path.join(distDir, 'index.html'));
@@ -69,11 +74,15 @@ if (fs.existsSync(indexHtmlSrc)) {
 
 const docsHtmlSrc = path.join(srcDir, 'docs.html');
 if (fs.existsSync(docsHtmlSrc)) {
-  fs.copyFileSync(docsHtmlSrc, path.join(distDir, 'docs.html'));
+  const docsHtml = fs.readFileSync(docsHtmlSrc, 'utf8');
+  fs.writeFileSync(path.join(distDir, 'docs.html'), docsHtml);
   const docsDir = path.join(distDir, 'docs');
   fs.mkdirSync(docsDir, { recursive: true });
-  fs.copyFileSync(docsHtmlSrc, path.join(docsDir, 'index.html'));
+  fs.writeFileSync(
+    path.join(docsDir, 'index.html'),
+    docsHtml.replace('<head>', '<head>\n  <base href="../">')
+  );
 }
-console.log('[build] Copied HTML files to dist/ and dist/docs/');
+console.log('[build] Copied manifest and HTML files to dist/ and dist/docs/');
 
 console.log('[build] Harmonix website build completed successfully!');

@@ -40,6 +40,9 @@ export const config = {
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean),
+  sponsorUpiId: (process.env.SPONSOR_UPI_ID || '').trim(),
+  sponsorPayeeName: (process.env.SPONSOR_PAYEE_NAME || '').trim(),
+  sponsorUrl: (process.env.SPONSOR_URL || '').trim(),
   nodeEnv: process.env.NODE_ENV || 'development',
 };
 

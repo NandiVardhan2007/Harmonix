@@ -43,6 +43,8 @@ import com.nandu.harmonix.ui.screens.playlist.LocalPlaylistScreen
 import com.nandu.harmonix.ui.screens.playlist.OnlinePlaylistScreen
 import com.nandu.harmonix.ui.screens.playlist.SpotifyPlaylistDetailScreen
 import com.nandu.harmonix.ui.screens.playlist.TopPlaylistScreen
+import com.nandu.harmonix.ui.screens.settings.LegalDocType
+import com.nandu.harmonix.ui.screens.settings.LegalDocumentScreen
 import com.nandu.harmonix.ui.screens.recognition.RecognitionHistoryScreen
 import com.nandu.harmonix.ui.screens.recognition.RecognitionScreen
 import com.nandu.harmonix.ui.screens.search.OnlineSearchResult
@@ -131,6 +133,16 @@ fun NavGraphBuilder.navigationBuilder(
   composable("stats") { StatsScreen(navController) }
 
   composable("profile") { ProfileScreen(navController, snackbarHostState) }
+
+  composable("friends") { FriendsScreen(navController, snackbarHostState) }
+
+  composable("legal/privacy") {
+    LegalDocumentScreen(LegalDocType.PRIVACY_POLICY, navController, scrollBehavior)
+  }
+
+  composable("legal/terms") {
+    LegalDocumentScreen(LegalDocType.TERMS_AND_CONDITIONS, navController, scrollBehavior)
+  }
 
   composable("wrapped") { com.nandu.harmonix.ui.screens.wrapped.WrappedScreen(navController) }
 

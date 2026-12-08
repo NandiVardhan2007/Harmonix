@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 )
 
 type Track struct {
@@ -175,10 +176,10 @@ func (c *Client) PutLibrary(ctx context.Context, accessToken string, baseRevisio
 	var out struct {
 		Revision int64 `json:"revision"`
 	}
-	if json.Unmarshal(raw, &out) == nil && out.Revision > 0 {
-		return out.Revision, nil
+	if err := json.Unmarshal(raw, &out); err != nil || out.Revision <= 0 {
+		return 0, errors.New("cloud sync response missing valid revision")
 	}
-	return baseRevision, nil
+	return out.Revision, nil
 }
 
 // MergeTracks unions local and remote tracks by ID while excluding IDs in excluded.
@@ -223,6 +224,12 @@ func MergePlaylists(local, remote []Playlist, excluded map[string]bool) []Playli
 	return out
 }
 
+var sharedSSEClient = &http.Client{
+	Transport: &http.Transport{
+		ResponseHeaderTimeout: 15 * time.Second,
+	},
+}
+
 // SubscribeLibraryEvents opens the SSE stream and calls onLibraryUpdated whenever another device pushes library updates.
 func (c *Client) SubscribeLibraryEvents(ctx context.Context, accessToken string, onLibraryUpdated func()) error {
 	if accessToken == "" {
@@ -234,8 +241,11 @@ func (c *Client) SubscribeLibraryEvents(ctx context.Context, accessToken string,
 	}
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 	req.Header.Set("Accept", "text/event-stream")
-	sseClient := &http.Client{} // no request timeout on streaming SSE connection
-	resp, err := sseClient.Do(req)
+	httpClient := c.HTTP
+	if httpClient == nil {
+		httpClient = sharedSSEClient
+	}
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		return err
 	}

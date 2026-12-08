@@ -1,15 +1,12 @@
 package com.nandu.harmonix.data.backend
 
 import android.content.Context
-import android.net.Uri
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import com.nandu.harmonix.BuildConfig
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.security.KeyStore
-import java.security.MessageDigest
-import java.security.SecureRandom
 import java.util.concurrent.TimeUnit
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -21,6 +18,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -64,12 +63,10 @@ interface AuthGateway {
 
   suspend fun refresh(session: AuthSession): AuthSession
 
-  suspend fun exchangeOAuthCode(code: String, verifier: String): AuthSession
-
   suspend fun signOut(session: AuthSession)
-
-  fun googleOAuthUrl(challenge: String): String
 }
+
+class AuthRefreshRevokedException(message: String) : IllegalStateException(message)
 
 interface AuthSessionStore {
   fun load(): AuthSession?
@@ -77,12 +74,6 @@ interface AuthSessionStore {
   fun save(session: AuthSession)
 
   fun clear()
-
-  fun savePkceVerifier(verifier: String) {}
-
-  fun loadPkceVerifier(): String? = null
-
-  fun clearPkceVerifier() {}
 }
 
 @Singleton
@@ -92,6 +83,7 @@ constructor(
   private val gateway: AuthGateway,
   private val store: AuthSessionStore,
 ) {
+  private val refreshMutex = Mutex()
   private val _currentUser = MutableStateFlow(store.load()?.user)
   val currentUser: StateFlow<AuthUser?> = _currentUser.asStateFlow()
 
@@ -99,7 +91,8 @@ constructor(
   private var pendingSignupSession: AuthSession? = null
 
   fun isConfigured(): Boolean =
-    BuildConfig.FIREBASE_API_KEY.isNotBlank() && BuildConfig.HARMONIX_API_URL.startsWith("http")
+    BuildConfig.FIREBASE_API_KEY.isNotBlank() &&
+      BuildConfig.HARMONIX_API_URL.startsWith("https://", ignoreCase = true)
 
   suspend fun signUp(email: String, password: String) {
     val normalized = email.trim()
@@ -139,102 +132,35 @@ constructor(
     gateway.confirmPasswordReset(email.trim(), token.trim(), newPassword)
   }
 
-  suspend fun acceptOAuthCallback(uri: Uri, verifier: String) {
-    val fragmentParams =
-      uri.fragment
-        ?.split("&")
-        ?.mapNotNull { part ->
-          val idx = part.indexOf('=')
-          if (idx > 0) {
-            java.net.URLDecoder.decode(part.substring(0, idx), Charsets.UTF_8.name()) to
-              java.net.URLDecoder.decode(part.substring(idx + 1), Charsets.UTF_8.name())
-          } else null
-        }
-        ?.toMap()
-        .orEmpty()
-    val error =
-      uri.getQueryParameter("error_description")
-        ?: uri.getQueryParameter("error")
-        ?: fragmentParams["error_description"]
-        ?: fragmentParams["error"]
-    require(error.isNullOrBlank()) { error ?: "Google sign-in was cancelled" }
-    val code = uri.getQueryParameter("code")
-    if (!code.isNullOrBlank()) {
-      setSession(gateway.exchangeOAuthCode(code, verifier))
-      return
+  suspend fun accessToken(): String? =
+    refreshMutex.withLock {
+      val session = store.load() ?: return null
+      if (session.expiresAt > System.currentTimeMillis() / 1000 + 60) return session.accessToken
+      return try {
+        gateway.refresh(session).also(::setSession).accessToken
+      } catch (_: AuthRefreshRevokedException) {
+        signOutLocal()
+        null
+      } catch (_: Exception) {
+        null
+      }
     }
-    val accessToken = fragmentParams["access_token"]
-    val refreshToken = fragmentParams["refresh_token"]
-    if (!accessToken.isNullOrBlank() && !refreshToken.isNullOrBlank()) {
-      setSession(
-        gateway.refresh(
-          AuthSession(
-            accessToken = accessToken,
-            refreshToken = refreshToken,
-            user = AuthUser(id = "", email = ""),
-            expiresAt = 0L,
-          ),
-        ),
-      )
-      return
-    }
-    throw IllegalArgumentException("OAuth callback did not contain a code")
-  }
 
-  suspend fun googleOAuthUrl(): String {
-    val verifierBytes = ByteArray(32).also(SecureRandom()::nextBytes)
-    val verifier =
-      Base64.encodeToString(
-        verifierBytes,
-        Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP,
-      )
-    val challenge =
-      Base64.encodeToString(
-        MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray()),
-        Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP,
-      )
-    store.savePkceVerifier(verifier)
-    return gateway.googleOAuthUrl(challenge)
-  }
-
-  suspend fun acceptOAuthCallback(uri: Uri) {
-    val verifier =
-      store.loadPkceVerifier()
-        ?: throw IllegalStateException("Google sign-in expired. Please try again.")
-    try {
-      acceptOAuthCallback(uri, verifier)
-    } finally {
-      store.clearPkceVerifier()
+  /** Validates the stored JWT session; refreshes if expired and signs out only if permanently revoked. */
+  suspend fun ensureValidSession(): Boolean =
+    refreshMutex.withLock {
+      val session = store.load() ?: return false
+      if (session.expiresAt > System.currentTimeMillis() / 1000 + 60) return true
+      return try {
+        gateway.refresh(session).also(::setSession)
+        true
+      } catch (_: AuthRefreshRevokedException) {
+        signOutLocal()
+        false
+      } catch (_: Exception) {
+        true // Keep cached session across transient 5xx/429/network errors
+      }
     }
-  }
-
-  suspend fun accessToken(): String? {
-    val session = store.load() ?: return null
-    if (session.expiresAt > System.currentTimeMillis() / 1000 + 60) return session.accessToken
-    return try {
-      gateway.refresh(session).also(::setSession).accessToken
-    } catch (_: java.io.IOException) {
-      null
-    } catch (_: Exception) {
-      signOutLocal()
-      null
-    }
-  }
-
-  /** Validates the stored JWT session; refreshes if expired and signs out only if revoked/expired. */
-  suspend fun ensureValidSession(): Boolean {
-    val session = store.load() ?: return false
-    if (session.expiresAt > System.currentTimeMillis() / 1000 + 60) return true
-    return try {
-      gateway.refresh(session).also(::setSession)
-      true
-    } catch (_: java.io.IOException) {
-      true // Keep cached session when offline
-    } catch (_: Exception) {
-      signOutLocal()
-      false
-    }
-  }
 
   fun currentSessionId(): String? =
     runCatching {
@@ -256,7 +182,6 @@ constructor(
     pendingSignupSession = null
     pendingSignupEmail = null
     store.clear()
-    store.clearPkceVerifier()
     _currentUser.value = null
   }
 
@@ -388,7 +313,18 @@ class FirebaseRestAuthGateway @Inject constructor() : AuthGateway {
       http.newCall(request).execute().use { response ->
         val text = response.body.string()
         if (!response.isSuccessful) {
-          throw IllegalStateException(parseFirebaseError(text, response.code))
+          val msg = parseFirebaseError(text, response.code)
+          if (
+            response.code in listOf(400, 401, 403) &&
+              (text.contains("INVALID_REFRESH_TOKEN", ignoreCase = true) ||
+                text.contains("TOKEN_EXPIRED", ignoreCase = true) ||
+                text.contains("USER_DISABLED", ignoreCase = true) ||
+                text.contains("USER_NOT_FOUND", ignoreCase = true) ||
+                text.contains("INVALID_GRANT", ignoreCase = true))
+          ) {
+            throw AuthRefreshRevokedException(msg)
+          }
+          throw IllegalStateException(msg)
         }
         val root = json.parseToJsonElement(text).jsonObject
         val idToken =
@@ -407,18 +343,8 @@ class FirebaseRestAuthGateway @Inject constructor() : AuthGateway {
       }
     }
 
-  override suspend fun exchangeOAuthCode(code: String, verifier: String): AuthSession {
-    throw UnsupportedOperationException("Google OAuth redirect is not configured for Firebase REST")
-  }
-
   override suspend fun signOut(session: AuthSession) {
     // Firebase ID tokens are stateless JWTs; clearing local session signs out the client.
-  }
-
-  override fun googleOAuthUrl(challenge: String): String {
-    throw IllegalStateException(
-      "Use Email & Password sign-in or Link Device from Harmonix Desktop for this build.",
-    )
   }
 
   private suspend fun firebaseRequest(url: String, body: String): String =
@@ -433,7 +359,18 @@ class FirebaseRestAuthGateway @Inject constructor() : AuthGateway {
       http.newCall(request).execute().use { response ->
         val text = response.body.string()
         if (!response.isSuccessful) {
-          throw IllegalStateException(parseFirebaseError(text, response.code))
+          val msg = parseFirebaseError(text, response.code)
+          if (
+            response.code in listOf(400, 401, 403) &&
+              (text.contains("INVALID_REFRESH_TOKEN", ignoreCase = true) ||
+                text.contains("TOKEN_EXPIRED", ignoreCase = true) ||
+                text.contains("USER_DISABLED", ignoreCase = true) ||
+                text.contains("USER_NOT_FOUND", ignoreCase = true) ||
+                text.contains("INVALID_GRANT", ignoreCase = true))
+          ) {
+            throw AuthRefreshRevokedException(msg)
+          }
+          throw IllegalStateException(msg)
         }
         text
       }
@@ -530,30 +467,6 @@ class EncryptedAuthSessionStore @Inject constructor(@ApplicationContext context:
     prefs.edit().remove("iv").remove("data").apply()
   }
 
-  override fun savePkceVerifier(verifier: String) {
-    val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-    cipher.init(Cipher.ENCRYPT_MODE, key())
-    prefs
-      .edit()
-      .putString("pkce_iv", b64e(cipher.iv))
-      .putString("pkce_data", b64e(cipher.doFinal(verifier.toByteArray())))
-      .apply()
-  }
-
-  override fun loadPkceVerifier(): String? =
-    runCatching {
-        val iv = prefs.getString("pkce_iv", null) ?: return null
-        val encrypted = prefs.getString("pkce_data", null) ?: return null
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, b64d(iv)))
-        String(cipher.doFinal(b64d(encrypted)))
-      }
-      .getOrNull()
-
-  override fun clearPkceVerifier() {
-    prefs.edit().remove("pkce_iv").remove("pkce_data").apply()
-  }
-
   private fun key(): SecretKey {
     val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
     (store.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
@@ -576,6 +489,5 @@ class EncryptedAuthSessionStore @Inject constructor(@ApplicationContext context:
 
   companion object {
     private const val KEY_ALIAS = "harmonix_firebase_session"
-    const val REDIRECT_URI = "harmonix://auth/callback"
   }
 }

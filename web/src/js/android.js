@@ -31,8 +31,8 @@
       description: 'Microsecond-precise syllable lift with soft glow, feathered DST_IN reveal mask, and 20 native phonetic scripts.'
     },
     autoeq: {
-      label: 'C++20 Audio & AutoMix',
-      description: 'Audiophile C++20 DSP engine with 15-band parametric EQ, Linkwitz-Riley AutoMix crossover, and 100Hz real-time music haptics.'
+      label: 'EQ & AutoMix',
+      description: '15-band parametric EQ, AutoMix crossover transitions, stereo widening, and bit-perfect C++20 USB DAC output.'
     }
   };
 

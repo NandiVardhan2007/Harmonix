@@ -34,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -79,6 +80,8 @@ import com.nandu.harmonix.data.backend.AuthRepository
 import com.nandu.harmonix.data.backend.BackendEntryPoint
 import com.nandu.harmonix.data.backend.DeviceLoginRepository
 import com.nandu.harmonix.data.backend.GoogleSignInHelper
+import com.nandu.harmonix.ui.screens.settings.LegalDocType
+import com.nandu.harmonix.ui.screens.settings.legalSectionsFor
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.launch
 
@@ -106,6 +109,7 @@ fun HarmonixAuthGateScreen(
   var errorText by remember { mutableStateOf<String?>(null) }
   var infoText by remember { mutableStateOf<String?>(null) }
   var busy by remember { mutableStateOf(false) }
+  var legalPreviewType by remember { mutableStateOf<LegalDocType?>(null) }
 
   fun switchMode(nextMode: String) {
     mode = nextMode
@@ -382,6 +386,25 @@ fun HarmonixAuthGateScreen(
                             MaterialTheme.colorScheme.onSurfaceVariant
                           },
                       )
+                      Spacer(modifier = Modifier.height(6.dp))
+                      Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                          text = "Privacy Policy",
+                          style = MaterialTheme.typography.labelMedium,
+                          color = MaterialTheme.colorScheme.primary,
+                          textDecoration = TextDecoration.Underline,
+                          modifier = Modifier.clickable { legalPreviewType = LegalDocType.PRIVACY_POLICY },
+                        )
+                        Text(
+                          text = "Terms & Conditions",
+                          style = MaterialTheme.typography.labelMedium,
+                          color = MaterialTheme.colorScheme.primary,
+                          textDecoration = TextDecoration.Underline,
+                          modifier = Modifier.clickable {
+                            legalPreviewType = LegalDocType.TERMS_AND_CONDITIONS
+                          },
+                        )
+                      }
                     }
                   }
 
@@ -617,6 +640,41 @@ fun HarmonixAuthGateScreen(
         }
       }
     }
+  }
+
+  legalPreviewType?.let { docType ->
+    val sections = remember(docType) { legalSectionsFor(docType) }
+    AlertDialog(
+      onDismissRequest = { legalPreviewType = null },
+      title = { Text(docType.title, fontWeight = FontWeight.SemiBold) },
+      text = {
+        Column(
+          modifier = Modifier.verticalScroll(rememberScrollState()),
+          verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          Text(
+            text = docType.subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+          sections.forEach { sec ->
+            Text(
+              text = sec.heading,
+              style = MaterialTheme.typography.labelLarge,
+              fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+              text = sec.body,
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+        }
+      },
+      confirmButton = {
+        TextButton(onClick = { legalPreviewType = null }) { Text("Close") }
+      },
+    )
   }
 }
 

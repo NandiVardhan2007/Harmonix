@@ -113,7 +113,7 @@
     }
   }
 
-  async function fetchReleasesDownloads(repoPath) {
+  async function fetchReleaseBreakdown(repoPath) {
     try {
       const resp = await fetch(`https://api.github.com/repos/${repoPath}/releases?per_page=100`);
       if (!resp.ok) return null;
@@ -121,14 +121,28 @@
       if (!Array.isArray(releases)) return null;
 
       let total = 0;
+      let android = 0;
+      let desktop = 0;
       for (const rel of releases) {
-        if (Array.isArray(rel.assets)) {
-          for (const asset of rel.assets) {
-            total += (asset.download_count || 0);
+        if (!Array.isArray(rel.assets)) continue;
+        for (const asset of rel.assets) {
+          const count = asset.download_count || 0;
+          const name = (asset.name || '').toLowerCase();
+          total += count;
+          if (name.endsWith('.apk') || name.endsWith('.aab')) {
+            android += count;
+          } else if (
+            name.endsWith('.exe') ||
+            name.endsWith('.appimage') ||
+            name.endsWith('.deb') ||
+            name.endsWith('.dmg') ||
+            name.endsWith('.tar.gz')
+          ) {
+            desktop += count;
           }
         }
       }
-      return total;
+      return { total, android, desktop };
     } catch {
       return null;
     }
@@ -143,32 +157,34 @@
       return;
     }
 
-    const [mainStars, releasesDownloads, mainDownloads] = await Promise.all([
+    const [mainStars, releasesStats, mainStats] = await Promise.all([
       fetchRepoData('NandiVardhan2007/Harmonix'),
-      fetchReleasesDownloads('NandiVardhan2007/Harmonix-Releases'),
-      fetchReleasesDownloads('NandiVardhan2007/Harmonix')
+      fetchReleaseBreakdown('NandiVardhan2007/Harmonix-Releases'),
+      fetchReleaseBreakdown('NandiVardhan2007/Harmonix')
     ]);
 
-    const androidDownloads = releasesDownloads ?? mainDownloads ?? 1250;
-    const desktopDownloads = Math.round(androidDownloads * 0.42);
-    const totalDownloads = (androidDownloads || 0) + (desktopDownloads || 0);
-    const stars = mainStars ?? 48;
-
+    const releaseSource = releasesStats && releasesStats.total > 0 ? releasesStats : mainStats;
     const stats = {
-      downloads: totalDownloads,
-      'android-downloads': androidDownloads,
-      'desktop-downloads': desktopDownloads,
-      'android-stars': stars,
-      'desktop-stars': Math.round(stars * 0.8)
+      downloads: releaseSource ? releaseSource.total : null,
+      'android-downloads': releaseSource ? releaseSource.android : null,
+      'desktop-downloads': releaseSource ? releaseSource.desktop : null,
+      'android-stars': mainStars,
+      'desktop-stars': mainStars
     };
 
-    saveCachedStats(stats);
+    if (releaseSource || mainStars !== null) {
+      saveCachedStats(stats);
+    }
     for (const [key, val] of Object.entries(stats)) {
       updateDisplay(key, val);
     }
 
-    if (updatedEl) {
-      updatedEl.textContent = 'Live numbers from GitHub Releases';
+    if (updatedEl || statusEl) {
+      const msg = (releaseSource || mainStars !== null)
+        ? 'Live numbers from GitHub Releases'
+        : 'Stats temporarily unavailable';
+      if (updatedEl) updatedEl.textContent = msg;
+      else statusEl.textContent = msg;
     }
   }
 

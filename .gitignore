@@ -23,17 +23,6 @@ migrate_working_dir/
 # is commented out by default.
 #.vscode/
 
-# Flutter/Dart/Pub related
-**/doc/api/
-**/ios/Flutter/.last_build_id
-.dart_tool/
-.flutter-plugins
-.flutter-plugins-dependencies
-.pub-cache/
-.pub/
-/build/
-/coverage/
-
 # Android build & secrets
 .gradle/
 /build/
@@ -44,11 +33,6 @@ key.properties
 *.ap_
 local.properties
 
-# Desktop Ephemeral Builds
-windows/flutter/ephemeral/
-linux/flutter/ephemeral/
-macos/Flutter/ephemeral/
-
 # Binaries & Archives
 *.apk
 *.aab
@@ -58,20 +42,17 @@ macos/Flutter/ephemeral/
 *.AppImage
 Singleton*
 
-# Widget Preview related
-.widget_preview/
-
 # Local Scratch and Environment Secrets
 scratch/
 .env*
 *.local
 .agents/
 
-# Desktop Electron builds & Node
-desktop/node_modules/
-desktop/dist/
-desktop/release/
+# Node & Build Artifacts
 node_modules/
+desktop/native/build/
+desktop/native/resources/linux-*/bin/
+desktop/native/resources/windows-*/bin/
 test-screenshots/
 artifacts/
 

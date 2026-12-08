@@ -204,13 +204,6 @@ fun PlayerSettings(
   var showAudioQualityWifiDialog by remember { mutableStateOf(false) }
   var showAudioQualityCellularDialog by remember { mutableStateOf(false) }
   var showDownloadQualityDialog by remember { mutableStateOf(false) }
-  var showPlaybackEngineDialog by remember { mutableStateOf(false) }
-
-  val (playbackEngine, onPlaybackEngineChange) =
-    rememberEnumPreference(
-      com.nandu.harmonix.constants.PlaybackEngineKey,
-      defaultValue = com.nandu.harmonix.constants.PlaybackEngine.AUTO,
-    )
 
   val (downloadQuality, onDownloadQualityChange) =
     rememberEnumPreference(
@@ -304,42 +297,6 @@ fun PlayerSettings(
             stringResource(R.string.loudness_preset_loud)
           com.nandu.harmonix.constants.AudioLoudnessPreset.AGGRESSIVE ->
             stringResource(R.string.loudness_preset_aggressive)
-        }
-      },
-    )
-  }
-
-  if (showPlaybackEngineDialog) {
-    EnumDialog(
-      onDismiss = { showPlaybackEngineDialog = false },
-      onSelect = {
-        onPlaybackEngineChange(it)
-        com.nandu.harmonix.utils.YTPlayerUtils.playbackEngine = it
-        showPlaybackEngineDialog = false
-      },
-      title = "Playback Engine",
-      current = playbackEngine,
-      values =
-        listOf(
-          com.nandu.harmonix.constants.PlaybackEngine.POTOKEN,
-          com.nandu.harmonix.constants.PlaybackEngine.BRAVEPIPE,
-          com.nandu.harmonix.constants.PlaybackEngine.AUTO,
-        ),
-      valueText = {
-        when (it) {
-          com.nandu.harmonix.constants.PlaybackEngine.POTOKEN -> "eXtended InnerTube"
-          com.nandu.harmonix.constants.PlaybackEngine.BRAVEPIPE -> "BravePipe (NewPipe)"
-          com.nandu.harmonix.constants.PlaybackEngine.AUTO -> "Auto (Try Both)"
-        }
-      },
-      valueDescription = {
-        when (it) {
-          com.nandu.harmonix.constants.PlaybackEngine.POTOKEN ->
-            "Uses WebView PoToken + CipherDeobfuscator. Most reliable and future-proof."
-          com.nandu.harmonix.constants.PlaybackEngine.BRAVEPIPE ->
-            "Uses NewPipe extractor for stream resolution. Lightweight but may break with YouTube updates."
-          com.nandu.harmonix.constants.PlaybackEngine.AUTO ->
-            "Tries PoToken first, falls back to BravePipe if it fails."
         }
       },
     )
@@ -538,24 +495,6 @@ fun PlayerSettings(
                 )
               },
               onClick = { onDownloadOnWifiOnlyChange(!downloadOnWifiOnly) },
-            ),
-          )
-
-          add(
-            Material3SettingsItem(
-              isHighlighted = false,
-              icon = painterResource(R.drawable.tune),
-              title = { Text("Playback Engine") },
-              description = {
-                Text(
-                  when (playbackEngine) {
-                    com.nandu.harmonix.constants.PlaybackEngine.POTOKEN -> "eXtended InnerTube"
-                    com.nandu.harmonix.constants.PlaybackEngine.BRAVEPIPE -> "BravePipe (NewPipe)"
-                    com.nandu.harmonix.constants.PlaybackEngine.AUTO -> "Auto (Try Both)"
-                  },
-                )
-              },
-              onClick = { showPlaybackEngineDialog = true },
             ),
           )
 

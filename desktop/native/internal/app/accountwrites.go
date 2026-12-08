@@ -71,6 +71,7 @@ func (a *app) toggleRating(item youtube.MusicItem, rating youtube.LikeStatus) {
 
 func (a *app) rateTrack(item youtube.MusicItem, rating youtube.LikeStatus, done func(error)) {
 	id := item.VideoID
+	prevRating := item.Like
 	a.setLike(id, rating, false)
 	a.recordCloudLike(item, rating)
 	if !a.signedIn() {
@@ -81,7 +82,8 @@ func (a *app) rateTrack(item youtube.MusicItem, rating youtube.LikeStatus, done 
 		return client.RateTrack(ctx, id, rating)
 	}, func(err error) {
 		if err != nil {
-			a.setLike(id, item.Like, false)
+			a.setLike(id, prevRating, false)
+			a.recordCloudLike(item, prevRating)
 		}
 		done(err)
 	})

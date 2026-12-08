@@ -259,7 +259,7 @@ func (a *app) startCloudGoogleSignIn() {
 	u.err = ""
 	u.info = "Finish signing in with Google in the browser window that opened."
 	client := a.cloud.client
-	oauthURL := client.GoogleOAuthURL()
+	oauthURL, nonce := client.GoogleOAuthURLWithNonce()
 	oauthRunner := a.cloud.googleOAuth
 	startTask(a, &a.cloud.authTask, cloudOAuthTimeout, func(ctx context.Context) (cloudauth.Session, error) {
 		callbackURL, err := oauthRunner(ctx, cookies.OAuthOptions{
@@ -271,6 +271,9 @@ func (a *app) startCloudGoogleSignIn() {
 		}
 		idToken, err := cloudauth.ExtractIDToken(callbackURL)
 		if err != nil {
+			return cloudauth.Session{}, err
+		}
+		if err := cloudauth.VerifyIDTokenNonce(idToken, nonce); err != nil {
 			return cloudauth.Session{}, err
 		}
 		return client.SignInWithGoogleIDToken(ctx, idToken)

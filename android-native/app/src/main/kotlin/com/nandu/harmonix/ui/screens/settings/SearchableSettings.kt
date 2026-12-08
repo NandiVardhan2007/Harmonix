@@ -1852,7 +1852,10 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
     SearchableSetting("X (Twitter)", "Follow Harmonix on X", "About", "settings/about"),
     SearchableSetting("Buy Me a Coffee", "Support the developer", "About", "settings/about"),
     SearchableSetting("Patreon", "Support the developer on Patreon", "About", "settings/about"),
-    SearchableSetting("UPI", "Support the developer via UPI", "About", "settings/about"),
+    SearchableSetting("UPI", "Support the developer via UPI", "About", "settings"),
+    SearchableSetting("Sponsor", "Support Harmonix via UPI & online payment apps", "System", "settings"),
+    SearchableSetting("Privacy Policy", "Read how Harmonix handles your data", "Privacy", "legal/privacy"),
+    SearchableSetting("Terms & Conditions", "Usage terms & end-user license", "Privacy", "legal/terms"),
   ) +
     listOf(
         SearchableSetting(

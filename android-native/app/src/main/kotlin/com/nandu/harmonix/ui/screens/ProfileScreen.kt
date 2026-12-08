@@ -30,29 +30,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountCircle
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CameraAlt
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Group
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.PersonAdd
-import androidx.compose.material.icons.rounded.PersonRemove
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
@@ -81,14 +69,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
-import com.music.innertube.models.WatchEndpoint
 import com.nandu.harmonix.LocalPlayerAwareWindowInsets
 import com.nandu.harmonix.LocalPlayerConnection
 import com.nandu.harmonix.R
 import com.nandu.harmonix.constants.ShareLiveListeningStatusKey
 import com.nandu.harmonix.data.backend.BackendEntryPoint
-import com.nandu.harmonix.data.backend.FriendUserCard
-import com.nandu.harmonix.playback.queues.YouTubeQueue
 import com.nandu.harmonix.ui.component.DefaultDialog
 import com.nandu.harmonix.ui.component.IconButton as HarmonixIconButton
 import com.nandu.harmonix.ui.component.Material3SettingsGroup
@@ -135,10 +120,6 @@ fun ProfileScreen(
   var avatarBusy by remember { mutableStateOf(false) }
   var showEditDialog by remember { mutableStateOf(false) }
 
-  var searchQuery by remember { mutableStateOf("") }
-  var searchResults by remember { mutableStateOf<List<FriendUserCard>>(emptyList()) }
-  var searching by remember { mutableStateOf(false) }
-
   suspend fun reloadAll() {
     if (cloudUser == null) return
     refreshing = true
@@ -151,28 +132,6 @@ fun ProfileScreen(
     if (cloudUser != null) {
       reloadAll()
     }
-  }
-
-  // Live refresh friends' listening status every 20s while screen is visible
-  LaunchedEffect(cloudUser) {
-    while (cloudUser != null) {
-      delay(20_000L)
-      runCatching { socialRepo.refreshFriends() }
-    }
-  }
-
-  // Debounced friend search
-  LaunchedEffect(searchQuery) {
-    val q = searchQuery.trim()
-    if (q.length < 2) {
-      searchResults = emptyList()
-      searching = false
-      return@LaunchedEffect
-    }
-    searching = true
-    delay(300L)
-    searchResults = runCatching { socialRepo.searchUsers(q) }.getOrDefault(emptyList())
-    searching = false
   }
 
   val photoPickerLauncher =
@@ -244,7 +203,7 @@ fun ProfileScreen(
   Scaffold(
     topBar = {
       TopAppBar(
-        title = { Text("Profile & Friends", fontWeight = FontWeight.SemiBold) },
+        title = { Text("Profile", fontWeight = FontWeight.SemiBold) },
         navigationIcon = {
           HarmonixIconButton(
             onClick = navController::navigateUp,
@@ -254,6 +213,9 @@ fun ProfileScreen(
           }
         },
         actions = {
+          IconButton(onClick = { navController.navigate("friends") }) {
+            Icon(Icons.Rounded.Group, contentDescription = "Friends")
+          }
           IconButton(
             onClick = { scope.launch { reloadAll() } },
             enabled = !refreshing,
@@ -528,343 +490,32 @@ fun ProfileScreen(
               ProfileStatPill(
                 label = "Friends",
                 value = (profileSummary?.friendsCount ?: friendsOverview.friends.size).toString(),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable {
+                  navController.navigate("friends")
+                },
               )
             }
           }
         }
       }
 
-      // 3. Add Friends by Username
+      // 3. Social, Account & Legal Shortcuts
       item {
-        Surface(
-          shape = RoundedCornerShape(24.dp),
-          color = cardColor,
-          modifier = Modifier.fillMaxWidth(),
-        ) {
-          Column(
-            modifier = Modifier.fillMaxWidth().padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-          ) {
-            Text(
-              text = "Add Friends",
-              style = MaterialTheme.typography.titleMedium,
-              fontWeight = FontWeight.Bold,
-            )
-            OutlinedTextField(
-              value = searchQuery,
-              onValueChange = { searchQuery = it },
-              placeholder = { Text("Search by @username or display name") },
-              leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-              trailingIcon = {
-                if (searchQuery.isNotEmpty()) {
-                  IconButton(onClick = { searchQuery = "" }) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Clear")
-                  }
-                }
-              },
-              singleLine = true,
-              shape = RoundedCornerShape(16.dp),
-              modifier = Modifier.fillMaxWidth(),
-            )
-
-            if (searching) {
-              Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.Center,
-              ) {
-                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-              }
-            } else if (searchQuery.trim().length >= 2 && searchResults.isEmpty()) {
-              Text(
-                text = "No users found matching \"$searchQuery\"",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-            } else if (searchResults.isNotEmpty()) {
-              val existingFriendUids = friendsOverview.friends.map { it.uid }.toSet()
-              val outgoingUids = friendsOverview.outgoingRequests.mapNotNull { it.to?.uid }.toSet()
-              Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                searchResults.forEach { candidate ->
-                  val isFriend = candidate.uid in existingFriendUids
-                  val isPending = candidate.uid in outgoingUids
-                  Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                  ) {
-                    FriendAvatar(url = candidate.avatarUrl, name = candidate.displayName)
-                    Column(modifier = Modifier.weight(1f)) {
-                      Text(
-                        text = candidate.displayName,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                      )
-                      Text(
-                        text = formatHandle(candidate.username),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                      )
-                    }
-                    when {
-                      isFriend -> Text("Friends", style = MaterialTheme.typography.labelMedium)
-                      isPending -> Text("Requested", style = MaterialTheme.typography.labelMedium)
-                      else -> {
-                        OutlinedButton(
-                          onClick = {
-                            scope.launch {
-                              runCatching { socialRepo.sendFriendRequest(candidate.uid, isUid = true) }
-                                .onSuccess { st ->
-                                  val msg =
-                                    if (st == "accepted") "You are now friends!"
-                                    else "Friend request sent to ${formatHandle(candidate.username)}"
-                                  Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                                }
-                                .onFailure { err ->
-                                  Toast.makeText(
-                                      context,
-                                      err.message ?: "Could not send request",
-                                      Toast.LENGTH_SHORT,
-                                    )
-                                    .show()
-                                }
-                            }
-                          },
-                          shape = RoundedCornerShape(14.dp),
-                        ) {
-                          Icon(
-                            Icons.Rounded.PersonAdd,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                          )
-                          Spacer(Modifier.width(6.dp))
-                          Text("Add")
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
+        val pendingCount = friendsOverview.incomingRequests.size
+        val friendsSubtitle = buildString {
+          append("${profileSummary?.friendsCount ?: friendsOverview.friends.size} friend(s)")
+          if (pendingCount > 0) append(" • $pendingCount pending request(s)")
         }
-      }
-
-      // 4. Incoming Friend Requests
-      if (friendsOverview.incomingRequests.isNotEmpty()) {
-        item {
-          Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = cardColor,
-            modifier = Modifier.fillMaxWidth(),
-          ) {
-            Column(
-              modifier = Modifier.fillMaxWidth().padding(20.dp),
-              verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-              Text(
-                text = "Friend Requests (${friendsOverview.incomingRequests.size})",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-              )
-              friendsOverview.incomingRequests.forEach { req ->
-                val from = req.from ?: return@forEach
-                Row(
-                  modifier = Modifier.fillMaxWidth(),
-                  verticalAlignment = Alignment.CenterVertically,
-                  horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                  FriendAvatar(url = from.avatarUrl, name = from.displayName)
-                  Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                      text = from.displayName,
-                      style = MaterialTheme.typography.bodyMedium,
-                      fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                      text = formatHandle(from.username),
-                      style = MaterialTheme.typography.bodySmall,
-                      color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                  }
-                  IconButton(
-                    onClick = {
-                      scope.launch {
-                        runCatching { socialRepo.respondToFriendRequest(req.requestId, accept = false) }
-                      }
-                    },
-                  ) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Decline")
-                  }
-                  Button(
-                    onClick = {
-                      scope.launch {
-                        runCatching { socialRepo.respondToFriendRequest(req.requestId, accept = true) }
-                      }
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                  ) {
-                    Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Accept")
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-
-      // 5. Friends List with Live Listening Status
-      item {
-        Surface(
-          shape = RoundedCornerShape(24.dp),
-          color = cardColor,
-          modifier = Modifier.fillMaxWidth(),
-        ) {
-          Column(
-            modifier = Modifier.fillMaxWidth().padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-          ) {
-            Text(
-              text = "Friends Activity (${friendsOverview.friends.size})",
-              style = MaterialTheme.typography.titleMedium,
-              fontWeight = FontWeight.Bold,
-            )
-
-            if (friendsOverview.friends.isEmpty()) {
-              Text(
-                text = "No friends added yet. Search by @username above to connect and see what your friends are listening to live.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-            } else {
-              friendsOverview.friends.forEachIndexed { idx, friend ->
-                if (idx > 0) {
-                  HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
-                  )
-                }
-                val activeLive =
-                  friend.listeningStatus?.takeIf {
-                    it.isListening && !it.title.isNullOrBlank()
-                  }
-                val isListening = activeLive != null
-                Row(
-                  modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                  verticalAlignment = Alignment.CenterVertically,
-                  horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                  Box {
-                    FriendAvatar(url = friend.avatarUrl, name = friend.displayName)
-                    Box(
-                      modifier =
-                        Modifier.align(Alignment.BottomEnd)
-                          .size(12.dp)
-                          .clip(CircleShape)
-                          .background(
-                            if (isListening) Color(0xFF34C759)
-                            else MaterialTheme.colorScheme.outlineVariant,
-                          )
-                          .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape),
-                    )
-                  }
-
-                  Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                      verticalAlignment = Alignment.CenterVertically,
-                      horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                      Text(
-                        text = friend.displayName,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                      )
-                      if (friend.username.isNotBlank()) {
-                        Text(
-                          text = formatHandle(friend.username),
-                          style = MaterialTheme.typography.bodySmall,
-                          color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                      }
-                    }
-
-                    if (activeLive != null) {
-                      Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                      ) {
-                        Icon(
-                          imageVector = Icons.Rounded.Equalizer,
-                          contentDescription = null,
-                          tint = Color(0xFF34C759),
-                          modifier = Modifier.size(14.dp),
-                        )
-                        Text(
-                          text =
-                            listOfNotNull(
-                                activeLive.title,
-                                activeLive.artist?.takeIf { it.isNotBlank() },
-                              )
-                              .joinToString(" · "),
-                          style = MaterialTheme.typography.bodySmall,
-                          color = MaterialTheme.colorScheme.primary,
-                          fontWeight = FontWeight.Medium,
-                          maxLines = 1,
-                          overflow = TextOverflow.Ellipsis,
-                        )
-                      }
-                    } else {
-                      Text(
-                        text = "Not listening",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                      )
-                    }
-                  }
-
-                  val trackId = activeLive?.trackId?.takeIf { it.isNotBlank() }
-                  if (trackId != null && playerConnection != null) {
-                    IconButton(
-                      onClick = {
-                        playerConnection.playQueue(
-                          YouTubeQueue(WatchEndpoint(videoId = trackId)),
-                        )
-                      },
-                    ) {
-                      Icon(Icons.Rounded.PlayArrow, contentDescription = "Play song")
-                    }
-                  }
-
-                  IconButton(
-                    onClick = {
-                      scope.launch { runCatching { socialRepo.removeFriend(friend.uid) } }
-                    },
-                  ) {
-                    Icon(
-                      Icons.Rounded.PersonRemove,
-                      contentDescription = "Remove friend",
-                      tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                      modifier = Modifier.size(18.dp),
-                    )
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-
-      // 6. Quick Account & Settings Shortcuts
-      item {
         Material3SettingsGroup(
-          title = "Account & Settings",
+          title = "Social & Account",
           items =
             listOf(
+              Material3SettingsItem(
+                icon = painterResource(R.drawable.group_outlined),
+                title = { Text("Friends") },
+                description = { Text("$friendsSubtitle — search, requests & live activity") },
+                onClick = { navController.navigate("friends") },
+              ),
               Material3SettingsItem(
                 icon = painterResource(R.drawable.account),
                 title = { Text("Account & Cloud Sync") },
@@ -882,6 +533,27 @@ fun ProfileScreen(
                 title = { Text("App Settings") },
                 description = { Text("Audio, playback, appearance, and updates") },
                 onClick = { navController.navigate("settings") },
+              ),
+            ),
+        )
+      }
+
+      item {
+        Material3SettingsGroup(
+          title = "Legal",
+          items =
+            listOf(
+              Material3SettingsItem(
+                icon = painterResource(R.drawable.security),
+                title = { Text("Privacy Policy") },
+                description = { Text("How Harmonix handles your data and cloud sync") },
+                onClick = { navController.navigate("legal/privacy") },
+              ),
+              Material3SettingsItem(
+                icon = painterResource(R.drawable.info),
+                title = { Text("Terms & Conditions") },
+                description = { Text("Usage terms, open-source notices & license") },
+                onClick = { navController.navigate("legal/terms") },
               ),
             ),
         )
@@ -1004,9 +676,6 @@ fun ProfileScreen(
 
 private val USERNAME_ALLOWED_REGEX = Regex("^[a-z0-9.@]{3,24}$")
 
-private fun formatHandle(username: String): String =
-  if (username.startsWith("@")) username else "@$username"
-
 @Composable
 private fun ProfileStatPill(
   label: String,
@@ -1031,33 +700,6 @@ private fun ProfileStatPill(
         text = label,
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-    }
-  }
-}
-
-@Composable
-private fun FriendAvatar(url: String, name: String) {
-  if (url.isNotBlank()) {
-    AsyncImage(
-      model = url,
-      contentDescription = name,
-      contentScale = ContentScale.Crop,
-      modifier = Modifier.size(44.dp).clip(CircleShape),
-    )
-  } else {
-    Box(
-      modifier =
-        Modifier.size(44.dp)
-          .clip(CircleShape)
-          .background(MaterialTheme.colorScheme.primaryContainer),
-      contentAlignment = Alignment.Center,
-    ) {
-      Text(
-        text = name.ifBlank { "H" }.take(1).uppercase(),
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onPrimaryContainer,
       )
     }
   }

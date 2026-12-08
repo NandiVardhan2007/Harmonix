@@ -13,17 +13,17 @@ import (
 )
 
 const (
-	mdnsAddr        = "224.0.0.251:5353"
-	ServiceType     = "_echomusic._tcp.local."
-	dnsClassIN      = 1
-	dnsTypeA        = 1
-	dnsTypePTR      = 12
-	dnsTypeTXT      = 16
-	dnsTypeSRV      = 33
-	defaultTTL      = 120
-	peerExpiry      = 45 * time.Second
-	announceEvery   = 15 * time.Second
-	queryEvery      = 5 * time.Second
+	mdnsAddr      = "224.0.0.251:5353"
+	ServiceType   = "_harmonix._tcp.local."
+	dnsClassIN    = 1
+	dnsTypeA      = 1
+	dnsTypePTR    = 12
+	dnsTypeTXT    = 16
+	dnsTypeSRV    = 33
+	defaultTTL    = 120
+	peerExpiry    = 45 * time.Second
+	announceEvery = 15 * time.Second
+	queryEvery    = 5 * time.Second
 )
 
 type Peer struct {
@@ -203,6 +203,11 @@ func (m *mdnsService) pruneExpired() {
 			changed = true
 		}
 	}
+	for k, pp := range m.byInst {
+		if now.Sub(pp.seenAt) > peerExpiry {
+			delete(m.byInst, k)
+		}
+	}
 	var snapshot []Peer
 	if changed && m.onPeer != nil {
 		for _, p := range m.peers {
@@ -220,7 +225,7 @@ func (m *mdnsService) instanceName() string {
 	if len(clean) > 12 {
 		clean = clean[:12]
 	}
-	return fmt.Sprintf("EchoMusic-%s.%s", clean, ServiceType)
+	return fmt.Sprintf("Harmonix-%s.%s", clean, ServiceType)
 }
 
 func (m *mdnsService) hostName() string {
@@ -228,7 +233,7 @@ func (m *mdnsService) hostName() string {
 	if len(clean) > 12 {
 		clean = clean[:12]
 	}
-	return fmt.Sprintf("echomusic-%s.local.", clean)
+	return fmt.Sprintf("harmonix-%s.local.", clean)
 }
 
 func (m *mdnsService) sendQuery(conn *net.UDPConn, maddr *net.UDPAddr) {
@@ -335,7 +340,7 @@ func (m *mdnsService) handlePacket(conn *net.UDPConn, src *net.UDPAddr, data []b
 
 	selfIP := primaryLocalIPv4()
 	for _, pp := range m.byInst {
-		if pp.port <= 0 {
+		if pp.port <= 0 || pp.port > 65535 {
 			continue
 		}
 		host := pp.txt["ip"]
@@ -347,7 +352,7 @@ func (m *mdnsService) handlePacket(conn *net.UDPConn, src *net.UDPAddr, data []b
 				host = ip4.String()
 			}
 		}
-		if host == "" {
+		if !isSafeLANHost(host) {
 			continue
 		}
 		id := pp.txt["id"]
@@ -391,6 +396,18 @@ func (m *mdnsService) handlePacket(conn *net.UDPConn, src *net.UDPAddr, data []b
 	if updated && m.onPeer != nil {
 		m.onPeer(snapshot)
 	}
+}
+
+func isSafeLANHost(host string) bool {
+	ip := net.ParseIP(strings.TrimSpace(host))
+	if ip == nil {
+		return false
+	}
+	ip4 := ip.To4()
+	if ip4 == nil || ip4.IsLoopback() || ip4.IsUnspecified() || ip4.IsMulticast() || ip4.IsLinkLocalUnicast() {
+		return false
+	}
+	return ip4.IsPrivate()
 }
 
 func primaryLocalIPv4() net.IP {

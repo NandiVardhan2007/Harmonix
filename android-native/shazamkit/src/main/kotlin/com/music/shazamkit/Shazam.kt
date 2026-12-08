@@ -166,7 +166,14 @@ object Shazam {
   /** Process request queue */
   private suspend fun processQueue() {
     while (true) {
-      val request = requestQueue.poll() ?: break
+      val request =
+        requestMutex.withLock {
+          requestQueue.poll()
+            ?: run {
+              isProcessingQueue = false
+              return
+            }
+        }
 
       while (activeRequests.get() >= MAX_CONCURRENT_REQUESTS) {
         delay(100)
@@ -187,8 +194,6 @@ object Shazam {
 
       enforceRateLimit()
     }
-
-    isProcessingQueue = false
   }
 
   /** Execute recognition request with retry logic */
@@ -400,20 +405,12 @@ object Shazam {
 
   /** Pending request in queue */
   private class PendingRequest(val id: Long, val signature: String, val sampleDurationMs: Long) {
-    private val mutex = Mutex()
-    private var result: Result<RecognitionResult>? = null
-    private var isCompleted = false
+    private val deferred = kotlinx.coroutines.CompletableDeferred<Result<RecognitionResult>>()
 
-    suspend fun awaitResult(): Result<RecognitionResult> {
-      while (!isCompleted) {
-        delay(50)
-      }
-      return result ?: Result.failure(Exception("Result not received"))
-    }
+    suspend fun awaitResult(): Result<RecognitionResult> = deferred.await()
 
     fun completeWith(result: Result<RecognitionResult>) {
-      this.result = result
-      this.isCompleted = true
+      deferred.complete(result)
     }
   }
 

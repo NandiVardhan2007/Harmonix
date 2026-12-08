@@ -6,17 +6,12 @@ import (
 	"log"
 	"os"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
-
-	"github.com/egoist/mygo/ui"
 
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/addonstream"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/extensions"
-	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/m3"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/youtube"
 )
 
@@ -27,23 +22,32 @@ const addonBudget = 30 * time.Second
 // addonClient is shared by playback and the settings page; tests replace it.
 var addonClient = extensions.NewClient()
 
-// addonStreams downloads add-on audio and serves it to ffmpeg locally, the
-// way ExoPlayer buffers it on Android (see internal/addonstream). It starts
-// on first use.
 var (
-	addonStreamsStarted atomic.Bool
-	addonStreams        = sync.OnceValues(func() (*addonstream.Proxy, error) {
-		addonStreamsStarted.Store(true)
-		return addonstream.New(os.TempDir(), nil)
-	})
+	addonStreamsMu    sync.Mutex
+	addonStreamsProxy *addonstream.Proxy
+	addonStreamsErr   error
+	addonStreamsInit  bool
 )
+
+func addonStreams() (*addonstream.Proxy, error) {
+	addonStreamsMu.Lock()
+	defer addonStreamsMu.Unlock()
+	if !addonStreamsInit {
+		addonStreamsProxy, addonStreamsErr = addonstream.New(os.TempDir(), nil)
+		addonStreamsInit = true
+	}
+	return addonStreamsProxy, addonStreamsErr
+}
 
 // closeAddonStreams stops the downloads and removes their files on quit.
 func closeAddonStreams() {
-	if !addonStreamsStarted.Load() {
-		return
-	}
-	if proxy, err := addonStreams(); err == nil {
+	addonStreamsMu.Lock()
+	proxy := addonStreamsProxy
+	addonStreamsProxy = nil
+	addonStreamsErr = nil
+	addonStreamsInit = false
+	addonStreamsMu.Unlock()
+	if proxy != nil {
 		proxy.Close()
 	}
 }
@@ -73,14 +77,6 @@ func addonContentType(format string) string {
 		return "audio/wav"
 	}
 	return ""
-}
-
-// addonsState is the Extensions page's form state.
-type addonsState struct {
-	urlInput  string
-	nameInput string
-	err       string
-	adding    task
 }
 
 // extensionSource is what playback needs to ask add-ons for a song. It is a
@@ -214,164 +210,4 @@ func (e extensionSource) prefetch(ctx context.Context, item youtube.MusicItem) {
 		log.Printf("playback: warming add-on stream for next video_id=%s", item.VideoID)
 		proxy.Prefetch(item.VideoID, stream.URL, addonContentType(stream.Format))
 	}
-}
-
-func (a *app) extensionsCards(c *ui.Context) {
-	a.addonPriorityCard(c)
-	a.addonSourceCard(c)
-	a.installedAddonsCard(c)
-	a.addAddonCard(c)
-}
-
-func (a *app) addonPriorityCard(c *ui.Context) {
-	a.settingsCard(c, "Playback priority", m3.IconExtension, func() {
-		ui.Row(c).Gap(16).AlignItems(ui.Center).Children(func() {
-			settingLabel(c, "Prefer extension audio", "Search your add-ons before YouTube Music. Songs no add-on has still play from YouTube. At Auto, High and Lossless quality add-ons are used even when this is off, as on Android.").Grow(1)
-			on := a.settings.ExtensionAudio()
-			if m3.Switch(c, &on, "Prefer extension audio").Changed() {
-				a.settings.PreferAddons = &on
-				a.saveSettings()
-			}
-		})
-
-	})
-}
-
-func (a *app) addonSourceCard(c *ui.Context) {
-	sc := m3.Of(c).Scheme
-	a.settingsCard(c, "Audio source", m3.IconMusicNote, func() {
-		settingLabel(c, "Preferred extension", "Automatic tries every enabled add-on in order. Pick one to use only that add-on.")
-		var enabled []extensions.Addon
-		for _, addon := range a.settings.Addons {
-			if addon.Enabled {
-				enabled = append(enabled, addon)
-			}
-		}
-		if len(enabled) == 0 {
-			m3.Text(c, m3.BodyMedium, "Turn on an add-on below to choose it here.").TextColor(sc.OnSurfaceVariant)
-			return
-		}
-		preferred := a.settings.PreferredAddonID
-		if !slices.ContainsFunc(enabled, func(addon extensions.Addon) bool { return addon.ID == preferred }) {
-			preferred = ""
-		}
-		ui.Row(c).Gap(8).Wrap().Children(func() {
-			choice := func(label, id string) {
-				if m3.Button(c, m3.ButtonSpec{
-					Label: label, Kind: m3.Tonal, Size: m3.ExtraSmall32,
-					Toggle: true, Selected: preferred == id, Key: "addon-source-" + id,
-				}).Clicked() {
-					a.settings.PreferredAddonID = id
-					a.saveSettings()
-				}
-			}
-			choice("Automatic", "")
-			for _, addon := range enabled {
-				choice(addon.Name, addon.ID)
-			}
-		})
-	})
-}
-
-func (a *app) installedAddonsCard(c *ui.Context) {
-	sc := m3.Of(c).Scheme
-	a.settingsCard(c, "Installed add-ons", m3.IconExtension, func() {
-		if len(a.settings.Addons) == 0 {
-			m3.Text(c, m3.BodyMedium, "No add-ons yet. Add a server below, for example your lossless-extension deployment.").TextColor(sc.OnSurfaceVariant)
-			return
-		}
-		remove := -1
-		for i := range a.settings.Addons {
-			addon := &a.settings.Addons[i]
-			ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-				ui.Column(c).Gap(2).MinWidth(0).Grow(1).Children(func() {
-					m3.EmphasizedText(c, m3.BodyLarge, addon.Name).TextColor(sc.OnSurface).SingleLine()
-					m3.Text(c, m3.BodySmall, addon.URL).TextColor(sc.OnSurfaceVariant).SingleLine()
-				})
-				on := addon.Enabled
-				if m3.Switch(c, &on, "Use "+addon.Name).Changed() {
-					addon.Enabled = on
-					a.saveSettings()
-				}
-				if m3.IconButton(c, m3.IconButtonSpec{Icon: m3.IconDelete, Label: "Remove " + addon.Name, Kind: m3.StandardIcon, Size: m3.Small40, Key: "addon-remove-" + addon.ID}).Clicked() {
-					remove = i
-				}
-			})
-		}
-		if remove >= 0 {
-			if a.settings.Addons[remove].ID == a.settings.PreferredAddonID {
-				a.settings.PreferredAddonID = ""
-			}
-			a.settings.Addons = slices.Delete(a.settings.Addons, remove, remove+1)
-			a.saveSettings()
-		}
-	})
-}
-
-func (a *app) addAddonCard(c *ui.Context) {
-	s := &a.addons
-	sc := m3.Of(c).Scheme
-	a.settingsCard(c, "Add new", m3.IconAdd, func() {
-		settingLabel(c, "Add custom server", "Paste the add-on's address. Its name is read from its manifest.json unless you type one.")
-		ui.Column(c).Gap(8).Children(func() {
-			ui.TextInputBase(c.Key("addon-url"), &s.urlInput).
-				FillWidth().Height(44).Padding(10, 12).Radius(m3.Medium).Background(sc.SurfaceContainerHigh).
-				TextColor(sc.OnSurface).FontSize(14).Label("Add-on URL").Placeholder("https://your-addon.example.workers.dev").
-				OnSubmit(a.addAddon)
-			ui.TextInputBase(c.Key("addon-name"), &s.nameInput).
-				FillWidth().Height(44).Padding(10, 12).Radius(m3.Medium).Background(sc.SurfaceContainerHigh).
-				TextColor(sc.OnSurface).FontSize(14).Label("Name (optional)").Placeholder("Name (optional)").
-				OnSubmit(a.addAddon)
-		})
-		if s.err != "" {
-			m3.Text(c, m3.BodyMedium, s.err).TextColor(sc.Error).MaxLines(3)
-		}
-		ui.Row(c).Gap(8).Justify(ui.End).AlignItems(ui.Center).Children(func() {
-			if s.adding.busy() {
-				m3.LoadingIndicator(c, 32, false)
-			}
-			if m3.Button(c, m3.ButtonSpec{Label: "Add add-on", Icon: m3.IconAdd, Kind: m3.Filled, Size: m3.Small40, Disabled: s.adding.busy(), Key: "addon-add"}).Clicked() {
-				a.addAddon()
-			}
-		})
-	})
-}
-
-// addAddon checks the typed address, reads the add-on's name from its
-// manifest when none was typed, and saves it switched on.
-func (a *app) addAddon() {
-	s := &a.addons
-	if s.adding.busy() {
-		return
-	}
-	base := extensions.SanitizeURL(s.urlInput)
-	if strings.TrimSpace(s.urlInput) == "" || !extensions.ValidURL(base) {
-		s.err = "Enter the add-on's web address, such as https://your-addon.example.workers.dev."
-		return
-	}
-	if slices.ContainsFunc(a.settings.Addons, func(addon extensions.Addon) bool { return addon.URL == base }) {
-		s.err = "That add-on is already installed."
-		return
-	}
-	s.err = ""
-	name := strings.TrimSpace(s.nameInput)
-	startTask(a, &s.adding, 20*time.Second, func(ctx context.Context) (string, error) {
-		if name != "" {
-			return name, nil
-		}
-		return addonClient.FetchName(ctx, base)
-	}, func(fetched string, err error) {
-		if err != nil {
-			log.Printf("extensions: no manifest name for %s: %v", base, err)
-			fetched = "Custom Addon"
-		}
-		if slices.ContainsFunc(a.settings.Addons, func(addon extensions.Addon) bool { return addon.URL == base }) {
-			return
-		}
-		a.settings.Addons = append(a.settings.Addons, extensions.Addon{
-			ID: "addon-" + strconv.FormatInt(time.Now().UnixNano(), 36), Name: fetched, URL: base, Enabled: true,
-		})
-		s.urlInput, s.nameInput = "", ""
-		a.saveSettings()
-	})
 }

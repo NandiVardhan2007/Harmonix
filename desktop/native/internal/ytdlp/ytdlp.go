@@ -61,10 +61,6 @@ func ResolveFormat(ctx context.Context, videoID, cookie, format string) (string,
 	return resolveFormat(ctx, videoID, format, false, "")
 }
 
-func resolve(ctx context.Context, videoID string, jsless bool, cookie string) (string, time.Duration, Run, error) {
-	return resolveFormat(ctx, videoID, "bestaudio", jsless, cookie)
-}
-
 func resolveFormat(ctx context.Context, videoID, format string, jsless bool, cookie string) (string, time.Duration, Run, error) {
 	path, err := proc.Tool("yt-dlp")
 	if err != nil {

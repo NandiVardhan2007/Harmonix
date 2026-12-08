@@ -126,7 +126,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
 
                 <data android:scheme="https" />
-                <data android:host="harmonix-music-v02.onrender.com" />
+                <data android:host="harmonix-api-mqsh.onrender.com" />
                 <data android:pathPrefix="/listen" />
             </intent-filter>
 
@@ -139,18 +139,6 @@
 
                 <data android:scheme="harmonix" />
                 <data android:host="listen" />
-            </intent-filter>
-
-            <!-- Harmonix Supabase OAuth callback -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-
-                <data android:scheme="harmonix" />
-                <data android:host="auth" />
-                <data android:pathPrefix="/callback" />
             </intent-filter>
 
             <!-- Harmonix Share Links -->

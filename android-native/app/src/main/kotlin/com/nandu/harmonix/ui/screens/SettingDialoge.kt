@@ -158,12 +158,23 @@ fun SettingDialoge(
             if (isLoggedIn) {
               add(
                 Material3SettingsItem(
-                  title = { Text("Profile & Friends") },
-                  description = { Text("Username, picture, stats & live listening activity") },
-                  icon = painterResource(R.drawable.group_outlined),
+                  title = { Text("Profile") },
+                  description = { Text("Username, picture, live status & listening stats") },
+                  icon = painterResource(R.drawable.account),
                   onClick = {
                     onDismissRequest()
                     onNavigate("profile")
+                  },
+                ),
+              )
+              add(
+                Material3SettingsItem(
+                  title = { Text("Friends") },
+                  description = { Text("Find friends, pending requests & live activity") },
+                  icon = painterResource(R.drawable.group_outlined),
+                  onClick = {
+                    onDismissRequest()
+                    onNavigate("friends")
                   },
                 ),
               )

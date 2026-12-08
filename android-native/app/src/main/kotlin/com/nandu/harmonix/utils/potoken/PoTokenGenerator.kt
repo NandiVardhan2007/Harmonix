@@ -1,7 +1,7 @@
 package com.nandu.harmonix.utils.potoken
 
 import android.webkit.CookieManager
-import com.nandu.harmonix.utils.cipher.CipherDeobfuscator
+import com.nandu.harmonix.utils.AppContextHolder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -36,7 +36,7 @@ class PoTokenGenerator {
             Timber.tag(TAG).d("Pre-initializing PoTokenWebView in background...")
             webPoTokenSessionId = "init-" + System.currentTimeMillis()
             webPoTokenGenerator =
-              PoTokenWebView.getNewPoTokenGenerator(CipherDeobfuscator.appContext)
+              PoTokenWebView.getNewPoTokenGenerator(AppContextHolder.appContext)
             webPoTokenStreamingPot = webPoTokenGenerator!!.generatePoToken(webPoTokenSessionId!!)
           }
         }
@@ -91,7 +91,11 @@ class PoTokenGenerator {
           webViewBadImpl = true
           null
         }
-        else -> throw e // includes PoTokenException
+        is PoTokenException -> {
+          Timber.tag(TAG).w(e, "poToken generation failed; proceeding without PoToken")
+          null
+        }
+        else -> throw e
       }
     }
   }
@@ -130,7 +134,7 @@ class PoTokenGenerator {
           withContext(Dispatchers.Main) { webPoTokenGenerator?.close() }
 
           // create a new webPoTokenGenerator
-          webPoTokenGenerator = PoTokenWebView.getNewPoTokenGenerator(CipherDeobfuscator.appContext)
+          webPoTokenGenerator = PoTokenWebView.getNewPoTokenGenerator(AppContextHolder.appContext)
 
           // The streaming poToken needs to be generated exactly once before generating
           // any other (player) tokens.
@@ -142,47 +146,8 @@ class PoTokenGenerator {
         Triple(webPoTokenGenerator!!, webPoTokenStreamingPot!!, shouldRecreate)
       }
 
-    val playerPot =
-      try {
-        poTokenGenerator.generatePoToken(videoId)
-      } catch (throwable: Throwable) {
-        if (hasBeenRecreated) {
-          // the poTokenGenerator has just been recreated (and possibly this is already the
-          // second time we try), so there is likely nothing we can do
-          throw throwable
-        } else {
-          // retry, this time recreating the [webPoTokenGenerator] from scratch;
-          // this might happen for example if the app goes in the background and the WebView
-          // content is lost
-          Timber.tag(TAG).e(throwable, "Failed to obtain poToken, retrying")
-          return getWebClientPoToken(videoId = videoId, sessionId = sessionId, forceRecreate = true)
-        }
-      }
+    Timber.tag(TAG).d("poToken generated successfully: session=${streamingPot.take(20)}...")
 
-    Timber.tag(TAG)
-      .d(
-        "poToken generated successfully: session=${streamingPot.take(20)}..., video=${playerPot.take(20)}...",
-      )
-
-    /*
-     * Content binding, per yt-dlp's `get_webpo_content_binding` and NewPipe's
-     * PoTokenProviderImpl:
-     *   - GVS context (the `pot=` appended to a googlevideo URL) -> bound to the SESSION,
-     *     i.e. dataSyncId when authenticated, visitor_data otherwise.
-     *   - PLAYER context (`serviceIntegrityDimensions` in the /player body) -> bound to the
-     *     video id, with WEB_REMIX special-cased back into the session branch.
-     *
-     * `streamingDataPoToken` is what gets appended as `pot=`, so it must be the SESSION-bound
-     * one. It was `playerPot` (video-id bound), which is the opposite. The device trace shows
-     * the mismatch directly: `playerRequestPoToken` stays identical across different videoIds
-     * within a process (session-bound) while `streamingDataPoToken` changes every call.
-     *
-     * `playerRequestPoToken` is deliberately left as `streamingPot`: MAIN_CLIENT is WEB_REMIX,
-     * which is exactly the client yt-dlp special-cases into the session branch for the PLAYER
-     * context too. Swapping the two fields would fix the URL and break the /player request.
-     * A separate video-id-bound field would be needed to serve TVHTML5/WEB_CREATOR correctly
-     * on the PLAYER side; not added until there is a measurement asking for it.
-     */
     return PoTokenResult(
       playerRequestPoToken = streamingPot,
       streamingDataPoToken = streamingPot,

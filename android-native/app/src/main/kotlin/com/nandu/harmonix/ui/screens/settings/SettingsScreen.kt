@@ -1,6 +1,9 @@
 package com.nandu.harmonix.ui.screens.settings
 
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -24,6 +27,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -35,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import com.nandu.harmonix.BuildConfig
 import com.nandu.harmonix.LocalPlayerAwareWindowInsets
 import com.nandu.harmonix.R
 import com.nandu.harmonix.harmonix.updater.getUpdateAvailableState
@@ -43,6 +49,12 @@ import com.nandu.harmonix.ui.component.Material3SettingsGroup
 import com.nandu.harmonix.ui.component.Material3SettingsItem
 import com.nandu.harmonix.ui.screens.Screens
 import com.nandu.harmonix.ui.utils.backToMain
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,10 +65,16 @@ fun SettingsScreen(
 ) {
   val uriHandler = LocalUriHandler.current
   val context = LocalContext.current
+  val scope = rememberCoroutineScope()
   val isAndroid12OrLater = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
   val isUpdateAvailable =
     getUpdateAvailableState(context) &&
       com.nandu.harmonix.harmonix.updater.getAutoUpdateCheckSetting(context)
+
+  var sponsorDialogMessage by remember { mutableStateOf<String?>(null) }
+  var sponsorDialogUpiId by remember { mutableStateOf<String?>(null) }
+  var sponsorDialogFallbackUrl by remember { mutableStateOf<String?>(null) }
+  var sponsorLoading by remember { mutableStateOf(false) }
 
   var searchQuery by rememberSaveable { mutableStateOf("") }
   val searchLower = searchQuery.lowercase()
@@ -391,6 +409,61 @@ fun SettingsScreen(
         }
       }
       if (
+        "sponsor".contains(searchLower) ||
+          "upi".contains(searchLower) ||
+          "donate".contains(searchLower) ||
+          "support".contains(searchLower)
+      ) {
+        add(
+          Material3SettingsItem(
+            isHighlighted = (highlightKey == "Sponsor"),
+            icon = painterResource(R.drawable.currency_rupee_upi),
+            title = { Text("Sponsor") },
+            description = {
+              Text(
+                if (sponsorLoading) "Opening payment apps..."
+                else "Support Harmonix via UPI & online payment apps",
+              )
+            },
+            onClick = {
+              if (!sponsorLoading) {
+                sponsorLoading = true
+                scope.launch {
+                  val target = resolveSponsorPaymentTarget()
+                  sponsorLoading = false
+                  val upiUri = target.upiUri
+                  val upiId = target.upiId
+                  val fallbackUrl = target.sponsorUrl
+                  if (!upiUri.isNullOrBlank()) {
+                    val launched = launchUpiPaymentIntent(context, upiUri)
+                    if (!launched) {
+                      sponsorDialogUpiId = upiId
+                      sponsorDialogFallbackUrl = fallbackUrl
+                      sponsorDialogMessage =
+                        if (!upiId.isNullOrBlank()) {
+                          "No UPI payment app was found on this device. You can copy the UPI ID ($upiId) or open the web link."
+                        } else {
+                          "No UPI payment app was found on this device."
+                        }
+                    }
+                  } else if (!fallbackUrl.isNullOrBlank()) {
+                    runCatching { uriHandler.openUri(fallbackUrl) }.onFailure {
+                      sponsorDialogFallbackUrl = fallbackUrl
+                      sponsorDialogMessage = "Could not open sponsor page automatically: $fallbackUrl"
+                    }
+                  } else {
+                    sponsorDialogUpiId = null
+                    sponsorDialogFallbackUrl = null
+                    sponsorDialogMessage =
+                      "Sponsor payment target is not configured yet. Set SPONSOR_UPI_ID (or SPONSOR_URL) on the backend server or local.properties."
+                  }
+                }
+              }
+            },
+          ),
+        )
+      }
+      if (
         aboutText.lowercase().contains(searchLower) || aboutDesc.lowercase().contains(searchLower)
       ) {
         add(
@@ -508,4 +581,117 @@ fun SettingsScreen(
       }
     },
   )
+
+  sponsorDialogMessage?.let { msg ->
+    AlertDialog(
+      onDismissRequest = { sponsorDialogMessage = null },
+      title = { Text("Sponsor Harmonix") },
+      text = { Text(msg) },
+      confirmButton = {
+        val upiId = sponsorDialogUpiId
+        val fallbackUrl = sponsorDialogFallbackUrl
+        if (!upiId.isNullOrBlank()) {
+          TextButton(
+            onClick = {
+              val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+              cm?.setPrimaryClip(ClipData.newPlainText("Harmonix Sponsor UPI ID", upiId))
+              Toast.makeText(context, "UPI ID copied", Toast.LENGTH_SHORT).show()
+              sponsorDialogMessage = null
+            },
+          ) {
+            Text("Copy UPI ID")
+          }
+        } else if (!fallbackUrl.isNullOrBlank()) {
+          TextButton(
+            onClick = {
+              runCatching { uriHandler.openUri(fallbackUrl) }
+              sponsorDialogMessage = null
+            },
+          ) {
+            Text("Open Link")
+          }
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { sponsorDialogMessage = null }) { Text("Close") }
+      },
+    )
+  }
+}
+
+private data class SponsorPaymentTarget(
+  val upiId: String?,
+  val upiUri: String?,
+  val sponsorUrl: String?,
+)
+
+private fun buildUpiPayUri(upiId: String, payeeName: String): String =
+  Uri.Builder()
+    .scheme("upi")
+    .authority("pay")
+    .appendQueryParameter("pa", upiId)
+    .apply { if (payeeName.isNotBlank()) appendQueryParameter("pn", payeeName) }
+    .appendQueryParameter("tn", "Sponsor Harmonix")
+    .appendQueryParameter("cu", "INR")
+    .build()
+    .toString()
+
+private suspend fun resolveSponsorPaymentTarget(): SponsorPaymentTarget =
+  withContext(Dispatchers.IO) {
+    val localUpi = BuildConfig.SPONSOR_UPI_ID.trim()
+    if (localUpi.isNotEmpty()) {
+      val name = BuildConfig.SPONSOR_PAYEE_NAME.trim()
+      return@withContext SponsorPaymentTarget(
+        upiId = localUpi,
+        upiUri = buildUpiPayUri(localUpi, name),
+        sponsorUrl = null,
+      )
+    }
+
+    val apiBase = BuildConfig.HARMONIX_API_URL.trimEnd('/')
+    if (apiBase.startsWith("https://")) {
+      runCatching {
+        val conn = (URL("$apiBase/sponsor").openConnection() as HttpURLConnection).apply {
+          connectTimeout = 6_000
+          readTimeout = 6_000
+          requestMethod = "GET"
+          setRequestProperty("Accept", "application/json")
+        }
+        try {
+          if (conn.responseCode in 200..299) {
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            val json = JSONObject(body)
+            val upiId = json.optString("upiId").trim().ifEmpty { null }
+            val upiUri =
+              json.optString("upiUri").trim().ifEmpty {
+                upiId?.let {
+                  buildUpiPayUri(it, json.optString("payeeName", ""))
+                }
+              }
+            val sponsorUrl = json.optString("sponsorUrl").trim().ifEmpty { null }
+            return@withContext SponsorPaymentTarget(upiId, upiUri, sponsorUrl)
+          }
+        } finally {
+          conn.disconnect()
+        }
+      }
+    }
+    SponsorPaymentTarget(null, null, null)
+  }
+
+private fun launchUpiPaymentIntent(context: Context, upiUri: String): Boolean {
+  return try {
+    val payIntent = Intent(Intent.ACTION_VIEW, Uri.parse(upiUri)).apply {
+      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    val chooser = Intent.createChooser(payIntent, "Sponsor via UPI App").apply {
+      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    context.startActivity(chooser)
+    true
+  } catch (_: ActivityNotFoundException) {
+    false
+  } catch (_: SecurityException) {
+    false
+  }
 }

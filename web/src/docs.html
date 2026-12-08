@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0C0C0E">
-  <meta name="description" content="Harmonix Architecture & Developer Reference — C++20 NDK DSP engine, JNI bindings, Jam WebSocket Protocol, and building from source.">
+  <meta name="description" content="Harmonix Architecture & Developer Reference — Media3 DSP modules, C++20 USB DAC JNI bindings, Jam WebSocket Protocol, and building from source.">
   <title>Architecture &amp; Developer Docs — Harmonix</title>
   <link rel="manifest" href="site.webmanifest">
   <link rel="icon" href="assets/favicon.ico" sizes="16x16 24x24 32x32 48x48 64x64 128x128 256x256">
@@ -60,7 +60,7 @@
       <a href="#overview" data-toc="overview"><span>01</span>Architecture</a>
       <a href="#tech-stack" data-toc="tech-stack"><span>02</span>Tech Stack</a>
       <p class="docs-toc-group">Audio Pipeline</p>
-      <a href="#cpp-engine" data-toc="cpp-engine"><span>03</span>C++20 DSP</a>
+      <a href="#cpp-engine" data-toc="cpp-engine"><span>03</span>USB DAC JNI</a>
       <a href="#eq-spec" data-toc="eq-spec"><span>04</span>15-Band EQ</a>
       <a href="#automix" data-toc="automix"><span>05</span>Linkwitz-Riley</a>
       <a href="#haptics" data-toc="haptics"><span>06</span>Music Haptics</a>
@@ -75,9 +75,9 @@
       <header class="docs-hero">
         <p class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-code"/></svg> HARMONIX DEVELOPER ARCHITECTURE</p>
         <h1>Inside the <em>engine.</em></h1>
-        <p class="docs-lead">Harmonix combines modern Android Jetpack Compose with a high-performance C++20 DSP engine, low-latency WebSocket Jam synchronization, and zero-telemetry cloud sync.</p>
+        <p class="docs-lead">Harmonix combines modern Android Jetpack Compose with parametric Media3 DSP modules, a C++20 native USB DAC driver, low-latency WebSocket Jam synchronization, and cloud library sync.</p>
         <div class="docs-hero-actions">
-          <a class="button button-dark" href="#cpp-engine">C++20 DSP Pipeline <svg class="icon" aria-hidden="true"><use href="#i-arrow-up"/></svg></a>
+          <a class="button button-dark" href="#cpp-engine">USB DAC &amp; DSP Pipeline <svg class="icon" aria-hidden="true"><use href="#i-arrow-up"/></svg></a>
           <a class="button button-glass" href="#jam-protocol">Jam Protocol</a>
           <a class="button button-glass" href="#building">Building from Source</a>
         </div>
@@ -93,12 +93,12 @@
           <div class="docs-card">
             <svg class="icon"><use href="#i-android"/></svg>
             <h3>Android Native</h3>
-            <p>Built with Kotlin 2.1, Jetpack Compose, Material 3, and Media3 ExoPlayer. Bridges PCM buffers directly to C++20 via JNI.</p>
+            <p>Built with Kotlin 2.2, Jetpack Compose, Material 3, and Media3 ExoPlayer. Connects USB DAC output directly to C++20 via JNI.</p>
           </div>
           <div class="docs-card">
             <svg class="icon"><use href="#i-desktop"/></svg>
             <h3>Desktop (Win &amp; Linux)</h3>
-            <p>Built with Tauri v2 and Rust 2024. Web Audio DSP engine, -14 LUFS limiter, and hardware media key integration.</p>
+            <p>Built in Go with <code>dux-go</code> GPU rendering, 10-band equalizer, loudness normalization, and native media key integration.</p>
           </div>
           <div class="docs-card">
             <svg class="icon"><use href="#i-server"/></svg>
@@ -123,9 +123,9 @@
             </thead>
             <tbody>
               <tr>
-                <th scope="row">DSP Engine</th>
-                <td>C++20 (NDK r26b)</td>
-                <td>Transposed Direct Form II Biquads, 4th-Order Linkwitz-Riley Crossover, TPDF Dither</td>
+                <th scope="row">USB DAC Engine</th>
+                <td>C++20 (NDK 28.2)</td>
+                <td>Lock-free SPSC ring buffer, USB descriptor parser, and bit-perfect UAC streaming</td>
               </tr>
               <tr>
                 <th scope="row">Android UI</th>
@@ -152,32 +152,30 @@
         </div>
       </section>
 
-      <!-- SECTION 3: C++20 AUDIO PIPELINE -->
+      <!-- SECTION 3: C++20 USB AUDIO DRIVER -->
       <section class="docs-section" id="cpp-engine" aria-labelledby="cpp-title">
-        <p class="eyebrow">03 / C++20 DSP ENGINE</p>
-        <h2 id="cpp-title">Native Signal Processing (`libharmonix_audio.so`)</h2>
-        <p>The native audio pipeline processes interleaved 32-bit floating-point PCM audio directly in C++20 without garbage collection pauses or thread synchronization overhead.</p>
+        <p class="eyebrow">03 / C++20 NDK USB DAC DRIVER</p>
+        <h2 id="cpp-title">Native USB Audio (<code>libusbaudio_driver.so</code>)</h2>
+        <p>External USB DAC streaming bypasses Android mixer resampling via C++20 compiled with NDK 28.2 and an SPSC lock-free ring buffer.</p>
 
         <h3 class="docs-sub">JNI Bridge Contract</h3>
-        <p>Defined in <code>app/src/main/cpp/audio_bridge.cpp</code> and bound via <code>HarmonixNativeAudio.kt</code>:</p>
+        <p>Defined in <code>usbaudio/src/main/cpp/jni_bridge.cpp</code> and bound via <code>UsbAudioDriver.kt</code>:</p>
         <div class="docs-code" data-lang="cpp">
-          <pre><code>JNIEXPORT void JNICALL
-Java_com_nandu_harmonix_playback_HarmonixNativeAudio_processAudio(
-    JNIEnv* env, jobject /* this */,
-    jfloatArray in_pcm, jfloatArray out_pcm,
-    jint num_frames, jint sample_rate, jint channels) {
-    
-    jfloat* in_ptr = env-&gt;GetFloatArrayElements(in_pcm, nullptr);
-    jfloat* out_ptr = env-&gt;GetFloatArrayElements(out_pcm, nullptr);
+          <pre><code>JNIEXPORT jstring JNICALL
+Java_com_nandu_harmonix_usbaudio_UsbAudioDriver_nativeGetVersion(
+    JNIEnv* env, jobject /* thiz */) {
+    return env-&gt;NewStringUTF("1.0.0-usbaudio");
+}
 
-    // 1. Process 15-Band Parametric Equalizer
-    g_parametric_eq.process(in_ptr, out_ptr, num_frames, channels, sample_rate);
-
-    // 2. Process Linkwitz-Riley Tri-Band AutoMix Crossover
-    g_automix_crossover.process(out_ptr, num_frames, channels, sample_rate);
-
-    env-&gt;ReleaseFloatArrayElements(in_pcm, in_ptr, JNI_ABORT);
-    env-&gt;ReleaseFloatArrayElements(out_pcm, out_ptr, 0);
+JNIEXPORT jint JNICALL
+Java_com_nandu_harmonix_usbaudio_UsbAudioDriver_nativeTestRingBufferWrite(
+    JNIEnv* env, jobject /* thiz */, jbyteArray data) {
+    jsize len = env-&gt;GetArrayLength(data);
+    jbyte* bytes = env-&gt;GetByteArrayElements(data, nullptr);
+    size_t written = g_test_ring_buffer.write(
+        reinterpret_cast&lt;const uint8_t*&gt;(bytes), static_cast&lt;size_t&gt;(len));
+    env-&gt;ReleaseByteArrayElements(data, bytes, JNI_ABORT);
+    return static_cast&lt;jint&gt;(written);
 }</code></pre>
         </div>
       </section>
@@ -279,26 +277,24 @@ if (Math.abs(currentLocalPosition - truePosition) &gt; 150) {
         <h2 id="build-title">Building the Projects</h2>
 
         <h3 class="docs-sub">Android Native (APK)</h3>
-        <p>Requires JDK 17, Android SDK (API 35), and NDK 26.1+:</p>
+        <p>Requires JDK 21, Android SDK (compileSdk 37), and NDK 28.2:</p>
         <div class="docs-code" data-lang="bash">
           <pre><code>cd android-native
-./gradlew :app:assembleRelease</code></pre>
+./gradlew :app:assembleUniversalGmsRelease</code></pre>
         </div>
 
-        <h3 class="docs-sub">Desktop App (Windows / Linux)</h3>
-        <p>Requires Node.js 20+ and Rust 2024 (for Tauri v2):</p>
+        <h3 class="docs-sub">Desktop App (Go + mygo)</h3>
+        <p>Requires Go 1.27+ (with <code>desktop/native</code> toolchain):</p>
         <div class="docs-code" data-lang="bash">
-          <pre><code>cd desktop
-npm install
-npm run dist:win      # Builds Harmonix-Setup.exe
-npm run dist:linux    # Builds Harmonix-Linux.AppImage &amp; .deb</code></pre>
+          <pre><code>cd desktop/native
+go run ./cmd/harmonix     # Launch desktop build via launch.mjs or mygo build</code></pre>
         </div>
 
         <h3 class="docs-sub">Backend Server</h3>
         <div class="docs-code" data-lang="bash">
           <pre><code>cd backend
 npm install
-npm start             # Starts Express &amp; WebSocket Jam on :8080</code></pre>
+npm start             # Starts Express 5 &amp; WebSocket Jam server</code></pre>
         </div>
       </section>
     </article>
@@ -323,7 +319,7 @@ npm start             # Starts Express &amp; WebSocket Jam on :8080</code></pre>
       </nav>
       <nav class="footer-col" aria-label="Developers">
         <h3>Developers</h3>
-        <a href="#cpp-engine">C++20 Pipeline</a>
+        <a href="#cpp-engine">USB DAC Pipeline</a>
         <a href="#eq-spec">15-Band EQ</a>
         <a href="#jam-protocol">Jam Protocol</a>
         <a href="https://github.com/NandiVardhan2007/Harmonix">GitHub Source</a>
@@ -331,7 +327,7 @@ npm start             # Starts Express &amp; WebSocket Jam on :8080</code></pre>
     </div>
     <div class="footer-bottom">
       <span>Developed by <a href="https://github.com/NandiVardhan2007" target="_blank" rel="noopener noreferrer">Nandi Vardhan</a>.</span>
-      <span>Harmonix v2.6.0 · Proprietary &amp; Open Ecosystem</span>
+      <span>Harmonix v3.0.1 · Proprietary &amp; GPLv3 Modules</span>
     </div>
   </footer>
 </body>

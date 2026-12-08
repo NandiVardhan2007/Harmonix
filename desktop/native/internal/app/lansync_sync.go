@@ -121,6 +121,9 @@ func (a *app) handleDesktopPairVerify(req lansync.PairVerifyRequest) lansync.Pai
 	a.settings.PairedPeerID = boundID
 	a.settings.PairedPeerName = boundName
 	a.settings.PairToken = token
+	if a.lan != nil {
+		a.lan.SetPairToken(token)
+	}
 	a.saveSettings()
 	targetPeer := hp.peer
 	a.hostPair = nil
@@ -229,6 +232,9 @@ func (a *app) submitPairCode() {
 			a.settings.PairedPeerID = peer.ID
 			a.settings.PairedPeerName = peer.Name
 			a.settings.PairToken = resp.PairToken
+			if a.lan != nil {
+				a.lan.SetPairToken(resp.PairToken)
+			}
 			a.saveSettings()
 			a.pairDialog = nil
 			a.lanStatus = "Paired with " + peer.Name
@@ -240,19 +246,20 @@ func (a *app) submitPairCode() {
 }
 
 func (a *app) unpairPeer(peer lansync.Peer) {
-	a.settings.PairedPeerID = ""
-	a.settings.PairedPeerName = ""
-	a.settings.PairToken = ""
-	a.saveSettings()
-	a.appendSyncLog("Unpaired from " + peer.Name)
 	if a.lan != nil {
 		mgr := a.lan
 		a.run(func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 			defer cancel()
 			_ = mgr.SendUnpair(ctx, peer, mgr.DeviceID())
+			mgr.SetPairToken("")
 		})
 	}
+	a.settings.PairedPeerID = ""
+	a.settings.PairedPeerName = ""
+	a.settings.PairToken = ""
+	a.saveSettings()
+	a.appendSyncLog("Unpaired from " + peer.Name)
 	a.refresh()
 }
 

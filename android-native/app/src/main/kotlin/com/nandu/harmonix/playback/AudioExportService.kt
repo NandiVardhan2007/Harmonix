@@ -182,7 +182,8 @@ class AudioExportService : Service() {
     onProgress: suspend (Int) -> Unit = {},
   ) {
     val totalLength = playbackData.format.contentLength ?: 10_000_000L
-    val rangedUrl = "${playbackData.streamUrl}&range=0-$totalLength"
+    val sep = if (playbackData.streamUrl.contains('?')) '&' else '?'
+    val rangedUrl = "${playbackData.streamUrl}${sep}range=0-$totalLength"
     val requestBuilder = Request.Builder().url(rangedUrl)
     ResolvedStream.from(playbackData).headers.forEach { (name, value) ->
       requestBuilder.header(name, value)

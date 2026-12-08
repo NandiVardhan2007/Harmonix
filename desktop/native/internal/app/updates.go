@@ -75,6 +75,8 @@ func (a *app) checkForUpdates(manual bool) {
 	})
 }
 
+var updateHTTPClient = &http.Client{Timeout: updateCheckTimeout}
+
 func fetchLatestReleaseTag(ctx context.Context, url string) (string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
@@ -82,7 +84,7 @@ func fetchLatestReleaseTag(ctx context.Context, url string) (string, error) {
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", "Harmonix-Desktop")
-	resp, err := (&http.Client{Timeout: updateCheckTimeout}).Do(req)
+	resp, err := updateHTTPClient.Do(req)
 	if err != nil {
 		return "", err
 	}

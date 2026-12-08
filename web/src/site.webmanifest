@@ -3,8 +3,8 @@
   "short_name": "Harmonix",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#220d2e",
-  "theme_color": "#220d2e",
+  "background_color": "#0C0C0E",
+  "theme_color": "#0C0C0E",
   "icons": [
     {
       "src": "assets/harmonix-192.png",

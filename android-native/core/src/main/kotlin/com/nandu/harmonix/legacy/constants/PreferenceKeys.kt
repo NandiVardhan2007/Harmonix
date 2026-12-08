@@ -171,13 +171,6 @@ enum class AudioLoudnessPreset(val gainOffsetMb: Int) {
   AGGRESSIVE(700),
 }
 
-enum class PlaybackEngine {
-  POTOKEN,
-  BRAVEPIPE,
-  AUTO,
-}
-
-val PlaybackEngineKey = stringPreferencesKey("playbackEngine")
 val ShowSeekButtonsKey = booleanPreferencesKey("showSeekButtons")
 val PersistentQueueKey = booleanPreferencesKey("persistentQueue")
 val PersistentShuffleAcrossQueuesKey = booleanPreferencesKey("persistentShuffleAcrossQueues")

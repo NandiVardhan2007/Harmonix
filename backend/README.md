@@ -10,10 +10,11 @@ Android app ──HTTPS + Firebase ID token──▶ this API ──▶ MongoDB 
 
 ## Stack
 
-- Node 20+, Express 4 (ES modules)
+- Node 20+, Express 5 (ES modules)
 - `firebase-admin` — verifies Firebase ID tokens
-- `mongodb` official driver (connection pooling & ping health verification)
+- `mongodb` official driver (connection pooling & ping health verification, with in-memory fallback for tests)
 - `helmet` — strict HTTP security headers (HSTS, frameguard, XSS filter, MIME sniffing protection)
+- `ws` — Harmonix Jam (Listen Together) WebSocket server on `/ws`
 - Custom memory-bounded progressive rate limiter with lockout penalties
 - Server-side OpenGraph HTML rendering for `/share`, `/track`, `/playlist`, `/album`, and `/artist` universal preview cards
 
@@ -32,7 +33,7 @@ npm run dev            # or: npm start
 |:---|:---|
 | `MONGODB_URI` | Atlas connection string (contains DB user + password) |
 | `MONGODB_DB` | Database name (default `harmonix`) |
-| `GOOGLE_APPLICATION_CREDENTIALS` **or** `FIREBASE_SERVICE_ACCOUNT_JSON` | Firebase Admin credentials. Project must be `harmonix-d7bf0` |
+| `GOOGLE_APPLICATION_CREDENTIALS` **or** `FIREBASE_SERVICE_ACCOUNT_JSON` | Firebase Admin credentials. Project must be `harmonix-e51fd` |
 | `PORT` | Listen port (default 8080) |
 | `CORS_ORIGINS` | Permitted origins for web clients (e.g. `https://harmonix-music.web.app`) |
 
@@ -48,8 +49,11 @@ Get the Firebase service account from **Firebase Console → Project settings �
 | GET | `/share/playlist` | OpenGraph preview card for shared playlist | 30 req/min (IP) |
 | GET | `/share/album` | OpenGraph preview card for shared album | 30 req/min (IP) |
 | GET | `/share/artist` | OpenGraph preview card for shared artist | 30 req/min (IP) |
-| POST | `/pair/request` | Desktop generates session ID, 6-character pairing code & QR payload | 30 req/min (IP) |
-| POST | `/pair/check` | Desktop polls for authorization token using its session ID | 60 req/min (IP) |
+| POST | `/pair/session` | Desktop generates session ID, 6-digit pairing code & QR payload | 120 req/min (IP) |
+| GET | `/pair/status` | Desktop polls for authorization token using `sessionId` + `secret` | 120 req/min (IP) |
+| POST | `/auth/otp/send` | Sends 6-digit email verification / recovery OTP | 10 req/min (IP) |
+| POST | `/auth/otp/verify` | Verifies 6-digit OTP | 10 req/min (IP) |
+| WS | `/ws` | Harmonix Jam (Listen Together) real-time rooms | — |
 
 ### Authenticated Routes (`Authorization: Bearer <firebase-id-token>`)
 | Method | Path | Description | Rate Limit |
@@ -75,19 +79,19 @@ The client reconciles with a **bidirectional union merge**: it pulls the remote 
 ### WhatsApp-Style Linked Devices Pairing Flow
 
 1. **Desktop requests pairing**:
-   - Desktop calls `POST /pair/request` (no auth required).
-   - Backend generates a cryptographically secure session ID (`hx_pair_...`) and human-readable 6-character alphanumeric pairing code (e.g. `HX-842-195`), saving them with a 5-minute TTL.
-   - Desktop renders the QR code (encoding `harmonix://pair?session=...&code=...`) and displays the code on screen.
-   - Desktop polls `POST /pair/check` with its `sessionId`.
+   - Desktop calls `POST /pair/session` (no auth required).
+   - Backend generates a cryptographically secure session ID (`hx_sess_...`), secret, and human-readable 6-digit pairing code (e.g. `HX-842-195`), saving them with a 5-minute TTL.
+   - Desktop renders the QR code (encoding `harmonix://pair?session=...&secret=...&code=...`) and displays the code on screen.
+   - Desktop polls `GET /pair/status?sessionId=...&secret=...`.
 
 2. **Mobile authorizes connection**:
    - Mobile user opens **Settings → Linked Devices**.
-   - User enters the 6-character code or pastes the QR payload.
+   - User enters the 6-digit code or scans the QR code.
    - Mobile calls `POST /pair/authorize` with its Firebase Bearer ID Token and `sessionId` / `pairingCode`.
    - Backend verifies the Firebase token, extracts the authenticated user profile, and marks the pairing session as authorized.
 
 3. **Desktop establishes authenticated session**:
-   - Desktop's next poll to `POST /pair/check` receives `{ status: 'authorized', user, token }`.
+   - Desktop's next poll to `GET /pair/status` receives `{ status: 'authorized', user, token }`.
    - Desktop sets the current user, registers its active session via `POST /me/sessions/register`, and immediately initiates cloud library synchronization.
 
 ### Active Device Sessions & Remote Revocation
@@ -104,7 +108,7 @@ The client reconciles with a **bidirectional union merge**: it pulls the remote 
 - **UID-Keyed Data Isolation**: Every data route requires a valid Firebase ID token; queries are hard-keyed to `req.user.uid`, preventing IDOR or privilege escalation.
 - **Progressive Rate Limiting**: In-memory sliding-window limiter with exponential lockout penalty on repeat offenders (up to 5x retry delay) and standard headers (`RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset`, `Retry-After`).
 - **Memory Bounds**: The rate-limiter Map auto-evicts oldest entries when reaching capacity, preventing memory exhaustion attacks.
-- **Payload Clamping**: Request body size is strictly clamped to `512kb` (`express.json({ limit: '512kb' })`).
+- **Payload Clamping**: Request body size is strictly clamped to `10mb` (`express.json({ limit: '10mb' })`).
 - **Hardened Helmet Headers**: Frame embedding denied (`frameguard: { action: 'deny' }`), HSTS with preload enabled (`maxAge: 31536000`), MIME sniffing disabled (`noSniff: true`), and powered-by headers stripped.
 
 ## Deployment

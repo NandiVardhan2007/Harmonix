@@ -19,6 +19,7 @@ class MemoryCollection {
         continue;
       }
       if (v && typeof v === 'object' && !Array.isArray(v) && !(v instanceof RegExp)) {
+        if (v.$exists !== undefined && (doc[k] !== undefined) !== Boolean(v.$exists)) return false;
         if (v.$ne !== undefined && doc[k] === v.$ne) return false;
         if (v.$in !== undefined && !v.$in.includes(doc[k])) return false;
         if (v.$nin !== undefined && v.$nin.includes(doc[k])) return false;
@@ -93,6 +94,11 @@ class MemoryCollection {
 
   async insertOne(doc) {
     const key = doc._id || `mem_${Date.now()}_${Math.random()}`;
+    if (this.docs.has(key)) {
+      throw Object.assign(new Error(`E11000 duplicate key error on ${this.name}._id: ${key}`), {
+        code: 11000,
+      });
+    }
     const copy = JSON.parse(JSON.stringify({ ...doc, _id: key }));
     this.docs.set(key, copy);
     return { insertedId: key };
@@ -158,6 +164,37 @@ class MemoryCollection {
 
     this.docs.set(existingKey, targetDoc);
     return { matchedCount: 1, modifiedCount: 1, upsertedId: existingKey };
+  }
+
+  async findOneAndUpdate(filter, update, options = {}) {
+    let existingKey = null;
+    let targetDoc = null;
+    for (const [key, doc] of this.docs.entries()) {
+      if (this._matches(doc, filter)) {
+        existingKey = key;
+        targetDoc = doc;
+        break;
+      }
+    }
+    if (!targetDoc && !options.upsert) {
+      return null;
+    }
+    const res = await this.updateOne(filter, update, options);
+    if (!res.matchedCount && !res.upsertedId) return null;
+    return JSON.parse(JSON.stringify(this.docs.get(existingKey || res.upsertedId)));
+  }
+
+  async bulkWrite(ops = []) {
+    for (const op of ops) {
+      if (op.updateOne) {
+        await this.updateOne(op.updateOne.filter, op.updateOne.update, {
+          upsert: Boolean(op.updateOne.upsert),
+        });
+      } else if (op.deleteOne) {
+        await this.deleteOne(op.deleteOne.filter);
+      }
+    }
+    return { ok: 1 };
   }
 
   async updateMany(filter, update) {
@@ -277,7 +314,9 @@ export const collections = {
   feedback: () => getDb().collection('feedback'),
   files: () => getDb().collection('files'),
   sessions: () => getDb().collection('sessions'),
+  pairSessions: () => getDb().collection('pair_sessions'),
   emailOtps: () => getDb().collection('email_otps'),
+  broadcasts: () => getDb().collection('broadcasts'),
 };
 
 async function ensureIndexes(database) {
@@ -298,7 +337,10 @@ async function ensureIndexes(database) {
     await database.collection('files').createIndex({ uid: 1, createdAt: -1 });
     await database.collection('sessions').createIndex({ uid: 1, lastActive: -1 });
     await database.collection('sessions').createIndex({ sessionId: 1 }, { unique: true });
+    await database.collection('pair_sessions').createIndex({ expiresAtDate: 1 }, { expireAfterSeconds: 0 });
+    await database.collection('pair_sessions').createIndex({ pairingCode: 1 });
     await database.collection('email_otps').createIndex({ expiresAtDate: 1 }, { expireAfterSeconds: 0 });
+    await database.collection('broadcasts').createIndex({ createdAt: -1 });
   } catch (err) {
     console.warn('Index creation notice:', err.message);
   }

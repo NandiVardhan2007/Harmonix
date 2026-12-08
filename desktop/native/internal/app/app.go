@@ -14,7 +14,6 @@ import (
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/artwork"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/audio"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/cookies"
-	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/discordrpc"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/ga4"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/history"
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/lansync"
@@ -66,7 +65,6 @@ type app struct {
 	router       *ui.Router
 	player       *player.Player
 	media        systemmedia.Session
-	discord      *discordrpc.Session
 	thumbs       *artwork.Cache
 	displayScale float32
 
@@ -90,11 +88,6 @@ type app struct {
 	account            accountState
 	cloud              cloudState
 	scrobble           scrobbler
-	addons             addonsState
-	contributors       []githubContributor
-	contributorsLoaded bool
-	contributorsErr    string
-	contributorsLookup task
 	keyboard           keyboardState
 	openPath           func(path string) error
 	hasPremium         func(ctx context.Context, cookie string) (bool, error)

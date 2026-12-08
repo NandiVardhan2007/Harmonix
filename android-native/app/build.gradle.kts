@@ -27,7 +27,6 @@ val hasGoogleServicesConfig = file("google-services.json").exists() && vivoIslan
 
 if (hasGoogleServicesConfig) {
   apply(plugin = "com.google.gms.google-services")
-  apply(plugin = "com.google.firebase.crashlytics")
 }
 
 android {
@@ -39,8 +38,8 @@ android {
     applicationId = vivoIslandPackage ?: "com.nandu.harmonix"
     minSdk = 26
     targetSdk = 36
-    versionCode = 59
-    versionName = "3.0.0"
+    versionCode = 60
+    versionName = "3.0.1"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     vectorDrawables.useSupportLibrary = true
@@ -61,10 +60,14 @@ android {
       clientConfig("GOOGLE_WEB_CLIENT_ID").ifBlank {
         "403546435234-bocjvin71ovbr800ue0ka8s4jk6qsdf4.apps.googleusercontent.com"
       }
+    val sponsorUpiId = clientConfig("SPONSOR_UPI_ID")
+    val sponsorPayeeName = clientConfig("SPONSOR_PAYEE_NAME")
 
     buildConfigField("String", "HARMONIX_API_URL", "\"$harmonixApiUrl\"")
     buildConfigField("String", "FIREBASE_API_KEY", "\"$firebaseApiKey\"")
     buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
+    buildConfigField("String", "SPONSOR_UPI_ID", "\"$sponsorUpiId\"")
+    buildConfigField("String", "SPONSOR_PAYEE_NAME", "\"$sponsorPayeeName\"")
 
     // LastFM API keys from local.properties or environment
     val lastFmKey =
@@ -82,18 +85,6 @@ android {
       localProperties.getProperty("GH_CLIENT_SECRET") ?: System.getenv("GH_CLIENT_SECRET") ?: ""
     buildConfigField("String", "GH_CLIENT_ID", "\"$githubClientId\"")
     buildConfigField("String", "GH_CLIENT_SECRET", "\"$githubClientSecret\"")
-
-    buildConfigField(
-      "String",
-      "FLOW_NEURO_BASE_URL",
-      project.findProperty("FLOW_NEURO_BASE_URL")?.toString()?.let { "\"$it\"" }
-        ?: "\"https://api.flowneuroengine.com\"",
-    )
-    buildConfigField(
-      "String",
-      "FLOW_NEURO_API_KEY",
-      project.findProperty("FLOW_NEURO_API_KEY")?.toString()?.let { "\"$it\"" } ?: "\"\"",
-    )
 
     // add nightly build label support
     val isNightly = project.hasProperty("nightly") && project.property("nightly") == "true"
@@ -142,12 +133,6 @@ android {
   }
 
   signingConfigs {
-    create("persistentDebug") {
-      storeFile = file("persistent-debug.keystore")
-      storePassword = "android"
-      keyAlias = "androiddebugkey"
-      keyPassword = "android"
-    }
     create("release") {
       val envKeystore = System.getenv("KEYSTORE_PATH")?.takeIf { it.isNotBlank() }?.let { file(it) }
       val keystoreFile = rootProject.file("keystore.jks")
@@ -191,14 +176,12 @@ android {
           null
         }
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      buildConfigField("String", "ARCHITECTURE", "\"release\"")
     }
     debug {
       // The island matches the exact package name, so no suffix for vivo builds.
       // unified applicationId for debug and release
       isDebuggable = true
       signingConfig = signingConfigs.getByName("debug")
-      buildConfigField("String", "ARCHITECTURE", "\"debug\"")
     }
   }
 
@@ -287,11 +270,6 @@ dependencies {
   implementation(project(":audio-dsp"))
   implementation(project(":dsp-core"))
   implementation(project(":usbaudio"))
-
-  // Firebase - GMS flavor only (excluded from F-Droid / FOSS builds)
-  "gmsImplementation"(platform("com.google.firebase:firebase-bom:35.2.0"))
-  "gmsImplementation"("com.google.firebase:firebase-analytics")
-  "gmsImplementation"("com.google.firebase:firebase-crashlytics")
 
   // GMS Location Services for high-accuracy weather AI context
   "gmsImplementation"(libs.play.services.location)
@@ -398,8 +376,6 @@ dependencies {
   implementation(libs.work.runtime.ktx)
   implementation(libs.androidx.core.splashscreen)
   implementation(libs.ffmpeg.kit.audio)
-  implementation("io.github.dokar3:quickjs-kt-android:1.0.14")
-  implementation("com.microsoft.onnxruntime:onnxruntime-android:1.28.0")
 
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)

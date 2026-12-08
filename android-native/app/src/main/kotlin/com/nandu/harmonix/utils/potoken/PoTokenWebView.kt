@@ -12,6 +12,7 @@ import com.nandu.harmonix.BuildConfig
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.Collections
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -40,7 +41,8 @@ private constructor(
   private val exceptionHandler = CoroutineExceptionHandler { _, t ->
     onInitializationErrorCloseAndCancel(t)
   }
-  private lateinit var expirationInstant: Instant
+  private val initSettled = AtomicBoolean(false)
+  private var expirationInstant: Instant = Instant.MAX
 
   // region Initialization
   init {
@@ -318,7 +320,9 @@ private constructor(
 
   private fun onInitializationErrorCloseAndCancel(error: Throwable) {
     close()
-    continuation.resumeWithException(error)
+    if (initSettled.compareAndSet(false, true)) {
+      continuation.resumeWithException(error)
+    }
   }
 
   @MainThread
@@ -352,6 +356,7 @@ private constructor(
       return withContext(Dispatchers.Main) {
         suspendCancellableCoroutine { cont ->
           val potWv = PoTokenWebView(context, cont)
+          cont.invokeOnCancellation { potWv.scope.launch { potWv.close() } }
           potWv.loadHtmlAndObtainBotguard()
         }
       }

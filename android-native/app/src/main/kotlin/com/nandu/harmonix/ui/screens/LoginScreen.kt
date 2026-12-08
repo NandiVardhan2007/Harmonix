@@ -19,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,15 +56,30 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import timber.log.Timber
 
-private val ALLOWED_LOGIN_HOSTS_REGEX =
-  Regex(
-    """(^|\.)(google|youtube|gstatic|googleusercontent|googleapis|googlevideo)\.[a-z.]+$|^g\.co$""",
-    RegexOption.IGNORE_CASE,
-  )
-
 private fun isAllowedLoginHost(host: String): Boolean {
-  if (host.isEmpty()) return false
-  return ALLOWED_LOGIN_HOSTS_REGEX.containsMatchIn(host)
+  val clean = host.trim().lowercase().trimEnd('.')
+  if (clean.isEmpty()) return false
+  if (clean == "g.co") return true
+  val allowedSuffixes =
+    listOf(
+      "google.com",
+      "google.co.uk",
+      "google.co.in",
+      "google.de",
+      "google.fr",
+      "google.ca",
+      "google.com.au",
+      "google.co.jp",
+      "youtube.com",
+      "youtu.be",
+      "gstatic.com",
+      "googleusercontent.com",
+      "googleapis.com",
+      "googlevideo.com",
+    )
+  return allowedSuffixes.any { suffix ->
+    clean == suffix || clean.endsWith(".$suffix") || clean.startsWith("accounts.google.")
+  }
 }
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -315,7 +331,7 @@ fun LoginScreen(navController: NavController) {
           setSupportZoom(true)
           builtInZoomControls = true
           displayZoomControls = false
-          mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+          mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
 
           // Mask embedded WebView signature so Google 2FA and modern auth flows execute without
           // rejection
@@ -362,6 +378,15 @@ fun LoginScreen(navController: NavController) {
       }
     },
   )
+
+  DisposableEffect(Unit) {
+    onDispose {
+      webView?.stopLoading()
+      webView?.loadUrl("about:blank")
+      webView?.destroy()
+      webView = null
+    }
+  }
 
   BackHandler(enabled = webView?.canGoBack() == true) { webView?.goBack() }
 }

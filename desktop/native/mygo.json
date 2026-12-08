@@ -1,8 +1,8 @@
 {
   "name": "Harmonix",
   "identifier": "com.harmonix.music",
-  "version": "3.0.0",
-  "versionCode": 300,
+  "version": "3.0.1",
+  "versionCode": 301,
   "out": "build",
   "urlSchemes": [
     "harmonix"

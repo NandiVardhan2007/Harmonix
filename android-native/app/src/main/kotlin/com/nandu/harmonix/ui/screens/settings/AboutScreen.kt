@@ -185,6 +185,27 @@ fun AboutScreen(
         )
       }
 
+      item {
+        Material3SettingsGroup(
+          title = "Legal",
+          items =
+            listOf(
+              Material3SettingsItem(
+                icon = painterResource(R.drawable.security),
+                title = { Text("Privacy Policy") },
+                description = { Text("Zero behavioral analytics, cloud sync & local storage") },
+                onClick = { navController.navigate("legal/privacy") },
+              ),
+              Material3SettingsItem(
+                icon = painterResource(R.drawable.info),
+                title = { Text("Terms & Conditions") },
+                description = { Text("Usage terms, third-party services & license") },
+                onClick = { navController.navigate("legal/terms") },
+              ),
+            ),
+        )
+      }
+
     }
   }
 }

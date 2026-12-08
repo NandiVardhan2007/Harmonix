@@ -123,7 +123,6 @@ constructor(
   companion object {
     private const val MAX_RETRIES = 3
     private const val INITIAL_RETRY_DELAY_MS = 1000L
-    private const val DB_OPERATION_DELAY_MS = 50L
   }
 
   init {
@@ -359,25 +358,18 @@ constructor(
       try {
 
         val likedSongsSynced = executeSyncLikedSongs()
-        delay(DB_OPERATION_DELAY_MS)
 
         executeSyncLibrarySongs()
-        delay(DB_OPERATION_DELAY_MS)
 
         executeSyncUploadedSongs()
-        delay(DB_OPERATION_DELAY_MS)
 
         executeSyncLikedAlbums()
-        delay(DB_OPERATION_DELAY_MS)
 
         executeSyncUploadedAlbums()
-        delay(DB_OPERATION_DELAY_MS)
 
         executeSyncArtistsSubscriptions()
-        delay(DB_OPERATION_DELAY_MS)
 
         executeSyncSavedPlaylists()
-        delay(DB_OPERATION_DELAY_MS)
 
         executeSyncAutoSyncPlaylists()
 
@@ -463,7 +455,6 @@ constructor(
                         } else {
                           database.update(song.song.localToggleLike())
                         }
-                        delay(DB_OPERATION_DELAY_MS)
                       } catch (e: Exception) {
                         allLikesPushed = false
                         Timber.e(e, "Failed to update song: ${song.id}")
@@ -503,7 +494,6 @@ constructor(
                         )
                       }
                     }
-                    delay(DB_OPERATION_DELAY_MS)
                   } catch (e: Exception) {
                     Timber.e(e, "Failed to process song: ${song.id}")
                   }
@@ -557,7 +547,6 @@ constructor(
                   .forEach { song ->
                     try {
                       database.update(song.song.toggleLibrary())
-                      delay(DB_OPERATION_DELAY_MS)
                     } catch (e: Exception) {
                       Timber.e(e, "Failed to update song: ${song.id}")
                     }
@@ -579,7 +568,6 @@ constructor(
                         update(dbSong.song.toggleLibrary())
                       }
                     }
-                    delay(DB_OPERATION_DELAY_MS)
                   } catch (e: Exception) {
                     Timber.e(e, "Failed to process song: ${song.id}")
                   }
@@ -651,7 +639,6 @@ constructor(
                   try {
                     Timber.d("[UPLOAD_DEBUG] Removing uploaded flag from: ${song.id}")
                     database.update(song.song.toggleUploaded())
-                    delay(DB_OPERATION_DELAY_MS)
                   } catch (e: Exception) {
                     Timber.e(e, "[UPLOAD_DEBUG] Failed to update song: ${song.id}")
                   }
@@ -680,7 +667,6 @@ constructor(
                         Timber.d("[UPLOAD_DEBUG] Song already marked as uploaded: ${song.id}")
                       }
                     }
-                    delay(DB_OPERATION_DELAY_MS)
                   } catch (e: Exception) {
                     Timber.e(e, "[UPLOAD_DEBUG] Failed to process song: ${song.id}")
                   }
@@ -729,7 +715,6 @@ constructor(
                   .forEach { album ->
                     try {
                       database.update(album.album.localToggleLike())
-                      delay(DB_OPERATION_DELAY_MS)
                     } catch (e: Exception) {
                       Timber.e(e, "Failed to update album: ${album.id}")
                     }
@@ -748,7 +733,6 @@ constructor(
                         database.update(dbAlbum.album.localToggleLike())
                       }
                     }
-                    delay(DB_OPERATION_DELAY_MS)
                   } catch (e: Exception) {
                     Timber.e(e, "Failed to process album: ${album.id}")
                   }
@@ -797,7 +781,6 @@ constructor(
                   .forEach { album ->
                     try {
                       database.update(album.album.toggleUploaded())
-                      delay(DB_OPERATION_DELAY_MS)
                     } catch (e: Exception) {
                       Timber.e(e, "Failed to update album: ${album.id}")
                     }
@@ -818,7 +801,6 @@ constructor(
                         }
                       }
                       .onFailure { reportException(it) }
-                    delay(DB_OPERATION_DELAY_MS)
                   } catch (e: Exception) {
                     Timber.e(e, "Failed to process album: ${album.id}")
                   }
@@ -869,7 +851,6 @@ constructor(
                   .forEach { artist ->
                     try {
                       database.update(artist.artist.localToggleLike())
-                      delay(DB_OPERATION_DELAY_MS)
                     } catch (e: Exception) {
                       Timber.e(e, "Failed to update artist: ${artist.id}")
                     }
@@ -920,7 +901,6 @@ constructor(
                         }
                       }
                     }
-                    delay(DB_OPERATION_DELAY_MS)
                   } catch (e: Exception) {
                     Timber.e(e, "Failed to process artist: ${artist.id}")
                   }
@@ -975,7 +955,6 @@ constructor(
                     .forEach { playlist ->
                       try {
                         database.update(playlist.playlist.localToggleLike())
-                        delay(DB_OPERATION_DELAY_MS)
                       } catch (e: Exception) {
                         Timber.e(e, "Failed to update playlist: ${playlist.id}")
                       }
@@ -1015,7 +994,6 @@ constructor(
                     }
 
                     executeSyncPlaylist(playlist.id, playlistEntity.id)
-                    delay(DB_OPERATION_DELAY_MS)
                   } catch (e: Exception) {
                     Timber.e(e, "Failed to sync playlist ${playlist.title}")
                   }
@@ -1057,7 +1035,6 @@ constructor(
         autoSyncPlaylists.forEach { playlist ->
           try {
             executeSyncPlaylist(playlist.playlist.browseId!!, playlist.playlist.id)
-            delay(DB_OPERATION_DELAY_MS)
           } catch (e: Exception) {
             Timber.e(e, "Failed to sync playlist ${playlist.playlist.name}")
           }
@@ -1202,7 +1179,6 @@ constructor(
                     clearPlaylist(duplicate.id)
                     delete(duplicate.playlist)
                   }
-                  delay(DB_OPERATION_DELAY_MS)
                 } catch (e: Exception) {
                   Timber.e(e, "Failed to remove duplicate playlist: ${duplicate.id}")
                 }

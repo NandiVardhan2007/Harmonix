@@ -37,6 +37,7 @@ type cloudState struct {
 
 	session   *cloudauth.Session
 	sessionID string
+	authGen   uint64
 
 	likes             []cloudauth.Track
 	likeSet           map[string]bool
@@ -46,6 +47,7 @@ type cloudState struct {
 	tombstones        json.RawMessage
 	revision          int64
 	hasInitialPull    bool
+	pushQueued        bool
 	syncedLikeIDs     map[string]bool
 	syncedPlaylistIDs map[string]bool
 
@@ -147,6 +149,8 @@ func (a *app) useCloudSession(sess cloudauth.Session, pushLocalFirst bool) {
 	if prevUID != "" && prevUID != sess.User.UID {
 		a.resetCloudLibraryState()
 	}
+	a.cloud.authGen++
+	gen := a.cloud.authGen
 	copySess := sess
 	a.cloud.session = &copySess
 	a.cloud.ui.reset()
@@ -159,7 +163,9 @@ func (a *app) useCloudSession(sess cloudauth.Session, pushLocalFirst bool) {
 		a.run(func() {
 			ctx, cancel := context.WithTimeout(context.Background(), credentialTimeout)
 			defer cancel()
-			_ = store.Save(ctx, string(b))
+			if err := store.Save(ctx, string(b)); err != nil {
+				log.Printf("cloud auth save: %v", err)
+			}
 		})
 	}
 	client, sid := a.cloud.client, a.cloud.sessionID
@@ -171,6 +177,7 @@ func (a *app) useCloudSession(sess cloudauth.Session, pushLocalFirst bool) {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		_ = client.RegisterSession(ctx, sess.AccessToken, sid, name, runtime.GOOS)
+		_ = gen
 	})
 	a.syncCloudLikesToUI()
 	a.refreshCloudVisiblePages()
@@ -184,11 +191,15 @@ func (a *app) useCloudSession(sess cloudauth.Session, pushLocalFirst bool) {
 }
 
 func (a *app) cloudSignOut() {
+	a.cloud.authGen++
 	if a.cloud.sseCancel != nil {
 		a.cloud.sseCancel()
 		a.cloud.sseCancel = nil
 	}
+	a.cloud.restoreTask.stop()
+	a.cloud.authTask.stop()
 	a.cloud.syncTask.stop()
+	a.cloud.pushQueued = false
 	a.cloud.session = nil
 	a.cloud.ui.reset()
 	a.resetCloudLibraryState()
@@ -197,7 +208,9 @@ func (a *app) cloudSignOut() {
 		a.run(func() {
 			ctx, cancel := context.WithTimeout(context.Background(), credentialTimeout)
 			defer cancel()
-			_ = store.Delete(ctx)
+			if err := store.Delete(ctx); err != nil {
+				log.Printf("cloud auth delete: %v", err)
+			}
 		})
 	}
 	if a.cloud.cache != "" {
@@ -231,18 +244,47 @@ func (a *app) startCloudSSE() {
 	if !a.cloudSignedIn() || !a.cloudAutoSyncEnabled() {
 		return
 	}
-	tok := a.cloud.session.AccessToken
-	if tok == "" {
+	if a.cloud.session.AccessToken == "" {
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	a.cloud.sseCancel = cancel
 	client := a.cloud.client
+	gen := a.cloud.authGen
+	initialSess := *a.cloud.session
 	go func() {
 		defer a.recoverBackground("cloud SSE")
 		backoff := 2 * time.Second
+		curSess := initialSess
 		for ctx.Err() == nil {
-			err := client.SubscribeLibraryEvents(ctx, tok, func() {
+			var snapSess cloudauth.Session
+			var snapGen uint64
+			done := make(chan struct{})
+			a.update(func() {
+				if a.cloud.session != nil {
+					snapSess = *a.cloud.session
+				}
+				snapGen = a.cloud.authGen
+				close(done)
+			})
+			select {
+			case <-ctx.Done():
+				return
+			case <-done:
+			}
+			if snapGen != gen || snapSess.User.UID == "" {
+				return
+			}
+			curSess = snapSess
+			if refreshed, rerr := a.validCloudToken(ctx, client, curSess); rerr == nil && refreshed.AccessToken != "" {
+				curSess = refreshed
+				if curSess.AccessToken != snapSess.AccessToken {
+					updated := curSess
+					a.update(func() { a.updateCloudSessionToken(updated) })
+				}
+			}
+			startedAt := time.Now()
+			err := client.SubscribeLibraryEvents(ctx, curSess.AccessToken, func() {
 				a.update(func() {
 					if a.cloudSignedIn() && a.cloudAutoSyncEnabled() && !a.cloud.syncTask.busy() {
 						a.syncCloudLibrary(false)
@@ -251,6 +293,9 @@ func (a *app) startCloudSSE() {
 			})
 			if ctx.Err() != nil {
 				return
+			}
+			if time.Since(startedAt) >= 30*time.Second {
+				backoff = 2 * time.Second
 			}
 			if err != nil {
 				log.Printf("cloud SSE reconnect after error: %v", err)
@@ -396,6 +441,11 @@ func (a *app) pushCloudLibrary() {
 		a.syncCloudLibrary(false)
 		return
 	}
+	if a.cloud.syncTask.busy() {
+		a.cloud.pushQueued = true
+		return
+	}
+	a.cloud.pushQueued = false
 	client := a.cloud.client
 	sess := *a.cloud.session
 	baseRev := a.cloud.revision
@@ -458,6 +508,10 @@ func (a *app) pushCloudLibrary() {
 			a.cloud.syncedLikeIDs = trackSet(res.doc.Likes)
 			a.cloud.syncedPlaylistIDs = playlistSet(res.doc.Playlists)
 			a.saveCloudCache()
+		}
+		if a.cloud.pushQueued {
+			a.cloud.pushQueued = false
+			a.pushCloudLibrary()
 		}
 	})
 }

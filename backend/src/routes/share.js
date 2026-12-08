@@ -12,7 +12,7 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-const DEFAULT_COVER = 'https://harmonix-music-v02.onrender.com/icon.png';
+const DEFAULT_COVER = 'https://raw.githubusercontent.com/NandiVardhan2007/Harmonix-Releases/main/branding/logos/app-icon/harmonix-app-icon.png';
 const GITHUB_RELEASE = 'https://github.com/NandiVardhan2007/Harmonix-Releases/releases';
 
 // High-performance in-memory LRU metadata cache (1-hour TTL, max 1000 items)
@@ -280,75 +280,49 @@ function renderLandingPage({ title, subtitle, coverUrl, deepLink, type = 'Song' 
 </html>`;
 }
 
-// ---- /share/track -----------------------------------------------------------
-shareRouter.get('/track', (req, res) => {
-  const { id = '', title = 'Unknown Track', artist = 'Unknown Artist', album = '', source = 'Saavn', img = '' } = req.query;
-
-  if (req.headers.accept?.includes('application/json') || req.query.format === 'json') {
-    return res.json({ id, title, artist, album, source, img });
-  }
-
-  const queryParams = new URLSearchParams({
-    id: String(id),
-    title: String(title),
-    artist: String(artist),
-    album: String(album),
-    source: String(source),
-    img: String(img),
-  });
-
-  const deepLink = `harmonix://track?${queryParams.toString()}`;
-
-  const html = renderLandingPage({
-    title,
-    subtitle: artist + (album ? ` • ${album}` : ''),
-    coverUrl: img,
-    deepLink,
-    type: 'Song',
-  });
-
+function sendLandingHtml(res, opts) {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.send(html);
-});
+  res.send(renderLandingPage(opts));
+}
 
-// Direct path alias /track/:id
-shareRouter.get('/track/:id', async (req, res) => {
-  const { id } = req.params;
+// ---- /share/track & /share/track/:id ----------------------------------------
+shareRouter.get(['/track', '/track/:id'], async (req, res) => {
+  const id = req.params.id || req.query.id || '';
   let { title = '', artist = '', album = '', source = 'Saavn', img = '' } = req.query;
 
-  // Fast path: Check in-memory metadata cache (<1ms latency)
-  const cached = id ? getCachedTrackMetadata(id) : null;
-  if (cached) {
-    title = title || cached.title;
-    artist = artist || cached.artist;
-    album = album || cached.album;
-    img = img || cached.img;
-  } else if ((!title || !img || !artist) && id) {
-    try {
-      const response = await fetch(
-        `https://www.jiosaavn.com/api.php?__call=song.getDetails&pids=${encodeURIComponent(id)}&api_version=4&_format=json&ctx=web6dot0`,
-        { signal: AbortSignal.timeout(3000) }
-      );
-      if (response.ok) {
-        const data = await response.json();
-        const song = data.songs?.[0] || data[id];
-        if (song) {
-          title = title || song.title || 'Harmonix Track';
-          artist = artist || song.subtitle || song.more_info?.artistMap?.primary_artists?.map(a => a.name).join(', ') || 'Harmonix';
-          album = album || song.more_info?.album || '';
-          img = img || (song.image ? song.image.replace('150x150', '500x500').replace('50x50', '500x500') : '');
-          setCachedTrackMetadata(id, { title, artist, album, img });
+  if (req.params.id) {
+    const cached = getCachedTrackMetadata(id);
+    if (cached) {
+      title = title || cached.title;
+      artist = artist || cached.artist;
+      album = album || cached.album;
+      img = img || cached.img;
+    } else if (!title || !img || !artist) {
+      try {
+        const response = await fetch(
+          `https://www.jiosaavn.com/api.php?__call=song.getDetails&pids=${encodeURIComponent(id)}&api_version=4&_format=json&ctx=web6dot0`,
+          { signal: AbortSignal.timeout(3000) }
+        );
+        if (response.ok) {
+          const data = await response.json();
+          const song = data.songs?.[0] || data[id];
+          if (song) {
+            title = title || song.title || 'Harmonix Track';
+            artist = artist || song.subtitle || song.more_info?.artistMap?.primary_artists?.map(a => a.name).join(', ') || 'Harmonix';
+            album = album || song.more_info?.album || '';
+            img = img || (song.image ? song.image.replace('150x150', '500x500').replace('50x50', '500x500') : '');
+            setCachedTrackMetadata(id, { title, artist, album, img });
+          }
         }
+      } catch (_e) {
+        // Best effort fallback
       }
-    } catch (_e) {
-      // Best effort fallback
     }
+    res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400');
   }
 
-  title = title || 'Harmonix Track';
-  artist = artist || 'Harmonix';
-
-  res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400');
+  title = title || (req.params.id ? 'Harmonix Track' : 'Unknown Track');
+  artist = artist || (req.params.id ? 'Harmonix' : 'Unknown Artist');
 
   if (req.headers.accept?.includes('application/json') || req.query.format === 'json') {
     return res.json({ id, title, artist, album, source, img });
@@ -363,128 +337,57 @@ shareRouter.get('/track/:id', async (req, res) => {
     img: String(img),
   });
 
-  const deepLink = `harmonix://track?${queryParams.toString()}`;
-
-  const html = renderLandingPage({
+  sendLandingHtml(res, {
     title,
     subtitle: artist + (album ? ` • ${album}` : ''),
     coverUrl: img,
-    deepLink,
+    deepLink: `harmonix://track?${queryParams.toString()}`,
     type: 'Song',
   });
-
-  res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.send(html);
 });
 
-// ---- /share/playlist --------------------------------------------------------
-shareRouter.get('/playlist', (req, res) => {
-  const { id = '', title = 'Harmonix Playlist', img = '' } = req.query;
+// ---- /share/playlist & /share/playlist/:id ----------------------------------
+shareRouter.get(['/playlist', '/playlist/:id'], (req, res) => {
+  const id = req.params.id || req.query.id || '';
+  const { title = 'Harmonix Playlist', img = '' } = req.query;
 
-  if (req.headers.accept?.includes('application/json') || req.query.format === 'json') {
+  if (!req.params.id && (req.headers.accept?.includes('application/json') || req.query.format === 'json')) {
     return res.json({ id, title, img });
   }
 
-  const deepLink = `harmonix://playlist?id=${encodeURIComponent(id)}`;
-
-  const html = renderLandingPage({
+  sendLandingHtml(res, {
     title,
     subtitle: 'Playlist on Harmonix',
     coverUrl: img,
-    deepLink,
+    deepLink: `harmonix://playlist?id=${encodeURIComponent(id)}`,
     type: 'Playlist',
   });
-
-  res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.send(html);
 });
 
-shareRouter.get('/playlist/:id', (req, res) => {
-  const { id } = req.params;
-  const { title = 'Harmonix Playlist', img = '' } = req.query;
-
-  const deepLink = `harmonix://playlist?id=${encodeURIComponent(id)}`;
-
-  const html = renderLandingPage({
-    title,
-    subtitle: 'Playlist on Harmonix',
-    coverUrl: img,
-    deepLink,
-    type: 'Playlist',
-  });
-
-  res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.send(html);
-});
-
-// ---- /share/album -----------------------------------------------------------
-shareRouter.get('/album', (req, res) => {
-  const { id = '', title = 'Album', artist = 'Soundtrack', img = '' } = req.query;
-
-  const deepLink = `harmonix://album?id=${encodeURIComponent(id)}&title=${encodeURIComponent(title)}`;
-
-  const html = renderLandingPage({
-    title,
-    subtitle: artist,
-    coverUrl: img,
-    deepLink,
-    type: 'Album',
-  });
-
-  res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.send(html);
-});
-
-shareRouter.get('/album/:id', (req, res) => {
-  const { id } = req.params;
+// ---- /share/album & /share/album/:id ----------------------------------------
+shareRouter.get(['/album', '/album/:id'], (req, res) => {
+  const id = req.params.id || req.query.id || '';
   const { title = 'Album', artist = 'Soundtrack', img = '' } = req.query;
 
-  const deepLink = `harmonix://album?id=${encodeURIComponent(id)}&title=${encodeURIComponent(title)}`;
-
-  const html = renderLandingPage({
+  sendLandingHtml(res, {
     title,
     subtitle: artist,
     coverUrl: img,
-    deepLink,
+    deepLink: `harmonix://album?id=${encodeURIComponent(id)}&title=${encodeURIComponent(title)}`,
     type: 'Album',
   });
-
-  res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.send(html);
 });
 
-// ---- /share/artist ----------------------------------------------------------
-shareRouter.get('/artist', (req, res) => {
-  const { name = 'Artist', img = '' } = req.query;
-
-  const deepLink = `harmonix://artist?name=${encodeURIComponent(name)}`;
-
-  const html = renderLandingPage({
-    title: name,
-    subtitle: 'Artist on Harmonix',
-    coverUrl: img,
-    deepLink,
-    type: 'Artist',
-  });
-
-  res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.send(html);
-});
-
-shareRouter.get('/artist/:name', (req, res) => {
-  const { name } = req.params;
+// ---- /share/artist & /share/artist/:name ------------------------------------
+shareRouter.get(['/artist', '/artist/:name'], (req, res) => {
+  const name = req.params.name || req.query.name || 'Artist';
   const { img = '' } = req.query;
 
-  const deepLink = `harmonix://artist?name=${encodeURIComponent(name)}`;
-
-  const html = renderLandingPage({
+  sendLandingHtml(res, {
     title: name,
     subtitle: 'Artist on Harmonix',
     coverUrl: img,
-    deepLink,
+    deepLink: `harmonix://artist?name=${encodeURIComponent(name)}`,
     type: 'Artist',
   });
-
-  res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.send(html);
 });

@@ -245,6 +245,30 @@ fun PrivacySettings(
           ),
         ),
     )
+
+    Spacer(modifier = Modifier.height(16.dp))
+
+    Material3SettingsGroup(
+      scrollState = scrollState,
+      title = "Legal",
+      items =
+        listOf(
+          Material3SettingsItem(
+            isHighlighted = (highlightKey == "Privacy Policy"),
+            icon = painterResource(R.drawable.security),
+            title = { Text("Privacy Policy") },
+            description = { Text("Read how Harmonix handles account and sync data") },
+            onClick = { navController.navigate("legal/privacy") },
+          ),
+          Material3SettingsItem(
+            isHighlighted = (highlightKey == "Terms & Conditions"),
+            icon = painterResource(R.drawable.info),
+            title = { Text("Terms & Conditions") },
+            description = { Text("Read Harmonix end-user terms and license") },
+            onClick = { navController.navigate("legal/terms") },
+          ),
+        ),
+    )
     Spacer(modifier = Modifier.height(16.dp))
 
     Spacer(

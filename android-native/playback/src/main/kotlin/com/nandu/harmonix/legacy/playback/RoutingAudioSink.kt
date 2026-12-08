@@ -166,9 +166,9 @@ class RoutingAudioSink(
   }
 
   override fun flush() {
-    reselect()
     defaultSink.flush()
     usbSink.flush()
+    reselect()
   }
 
   override fun reset() {

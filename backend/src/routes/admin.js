@@ -1,8 +1,9 @@
+import crypto from 'node:crypto';
 import { Router } from 'express';
 import { collections, isMongoConnected } from '../db.js';
 import { requireAdmin } from '../middleware/adminAuth.js';
 import { getAuth, isFirebaseReady } from '../firebase.js';
-import { getEmailProviderStatus } from '../mailer.js';
+import { getEmailProviderStatus, sendEmail } from '../mailer.js';
 import { deleteFromR2, isR2Configured, listR2Objects } from '../r2.js';
 import { emitUserEvent } from '../syncEvents.js';
 import { invalidateAuthCaches } from '../middleware/auth.js';
@@ -509,6 +510,177 @@ adminRouter.delete('/files', async (req, res, next) => {
     await deleteFromR2(key).catch(() => {});
     await collections.files().deleteOne({ _id: key });
     res.json({ deleted: true, key });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Broadcast Email Announcements
+// ---------------------------------------------------------------------------
+
+function escapeHtml(text) {
+  return String(text ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function isValidEmail(email) {
+  return typeof email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+async function collectBroadcastRecipients(audience) {
+  const now = Date.now();
+  const dayMs = 24 * 60 * 60 * 1000;
+  const users = await collections.users().find({}).toArray();
+  const emails = new Set();
+
+  for (const u of users) {
+    if (u.status === 'suspended') continue;
+    const email = String(u.email || '').trim().toLowerCase();
+    if (!isValidEmail(email)) continue;
+
+    if (audience === 'active_7d' && (Number(u.lastActiveAt) || 0) < now - 7 * dayMs) continue;
+    if (audience === 'active_30d' && (Number(u.lastActiveAt) || 0) < now - 30 * dayMs) continue;
+    emails.add(email);
+  }
+
+  if (audience === 'all' && isFirebaseReady() && getAuth()) {
+    try {
+      let pageToken;
+      do {
+        const res = await getAuth().listUsers(1000, pageToken);
+        for (const rec of res.users || []) {
+          if (rec.disabled) continue;
+          const em = String(rec.email || '').trim().toLowerCase();
+          if (isValidEmail(em)) emails.add(em);
+        }
+        pageToken = res.pageToken;
+      } while (pageToken);
+    } catch {
+      // Fallback to DB users only if Firebase listUsers is unavailable
+    }
+  }
+
+  return [...emails];
+}
+
+function buildBroadcastHtml({ subject, message }) {
+  const paragraphs = escapeHtml(message)
+    .split(/\r?\n\r?\n/)
+    .map((p) => `<p style="margin:0 0 14px; font-size:15px; line-height:1.65; color:#d4d4dc;">${p.replace(/\r?\n/g, '<br/>')}</p>`)
+    .join('');
+
+  return `
+    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; max-width:560px; margin:0 auto; padding:28px; background:#0b0b0f; color:#f4f4f6; border-radius:16px; border:1px solid #22222c;">
+      <div style="display:flex; align-items:center; gap:8px; margin-bottom:18px;">
+        <span style="display:inline-block; width:10px; height:10px; border-radius:50%; background:#ff0033;"></span>
+        <span style="font-weight:700; font-size:14px; letter-spacing:0.06em; text-transform:uppercase; color:#f4f4f6;">Harmonix</span>
+      </div>
+      <h2 style="margin:0 0 18px; font-size:22px; line-height:1.25; color:#ffffff;">${escapeHtml(subject)}</h2>
+      ${paragraphs}
+      <hr style="border:none; border-top:1px solid #22222c; margin:22px 0 16px;" />
+      <p style="margin:0; font-size:12px; color:#868696;">Sent via Harmonix Admin Broadcast · Thank you for listening with Harmonix.</p>
+    </div>
+  `.trim();
+}
+
+adminRouter.get('/broadcasts', async (_req, res, next) => {
+  try {
+    const [history, all, active30d, active7d] = await Promise.all([
+      collections.broadcasts().find({}).sort({ createdAt: -1 }).limit(50).toArray(),
+      collectBroadcastRecipients('all'),
+      collectBroadcastRecipients('active_30d'),
+      collectBroadcastRecipients('active_7d'),
+    ]);
+    res.json({
+      broadcasts: history,
+      emailStatus: getEmailProviderStatus(),
+      audiences: {
+        all: all.length,
+        active_30d: active30d.length,
+        active_7d: active7d.length,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/broadcast', async (req, res, next) => {
+  try {
+    const subject = String(req.body?.subject || '').trim();
+    const message = String(req.body?.message || '').trim();
+    const audience = ['all', 'active_30d', 'active_7d', 'test'].includes(req.body?.audience)
+      ? req.body.audience
+      : 'all';
+    const testEmail = String(req.body?.testEmail || '').trim().toLowerCase();
+
+    if (!subject || subject.length > 200) {
+      return res.status(400).json({ error: 'invalid_subject', message: 'Subject is required (max 200 chars)' });
+    }
+    if (!message || message.length > 20_000) {
+      return res.status(400).json({ error: 'invalid_message', message: 'Message body is required (max 20000 chars)' });
+    }
+
+    let recipients = [];
+    if (audience === 'test') {
+      const target = isValidEmail(testEmail) ? testEmail : req.admin?.email;
+      if (!isValidEmail(target)) {
+        return res.status(400).json({ error: 'invalid_test_email', message: 'Provide a valid test email address' });
+      }
+      recipients = [target.toLowerCase()];
+    } else {
+      recipients = await collectBroadcastRecipients(audience);
+    }
+
+    const html = buildBroadcastHtml({ subject, message });
+    let sentCount = 0;
+    let failedCount = 0;
+    let lastProvider = getEmailProviderStatus().provider;
+    const failedSample = [];
+
+    const batchSize = 5;
+    for (let i = 0; i < recipients.length; i += batchSize) {
+      const batch = recipients.slice(i, i + batchSize);
+      const settled = await Promise.allSettled(
+        batch.map((to) => sendEmail({ to, subject, text: message, html })),
+      );
+      settled.forEach((result, idx) => {
+        if (result.status === 'fulfilled') {
+          sentCount += 1;
+          if (result.value?.provider) lastProvider = result.value.provider;
+        } else {
+          failedCount += 1;
+          if (failedSample.length < 10) {
+            failedSample.push({ email: batch[idx], error: result.reason?.message || 'Send failed' });
+          }
+        }
+      });
+    }
+
+    const record = {
+      _id: crypto.randomUUID(),
+      subject,
+      messagePreview: message.slice(0, 240),
+      audience,
+      recipientCount: recipients.length,
+      sentCount,
+      failedCount,
+      provider: lastProvider,
+      createdAt: Date.now(),
+      createdBy: req.admin?.email || req.admin?.uid || 'admin',
+    };
+    await collections.broadcasts().insertOne(record);
+
+    res.json({
+      ok: true,
+      broadcast: record,
+      failedSample,
+    });
   } catch (err) {
     next(err);
   }

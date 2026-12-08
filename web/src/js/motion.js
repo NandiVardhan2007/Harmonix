@@ -1,4 +1,4 @@
-// LastWave Progressive Motion & Micro-interactions
+// Harmonix Progressive Motion & Micro-interactions
 // Handles header scroll state, parallax, 3D card tilt/sheen, and viewport animation management
 
 (() => {
@@ -9,9 +9,8 @@
 
   const isMotionActive = () => !reducedMotionQuery?.matches && root.dataset.motion !== 'paused';
 
-  // --- Header Scrolled State & Hero Parallax ---
   const headerEl = document.querySelector('.site-header');
-  const heroArtEl = document.querySelector('.hero-art');
+  const heroStageEl = document.querySelector('.hero-stage');
   let animationFrameId = 0;
 
   function handleScroll() {
@@ -21,7 +20,7 @@
       const scrollY = window.scrollY || 0;
       headerEl?.classList.toggle('is-scrolled', scrollY > 12);
 
-      if (heroArtEl) {
+      if (heroStageEl) {
         const canParallax = isMotionActive() && wideScreenQuery?.matches && scrollY < 1400;
         root.style.setProperty('--hero-scroll', canParallax ? String(scrollY) : '0');
       }
@@ -33,8 +32,7 @@
 
   if (reducedMotionQuery?.matches) return;
 
-  // --- Dynamic Reveal Group Staggering ---
-  document.querySelectorAll('.github-stat, .team-grid, .support-card').forEach(el => {
+  document.querySelectorAll('.stat-box, .download-card').forEach(el => {
     el.classList.add('reveal');
   });
 
@@ -50,7 +48,6 @@
   parentMap.forEach(siblings => {
     if (siblings.length < 2) return;
     siblings.forEach((el, idx) => {
-      if (el.classList.contains('team-grid')) return;
       el.style.setProperty('--reveal-delay', `${Math.min(idx, 5) * 80}ms`);
       el.addEventListener('transitionend', e => {
         if (e.target === el && e.propertyName === 'opacity') {
@@ -60,9 +57,8 @@
     });
   });
 
-  // --- 3D Card Tilt & Dynamic Sheen (Desktop pointers) ---
   if (finePointerQuery?.matches) {
-    document.querySelectorAll('.feature-card, .github-stat, .support-card').forEach(card => {
+    document.querySelectorAll('.pillar-card, .stat-box, .download-card').forEach(card => {
       if (getComputedStyle(card).position === 'static') {
         card.style.position = 'relative';
       }
@@ -113,7 +109,7 @@
       });
     }, { rootMargin: '80px' });
 
-    document.querySelectorAll('.hero-art, .sound-visual, .tour-visual, .desktop-section, .github-stats-section').forEach(target => {
+    document.querySelectorAll('.hero-stage, .signal-section, #desktop, #github-stats').forEach(target => {
       animationObserver.observe(target);
     });
   }

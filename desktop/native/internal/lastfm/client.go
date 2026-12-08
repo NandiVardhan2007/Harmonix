@@ -189,6 +189,8 @@ func setTrack(params url.Values, suffix string, t Track) {
 	}
 }
 
+var defaultHTTPClient = &http.Client{Timeout: 30 * time.Second}
+
 func (c *Client) call(ctx context.Context, method string, params url.Values, sessionKey string, out any) error {
 	if !c.Configured() {
 		return errors.New("last.fm is not set up in this build")
@@ -216,7 +218,7 @@ func (c *Client) call(ctx context.Context, method string, params url.Values, ses
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	client := c.HTTP
 	if client == nil {
-		client = &http.Client{Timeout: 30 * time.Second}
+		client = defaultHTTPClient
 	}
 	response, err := client.Do(request)
 	if err != nil {

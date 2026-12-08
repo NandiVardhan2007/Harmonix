@@ -95,11 +95,11 @@ func (c *Cache) Put(key string, data []byte) {
 		return
 	}
 	file := name(key)
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	if err := fsutil.WriteFileAtomic(filepath.Join(c.dir, file), data, 0o600); err != nil {
 		return
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
 	c.forgetLocked(file)
 	c.files[file] = entry{size: int64(len(data)), used: time.Now()}
 	c.size += int64(len(data))

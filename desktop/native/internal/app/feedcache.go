@@ -54,8 +54,8 @@ func writeFeedCache(path string, res *youtube.BrowseResult) {
 	if err != nil {
 		return
 	}
-	_ = os.MkdirAll(filepath.Dir(file), 0o755)
-	_ = os.WriteFile(file, data, 0o644)
+	_ = os.MkdirAll(filepath.Dir(file), 0o700)
+	_ = os.WriteFile(file, data, 0o600)
 }
 
 func (a *app) warmFeedThumbnails(res *youtube.BrowseResult) {

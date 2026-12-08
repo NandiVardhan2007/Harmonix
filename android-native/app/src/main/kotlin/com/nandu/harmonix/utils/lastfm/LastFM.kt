@@ -121,12 +121,13 @@ object LastFM {
     trackNumber: Int? = null,
     duration: Int? = null,
   ) = runCatching {
+    val sk = requireNotNull(sessionKey?.takeIf { it.isNotBlank() }) { "LastFM session key not set" }
     client.post {
       lastfmParams(
         method = "track.updateNowPlaying",
         apiKey = API_KEY,
         secret = SECRET,
-        sessionKey = sessionKey!!,
+        sessionKey = sk,
         extra =
           buildMap {
             put("artist", artist)
@@ -148,12 +149,13 @@ object LastFM {
     trackNumber: Int? = null,
     duration: Int? = null,
   ) = runCatching {
+    val sk = requireNotNull(sessionKey?.takeIf { it.isNotBlank() }) { "LastFM session key not set" }
     client.post {
       lastfmParams(
         method = "track.scrobble",
         apiKey = API_KEY,
         secret = SECRET,
-        sessionKey = sessionKey!!,
+        sessionKey = sk,
         extra =
           buildMap {
             put("artist[0]", artist)
@@ -169,13 +171,14 @@ object LastFM {
   }
 
   suspend fun setLoveStatus(artist: String, track: String, love: Boolean) = runCatching {
+    val sk = requireNotNull(sessionKey?.takeIf { it.isNotBlank() }) { "LastFM session key not set" }
     val method = if (love) "track.love" else "track.unlove"
     client.post {
       lastfmParams(
         method = method,
         apiKey = API_KEY,
         secret = SECRET,
-        sessionKey = sessionKey!!,
+        sessionKey = sk,
         extra =
           buildMap {
             put("artist", artist)

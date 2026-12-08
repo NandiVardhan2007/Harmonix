@@ -1,15 +1,12 @@
 {
   "name": "harmonix",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "Multi-Source HD Music Streaming · Synced Live Lyrics · AI Sing-Along · Offline Downloads",
   "private": true,
   "scripts": {
     "desktop": "npm --prefix desktop run start",
-    "desktop:tauri:dev": "npm --prefix desktop run tauri:dev",
-    "desktop:tauri:build": "npm --prefix desktop run tauri:build",
-    "desktop:tauri:win": "npm --prefix desktop run tauri:build:win",
-    "desktop:tauri:linux": "npm --prefix desktop run tauri:build:linux",
     "desktop:dev": "npm --prefix desktop start",
+    "desktop:test": "npm --prefix desktop test",
     "desktop:build": "npm --prefix desktop run native:build",
     "desktop:package": "npm --prefix desktop run package",
     "desktop:package:linux": "npm --prefix desktop run package:linux",
@@ -17,6 +14,7 @@
     "desktop:dist": "npm --prefix desktop run dist",
     "desktop:dist:linux": "npm --prefix desktop run dist:linux",
     "desktop:dist:win": "npm --prefix desktop run dist:win",
+    "backend:test": "npm --prefix backend test",
     "web:build": "node web/build.js"
   }
 }

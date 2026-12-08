@@ -66,8 +66,12 @@ int UsbStreamEngine::startStream(
         setif.interface = static_cast<unsigned int>(interfaceNumber);
         setif.altsetting = static_cast<unsigned int>(altSetting);
         if (ioctl(fd_, USBDEVFS_SETINTERFACE, &setif) < 0) {
-            LOGE("Failed to set alternate setting %d on interface %d: %s", altSetting, interfaceNumber, strerror(errno));
-            return -errno;
+            int err = errno;
+            LOGE("Failed to set alternate setting %d on interface %d: %s", altSetting, interfaceNumber, strerror(err));
+            ioctl(fd_, USBDEVFS_RELEASEINTERFACE, &ifno);
+            ctl.ioctl_code = USBDEVFS_CONNECT;
+            ioctl(fd_, USBDEVFS_IOCTL, &ctl);
+            return -err;
         }
 
         // Configure sample rate via standard UAC control requests
@@ -101,6 +105,11 @@ int UsbStreamEngine::startStream(
             ctrl.data = rate_bytes4;
             ioctl(fd_, USBDEVFS_CONTROL, &ctrl);
         }
+    }
+
+    if (bitDepth <= 0 || channels <= 0) {
+        LOGE("Invalid audio format: bitDepth=%d channels=%d", bitDepth, channels);
+        return -EINVAL;
     }
 
     bytes_per_sample_ = (bitDepth + 7) / 8;

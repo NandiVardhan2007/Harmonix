@@ -1,13 +1,13 @@
 # 🛡️ Harmonix Privacy Policy
 
-**Last Updated**: November 30, 2026
+**Last Updated**: December 8, 2026
 
-**App Version**: 2.8.0
+**App Version**: 3.0.1
 
 ---
 
 ## 1. 🌐 Zero Analytics & Zero Telemetry
-Harmonix contains **zero third-party analytics or telemetry SDKs** — no Google Analytics, Firebase Analytics, Mixpanel, Sentry, or behavioural tracking libraries. What you search, stream, download, like, or create is strictly private and is never harvested, profiled, or sold.
+Harmonix contains **zero third-party behavioral analytics or tracking SDKs** in Android or Web — no Google Analytics, Firebase Analytics, Firebase Crashlytics, Mixpanel, or background profiling. On desktop, optional crash report uploads (`CrashReports`) remain **off unless you explicitly enable them in Settings** (and require a configured DSN). What you search, stream, download, like, or create stays on your device or inside your own UID-scoped cloud backup.
 
 ---
 

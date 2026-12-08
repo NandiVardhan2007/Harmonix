@@ -2,9 +2,11 @@ package app
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -192,8 +194,12 @@ func TestDesktopGoogleSignInSyncsSameCloudLibraryAcrossDevices(t *testing.T) {
 	}
 	srv, snapshot := cloudTestServer(t, initial)
 	a := wireCloudTestApp(t, srv)
-	a.cloud.googleOAuth = func(context.Context, cookies.OAuthOptions) (string, error) {
-		return cloudauth.FirebaseAuthHandlerURI + "#id_token=fake-google-id-token", nil
+	a.cloud.googleOAuth = func(_ context.Context, opts cookies.OAuthOptions) (string, error) {
+		parsed, _ := url.Parse(opts.URL)
+		nonce := parsed.Query().Get("nonce")
+		hdr := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"none","typ":"JWT"}`))
+		payload := base64.RawURLEncoding.EncodeToString([]byte(`{"sub":"uid-desktop","nonce":"` + nonce + `"}`))
+		return cloudauth.FirebaseAuthHandlerURI + "#id_token=" + hdr + "." + payload + ".sig", nil
 	}
 	a.openCloudAuthDialog("signin")
 

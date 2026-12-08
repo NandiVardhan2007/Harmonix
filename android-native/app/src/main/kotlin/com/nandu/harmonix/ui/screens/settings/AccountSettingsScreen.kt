@@ -92,11 +92,9 @@ fun AccountSettingsScreen(
   val cloudSyncRepo = remember { backendEntryPoint.cloudSyncRepository() }
   val deviceLoginRepo = remember { backendEntryPoint.deviceLoginRepository() }
   val cloudUser by authRepo.currentUser.collectAsState()
-  val pendingDeviceRequests by deviceLoginRepo.pendingRequests.collectAsState()
   val backendScope = rememberCoroutineScope()
 
   var showCloudAuthDialog by remember { mutableStateOf(false) }
-  var showDeviceApprovalsDialog by remember { mutableStateOf(false) }
   var cloudSyncEnabled by remember { mutableStateOf(cloudSyncRepo.isEnabled()) }
   var cloudSyncBusy by remember { mutableStateOf(false) }
 
@@ -396,7 +394,7 @@ fun AccountSettingsScreen(
               description = {
                 Text(
                   cloudUser?.email
-                    ?: "Sync likes, playlists, and device approvals across Android & Desktop",
+                    ?: "Sync likes, playlists, and listening progress across Android & Desktop",
                 )
               },
               onClick = { showCloudAuthDialog = true },
@@ -442,23 +440,6 @@ fun AccountSettingsScreen(
                       cloudSyncBusy = false
                     }
                   }
-                },
-              )
-            } else null,
-            if (cloudUser != null) {
-              Material3SettingsItem(
-                icon = painterResource(R.drawable.cloud),
-                title = { Text("Device Approvals") },
-                description = {
-                  Text(
-                    if (pendingDeviceRequests.isNotEmpty())
-                      "${pendingDeviceRequests.size} pending request(s)"
-                    else "Review desktop/web sign-in requests",
-                  )
-                },
-                onClick = {
-                  backendScope.launch { runCatching { deviceLoginRepo.refreshPending() } }
-                  showDeviceApprovalsDialog = true
                 },
               )
             } else null,
@@ -791,49 +772,6 @@ fun AccountSettingsScreen(
             }
             authError?.let {
               Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            }
-          }
-        }
-      }
-    }
-
-    if (showDeviceApprovalsDialog) {
-      DefaultDialog(
-        onDismiss = { showDeviceApprovalsDialog = false },
-        title = { Text("Pending Device Approvals") },
-        buttons = {
-          TextButton(onClick = { showDeviceApprovalsDialog = false }) { Text("Close") }
-        },
-      ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          if (pendingDeviceRequests.isEmpty()) {
-            Text("No pending device login requests.")
-          } else {
-            pendingDeviceRequests.forEach { req ->
-              Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-              ) {
-                Column(modifier = Modifier.weight(1f)) {
-                  Text(req.device_name, fontWeight = FontWeight.Medium)
-                  Text(req.device_type, style = MaterialTheme.typography.bodySmall)
-                }
-                TextButton(
-                  onClick = {
-                    backendScope.launch { runCatching { deviceLoginRepo.deny(req.id) } }
-                  },
-                ) {
-                  Text("Deny")
-                }
-                Button(
-                  onClick = {
-                    backendScope.launch { runCatching { deviceLoginRepo.approve(req.id) } }
-                  },
-                ) {
-                  Text("Approve")
-                }
-              }
             }
           }
         }

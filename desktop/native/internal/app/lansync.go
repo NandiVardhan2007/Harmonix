@@ -6,6 +6,7 @@ import (
 	"log"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -39,6 +40,7 @@ func (a *app) syncLANSync() {
 		return
 	}
 	a.lan = mgr
+	mgr.SetPairToken(a.settings.PairToken)
 	a.lanError = ""
 	a.lanPeers = mgr.Peers()
 	a.loadSyncedPlaylists()
@@ -241,6 +243,9 @@ func (h *appLANHandler) OnUnpair(deviceID string) {
 			h.a.settings.PairedPeerID = ""
 			h.a.settings.PairedPeerName = ""
 			h.a.settings.PairToken = ""
+			if h.a.lan != nil {
+				h.a.lan.SetPairToken("")
+			}
 			h.a.saveSettings()
 			h.a.appendSyncLog("Unpaired by remote device")
 			h.a.refresh()
@@ -608,13 +613,16 @@ func (a *app) pullHandoffFromPeer(peer lansync.Peer) {
 	})
 }
 
+var lanRefreshBusy atomic.Bool
+
 func (a *app) refreshLANRemoteStates() {
-	if a.lan == nil || len(a.lanPeers) == 0 {
+	if a.lan == nil || len(a.lanPeers) == 0 || !lanRefreshBusy.CompareAndSwap(false, true) {
 		return
 	}
 	mgr := a.lan
 	peers := append([]lansync.Peer(nil), a.lanPeers...)
 	a.run(func() {
+		defer lanRefreshBusy.Store(false)
 		for _, peer := range peers {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 			st, err := mgr.FetchState(ctx, peer)
