@@ -3,6 +3,7 @@ package com.nandu.harmonix.playback
 import android.content.Context
 import android.net.ConnectivityManager
 import androidx.core.content.getSystemService
+import androidx.datastore.preferences.core.edit
 import androidx.media3.database.DatabaseProvider
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.CacheDataSource
@@ -23,6 +24,8 @@ import com.nandu.harmonix.constants.DownloadOnWifiOnlyKey
 import com.nandu.harmonix.constants.DownloadQuality
 import com.nandu.harmonix.constants.DownloadQualityKey
 import com.nandu.harmonix.constants.DownloadWithMetadataKey
+import com.nandu.harmonix.constants.ExportDirectoryUriKey
+import com.nandu.harmonix.constants.ExportedSongIdsKey
 import com.nandu.harmonix.constants.IpVersionKey
 import com.nandu.harmonix.db.MusicDatabase
 import com.nandu.harmonix.db.entities.FormatEntity
@@ -33,6 +36,7 @@ import com.nandu.harmonix.di.PlayerCache
 import com.nandu.harmonix.lyrics.LyricsProviderRegistry
 import com.nandu.harmonix.lyrics.LyricsUtils
 import com.nandu.harmonix.ui.utils.resize
+import com.nandu.harmonix.utils.ExportDirectoryUtils
 import com.nandu.harmonix.utils.YTPlayerUtils
 import com.nandu.harmonix.utils.dataStore
 import com.nandu.harmonix.utils.enumPreference
@@ -73,6 +77,7 @@ constructor(
   @DownloadCache val downloadCache: SimpleCache,
   @PlayerCache val playerCache: SimpleCache,
 ) {
+  private val appContext = context.applicationContext
   private val connectivityManager = context.getSystemService<ConnectivityManager>()!!
   private val downloadQuality by
     enumPreference(
@@ -386,10 +391,14 @@ constructor(
                         updateDownloadedInfo(download.request.id, true, downloadDate)
                       }
                     }
+                    maybeExportDownloadedSong(download.request.id, title)
                   }
-                  Download.STATE_FAILED,
+                  Download.STATE_FAILED -> {
+                    database.updateDownloadedInfo(download.request.id, false, null)
+                  }
                   Download.STATE_REMOVING -> {
                     database.updateDownloadedInfo(download.request.id, false, null)
+                    clearExportedSongId(download.request.id)
                   }
                   else -> {}
                 }
@@ -405,6 +414,7 @@ constructor(
               }
               scope.launch(dbSyncDispatcher) {
                 database.updateDownloadedInfo(download.request.id, false, null)
+                clearExportedSongId(download.request.id)
               }
             }
           },
@@ -464,6 +474,54 @@ constructor(
   }
 
   fun getDownload(songId: String): Flow<Download?> = downloads.map { it[songId] }
+
+  private suspend fun maybeExportDownloadedSong(songId: String, fallbackTitle: String) {
+    if (songId.endsWith("_canvas")) return
+    runCatching {
+      val prefs = appContext.dataStore.data.first()
+      val exportDir = prefs[ExportDirectoryUriKey].orEmpty()
+      if (exportDir.isBlank()) return
+      if (!ExportDirectoryUtils.hasValidExportDirectoryAccess(appContext, exportDir)) return
+      val exportedIds = ExportDirectoryUtils.parseIdSet(prefs[ExportedSongIdsKey].orEmpty())
+      if (exportedIds.contains(songId)) return
+
+      val songWithArtists =
+        runCatching {
+          database.song(songId).first()
+        }.getOrNull()
+
+      if (songWithArtists?.song?.isLocal == true) return
+
+      val title = songWithArtists?.song?.title?.takeIf { it.isNotBlank() } ?: fallbackTitle
+      val artist = songWithArtists?.artists?.joinToString(", ") { it.name }.orEmpty()
+      val album = songWithArtists?.song?.albumName.orEmpty()
+      val artwork = songWithArtists?.song?.thumbnailUrl.orEmpty()
+
+      AudioExportService.start(
+        context = appContext,
+        songId = songId,
+        songTitle = title,
+        songArtist = artist,
+        songAlbum = album,
+        artworkUrl = artwork,
+        targetDirectoryUri = exportDir,
+        skipIfExists = true,
+      )
+    }
+  }
+
+  private suspend fun clearExportedSongId(songId: String) {
+    runCatching {
+      appContext.dataStore.edit { prefs ->
+        val updated = ExportDirectoryUtils.removeIdFromCsv(prefs[ExportedSongIdsKey].orEmpty(), songId)
+        if (updated.isEmpty()) {
+          prefs.remove(ExportedSongIdsKey)
+        } else {
+          prefs[ExportedSongIdsKey] = updated
+        }
+      }
+    }
+  }
 
   fun release() {
     scope.cancel()

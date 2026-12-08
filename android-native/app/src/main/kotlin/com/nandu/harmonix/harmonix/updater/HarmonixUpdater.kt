@@ -694,46 +694,24 @@ suspend fun checkForUpdate(
       if (shouldShow) {
         val displayTag = targetTagName
 
-        val changelogList = mutableListOf<ChangelogSection>()
-        var description: String? = null
-        var imageUrl: String? = null
-        try {
-          val changelogJson =
-            openTimedStream(
-                "https://github.com/$RELEASES_REPO/releases/download/$targetTagName/changelog.json",
-              )
-              .bufferedReader()
-              .use { it.readText() }
-          val changelogData = JSONObject(changelogJson)
-
-          description = changelogData.optString("description").takeIf { it.isNotEmpty() }
-          imageUrl = changelogData.optString("image").takeIf { it.isNotEmpty() }
-
-          val changelogArray = changelogData.getJSONArray("changelog")
-          for (j in 0 until changelogArray.length()) {
-            val sectionObj = changelogArray.getJSONObject(j)
-            val title = sectionObj.getString("title")
-            val itemsArray = sectionObj.getJSONArray("items")
-            val itemsList = mutableListOf<String>()
-            for (k in 0 until itemsArray.length()) {
-              itemsList.add(itemsArray.getString(k))
+        val assetChangelogUrl =
+          com.nandu.harmonix.harmonix.changelog.ChangelogParser.findChangelogJsonAssetUrl(
+            targetRelease,
+          )
+        val parsed =
+          if (assetChangelogUrl != null) {
+            try {
+              val changelogJson = openTimedStream(assetChangelogUrl).bufferedReader().use { it.readText() }
+              com.nandu.harmonix.harmonix.changelog.ChangelogParser.parseChangelogJson(changelogJson)
+            } catch (_: Exception) {
+              com.nandu.harmonix.harmonix.changelog.ChangelogParser.parseGitHubReleaseObject(targetRelease)
             }
-            changelogList.add(ChangelogSection(title, itemsList))
+          } else {
+            com.nandu.harmonix.harmonix.changelog.ChangelogParser.parseGitHubReleaseObject(targetRelease)
           }
-        } catch (e: Exception) {
-          var body =
-            targetRelease.optString("body", context.getString(R.string.no_changelog_available))
-
-          val imageRegex = Regex("!\\[(.*?)\\]\\((.*?)\\)")
-          val match = imageRegex.find(body)
-          if (match != null) {
-            imageUrl = match.groupValues[2]
-            body = body.replace(match.value, "").trim()
-          }
-          val (parsedDesc, parsedSections) = parseMarkdownToSections(body)
-          description = parsedDesc ?: body.takeIf { parsedSections.isEmpty() }
-          changelogList.addAll(parsedSections)
-        }
+        val changelogList = parsed.sections
+        val description = parsed.description
+        val imageUrl = parsed.image
 
         val publishedAt = targetRelease.getString("published_at")
         val formattedReleaseDate = formatGitHubDate(publishedAt)
@@ -862,63 +840,51 @@ private fun openTimedStream(url: String): java.io.InputStream {
  */
 suspend fun fetchChangelogForVersion(currentVersion: String): WhatsNewInfo? =
   withContext(Dispatchers.IO) {
-    try {
-      val cleanCurrent = currentVersion.removePrefix("b").removePrefix("v").trim()
-      val releasesJson =
-        openTimedStream("https://api.github.com/repos/$RELEASES_REPO/releases")
-          .bufferedReader()
-          .use { it.readText() }
-      val releases = JSONArray(releasesJson)
-
-      var matchedRelease: JSONObject? = null
-      for (i in 0 until releases.length()) {
-        val release = releases.getJSONObject(i)
-        val tagClean = release.getString("tag_name").removePrefix("b").removePrefix("v").trim()
-        if (tagClean == cleanCurrent) {
-          matchedRelease = release
-          break
-        }
-      }
-      val release = matchedRelease ?: return@withContext null
-      val tag = release.getString("tag_name")
-
-      val changelogList = mutableListOf<ChangelogSection>()
-      var description: String? = null
+    val repos = listOf(RELEASES_REPO, "NandiVardhan2007/Harmonix")
+    for (repo in repos) {
       try {
-        val changelogJson =
-          openTimedStream(
-              "https://github.com/$RELEASES_REPO/releases/download/$tag/changelog.json",
-            )
+        val releasesJson =
+          openTimedStream("https://api.github.com/repos/$repo/releases")
             .bufferedReader()
             .use { it.readText() }
-        val changelogData = JSONObject(changelogJson)
-        description = changelogData.optString("description").takeIf { it.isNotEmpty() }
-        val changelogArray = changelogData.getJSONArray("changelog")
-        for (j in 0 until changelogArray.length()) {
-          val sectionObj = changelogArray.getJSONObject(j)
-          val title = sectionObj.getString("title")
-          val itemsArray = sectionObj.getJSONArray("items")
-          val itemsList = mutableListOf<String>()
-          for (k in 0 until itemsArray.length()) {
-            itemsList.add(itemsArray.getString(k))
+        val releases = JSONArray(releasesJson)
+
+        var matchedRelease: JSONObject? = null
+        for (i in 0 until releases.length()) {
+          val release = releases.getJSONObject(i)
+          if (
+            com.nandu.harmonix.harmonix.changelog.ChangelogParser.tagsMatch(
+              release.optString("tag_name"),
+              currentVersion,
+            )
+          ) {
+            matchedRelease = release
+            break
           }
-          changelogList.add(ChangelogSection(title, itemsList))
+        }
+        val release = matchedRelease ?: continue
+        val assetUrl =
+          com.nandu.harmonix.harmonix.changelog.ChangelogParser.findChangelogJsonAssetUrl(release)
+        val parsed =
+          if (assetUrl != null) {
+            try {
+              val json = openTimedStream(assetUrl).bufferedReader().use { it.readText() }
+              com.nandu.harmonix.harmonix.changelog.ChangelogParser.parseChangelogJson(json)
+            } catch (_: Exception) {
+              com.nandu.harmonix.harmonix.changelog.ChangelogParser.parseGitHubReleaseObject(release)
+            }
+          } else {
+            com.nandu.harmonix.harmonix.changelog.ChangelogParser.parseGitHubReleaseObject(release)
+          }
+
+        if (parsed.sections.isNotEmpty() || !parsed.description.isNullOrBlank()) {
+          return@withContext WhatsNewInfo(parsed.sections, parsed.description)
         }
       } catch (e: Exception) {
-        var body = release.optString("body", "")
-        val imageRegex = Regex("!\\[(.*?)\\]\\((.*?)\\)")
-        imageRegex.find(body)?.let { match -> body = body.replace(match.value, "").trim() }
-        val (parsedDesc, parsedSections) = parseMarkdownToSections(body)
-        description = parsedDesc ?: body.takeIf { parsedSections.isEmpty() }
-        changelogList.addAll(parsedSections)
+        Log.e("WhatsNew", "Failed to fetch changelog for $currentVersion from $repo: ${e.message}")
       }
-
-      if (changelogList.isEmpty() && description.isNullOrBlank()) return@withContext null
-      WhatsNewInfo(changelogList, description)
-    } catch (e: Exception) {
-      Log.e("WhatsNew", "Failed to fetch changelog for version $currentVersion: ${e.message}", e)
-      null
     }
+    null
   }
 
 @Composable
@@ -946,8 +912,15 @@ fun WhatsNewDialog(
     LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
       effectiveDescription?.let { description ->
         item {
+          val descContext = LocalContext.current
           Text(
-            text = parseSimpleMarkdown(description),
+            text =
+              parseSimpleMarkdown(
+                text = description,
+                primaryColor = MaterialTheme.colorScheme.primary,
+                codeBackgroundColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                onOpenUrl = { url -> descContext.safeOpenUri(url) },
+              ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 16.dp),

@@ -30,15 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.withLink
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.nandu.harmonix.ui.utils.safeOpenUri
 
@@ -175,80 +167,12 @@ fun detachedItemShape(): RoundedCornerShape = RoundedCornerShape(EndCornerRadius
 @Composable
 fun String.parseMarkdown(): androidx.compose.ui.text.AnnotatedString {
   val context = LocalContext.current
-  val cleanText =
-    this.replace(Regex("^(?:[-*+•]|\\d+\\.)\\s+"), "")
-      .replace(Regex("\\[\\[([^\\]]+)\\]\\(([^)]+)\\)\\](?:\\([^)]+\\))?"), "[$1]($2)")
-  val builder = androidx.compose.ui.text.AnnotatedString.Builder()
-  var currentIndex = 0
-  val primaryColor = MaterialTheme.colorScheme.primary
-  val codeBgColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
-  val linkStyles =
-    TextLinkStyles(
-      style = SpanStyle(color = primaryColor, textDecoration = TextDecoration.Underline),
-    )
-
-  val pattern =
-    Regex(
-      "(\\*\\*(.*?)\\*\\*)|(\\*([^*]+)\\*)|(`([^`]+)`)|(\\[([^\\]]+)\\]\\(([^)]+)\\))|((?:https?://|www\\.)[\\w-]+(?:\\.[\\w-]+)+(?:[/?][\\w\\-._~:/?#\\[\\]@!$&'()*+,;=%]*)?)",
-    )
-
-  val matches = pattern.findAll(cleanText)
-  for (match in matches) {
-    if (match.range.first > currentIndex) {
-      builder.append(cleanText.substring(currentIndex, match.range.first))
-    }
-
-    when {
-      match.groups[1] != null -> { // **bold**
-        builder.withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-          append(match.groups[2]!!.value)
-        }
-      }
-      match.groups[3] != null -> { // *italic*
-        builder.withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
-          append(match.groups[4]!!.value)
-        }
-      }
-      match.groups[5] != null -> { // `code`
-        builder.withStyle(SpanStyle(background = codeBgColor, fontFamily = FontFamily.Monospace)) {
-          append(match.groups[6]!!.value)
-        }
-      }
-      match.groups[7] != null -> { // [link](url)
-        val text = match.groups[8]!!.value
-        val url = match.groups[9]!!.value
-        builder.withLink(
-          LinkAnnotation.Url(
-            url = url,
-            styles = linkStyles,
-            linkInteractionListener = { context.safeOpenUri(url) },
-          ),
-        ) {
-          append(text)
-        }
-      }
-      match.groups[10] != null -> { // bare url
-        val url = match.groups[10]!!.value
-        val fullUrl = if (url.startsWith("http")) url else "https://$url"
-        builder.withLink(
-          LinkAnnotation.Url(
-            url = fullUrl,
-            styles = linkStyles,
-            linkInteractionListener = { context.safeOpenUri(fullUrl) },
-          ),
-        ) {
-          append(url)
-        }
-      }
-    }
-    currentIndex = match.range.last + 1
-  }
-
-  if (currentIndex < cleanText.length) {
-    builder.append(cleanText.substring(currentIndex))
-  }
-
-  return builder.toAnnotatedString()
+  return com.nandu.harmonix.ui.utils.parseSimpleMarkdown(
+    text = this,
+    primaryColor = MaterialTheme.colorScheme.primary,
+    codeBackgroundColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+    onOpenUrl = { url -> context.safeOpenUri(url) },
+  )
 }
 
 /**

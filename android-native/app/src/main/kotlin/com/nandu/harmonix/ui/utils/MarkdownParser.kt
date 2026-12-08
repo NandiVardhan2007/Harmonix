@@ -26,20 +26,38 @@ import com.nandu.harmonix.harmonix.updater.ChangelogSection
  * @param primaryColor The accent color used for mentions and hyperlinks.
  * @return An [AnnotatedString] ready for rendering in Compose [androidx.compose.material3.Text].
  */
-fun parseSimpleMarkdown(text: String, primaryColor: Color = Color.Unspecified): AnnotatedString {
-  // Strip leading bullet marker if the item itself starts with one and normalize nested markdown
-  // links (e.g. GitHub release [[user](url)](url))
+fun parseSimpleMarkdown(
+  text: String,
+  primaryColor: Color = Color.Unspecified,
+  codeBackgroundColor: Color = Color.Unspecified,
+  onOpenUrl: ((String) -> Unit)? = null,
+): AnnotatedString {
+  // Normalize leading bullet markers, checkboxes, nested markdown links (e.g. GitHub release
+  // [[user](url)](url)), and noisy GitHub "by @user in https://.../pull/123" trailers into crisp links.
   val cleanText =
     text
-      .replace(Regex("^(?:[-*+•]|\\d+\\.)\\s+"), "")
+      .replace(Regex("^(?:[-*+•]|\\d+\\.)\\s+(?:\\[[ xX]\\]\\s+)?"), "")
       .replace(Regex("\\[\\[([^\\]]+)\\]\\(([^)]+)\\)\\](?:\\([^)]+\\))?"), "[$1]($2)")
+      .replace(
+        Regex("\\s+by\\s+(@[a-zA-Z0-9_-]+)\\s+in\\s+(https://github\\.com/[^\\s/]+/[^\\s/]+/pull/(\\d+))"),
+        " — $1 ([#$3]($2))",
+      )
+      .replace(
+        Regex("(^|\\s)(https://github\\.com/[^\\s/]+/[^\\s/]+/(?:pull|issues)/(\\d+))"),
+        "$1[#$3]($2)",
+      )
+      .replace(
+        Regex("(^|\\s)(https://github\\.com/[^\\s/]+/[^\\s/]+/commit/([0-9a-fA-F]{7})[0-9a-fA-F]*)"),
+        "$1[commit $3]($2)",
+      )
   val pattern =
     Regex(
       "(\\*\\*(.*?)\\*\\*)|" + // 1, 2: **bold**
         "(\\*([^*]+)\\*)|" + // 3, 4: *italic*
         "(`([^`]+)`)|" + // 5, 6: `code`
         "(@[a-zA-Z0-9_-]+)|" + // 7: @username
-        "(\\[([^\\]]+)\\]\\(([^)]+)\\))", // 8, 9, 10: [text](url)
+        "(\\[([^\\]]+)\\]\\(([^)]+)\\))|" + // 8, 9, 10: [text](url)
+        "((?:https?://|www\\.)[\\w-]+(?:\\.[\\w-]+)+(?:[/?#][\\w\\-._~:/?#\\[\\]@!$&'()*+,;=%]*)?)", // 11: bare url
     )
 
   return buildAnnotatedString {
@@ -59,7 +77,13 @@ fun parseSimpleMarkdown(text: String, primaryColor: Color = Color.Unspecified): 
           withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(match.groups[4]!!.value) }
         }
         match.groups[5] != null -> { // `code`
-          withStyle(SpanStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium)) {
+          withStyle(
+            SpanStyle(
+              fontFamily = FontFamily.Monospace,
+              fontWeight = FontWeight.Medium,
+              background = codeBackgroundColor,
+            ),
+          ) {
             append(match.groups[6]!!.value)
           }
         }
@@ -82,10 +106,45 @@ fun parseSimpleMarkdown(text: String, primaryColor: Color = Color.Unspecified): 
                 SpanStyle(
                   color =
                     if (primaryColor != Color.Unspecified) primaryColor else Color.Unspecified,
+                  fontWeight = FontWeight.Medium,
                   textDecoration = TextDecoration.Underline,
                 ),
             )
-          withLink(LinkAnnotation.Url(linkUrl, styles = linkStyle)) { append(linkText) }
+          val annotation =
+            if (onOpenUrl != null) {
+              LinkAnnotation.Url(
+                url = linkUrl,
+                styles = linkStyle,
+                linkInteractionListener = { onOpenUrl(linkUrl) },
+              )
+            } else {
+              LinkAnnotation.Url(linkUrl, styles = linkStyle)
+            }
+          withLink(annotation) { append(linkText) }
+        }
+        match.groups[11] != null -> { // bare url
+          val url = match.groups[11]!!.value
+          val fullUrl = if (url.startsWith("http")) url else "https://$url"
+          val linkStyle =
+            TextLinkStyles(
+              style =
+                SpanStyle(
+                  color =
+                    if (primaryColor != Color.Unspecified) primaryColor else Color.Unspecified,
+                  textDecoration = TextDecoration.Underline,
+                ),
+            )
+          val annotation =
+            if (onOpenUrl != null) {
+              LinkAnnotation.Url(
+                url = fullUrl,
+                styles = linkStyle,
+                linkInteractionListener = { onOpenUrl(fullUrl) },
+              )
+            } else {
+              LinkAnnotation.Url(fullUrl, styles = linkStyle)
+            }
+          withLink(annotation) { append(url) }
         }
       }
       currentIndex = match.range.last + 1
@@ -110,7 +169,8 @@ fun parseSimpleMarkdown(text: String, primaryColor: Color = Color.Unspecified): 
 fun parseMarkdownToSections(markdown: String): Pair<String?, List<ChangelogSection>> {
   if (markdown.isBlank()) return Pair(null, emptyList())
 
-  val lines = markdown.lines()
+  val sanitized = markdown.replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "")
+  val lines = sanitized.lines()
   val sections = mutableListOf<ChangelogSection>()
   val descriptionLines = mutableListOf<String>()
 
@@ -127,7 +187,7 @@ fun parseMarkdownToSections(markdown: String): Pair<String?, List<ChangelogSecti
   }
 
   for (rawLine in lines) {
-    val line = rawLine.trim()
+    val line = rawLine.trim().removePrefix(">").trim()
     if (line.isEmpty()) {
       hadBlankLine = true
       if (
@@ -157,20 +217,27 @@ fun parseMarkdownToSections(markdown: String): Pair<String?, List<ChangelogSecti
     val headingMatch = Regex("^#{1,6}\\s+(.+?)(?:\\s+#+)?\\s*$").matchEntire(line)
     if (headingMatch != null) {
       flushSection()
-      val cleanTitle = headingMatch.groupValues[1].trim()
+      val cleanTitle =
+        headingMatch.groupValues[1]
+          .trim()
+          .removeSurrounding("**")
+          .removeSurrounding("__")
+          .trim()
       currentSectionTitle = cleanTitle
       hadBlankLine = false
       continue
     }
 
-    // Bullet list items: - , * , + , • or numbered list (e.g., "1. ")
-    val bulletMatch = Regex("^(?:[-*+•]|\\d+\\.)\\s+(.*)$").find(line)
+    // Bullet list items: - , * , + , • or numbered list (e.g., "1. ") with optional task checkbox
+    val bulletMatch = Regex("^(?:[-*+•]|\\d+\\.)\\s+(?:\\[[ xX]\\]\\s+)?(.*)$").find(line)
     if (bulletMatch != null) {
       val itemContent = bulletMatch.groupValues[1].trim()
       if (currentSectionTitle == null) {
         currentSectionTitle = ""
       }
-      currentItems.add(itemContent)
+      if (itemContent.isNotEmpty()) {
+        currentItems.add(itemContent)
+      }
       hadBlankLine = false
       continue
     }

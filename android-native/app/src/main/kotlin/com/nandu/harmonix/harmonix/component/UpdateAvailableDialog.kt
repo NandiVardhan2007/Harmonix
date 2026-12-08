@@ -140,7 +140,12 @@ fun UpdateAvailableDialog(
               if (!effectiveDescription.isNullOrBlank()) {
                 Text(
                   text =
-                    parseSimpleMarkdown(effectiveDescription, MaterialTheme.colorScheme.primary),
+                    parseSimpleMarkdown(
+                      text = effectiveDescription,
+                      primaryColor = MaterialTheme.colorScheme.primary,
+                      codeBackgroundColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                      onOpenUrl = { context.safeOpenUri(it) },
+                    ),
                   style = MaterialTheme.typography.bodyMedium,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                   modifier = Modifier.padding(bottom = 4.dp),
@@ -170,7 +175,14 @@ fun UpdateAvailableDialog(
                         fontWeight = FontWeight.Bold,
                       )
                       Text(
-                        text = parseSimpleMarkdown(item.trim(), MaterialTheme.colorScheme.primary),
+                        text =
+                          parseSimpleMarkdown(
+                            text = item.trim(),
+                            primaryColor = MaterialTheme.colorScheme.primary,
+                            codeBackgroundColor =
+                              MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                            onOpenUrl = { context.safeOpenUri(it) },
+                          ),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f),
                       )

@@ -46,6 +46,7 @@ import com.nandu.harmonix.LocalPlayerAwareWindowInsets
 import com.nandu.harmonix.LocalPlayerConnection
 import com.nandu.harmonix.R
 import com.nandu.harmonix.constants.ExportDirectoryUriKey
+import com.nandu.harmonix.constants.ExportedSongIdsKey
 import com.nandu.harmonix.constants.ExportingSongIdsKey
 import com.nandu.harmonix.constants.MaxImageCacheSizeKey
 import com.nandu.harmonix.constants.MaxSongCacheSizeKey
@@ -57,8 +58,10 @@ import com.nandu.harmonix.ui.component.Material3SettingsGroup
 import com.nandu.harmonix.ui.component.Material3SettingsItem
 import com.nandu.harmonix.ui.utils.backToMain
 import com.nandu.harmonix.ui.utils.formatFileSize
+import com.nandu.harmonix.utils.ExportDirectoryUtils
 import com.nandu.harmonix.utils.launchSafely
 import com.nandu.harmonix.utils.rememberPreference
+import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -96,6 +99,54 @@ fun StorageSettings(
       defaultValue = "",
     )
   val exportingSongIds by rememberPreference(ExportingSongIdsKey, "")
+  val exportedSongIdsRaw by rememberPreference(ExportedSongIdsKey, "")
+  val downloadedSongs by
+    remember(database) { database.downloadedSongsByNameAsc() }
+      .collectAsState(initial = emptyList())
+  val pendingSyncSongs =
+    remember(downloadedSongs, exportedSongIdsRaw) {
+      val exportedSet = ExportDirectoryUtils.parseIdSet(exportedSongIdsRaw)
+      downloadedSongs.filter { !it.song.isLocal && !exportedSet.contains(it.id) }
+    }
+  val exportFolderDisplay =
+    remember(exportDirectoryUri) {
+      ExportDirectoryUtils.formatExportDirectoryDisplay(context, exportDirectoryUri)
+    }
+
+  fun syncDownloadsToFolder(
+    targetUri: String,
+    songsToSync: List<com.nandu.harmonix.db.entities.Song>,
+    showFeedback: Boolean = true,
+  ) {
+    if (targetUri.isBlank() || !ExportDirectoryUtils.hasValidExportDirectoryAccess(context, targetUri)) {
+      if (showFeedback) {
+        Toast.makeText(context, R.string.export_directory_unavailable, Toast.LENGTH_LONG).show()
+      }
+      return
+    }
+    val toExport = songsToSync.filter { !it.song.isLocal }
+    if (toExport.isEmpty()) return
+    toExport.forEach { song ->
+      AudioExportService.start(
+        context = context,
+        songId = song.id,
+        songTitle = song.song.title,
+        songArtist = song.artists.joinToString(", ") { it.name },
+        songAlbum = song.song.albumName.orEmpty(),
+        artworkUrl = song.thumbnailUrl.orEmpty(),
+        targetDirectoryUri = targetUri,
+        skipIfExists = true,
+      )
+    }
+    if (showFeedback) {
+      Toast.makeText(
+        context,
+        context.getString(R.string.saving_downloads_to_folder, toExport.size),
+        Toast.LENGTH_SHORT,
+      ).show()
+    }
+  }
+
   val exportDirectoryLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
       if (uri != null) {
@@ -109,7 +160,12 @@ fun StorageSettings(
           Toast.makeText(context, R.string.system_picker_unavailable, Toast.LENGTH_LONG).show()
           return@rememberLauncherForActivityResult
         }
-        onExportDirectoryUriChange(uri.toString())
+        val uriStr = uri.toString()
+        onExportDirectoryUriChange(uriStr)
+        val nonLocalDownloads = downloadedSongs.filter { !it.song.isLocal }
+        if (nonLocalDownloads.isNotEmpty()) {
+          syncDownloadsToFolder(uriStr, nonLocalDownloads, showFeedback = true)
+        }
       }
     }
 
@@ -342,15 +398,34 @@ fun StorageSettings(
               Text(
                 text =
                   if (exportDirectoryUri.isBlank()) {
-                    stringResource(R.string.not_set)
+                    stringResource(R.string.export_directory_unset_desc)
                   } else {
-                    exportDirectoryUri
+                    exportFolderDisplay
                   },
               )
             },
             onClick = { launchExportPicker() },
           ),
-        ),
+        ) +
+          if (exportDirectoryUri.isNotBlank() && pendingSyncSongs.isNotEmpty()) {
+            listOf(
+              Material3SettingsItem(
+                icon = painterResource(R.drawable.download),
+                title = { Text(stringResource(R.string.sync_downloads_to_folder)) },
+                description = {
+                  Text(
+                    stringResource(
+                      R.string.sync_downloads_to_folder_desc,
+                      pendingSyncSongs.size,
+                    ),
+                  )
+                },
+                onClick = { syncDownloadsToFolder(exportDirectoryUri, pendingSyncSongs, showFeedback = true) },
+              ),
+            )
+          } else {
+            emptyList()
+          },
     )
 
     if (exportingSongIds.isNotBlank()) {

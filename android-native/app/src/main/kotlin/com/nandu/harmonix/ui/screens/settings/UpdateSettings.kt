@@ -83,21 +83,33 @@ fun UpdateSettings(
     apkCount = getDownloadedApkCount(context)
 
     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-      try {
-        val conn =
-          (java.net.URL("https://api.github.com/repos/NandiVardhan2007/Harmonix-Releases/releases/latest")
-            .openConnection() as java.net.HttpURLConnection)
-            .apply {
-              connectTimeout = 15_000
-              readTimeout = 15_000
-              setRequestProperty("User-Agent", "Harmonix/${BuildConfig.VERSION_NAME}")
-              setRequestProperty("Accept", "application/vnd.github+json")
+      val repos = listOf("NandiVardhan2007/Harmonix-Releases", "NandiVardhan2007/Harmonix")
+      for (repo in repos) {
+        try {
+          val conn =
+            (java.net.URL("https://api.github.com/repos/$repo/releases/latest")
+              .openConnection() as java.net.HttpURLConnection)
+              .apply {
+                connectTimeout = 15_000
+                readTimeout = 15_000
+                setRequestProperty("User-Agent", "Harmonix/${BuildConfig.VERSION_NAME}")
+                setRequestProperty("Accept", "application/vnd.github+json")
+              }
+          val body =
+            if (conn.responseCode in 200..299) {
+              val json = conn.inputStream.bufferedReader().use { it.readText() }
+              JSONObject(json).optString("body").takeIf { it.isNotBlank() }
+            } else {
+              null
             }
-        val json = conn.inputStream.bufferedReader().use { it.readText() }
-        val targetRelease = JSONObject(json)
-        releaseNotes = targetRelease.optString("body").takeIf { it.isNotBlank() }
-      } catch (e: Exception) {
-        e.printStackTrace()
+          conn.disconnect()
+          if (body != null) {
+            releaseNotes = body
+            break
+          }
+        } catch (e: Exception) {
+          e.printStackTrace()
+        }
       }
     }
   }
@@ -172,7 +184,13 @@ fun UpdateSettings(
 
           if (!effectiveDescription.isNullOrBlank()) {
             Text(
-              text = parseSimpleMarkdown(effectiveDescription, MaterialTheme.colorScheme.primary),
+              text =
+                parseSimpleMarkdown(
+                  text = effectiveDescription,
+                  primaryColor = MaterialTheme.colorScheme.primary,
+                  codeBackgroundColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                  onOpenUrl = { context.safeOpenUri(it) },
+                ),
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
               modifier = Modifier.padding(bottom = 8.dp),
@@ -183,7 +201,11 @@ fun UpdateSettings(
             effectiveSections.forEachIndexed { sectionIndex, section ->
               if (section.title.isNotBlank()) {
                 Text(
-                  text = parseSimpleMarkdown(section.title, MaterialTheme.colorScheme.primary),
+                  text =
+                    parseSimpleMarkdown(
+                      text = section.title,
+                      primaryColor = MaterialTheme.colorScheme.primary,
+                    ),
                   style = MaterialTheme.typography.titleSmall,
                   fontWeight = FontWeight.Bold,
                   color = MaterialTheme.colorScheme.primary,
@@ -209,7 +231,13 @@ fun UpdateSettings(
                       fontWeight = FontWeight.Bold,
                     )
                     Text(
-                      text = parseSimpleMarkdown(item.trim(), MaterialTheme.colorScheme.primary),
+                      text =
+                        parseSimpleMarkdown(
+                          text = item.trim(),
+                          primaryColor = MaterialTheme.colorScheme.primary,
+                          codeBackgroundColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                          onOpenUrl = { context.safeOpenUri(it) },
+                        ),
                       style = MaterialTheme.typography.bodyMedium,
                       color = MaterialTheme.colorScheme.onSurfaceVariant,
                       modifier = Modifier.weight(1f),
@@ -220,7 +248,13 @@ fun UpdateSettings(
             }
           } else if (effectiveDescription.isNullOrBlank()) {
             Text(
-              text = parseSimpleMarkdown(notes, MaterialTheme.colorScheme.primary),
+              text =
+                parseSimpleMarkdown(
+                  text = notes,
+                  primaryColor = MaterialTheme.colorScheme.primary,
+                  codeBackgroundColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                  onOpenUrl = { context.safeOpenUri(it) },
+                ),
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

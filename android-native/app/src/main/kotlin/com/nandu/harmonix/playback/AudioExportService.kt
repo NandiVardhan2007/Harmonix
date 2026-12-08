@@ -14,6 +14,11 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
 import androidx.datastore.preferences.core.edit
 import androidx.documentfile.provider.DocumentFile
+import androidx.media3.common.C
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.ContentMetadata
+import androidx.media3.datasource.cache.SimpleCache
 import com.arthenica.ffmpegkit.FFmpegKit
 import com.arthenica.ffmpegkit.ReturnCode
 import com.music.innertube.YouTube
@@ -22,9 +27,13 @@ import com.nandu.harmonix.constants.AudioQuality
 import com.nandu.harmonix.constants.ExportProgressKey
 import com.nandu.harmonix.constants.ExportedSongIdsKey
 import com.nandu.harmonix.constants.ExportingSongIdsKey
+import com.nandu.harmonix.di.DownloadCache
+import com.nandu.harmonix.di.PlayerCache
 import com.nandu.harmonix.utils.YTPlayerUtils
 import com.nandu.harmonix.utils.YTPlayerUtils.PlaybackData
 import com.nandu.harmonix.utils.dataStore
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import java.io.File
 import java.io.OutputStream
 import java.nio.file.Files
@@ -46,7 +55,11 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import timber.log.Timber
 
+@AndroidEntryPoint
 class AudioExportService : Service() {
+  @Inject @DownloadCache lateinit var downloadCache: SimpleCache
+  @Inject @PlayerCache lateinit var playerCache: SimpleCache
+
   private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
   private val httpClient = OkHttpClient()
   private val exports = ExportTaskQueue(serviceScope, onIdle = ::finishExports)
@@ -80,6 +93,7 @@ class AudioExportService : Service() {
     val songArtist = intent.getStringExtra(EXTRA_SONG_ARTIST).orEmpty()
     val songAlbum = intent.getStringExtra(EXTRA_SONG_ALBUM).orEmpty()
     val artworkUrl = intent.getStringExtra(EXTRA_ARTWORK_URL).orEmpty()
+    val skipIfExists = intent.getBooleanExtra(EXTRA_SKIP_IF_EXISTS, false)
     val cancelIntent =
       PendingIntent.getService(
         this,
@@ -106,6 +120,7 @@ class AudioExportService : Service() {
         songAlbum = songAlbum,
         artworkUrl = artworkUrl,
         targetDirectoryUri = targetDirectoryUri,
+        skipIfExists = skipIfExists,
       )
     }
     return START_NOT_STICKY
@@ -118,46 +133,77 @@ class AudioExportService : Service() {
     songAlbum: String,
     artworkUrl: String,
     targetDirectoryUri: String,
+    skipIfExists: Boolean,
   ) {
     val safeTitle = sanitizeTitle(songTitle.ifBlank { songId })
 
     val tempFiles = mutableListOf<File>()
 
     try {
+      if (skipIfExists && outputFileAlreadyExists(safeTitle, targetDirectoryUri)) {
+        addExportedSongId(songId)
+        return
+      }
+
       val tempSourceFile =
         File.createTempFile("export_source_", ".m4a", cacheDir).also(tempFiles::add)
       val tempArtworkFile =
         File.createTempFile("export_cover_", ".jpg", cacheDir).also(tempFiles::add)
       val tempMp3File = File.createTempFile("export_result_", ".mp3", cacheDir).also(tempFiles::add)
       addExportingSongId(songId)
-      val connectivityManager =
-        getSystemService<ConnectivityManager>() ?: error("No connectivity manager")
-      val playbackData =
-        YTPlayerUtils.playerResponseForPlayback(
-            videoId = songId,
-            audioQuality = AudioQuality.AUTO,
-            connectivityManager = connectivityManager,
-          )
-          .getOrThrow()
 
-      val year = fetchSongYear(songId)
-      currentCoroutineContext().ensureActive()
-      downloadStream(playbackData, tempSourceFile) { percent ->
-        updateExportProgress(songId, percent)
+      val usedCachedAudio =
+        tryReadFromCache(downloadCache, songId, tempSourceFile) ||
+          tryReadFromCache(playerCache, songId, tempSourceFile)
+
+      var resolvedTitle = songTitle
+      var resolvedArtist = songArtist
+      var resolvedArtwork = artworkUrl
+
+      if (!usedCachedAudio) {
+        val connectivityManager =
+          getSystemService<ConnectivityManager>() ?: error("No connectivity manager")
+        val playbackData =
+          YTPlayerUtils.playerResponseForPlayback(
+              videoId = songId,
+              audioQuality = AudioQuality.AUTO,
+              connectivityManager = connectivityManager,
+            )
+            .getOrThrow()
+        if (resolvedTitle.isBlank()) {
+          resolvedTitle = playbackData.videoDetails?.title.orEmpty()
+        }
+        if (resolvedArtist.isBlank()) {
+          resolvedArtist = playbackData.videoDetails?.author.orEmpty()
+        }
+        if (resolvedArtwork.isBlank()) {
+          resolvedArtwork =
+            playbackData.videoDetails?.thumbnail?.thumbnails?.lastOrNull()?.url.orEmpty()
+        }
+        currentCoroutineContext().ensureActive()
+        downloadStream(playbackData, tempSourceFile) { percent ->
+          updateExportProgress(songId, percent)
+        }
+      } else {
+        updateExportProgress(songId, 75)
       }
-      val artworkDownloaded = downloadArtwork(artworkUrl, tempArtworkFile)
+
+      val year = runCatching { fetchSongYear(songId) }.getOrNull()
+      currentCoroutineContext().ensureActive()
+      val artworkDownloaded = downloadArtwork(resolvedArtwork, tempArtworkFile)
       currentCoroutineContext().ensureActive()
       convertToMp3(
         sourceFile = tempSourceFile,
         outputFile = tempMp3File,
-        songTitle = songTitle,
-        songArtist = songArtist,
+        songTitle = resolvedTitle.ifBlank { safeTitle },
+        songArtist = resolvedArtist,
         songAlbum = songAlbum,
         year = year,
         artworkFile = if (artworkDownloaded) tempArtworkFile else null,
       )
       currentCoroutineContext().ensureActive()
-      writeOutputFile(safeTitle, targetDirectoryUri, tempMp3File)
+      val finalSafeTitle = sanitizeTitle(resolvedTitle.ifBlank { safeTitle })
+      writeOutputFile(finalSafeTitle, targetDirectoryUri, tempMp3File, skipIfExists = skipIfExists)
       addExportedSongId(songId)
     } catch (e: Exception) {
       if (e is CancellationException) throw e
@@ -168,6 +214,60 @@ class AudioExportService : Service() {
         clearExportProgress(songId)
         removeExportingSongId(songId)
       }
+    }
+  }
+
+  private fun tryReadFromCache(cache: SimpleCache, songId: String, destFile: File): Boolean =
+    runCatching {
+      val contentLength = ContentMetadata.getContentLength(cache.getContentMetadata(songId))
+      if (contentLength <= 0L) return@runCatching false
+      val cachedBytes = cache.getCachedBytes(songId, 0L, contentLength)
+      if (cachedBytes < contentLength) return@runCatching false
+
+      val dataSource =
+        CacheDataSource.Factory()
+          .setCache(cache)
+          .setUpstreamDataSourceFactory(null)
+          .setCacheWriteDataSinkFactory(null)
+          .createDataSource()
+      val dataSpec =
+        DataSpec.Builder()
+          .setUri(songId)
+          .setKey(songId)
+          .setLength(contentLength)
+          .build()
+      var totalWritten = 0L
+      try {
+        dataSource.open(dataSpec)
+        destFile.outputStream().use { output ->
+          val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+          while (totalWritten < contentLength) {
+            val toRead = minOf(buffer.size.toLong(), contentLength - totalWritten).toInt()
+            val read = dataSource.read(buffer, 0, toRead)
+            if (read == C.RESULT_END_OF_INPUT || read <= 0) break
+            output.write(buffer, 0, read)
+            totalWritten += read
+          }
+          output.flush()
+        }
+      } finally {
+        runCatching { dataSource.close() }
+      }
+      totalWritten == contentLength && destFile.length() == contentLength
+    }.getOrDefault(false)
+
+  private fun outputFileAlreadyExists(safeTitle: String, targetDirectoryUri: String): Boolean {
+    val uri = runCatching { Uri.parse(targetDirectoryUri) }.getOrNull() ?: return false
+    return if (uri.scheme == "file") {
+      val folder = File(uri.path ?: return false)
+      val existing = File(folder, "$safeTitle.mp3")
+      existing.exists() && existing.length() > 0L
+    } else {
+      runCatching {
+        val dir = DocumentFile.fromTreeUri(this, uri) ?: return@runCatching false
+        val existing = dir.findFile("$safeTitle.mp3")
+        existing != null && existing.length() > 0L
+      }.getOrDefault(false)
     }
   }
 
@@ -276,18 +376,21 @@ class AudioExportService : Service() {
     safeTitle: String,
     targetDirectoryUri: String,
     sourceFile: File,
+    skipIfExists: Boolean = false,
   ) {
     val uri = Uri.parse(targetDirectoryUri)
     if (uri.scheme == "file") {
       val folder = File(uri.path ?: error("Invalid export directory"))
       if (!folder.exists() && !folder.mkdirs()) error("Unable to create export directory")
+      val targetFile = File(folder, "$safeTitle.mp3")
+      if (skipIfExists && targetFile.exists() && targetFile.length() > 0L) return
       val stagedFile = File.createTempFile("export_", ".mp3", folder)
       try {
         stagedFile.outputStream().use { copyExport(sourceFile, it) }
         currentCoroutineContext().ensureActive()
         Files.move(
           stagedFile.toPath(),
-          File(folder, "$safeTitle.mp3").toPath(),
+          targetFile.toPath(),
           StandardCopyOption.REPLACE_EXISTING,
         )
       } finally {
@@ -295,9 +398,17 @@ class AudioExportService : Service() {
       }
     } else {
       val destinationDir =
-        DocumentFile.fromTreeUri(this, uri) ?: error("Export directory unavailable")
+        DocumentFile.fromTreeUri(this, uri)
+          ?.takeIf { it.exists() && it.isDirectory && it.canWrite() }
+          ?: error("Export directory unavailable")
+      val fileName = "$safeTitle.mp3"
+      val existingFile = destinationDir.findFile(fileName)
+      if (existingFile != null) {
+        if (skipIfExists && existingFile.length() > 0L) return
+        existingFile.delete()
+      }
       val outputFile =
-        destinationDir.createFile("audio/mpeg", "$safeTitle.mp3")
+        destinationDir.createFile("audio/mpeg", fileName)
           ?: error("Unable to create output file")
       try {
         val output =
@@ -443,6 +554,7 @@ class AudioExportService : Service() {
     private const val EXTRA_SONG_ALBUM = "extra_song_album"
     private const val EXTRA_ARTWORK_URL = "extra_artwork_url"
     private const val EXTRA_TARGET_DIRECTORY_URI = "extra_target_directory_uri"
+    private const val EXTRA_SKIP_IF_EXISTS = "extra_skip_if_exists"
 
     fun cancelAll(context: Context) {
       context.startService(
@@ -458,6 +570,7 @@ class AudioExportService : Service() {
       songAlbum: String,
       artworkUrl: String,
       targetDirectoryUri: String,
+      skipIfExists: Boolean = false,
     ) {
       val intent =
         Intent(context, AudioExportService::class.java).apply {
@@ -467,8 +580,10 @@ class AudioExportService : Service() {
           putExtra(EXTRA_SONG_ALBUM, songAlbum)
           putExtra(EXTRA_ARTWORK_URL, artworkUrl)
           putExtra(EXTRA_TARGET_DIRECTORY_URI, targetDirectoryUri)
+          putExtra(EXTRA_SKIP_IF_EXISTS, skipIfExists)
         }
-      ContextCompat.startForegroundService(context, intent)
+      runCatching { ContextCompat.startForegroundService(context, intent) }
+        .onFailure { Timber.w(it, "Unable to start AudioExportService for songId=$songId") }
     }
 
     private fun sanitizeTitle(title: String): String =
