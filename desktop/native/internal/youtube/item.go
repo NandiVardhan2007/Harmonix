@@ -121,7 +121,11 @@ func isArtistID(id string) bool {
 const browsePlaylistPrefix = "VL"
 
 func isBrowsablePlaylist(id string) bool {
-	return strings.HasPrefix(id, browsePlaylistPrefix) || strings.HasPrefix(id, "PL") || strings.HasPrefix(id, "synced:")
+	return id == "LM" ||
+		strings.HasPrefix(id, browsePlaylistPrefix) ||
+		strings.HasPrefix(id, "PL") ||
+		strings.HasPrefix(id, "synced:") ||
+		strings.HasPrefix(id, "cloud:")
 }
 
 type MusicItem struct {

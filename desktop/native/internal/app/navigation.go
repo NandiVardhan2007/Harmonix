@@ -504,7 +504,7 @@ func (a *app) activateAt(item youtube.MusicItem, tracks []youtube.MusicItem, ind
 	case youtube.TargetAlbum, youtube.TargetPlaylist, youtube.TargetArtist, youtube.TargetPodcast:
 		a.openTarget(target, detail{title: item.Title, subtitle: item.Subtitle, art: item.Thumbnail})
 	case youtube.TargetNone:
-		if item.VideoID == "" && item.Title != "" {
+		if item.VideoID == "" && item.Title != "" && item.Kind != youtube.KindPlaylist && item.Kind != youtube.KindAlbum && item.Kind != youtube.KindArtist {
 			query := strings.TrimSpace(item.Title + " " + item.Artist)
 			client := a.client()
 			targetItem := item

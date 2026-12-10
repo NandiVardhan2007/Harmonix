@@ -229,3 +229,44 @@ func TestSearchTopResultOfASongPlaysIt(t *testing.T) {
 		t.Errorf("the top result reads %q", top.Subtitle)
 	}
 }
+
+func TestBrowsablePlaylistTargets(t *testing.T) {
+	cases := []struct {
+		name string
+		item MusicItem
+		want Target
+	}{
+		{
+			name: "cloud liked songs",
+			item: MusicItem{ID: "cloud:liked", PlaylistID: "cloud:liked", Title: "Liked songs", Kind: KindPlaylist},
+			want: Target{Kind: TargetPlaylist, ID: "cloud:liked"},
+		},
+		{
+			name: "cloud custom playlist",
+			item: MusicItem{ID: "cloud:hx_123", PlaylistID: "cloud:hx_123", Title: "Night Drive", Kind: KindPlaylist},
+			want: Target{Kind: TargetPlaylist, ID: "cloud:hx_123"},
+		},
+		{
+			name: "synced playlist",
+			item: MusicItem{ID: "synced:mix", PlaylistID: "synced:mix", Title: "Synced Mix", Kind: KindPlaylist},
+			want: Target{Kind: TargetPlaylist, ID: "synced:mix"},
+		},
+		{
+			name: "youtube VLLM",
+			item: MusicItem{BrowseID: "VLLM", Title: "Liked Music", Kind: KindPlaylist},
+			want: Target{Kind: TargetPlaylist, ID: "VLLM"},
+		},
+		{
+			name: "youtube LM",
+			item: MusicItem{PlaylistID: "LM", Title: "Liked Music", Kind: KindPlaylist},
+			want: Target{Kind: TargetPlaylist, ID: "LM"},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.item.Target(); got != tc.want {
+				t.Fatalf("got %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}

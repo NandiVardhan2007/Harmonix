@@ -122,12 +122,15 @@ func (a *app) playCollectionResult(active func() bool, item youtube.MusicItem, k
 			return
 		}
 
+		if len(songs) == 0 {
+			return
+		}
 		start := 0
 		if shuffle && len(songs) > 1 {
 			start, songs = drawFirst(songs)
 		}
 		options := youtube.UpNextOptions{}
-		if target.Kind == youtube.TargetPlaylist {
+		if target.Kind == youtube.TargetPlaylist && !strings.HasPrefix(target.ID, cloudPlaylistPrefix) && !strings.HasPrefix(target.ID, "synced:") {
 			playlistIndex := start
 			options.PlaylistID, options.PlaylistIndex = target.ID, &playlistIndex
 		}
@@ -141,6 +144,9 @@ func (a *app) startRadio(item youtube.MusicItem, key string) {
 		return
 	}
 	a.withCollectionTracks(item, key, false, func(songs []youtube.MusicItem, _ string) {
+		if len(songs) == 0 {
+			return
+		}
 		seed := songs[rand.IntN(len(songs))]
 		a.playFrom(seed, nil, 0, youtube.UpNextOptions{}, item.Title)
 	})
@@ -159,11 +165,17 @@ func (a *app) withCollectionTracksResult(item youtube.MusicItem, key string, all
 	if target.Kind != youtube.TargetAlbum && target.Kind != youtube.TargetPlaylist && target.Kind != youtube.TargetArtist {
 		return
 	}
-	if target.Kind == youtube.TargetPlaylist && strings.HasPrefix(target.ID, "synced:") {
-		if res := a.syncedPlaylistBrowseResult(target.ID); res != nil {
+	if target.Kind == youtube.TargetPlaylist && (strings.HasPrefix(target.ID, cloudPlaylistPrefix) || strings.HasPrefix(target.ID, "synced:")) {
+		var res *youtube.BrowseResult
+		if strings.HasPrefix(target.ID, cloudPlaylistPrefix) {
+			res = a.cloudPlaylistBrowseResult(target.ID)
+		} else {
+			res = a.syncedPlaylistBrowseResult(target.ID)
+		}
+		if res != nil {
 			var playable []youtube.MusicItem
 			for _, it := range res.Items {
-				if it.VideoID != "" {
+				if it.IsTrack() || it.VideoID != "" {
 					playable = append(playable, it)
 				}
 			}
@@ -172,6 +184,8 @@ func (a *app) withCollectionTracksResult(item youtube.MusicItem, key string, all
 				return
 			}
 		}
+		then(nil, "", errors.New("the collection has no playable tracks"))
+		return
 	}
 	if a.isOpening(key) {
 		then(nil, "", errors.New("wait for Harmonix to finish opening this collection"))

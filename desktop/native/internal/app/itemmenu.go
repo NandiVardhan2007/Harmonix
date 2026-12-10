@@ -100,12 +100,16 @@ func (a *app) cardMenu(c *ui.Context, anchor ui.Element, key string, item youtub
 				close()
 			}
 		}
-		if target.ID != "" && m3.MenuItem(c, "Copy link", m3.IconCopy).Clicked() {
+		if target.ID != "" && !strings.HasPrefix(target.ID, cloudPlaylistPrefix) && !strings.HasPrefix(target.ID, "synced:") && m3.MenuItem(c, "Copy link", m3.IconCopy).Clicked() {
 			c.WriteClipboard(youtube.BrowseURL(target.ID))
 			c.Toast("Link copied")
 			close()
 		}
-		if target.Kind == youtube.TargetPlaylist && m3.MenuItem(c, "Delete playlist", m3.IconDelete).Clicked() {
+		if target.Kind == youtube.TargetPlaylist &&
+			target.ID != cloudLikedListID &&
+			strings.TrimPrefix(target.ID, "VL") != likedMusicID &&
+			!strings.HasPrefix(target.ID, "synced:") &&
+			m3.MenuItem(c, "Delete playlist", m3.IconDelete).Clicked() {
 			a.askDeletePlaylist(target.ID, item.Title)
 			close()
 		}

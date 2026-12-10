@@ -231,3 +231,65 @@ func TestDesktopGoogleSignInSyncsSameCloudLibraryAcrossDevices(t *testing.T) {
 	}
 	t.Fatalf("expected desktop like to push to cloud library, got %+v", snapshot().Likes)
 }
+
+func TestClickingCloudLikedSongsOpensLikedPlaylistWithoutPlayingOtherSongs(t *testing.T) {
+	initial := &cloudauth.Document{
+		Version: 1,
+		Likes: []cloudauth.Track{
+			{ID: "song-liked-1", Source: "youtube", Title: "Starboy", Artist: "The Weeknd", DurationSec: 230},
+			{ID: "song-liked-2", Source: "youtube", Title: "Die For You", Artist: "The Weeknd", DurationSec: 260},
+		},
+	}
+	srv, _ := cloudTestServer(t, initial)
+	a := wireCloudTestApp(t, srv)
+	a.cloud.googleOAuth = func(_ context.Context, opts cookies.OAuthOptions) (string, error) {
+		parsed, _ := url.Parse(opts.URL)
+		nonce := parsed.Query().Get("nonce")
+		hdr := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"none","typ":"JWT"}`))
+		payload := base64.RawURLEncoding.EncodeToString([]byte(`{"sub":"uid-desktop","nonce":"` + nonce + `"}`))
+		return cloudauth.FirebaseAuthHandlerURI + "#id_token=" + hdr + "." + payload + ".sig", nil
+	}
+	a.openCloudAuthDialog("signin")
+
+	tt := ui.NewTester(a.view, 1100, 820)
+	tt.Frame()
+	if err := tt.Click("Continue with Google"); err != nil {
+		t.Fatal(err)
+	}
+	pollUntil(t, a, "google signed in", func() bool {
+		return a.cloudSignedIn() && a.cloud.hasInitialPull && len(a.cloud.likes) == 2
+	})
+
+	a.router.Push("/library")
+	tt.Frame()
+	if err := tt.Click("Liked songs"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+
+	r, id := a.route()
+	if r.id != routePlaylist || id != cloudLikedListID {
+		t.Fatalf("expected route %v (%q), got %v (%q)", routePlaylist, cloudLikedListID, r.id, id)
+	}
+	if a.current.VideoID != "" {
+		t.Fatalf("clicking Liked songs card should open it, not auto-play track %q (%q)", a.current.Title, a.current.VideoID)
+	}
+	if !tt.HasText("Starboy") || !tt.HasText("Die For You") {
+		t.Fatalf("liked songs page missing expected tracks: %q", tt.Texts())
+	}
+
+	var resolved []youtube.MusicItem
+	var resolveErr error
+	a.withCollectionTracksResult(youtube.MusicItem{
+		ID:         cloudLikedListID,
+		PlaylistID: cloudLikedListID,
+		Title:      "Liked songs",
+		Kind:       youtube.KindPlaylist,
+	}, "liked-play", false, func(songs []youtube.MusicItem, _ string, err error) {
+		resolved = songs
+		resolveErr = err
+	})
+	if resolveErr != nil || len(resolved) != 2 || resolved[0].VideoID != "song-liked-1" {
+		t.Fatalf("withCollectionTracksResult(cloud:liked) = %+v, err=%v", resolved, resolveErr)
+	}
+}
