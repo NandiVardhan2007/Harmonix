@@ -25,6 +25,7 @@ const (
 	Settings    Action = "settings"
 	Refresh     Action = "refresh"
 	ClosePlayer Action = "closePlayer"
+	MiniPlayer  Action = "miniPlayer"
 	ZoomIn      Action = "zoomIn"
 	ZoomOut     Action = "zoomOut"
 	ResetZoom   Action = "resetZoom"
@@ -74,6 +75,7 @@ var Actions = []Info{
 	{Settings, "Settings", "Navigation", []Binding{cmd(ui.KeyComma)}},
 	{Refresh, "Refresh the page", "Navigation", []Binding{cmd(ui.KeyR)}},
 	{ClosePlayer, "Close the player panel", "Navigation", []Binding{{Key: ui.KeyEscape}}},
+	{MiniPlayer, "Mini player", "Window", []Binding{{Cmd: true, Mods: ui.Shift, Key: ui.KeyP}}},
 	{ZoomIn, "Zoom in", "Window", []Binding{cmd(ui.KeyEqual)}},
 	{ZoomOut, "Zoom out", "Window", []Binding{cmd(ui.KeyMinus)}},
 	{ResetZoom, "Actual size", "Window", []Binding{cmd(ui.Key0)}},

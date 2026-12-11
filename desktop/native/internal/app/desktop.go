@@ -21,6 +21,7 @@ type desktop struct {
 	tray              *mygo.Tray
 	trayIcon          string
 	mini              mini
+	popupMini         popupMiniWindow
 	notch             notchWindow
 	notification      *mygo.Notification
 	trayShown         trayState
@@ -41,6 +42,7 @@ func (d *desktop) update(fn func()) {
 	d.win.Update(func() {
 		fn()
 		d.invalidateMini()
+		d.invalidatePopupMini()
 		d.invalidateNotch()
 	})
 }
@@ -56,6 +58,7 @@ func (d *desktop) invalidate() {
 	if d != nil {
 		d.win.Invalidate()
 		d.invalidateMini()
+		d.invalidatePopupMini()
 		d.invalidateNotch()
 	}
 }
@@ -350,6 +353,7 @@ func (d *desktop) close() {
 	if d == nil {
 		return
 	}
+	d.closePopupMini()
 	d.closeNotch()
 	if d.notch.unwatch != nil {
 		d.notch.unwatch()

@@ -149,6 +149,7 @@ type app struct {
 	playback
 	aiFilter   aiFilterState
 	nowPlaying nowPlayingState
+	popupMini  popupMiniState
 	notch      notchState
 
 	historyPath         string
@@ -201,6 +202,7 @@ func newApp() *app {
 		keepRunning:    mygo.Power.KeepRunning,
 		bundled:        proc.Bundled,
 		nowPlaying:     nowPlayingState{queueSelectionAnchor: -1, queueSelectionCursor: -1},
+		popupMini:      popupMiniState{pinned: true},
 		page:           &pageData{scroll: &ui.ScrollState{}},
 		list:           &ui.ListState{},
 		pages:          lru.New[string, *pageData](pageCacheLimit),

@@ -184,6 +184,15 @@ func findLyrics(ctx context.Context, lookup lyrics.Source, client *youtube.Clien
 }
 
 func (a *app) lyricsView(c *ui.Context, compact bool) {
+	l := &a.nowPlaying.lyrics
+	follow, scroll := &l.lyricsFollow, &a.nowPlaying.lyricsScroll
+	if compact {
+		follow, scroll = &l.mini, &a.nowPlaying.miniLyricsScroll
+	}
+	a.lyricsViewFor(c, compact, follow, scroll)
+}
+
+func (a *app) lyricsViewFor(c *ui.Context, compact bool, follow *lyricsFollow, scroll *ui.ScrollState) {
 	sc := m3.Of(c).Scheme
 	l := &a.nowPlaying.lyrics
 	switch {
@@ -198,7 +207,7 @@ func (a *app) lyricsView(c *ui.Context, compact bool) {
 			a.lyricsModes(c, synced)
 		}
 		if synced {
-			a.syncedLyrics(c, compact)
+			a.syncedLyricsFor(c, compact, follow, scroll)
 			return
 		}
 		ui.Scroll(c).Grow(1).Padding(24, 32, 40).Children(func() {
@@ -223,6 +232,7 @@ func (a *app) lyricsModes(c *ui.Context, synced bool) {
 			if !a.settings.StaticLyrics {
 				l.followed, l.settled = -1, false
 				l.mini.followed, l.mini.settled = -1, false
+				a.popupMini.lyricsFollow.followed, a.popupMini.lyricsFollow.settled = -1, false
 			}
 			a.saveSettings()
 		}
@@ -269,12 +279,17 @@ const lyricMeasure = 620
 const lyricFade = 64
 
 func (a *app) syncedLyrics(c *ui.Context, compact bool) {
-	sc := m3.Of(c).Scheme
 	l := &a.nowPlaying.lyrics
 	follow, scroll := &l.lyricsFollow, &a.nowPlaying.lyricsScroll
 	if compact {
 		follow, scroll = &l.mini, &a.nowPlaying.miniLyricsScroll
 	}
+	a.syncedLyricsFor(c, compact, follow, scroll)
+}
+
+func (a *app) syncedLyricsFor(c *ui.Context, compact bool, follow *lyricsFollow, scroll *ui.ScrollState) {
+	sc := m3.Of(c).Scheme
+	l := &a.nowPlaying.lyrics
 	at := a.playbackPosition()
 	if a.player.Playing() {
 		c.AnimationFrame()

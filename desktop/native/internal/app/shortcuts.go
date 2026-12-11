@@ -136,6 +136,8 @@ func (a *app) perform(action keymap.Action) {
 		}
 	case keymap.ClosePlayer:
 		a.nowPlaying.closing = true
+	case keymap.MiniPlayer:
+		a.togglePopupMini()
 	case keymap.ZoomIn:
 		a.zoomBy(1)
 	case keymap.ZoomOut:

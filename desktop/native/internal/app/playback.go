@@ -218,6 +218,7 @@ func (a *app) afterEnter(item youtube.MusicItem, changed bool) {
 	a.loadPlayingPlaylistRest()
 	if changed {
 		a.notch.resetLyrics()
+		a.popupMini.lyricsFollow.reset(&a.popupMini.lyricsScroll)
 	}
 	a.ensureUpNext()
 	a.loadPanel()

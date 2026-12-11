@@ -91,7 +91,7 @@ func (a *app) setMiniShown(open bool) {
 }
 
 func (a *app) loadPanel() {
-	if a.notch.expanded {
+	if a.notch.expanded || a.popupMini.open {
 		a.loadLyrics()
 	}
 	if !a.nowPlaying.open && !a.nowPlaying.miniOpen {
@@ -552,6 +552,12 @@ func (a *app) nowPlayingArtworkRect(c *ui.Context, imageSize int, artW, artH, ra
 			m3.VideoBadge(c, artH)
 		}
 		ui.Row(c).Gap(6).Attach(ui.AnchorTopRight, ui.AnchorTopRight).Top(8).Right(8).Children(func() {
+			if m3.IconButton(c, m3.IconButtonSpec{
+				Icon: m3.IconPictureInPicture, Label: "Mini player", Key: key + "-mini-player",
+				Container: sc.SurfaceContainerHighest.Alpha(0.85),
+			}).Clicked() {
+				a.togglePopupMini()
+			}
 			if m3.IconButton(c, m3.IconButtonSpec{
 				Icon: m3.IconFullscreen, Label: "Full screen", Key: key + "-fullscreen",
 				Container: sc.SurfaceContainerHighest.Alpha(0.85),

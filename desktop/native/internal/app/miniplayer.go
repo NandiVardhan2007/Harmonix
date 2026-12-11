@@ -72,9 +72,15 @@ func (a *app) miniPlayer(c *ui.Context) {
 				a.desktop.closeMini()
 				a.desktop.bringToFront()
 			}
-			if m3.Button(c, m3.ButtonSpec{Label: "Quit", Kind: m3.TextOnly, Size: m3.Small40, Key: "mini-quit"}).Clicked() {
-				mygo.App.Quit()
-			}
+			ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
+				if m3.IconButton(c, m3.IconButtonSpec{Icon: m3.IconPictureInPicture, Label: "Pop out mini player", Size: m3.Small40, Key: "mini-pop-out"}).Clicked() {
+					a.desktop.closeMini()
+					a.openPopupMini()
+				}
+				if m3.Button(c, m3.ButtonSpec{Label: "Quit", Kind: m3.TextOnly, Size: m3.Small40, Key: "mini-quit"}).Clicked() {
+					mygo.App.Quit()
+				}
+			})
 		})
 	})
 }
