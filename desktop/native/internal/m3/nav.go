@@ -38,6 +38,11 @@ type RailSpec struct {
 	Expanded   bool
 	HideToggle bool
 	TopInset   float32
+	// QuickSection renders optional scrollable content (such as playlists)
+	// between Items and Footer when the rail is expanded.
+	QuickSection func(fade, railWidth float32)
+	// ProfileFooter renders an optional account card below Footer.
+	ProfileFooter func(expanded bool, fade, railWidth float32)
 }
 
 type RailEvent struct {
@@ -76,11 +81,20 @@ func Rail(c *ui.Context, spec RailSpec) RailEvent {
 				event.Item = item.ID
 			}
 		}
-		ui.Spacer(c)
+		if spec.QuickSection != nil && expanded {
+			ui.Column(c.Key("rail-quick-wrap")).Grow(1).MinHeight(0).FillWidth().ClipY().Opacity(fade).Children(func() {
+				spec.QuickSection(fade, railWidth)
+			})
+		} else {
+			ui.Spacer(c)
+		}
 		for _, item := range spec.Footer {
 			if navItem(c, item, item.ID == spec.Selected, expanded, fade, railWidth) {
 				event.Item = item.ID
 			}
+		}
+		if spec.ProfileFooter != nil {
+			spec.ProfileFooter(expanded, fade, railWidth)
 		}
 	})
 	return event

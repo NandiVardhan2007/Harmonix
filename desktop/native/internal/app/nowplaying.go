@@ -164,6 +164,66 @@ func (a *app) loadDetails() {
 }
 
 const riseDistance = 80
+const queueDrawerShift = 28
+
+// queueDrawerView renders a non-blocking right-side slide-over drawer for Queue,
+// Lyrics, and Related over the active browse sheet while leaving the player bar live.
+func (a *app) queueDrawerView(c *ui.Context) {
+	sc := m3.Of(c).Scheme
+	w, _ := c.Size()
+	drawerW := min(max(w*0.36, 320), 420)
+	if w < 540 {
+		drawerW = max(w-24, 280)
+	}
+	away := float32(0)
+	if a.nowPlaying.closing {
+		away = queueDrawerShift
+	}
+	root := ui.Box(c.Key("queue-drawer-root")).Absolute().Top(0).Left(0).Right(0).Bottom(playerHeight)
+	slide := m3.Rise(root, "queue-drawer-slide", queueDrawerShift, away, !a.nowPlaying.playerShown, m3.SpatialDefault)
+	a.nowPlaying.playerShown = true
+	if a.nowPlaying.closing && slide >= queueDrawerShift-0.5 {
+		a.nowPlaying.open, a.nowPlaying.closing, a.nowPlaying.queueOnly = false, false, false
+		return
+	}
+	if c.Shortcut(0, ui.KeyEscape) {
+		a.nowPlaying.closing = true
+	}
+	t := min(max(slide/queueDrawerShift, 0), 1)
+	scrimAlpha := 0.28 * (1 - t)
+	root.Children(func() {
+		scrim := ui.Box(c.Key("queue-drawer-scrim")).Absolute().Fill().
+			Background(sc.Scrim.Alpha(scrimAlpha))
+		if scrim.Clicked() {
+			a.nowPlaying.closing = true
+		}
+		drawer := ui.Column(c.Key("queue-drawer-panel")).Absolute().Top(0).Bottom(0).
+			Right(-slide).Width(drawerW).Opacity(1 - t).
+			Background(sc.SurfaceContainerLow).
+			BorderWidth(0, 0, 0, 1).BorderColor(sc.OutlineVariant.Alpha(0.28))
+		m3.Elevation(c, drawer, 3)
+		drawer.Children(func() {
+			ui.Row(c).Height(50).Padding(0, 14).Gap(6).AlignItems(ui.Center).Shrink(0).
+				BorderWidth(0, 0, 1, 0).BorderColor(sc.OutlineVariant.Alpha(0.22)).Children(func() {
+				m3.EmphasizedText(c, m3.TitleMedium, "Queue").TextColor(sc.OnSurface).Grow(1).SingleLine()
+				if m3.IconButton(c, m3.IconButtonSpec{
+					Icon: m3.IconOpenInNew, Label: "Full player", Key: "queue-drawer-expand", Size: m3.Small40,
+				}).Clicked() {
+					a.nowPlaying.queueOnly = false
+					a.nowPlaying.closing = false
+				}
+				if m3.IconButton(c, m3.IconButtonSpec{
+					Icon: m3.IconClose, Label: "Close queue", Key: "queue-drawer-close", Size: m3.Small40,
+				}).Clicked() {
+					a.nowPlaying.closing = true
+				}
+			})
+			ui.Column(c).Grow(1).MinHeight(0).Children(func() {
+				a.sidePanel(c, false, true)
+			})
+		})
+	})
+}
 
 func (a *app) nowPlayingView(c *ui.Context) {
 	m3.Provide(c, a.resolveTheme(c))

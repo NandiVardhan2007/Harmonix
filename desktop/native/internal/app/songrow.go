@@ -16,6 +16,8 @@ const queueList = "queue"
 
 type songOptions struct {
 	number      int
+	tableIndex  int
+	albumWidth  float32
 	list        string
 	position    int
 	track       int
@@ -172,6 +174,14 @@ func (a *app) songRow(c *ui.Context, item youtube.MusicItem, queue []youtube.Mus
 					}
 				})
 			} else {
+				if o.tableIndex > 0 {
+					idxColor := subColour
+					if playing {
+						idxColor = sc.Primary
+					}
+					m3.Text(c, m3.BodyMedium, strconv.Itoa(o.tableIndex)).Width(24).TextAlign(ui.Center).
+						TextColor(idxColor).FontFeatures("tnum").Shrink(0)
+				}
 				artWidth := artSize
 				if item.IsWide() {
 					artWidth = float32(int(artSize * 16 / 9))
@@ -209,6 +219,9 @@ func (a *app) songRow(c *ui.Context, item youtube.MusicItem, queue []youtube.Mus
 			showsDownloadMark := isSong && o.list != queueList && a.isDownloaded(item.VideoID)
 			if showsDownloadMark {
 				ui.Icon(c, m3.IconDownloadDone).FontSize(18).TextColor(subColour).Label("Downloaded")
+			}
+			if o.albumWidth > 0 {
+				m3.Text(c, m3.BodyMedium, item.Album).Width(o.albumWidth).SingleLine().TextColor(subColour).Shrink(0)
 			}
 			buttons := isSong && !o.compact && !playingQueueRow
 			switch {

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/NandiVardhan2007/Harmonix/desktop/native/internal/player"
+	"github.com/egoist/mygo/ui"
 )
 
 var eqLabels = [player.EQBandCount]string{"31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"}
@@ -136,4 +137,51 @@ func (a *app) normalizeEQBands() {
 	copy(bands, a.settings.EQBands)
 	a.settings.EQBands = bands
 	copy(a.eqApplied[:], bands)
+}
+
+// eqCurvePoints maps ten dB values into visual plot coordinates within rect.
+func eqCurvePoints(bands []float64, rect ui.Rect, padX, padY float32) []ui.Point {
+	count := player.EQBandCount
+	usableW := max(rect.W-2*padX, 1)
+	usableH := max(rect.H-2*padY, 1)
+	pts := make([]ui.Point, count)
+	for i := range count {
+		db := 0.0
+		if i < len(bands) {
+			db = min(max(bands[i], -eqBoostRangeDB), eqBoostRangeDB)
+		}
+		x := rect.X + padX + usableW*float32(i)/float32(count-1)
+		normY := float32((eqBoostRangeDB - db) / (2 * eqBoostRangeDB))
+		y := rect.Y + padY + usableH*normY
+		pts[i] = ui.Point{X: x, Y: y}
+	}
+	return pts
+}
+
+// eqSplinePaths converts ten EQ band coordinates into a smooth Catmull-Rom
+// stroke path and an enclosed fill path down to baselineY.
+func eqSplinePaths(pts []ui.Point, topY, bottomY, baselineY float32) (stroke, fill ui.Path) {
+	if len(pts) < 2 {
+		return stroke, fill
+	}
+	clampY := func(y float32) float32 { return min(max(y, topY), bottomY) }
+	stroke.MoveTo(pts[0].X, pts[0].Y)
+	fill.MoveTo(pts[0].X, baselineY)
+	fill.LineTo(pts[0].X, pts[0].Y)
+	for i := 0; i < len(pts)-1; i++ {
+		p0 := pts[max(i-1, 0)]
+		p1 := pts[i]
+		p2 := pts[i+1]
+		p3 := pts[min(i+2, len(pts)-1)]
+		c1x := p1.X + (p2.X-p0.X)/6
+		c1y := clampY(p1.Y + (p2.Y-p0.Y)/6)
+		c2x := p2.X - (p3.X-p1.X)/6
+		c2y := clampY(p2.Y - (p3.Y-p1.Y)/6)
+		stroke.CubeTo(c1x, c1y, c2x, c2y, p2.X, p2.Y)
+		fill.CubeTo(c1x, c1y, c2x, c2y, p2.X, p2.Y)
+	}
+	last := pts[len(pts)-1]
+	fill.LineTo(last.X, baselineY)
+	fill.Close()
+	return stroke, fill
 }

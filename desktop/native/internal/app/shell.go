@@ -1,9 +1,11 @@
 package app
 
 import (
+	"cmp"
 	"math"
 	"runtime"
 	"strconv"
+	"strings"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -128,11 +130,13 @@ func (a *app) rail(c *ui.Context, bar ui.TitleBar) {
 		topInset = bar.Height
 	}
 	event := m3.Rail(c, m3.RailSpec{
-		Items:    items,
-		Footer:   footer,
-		Selected: selected,
-		Expanded: a.settings.RailExpanded,
-		TopInset: topInset,
+		Items:         items,
+		Footer:        footer,
+		Selected:      selected,
+		Expanded:      a.settings.RailExpanded,
+		TopInset:      topInset,
+		QuickSection:  func(fade, railWidth float32) { a.railPlaylistsSection(c, railWidth) },
+		ProfileFooter: func(expanded bool, fade, railWidth float32) { a.railProfileFooter(c, expanded, fade, railWidth) },
 	})
 	if event.Toggle {
 		a.settings.RailExpanded = !a.settings.RailExpanded
@@ -143,6 +147,142 @@ func (a *app) rail(c *ui.Context, bar ui.TitleBar) {
 	} else if event.Item != "" && a.nowPlaying.open && !a.nowPlaying.closing {
 		a.nowPlaying.closing = true
 	}
+}
+
+type sidebarPlaylist struct {
+	title string
+	path  string
+	icon  *ui.SVG
+}
+
+func (a *app) sidebarPlaylists() []sidebarPlaylist {
+	var out []sidebarPlaylist
+	seen := make(map[string]bool)
+	add := func(title, path string, icon *ui.SVG) {
+		if title == "" || path == "" || seen[path] {
+			return
+		}
+		seen[path] = true
+		out = append(out, sidebarPlaylist{title: title, path: path, icon: icon})
+	}
+	if a.cloud.session != nil {
+		add("Liked songs", "/playlist/"+cloudLikedListID, m3.IconFavorite)
+		for _, pl := range a.cloud.playlists {
+			add(pl.Name, "/playlist/"+cloudPlaylistPrefix+pl.ID, m3.IconMusicNote)
+		}
+	} else if a.account.session != nil {
+		add("Liked songs", "/playlist/VL"+likedMusicID, m3.IconFavorite)
+	}
+	for _, item := range a.knownPlaylists.items {
+		target := item.Target()
+		if target.Kind != youtube.TargetPlaylist || strings.TrimPrefix(target.ID, "VL") == likedMusicID {
+			continue
+		}
+		add(item.Title, "/playlist/"+target.ID, m3.IconMusicNote)
+	}
+	return out
+}
+
+func (a *app) railPlaylistsSection(c *ui.Context, railWidth float32) {
+	entries := a.sidebarPlaylists()
+	if len(entries) == 0 {
+		return
+	}
+	sc := m3.Of(c).Scheme
+	currentPath := a.router.Path()
+	ui.Column(c.Key("rail-playlists")).Grow(1).MinHeight(0).FillWidth().Padding(8, 12, 4).Gap(4).Children(func() {
+		ui.Box(c).FillWidth().Height(1).Margin(0, 8, 4).Background(sc.OutlineVariant.Alpha(0.35))
+		m3.Text(c, m3.LabelSmall, "PLAYLISTS").TextColor(sc.OnSurfaceVariant).Padding(2, 10, 4).SingleLine()
+		ui.Scroll(c.Key("rail-playlists-scroll")).Grow(1).MinHeight(0).FillWidth().Children(func() {
+			ui.Column(c).FillWidth().Gap(2).Children(func() {
+				for _, entry := range entries {
+					active := currentPath == entry.path
+					bg := ui.Transparent
+					fg := sc.OnSurfaceVariant
+					if active {
+						bg = sc.SecondaryContainer
+						fg = sc.OnSecondaryContainer
+					}
+					btn := ui.ButtonBase(c.Key("rail-pl:" + entry.path))
+					btn.FillWidth().Height(36).Padding(0, 10).Radius(m3.Full).Gap(10).AlignItems(ui.Center).
+						Cursor(ui.CursorPointer).Label("Open playlist: " + entry.title).Tooltip(entry.title).
+						Background(m3.StateFill(bg, sc.OnSurface, btn.Hovered() && !active, btn.Pressed(), btn.FocusVisible()))
+					btn.Children(func() {
+						ui.Icon(c, entry.icon).FontSize(17).TextColor(fg).Shrink(0)
+						m3.Text(c, m3.LabelMedium, entry.title).TextColor(fg).SingleLine().Grow(1).MinWidth(0)
+					})
+					if btn.Clicked() {
+						if a.nowPlaying.open && !a.nowPlaying.closing {
+							a.nowPlaying.closing = true
+						}
+						a.router.Push(entry.path)
+					}
+				}
+			})
+		})
+	})
+}
+
+func (a *app) railProfileFooter(c *ui.Context, expanded bool, fade, railWidth float32) {
+	sc := m3.Of(c).Scheme
+	var name, sub, avatarURL string
+	switch {
+	case a.cloud.session != nil:
+		u := a.cloud.session.User
+		name = cmp.Or(strings.TrimSpace(u.DisplayName), strings.TrimSpace(u.Email), "Cloud user")
+		sub = "Harmonix Cloud"
+		avatarURL = u.PhotoURL
+	case a.account.session != nil:
+		name = a.account.session.name()
+		sub = "YouTube Music"
+		avatarURL = a.account.session.details.Thumbnail
+	default:
+		name = "Sign in"
+		sub = "Account & Sync"
+	}
+	var pic *ui.Bitmap
+	if avatarURL != "" {
+		pic = a.thumbs.Bitmap(avatarURL, a.artPixels(64, 32))
+	}
+	if !expanded {
+		ui.Row(c.Key("rail-profile-compact")).Width(railWidth).Padding(6, 0, 2).Center().Children(func() {
+			btn := ui.ButtonBase(c.Key("rail-profile-btn"))
+			btn.Size(44, 44).Radius(m3.Full).Center().Cursor(ui.CursorPointer).
+				Label("Account profile: " + name).Tooltip(name + " — " + sub).
+				Background(m3.StateFill(ui.Transparent, sc.OnSurface, btn.Hovered(), btn.Pressed(), btn.FocusVisible()))
+			btn.Children(func() {
+				m3.Avatar(c, name, pic, 32)
+			})
+			if btn.Clicked() {
+				a.openSettingsAccount()
+			}
+		})
+		return
+	}
+	btn := ui.ButtonBase(c.Key("rail-profile-expanded"))
+	btn.Margin(6, 14, 2, 14).Width(railWidth - 28).Padding(8, 10).Radius(m3.Large).
+		Gap(10).AlignItems(ui.Center).Cursor(ui.CursorPointer).
+		Label("Account profile: " + name).Tooltip(name + " — " + sub).
+		Border(1, sc.OutlineVariant.Alpha(0.35)).
+		Background(m3.StateFill(sc.SurfaceContainer, sc.OnSurface, btn.Hovered(), btn.Pressed(), btn.FocusVisible()))
+	btn.Children(func() {
+		m3.Avatar(c, name, pic, 32)
+		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Opacity(fade).Children(func() {
+			m3.EmphasizedText(c, m3.LabelMedium, name).TextColor(sc.OnSurface).SingleLine()
+			m3.Text(c, m3.BodySmall, sub).TextColor(sc.OnSurfaceVariant).SingleLine()
+		})
+	})
+	if btn.Clicked() {
+		a.openSettingsAccount()
+	}
+}
+
+func (a *app) openSettingsAccount() {
+	if a.nowPlaying.open && !a.nowPlaying.closing {
+		a.nowPlaying.closing = true
+	}
+	a.settingsTab = 0
+	a.navigate(routeSettings)
 }
 
 const sheetCorner = sheetInset + m3.ExtraLarge*continuousCornerReach
@@ -170,6 +310,14 @@ func (a *app) sheet(c *ui.Context, bar ui.TitleBar) {
 	sheet.Children(func() {
 		defer sheetCorners(c, tint)
 		if a.nowPlaying.open {
+			if a.nowPlaying.queueOnly {
+				a.sheetContents(c)
+				a.queueDrawerView(c)
+				if !a.nowPlaying.open {
+					a.nowPlaying.playerShown = false
+				}
+				return
+			}
 			if a.nowPlaying.closing {
 				a.sheetContents(c)
 				a.nowPlayingView(c)

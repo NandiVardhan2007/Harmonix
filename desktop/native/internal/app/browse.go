@@ -81,11 +81,21 @@ func (a *app) rowView(c *ui.Context, rows []row, i int) {
 		next := i+1 < len(rows) && (rows[i+1].kind == rowCards || rows[i+1].kind == rowColumns)
 		if r.shelf == "playlist-sort-header" {
 			sc := m3.Of(c).Scheme
-			ui.Row(c).Padding(8, pageGutter-8, 8, pageGutter).Gap(12).AlignItems(ui.Center).Background(sc.Surface).
-				BorderWidth(0, 0, 1, 0).BorderColor(sc.OutlineVariant.Alpha(0.25)).Children(func() {
-				m3.EmphasizedText(c, m3.TitleLarge, r.title).SingleLine().Grow(1).MinWidth(0).TextColor(sc.OnSurface)
-				a.playlistSearch(c)
-				a.playlistSort(c)
+			albumW := playlistAlbumColumnWidth(a.listWidthLastFrame)
+			ui.Column(c).Background(sc.Surface).BorderWidth(0, 0, 1, 0).BorderColor(sc.OutlineVariant.Alpha(0.25)).Children(func() {
+				ui.Row(c).Padding(8, pageGutter-8, 8, pageGutter).Gap(12).AlignItems(ui.Center).Children(func() {
+					m3.EmphasizedText(c, m3.TitleLarge, r.title).SingleLine().Grow(1).MinWidth(0).TextColor(sc.OnSurface)
+					a.playlistSearch(c)
+					a.playlistSort(c)
+				})
+				if albumW > 0 {
+					ui.Row(c.Key("playlist-table-header")).Padding(4, pageGutter, 6, pageGutter).Gap(12).AlignItems(ui.Center).Children(func() {
+						m3.Text(c, m3.LabelSmall, "#").Width(24).TextAlign(ui.Center).TextColor(sc.OnSurfaceVariant).Shrink(0)
+						m3.Text(c, m3.LabelSmall, "Track").Grow(1).MinWidth(0).TextColor(sc.OnSurfaceVariant)
+						m3.Text(c, m3.LabelSmall, "Album").Width(albumW).TextColor(sc.OnSurfaceVariant).Shrink(0)
+						m3.Text(c, m3.LabelSmall, "Time").Width(132).TextAlign(ui.End).Padding(0, 44, 0, 0).TextColor(sc.OnSurfaceVariant).Shrink(0)
+					})
+				}
 			})
 		} else {
 			a.sectionHeading(c, r, next, i == 0)
@@ -102,7 +112,26 @@ func (a *app) rowView(c *ui.Context, rows []row, i int) {
 			queue = a.page.playable
 		}
 		if item, ok := r.trackItem(queue); ok {
-			a.songRow(c, item, queue, songOptions{number: r.number(), list: r.shelf, position: r.position, track: r.track, inset: true, calls: r.calls, callsSet: true})
+			rt, _ := a.route()
+			albumW := float32(0)
+			tableIdx := 0
+			if rt.id == routePlaylist && item.IsTrack() {
+				albumW = playlistAlbumColumnWidth(a.listWidthLastFrame)
+				if albumW > 0 {
+					tableIdx = r.position + 1
+				}
+			}
+			a.songRow(c, item, queue, songOptions{
+				number:     r.number(),
+				tableIndex: tableIdx,
+				albumWidth: albumW,
+				list:       r.shelf,
+				position:   r.position,
+				track:      r.track,
+				inset:      true,
+				calls:      r.calls,
+				callsSet:   true,
+			})
 		}
 	case rowSimilar:
 		sc := m3.Of(c).Scheme
@@ -145,6 +174,13 @@ func (a *app) rowView(c *ui.Context, rows []row, i int) {
 
 func (a *app) carousel(key string) *m3.CarouselState {
 	return a.carousels.GetOrPut(key, func() *m3.CarouselState { return &m3.CarouselState{} })
+}
+
+func playlistAlbumColumnWidth(listWidth float32) float32 {
+	if listWidth < 760 {
+		return 0
+	}
+	return min(max(listWidth*0.22, 140), 230)
 }
 
 func (a *app) sectionHeading(c *ui.Context, r row, paged, first bool) {

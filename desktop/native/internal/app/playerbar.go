@@ -447,8 +447,20 @@ func (a *app) playerBar(c *ui.Context) {
 					}
 				}
 			}
-			if m3.IconButton(c, m3.IconButtonSpec{Icon: m3.IconQueue, Label: "Up next", Key: "bar-queue"}).Clicked() {
-				a.openPlayer(tabQueue, true)
+			queueActive := a.nowPlaying.open && a.nowPlaying.queueOnly && !a.nowPlaying.closing
+			queueLabel := "Up next"
+			if queueActive {
+				queueLabel = "Hide queue"
+			}
+			if m3.IconButton(c, m3.IconButtonSpec{
+				Icon: m3.IconQueue, Label: queueLabel, Key: "bar-queue",
+				Toggle: true, Selected: queueActive,
+			}).Clicked() {
+				if queueActive {
+					a.nowPlaying.closing = true
+				} else {
+					a.openPlayer(tabQueue, true)
+				}
 			}
 			if m3.IconButton(c, m3.IconButtonSpec{
 				Icon: m3.IconPictureInPicture, Label: "Mini player", Key: "bar-mini-player",
@@ -461,11 +473,11 @@ func (a *app) playerBar(c *ui.Context) {
 			}
 			a.speedButton(c, "bar-speed")
 			expandIcon, expandLabel := m3.IconExpandLess, "Open the player"
-			if a.nowPlaying.open {
+			if a.nowPlaying.open && !a.nowPlaying.queueOnly {
 				expandIcon, expandLabel = m3.IconExpandMore, "Close the player"
 			}
 			if m3.IconButton(c, m3.IconButtonSpec{Icon: expandIcon, Label: expandLabel, Key: "bar-expand"}).Clicked() {
-				if a.nowPlaying.open {
+				if a.nowPlaying.open && !a.nowPlaying.queueOnly {
 					a.nowPlaying.closing = true
 				} else {
 					a.openPlayer(a.nowPlaying.tab, false)

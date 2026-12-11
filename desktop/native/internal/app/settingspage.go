@@ -356,43 +356,53 @@ func (a *app) settingsCategorizedPage(c *ui.Context, sc m3.Scheme, width float32
 		return
 	}
 
-	ui.Row(c.Key("settings-split")).Grow(1).FillWidth().MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-		// Left category rail reusing m3.Rail so icons, sizing, collapse/expand, and spacing match main rail
-		ui.Column(c.Key("settings-rail-wrap")).FillHeight().MinHeight(0).Shrink(0).
-			BorderWidth(0, 1, 0, 0).BorderColor(sc.OutlineVariant.Alpha(0.2)).
-			Children(func() {
-				navItems := make([]m3.NavItem, len(settingsCategories))
+	ui.Column(c.Key("settings-tabbed")).Grow(1).FillWidth().MinHeight(0).Children(func() {
+		// Horizontal top category tabs with crisp underline indicator.
+		ui.Column(c.Key("settings-tabbar-wrap")).FillWidth().Shrink(0).Padding(0, pageGutter, 0).
+			BorderWidth(0, 0, 1, 0).BorderColor(sc.OutlineVariant.Alpha(0.24)).Children(func() {
+			ui.Row(c.Key("settings-tabbar")).FillWidth().MaxWidth(880).AlignSelf(ui.Center).Gap(4).Wrap().Children(func() {
 				for i, cat := range settingsCategories {
-					navItems[i] = m3.NavItem{
-						ID:       strconv.Itoa(i),
-						Label:    cat.title,
-						Icon:     cat.icon,
-						Selected: cat.icon,
+					selected := a.settingsTab == i
+					fg := sc.OnSurfaceVariant
+					if selected {
+						fg = sc.Primary
 					}
-				}
-				ev := m3.Rail(c, m3.RailSpec{
-					Items:      navItems,
-					Selected:   strconv.Itoa(a.settingsTab),
-					Expanded:   true,
-					HideToggle: true,
-				})
-				if ev.Item != "" {
-					if idx, err := strconv.Atoi(ev.Item); err == nil && idx >= 0 && idx < len(settingsCategories) {
-						a.settingsTab = idx
+					btn := ui.ButtonBase(c.Key("settings-top-tab-" + strconv.Itoa(i)))
+					btn.Height(44).Padding(0, 14).Radius(m3.Small).Column().Justify(ui.SpaceBetween).AlignItems(ui.Center).
+						Cursor(ui.CursorPointer).Label(cat.title).
+						Background(m3.StateFill(ui.Transparent, sc.OnSurface, btn.Hovered() && !selected, btn.Pressed(), btn.FocusVisible()))
+					btn.Children(func() {
+						ui.Box(c).Height(2)
+						ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+							ui.Icon(c, cat.icon).FontSize(17).TextColor(fg).Shrink(0)
+							if selected {
+								m3.EmphasizedText(c, m3.LabelLarge, cat.title).TextColor(fg).SingleLine()
+							} else {
+								m3.Text(c, m3.LabelLarge, cat.title).TextColor(fg).SingleLine()
+							}
+						})
+						indColor := ui.Transparent
+						if selected {
+							indColor = sc.Primary
+						}
+						ui.Box(c).FillWidth().Height(2.5).Radius(2).Background(indColor)
+					})
+					if btn.Clicked() {
+						a.settingsTab = i
 					}
 				}
 			})
+		})
 
-		// Right scrollable content pane with per-tab ScrollState to prevent scroll jitter
 		if len(a.settingsScrolls) < len(settingsCategories) {
 			grown := make([]ui.ScrollState, len(settingsCategories))
 			copy(grown, a.settingsScrolls)
 			a.settingsScrolls = grown
 		}
 		scrollState := &a.settingsScrolls[a.settingsTab]
-		ui.Scroll(c.Key("settings-content-" + strconv.Itoa(a.settingsTab))).Grow(1).FillHeight().MinHeight(0).TrackScroll(scrollState).Children(func() {
-			ui.Column(c).FillWidth().AlignItems(ui.Start).Padding(16, pageGutter, a.clearance()).Children(func() {
-				ui.Column(c).FillWidth().MaxWidth(760).Gap(14).Children(func() {
+		ui.Scroll(c.Key("settings-content-" + strconv.Itoa(a.settingsTab))).Grow(1).FillWidth().MinHeight(0).TrackScroll(scrollState).Children(func() {
+			ui.Column(c).FillWidth().AlignItems(ui.Center).Padding(18, pageGutter, a.clearance()).Children(func() {
+				ui.Column(c).FillWidth().MaxWidth(820).Gap(14).Children(func() {
 					ui.Column(c).Gap(2).Padding(0, 4, 4, 4).Children(func() {
 						m3.EmphasizedText(c, m3.HeadlineSmall, active.title).TextColor(sc.OnSurface)
 						m3.Text(c, m3.BodyMedium, active.subtitle).TextColor(sc.OnSurfaceVariant)
@@ -622,6 +632,7 @@ func (a *app) eqControls(c *ui.Context) {
 			a.saveSettings()
 		}
 	})
+	a.eqCurveVisualizer(c, disabled)
 	if mode == eqModeSimple {
 		a.eqSimpleSliders(c, disabled)
 	} else {
@@ -656,6 +667,69 @@ func (a *app) setEQBands(bands []float64, now bool) {
 	}
 	a.player.SetEQ(a.eqBands())
 	a.scheduleEQ()
+}
+
+// eqCurveVisualizer plots the active 10-band EQ spline response above the sliders.
+func (a *app) eqCurveVisualizer(c *ui.Context, disabled bool) {
+	sc := m3.Of(c).Scheme
+	bands := slices.Clone(a.settings.EQBands)
+	lineColor := sc.Primary
+	fillTop := sc.Primary.Alpha(0.28)
+	fillBottom := sc.Primary.Alpha(0.02)
+	dotCore := sc.Primary
+	if disabled {
+		lineColor = sc.OnSurfaceVariant.Alpha(0.42)
+		fillTop = sc.OnSurfaceVariant.Alpha(0.10)
+		fillBottom = ui.Transparent
+		dotCore = sc.OnSurfaceVariant.Alpha(0.55)
+	}
+	gridColor := sc.OutlineVariant.Alpha(0.28)
+	zeroColor := sc.OutlineVariant.Alpha(0.55)
+
+	ui.Column(c.Key("eq-curve-card")).FillWidth().MaxWidth(640).Padding(12, 16, 10).Gap(6).
+		Radius(m3.Large).Background(sc.SurfaceContainerHighest.Alpha(0.55)).
+		Border(1, sc.OutlineVariant.Alpha(0.22)).Children(func() {
+		ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
+			m3.Text(c, m3.LabelSmall, "Frequency response").TextColor(sc.OnSurfaceVariant)
+			m3.Text(c, m3.LabelSmall, "+12 dB to -12 dB").TextColor(sc.OnSurfaceVariant.Alpha(0.75))
+		})
+		ui.Box(c.Key("eq-curve-canvas")).FillWidth().Height(96).Draw(func(p *ui.Painter, r ui.Rect) {
+			if r.W <= 16 || r.H <= 16 {
+				return
+			}
+			const padX, padY float32 = 10, 10
+			midY := r.Y + r.H/2
+			topY := r.Y + padY
+			botY := r.Y + r.H - padY
+			for _, y := range []float32{topY, botY} {
+				p.Fill(ui.Rect{X: r.X + padX, Y: y, W: r.W - 2*padX, H: 1}, gridColor, 0)
+			}
+			p.Fill(ui.Rect{X: r.X + padX, Y: midY, W: r.W - 2*padX, H: 1}, zeroColor, 0)
+
+			pts := eqCurvePoints(bands, r, padX, padY)
+			for _, pt := range pts {
+				p.Fill(ui.Rect{X: pt.X, Y: topY, W: 1, H: botY - topY}, gridColor.Alpha(0.14), 0)
+			}
+			stroke, fill := eqSplinePaths(pts, topY, botY, botY)
+			p.FillPathGradient(&fill, ui.LinearGradient{
+				Angle: 90,
+				Stops: []ui.GradientStop{
+					{Color: fillTop, At: 0},
+					{Color: fillBottom, At: 1},
+				},
+			})
+			p.StrokePath(&stroke, 2.5, lineColor)
+			for _, pt := range pts {
+				p.Fill(ui.Rect{X: pt.X - 4, Y: pt.Y - 4, W: 8, H: 8}, sc.SurfaceContainer, 4)
+				p.Fill(ui.Rect{X: pt.X - 3, Y: pt.Y - 3, W: 6, H: 6}, dotCore, 3)
+			}
+		})
+		ui.Row(c).FillWidth().Padding(0, 6).Justify(ui.SpaceBetween).Children(func() {
+			for _, freq := range eqLabels {
+				m3.Text(c, m3.LabelSmall, freq).TextColor(sc.OnSurfaceVariant.Alpha(0.75)).FontFeatures("tnum")
+			}
+		})
+	})
 }
 
 func (a *app) eqSimpleSliders(c *ui.Context, disabled bool) {

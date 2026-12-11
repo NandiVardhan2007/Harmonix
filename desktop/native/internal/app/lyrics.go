@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"log"
+	"math"
 	"strings"
 	"time"
 
@@ -312,8 +313,15 @@ func (a *app) syncedLyricsFor(c *ui.Context, compact bool, follow *lyricsFollow,
 		}
 		view.Padding(pad, 16, pad).Children(func() {
 			ui.Column(c).FillWidth().MaxWidth(lyricMeasure).AlignSelf(ui.Center).Children(func() {
+				interludeAfter, interlude := interludeAt(l.synced, at)
+				if interlude.active && interludeAfter < 0 {
+					a.interludeDots(c, interlude.progress, sc.Primary, compact, "interlude-intro")
+				}
 				for i, line := range l.synced {
-					a.lyricLine(c, line, at, i, now, follow, scroll, viewport, sc, compact)
+					a.lyricLine(c, line, at, i, now, interlude, follow, scroll, viewport, sc, compact)
+					if interlude.active && interludeAfter == i && line.Text != "" {
+						a.interludeDots(c, interlude.progress, sc.Primary, compact, i)
+					}
 				}
 			})
 		})
@@ -332,13 +340,82 @@ func (a *app) syncedLyricsFor(c *ui.Context, compact bool, follow *lyricsFollow,
 const centeredWithinDIPs = 0.5
 
 const (
-	nearUnsungOpacity = 0.38
-	opacityFalloff    = 0.10
-	farUnsungOpacity  = 0.18
-	nearUnsungSize    = 0.95
-	sizeFalloff       = 0.03
-	farUnsungSize     = 0.88
+	nearUnsungOpacity = 0.42
+	opacityFalloff    = 0.12
+	farUnsungOpacity  = 0.16
+	nearUnsungSize    = 0.94
+	sizeFalloff       = 0.035
+	farUnsungSize     = 0.85
+
+	minIntroInterlude = 3 * time.Second
+	minMidInterlude   = 8 * time.Second
+	midVocalTail      = 4 * time.Second
 )
+
+type interludeState struct {
+	active   bool
+	progress float32
+}
+
+// interludeAt reports whether playback sits inside a quiet instrumental gap
+// before the first synced line or between two distant lines, along with the
+// normalized [0, 1] progress through that gap.
+func interludeAt(lines []lyrics.Line, at time.Duration) (afterIndex int, st interludeState) {
+	if len(lines) == 0 {
+		return -1, st
+	}
+	if at < lines[0].At && lines[0].At >= minIntroInterlude {
+		p := min(max(float32(at)/float32(lines[0].At), 0), 1)
+		return -1, interludeState{active: true, progress: p}
+	}
+	now := lyrics.IndexAt(lines, at)
+	if now < 0 || now+1 >= len(lines) {
+		return -1, st
+	}
+	cur, next := lines[now], lines[now+1]
+	gap := next.At - cur.At
+	if cur.Text == "" && gap >= time.Second {
+		p := min(max(float32(at-cur.At)/float32(gap), 0), 1)
+		return now, interludeState{active: true, progress: p}
+	}
+	if gap >= minMidInterlude && at-cur.At >= midVocalTail {
+		p := min(max(float32(at-(cur.At+midVocalTail))/float32(gap-midVocalTail), 0), 1)
+		return now, interludeState{active: true, progress: p}
+	}
+	return -1, st
+}
+
+// interludeDots renders three breathing dots whose fill and pulse advance across
+// instrumental sections.
+func (a *app) interludeDots(c *ui.Context, progress float32, fg ui.Color, compact bool, key any) {
+	h := float32(28)
+	rad := float32(4.5)
+	gap := float32(10)
+	if compact {
+		h, rad, gap = 22, 3.5, 8
+	}
+	type interludeKey struct{ k any }
+	ui.Row(c.Key(interludeKey{key})).FillWidth().Height(h).Padding(4, 16).AlignItems(ui.Center).
+		Label("Instrumental interlude").Children(func() {
+		ui.Box(c).Size(rad*6+gap*2+12, h).Draw(func(p *ui.Painter, r ui.Rect) {
+			if a.player.Playing() {
+				p.AnimationFrameRate(30)
+			}
+			t := float64(p.Now().UnixNano()) / 1e9
+			cy := r.Y + r.H/2
+			startX := r.X + rad + 4
+			for idx := range 3 {
+				cx := startX + float32(idx)*(2*rad+gap)
+				phase := float32(0.5 + 0.5*math.Sin(t*2.8-float64(idx)*0.85))
+				step := min(max(progress*3-float32(idx), 0), 1)
+				alpha := 0.25 + 0.35*phase + 0.40*step
+				scale := 0.85 + 0.22*phase
+				dotR := rad * scale
+				p.Fill(ui.Rect{X: cx - dotR, Y: cy - dotR, W: 2 * dotR, H: 2 * dotR}, fg.Alpha(alpha), dotR)
+			}
+		})
+	})
+}
 
 func lyricLook(distance int) (opacity, size float32) {
 	if distance == 0 {
@@ -377,7 +454,7 @@ func lyricWords(line lyrics.Line, at time.Duration, lit ui.Color, glow ...ui.Col
 	return spans
 }
 
-func (a *app) lyricLine(c *ui.Context, line lyrics.Line, at time.Duration, i, now int, follow *lyricsFollow, scroll *ui.ScrollState, viewport ui.Rect, sc m3.Scheme, compact bool) {
+func (a *app) lyricLine(c *ui.Context, line lyrics.Line, at time.Duration, i, now int, interlude interludeState, follow *lyricsFollow, scroll *ui.ScrollState, viewport ui.Rect, sc m3.Scheme, compact bool) {
 	distance := i - now
 	if distance < 0 {
 		distance = -distance
@@ -423,6 +500,10 @@ func (a *app) lyricLine(c *ui.Context, line lyrics.Line, at time.Duration, i, no
 		style = m3.TitleMedium
 	}
 	row.Children(func() {
+		if line.Text == "" && i == now && interlude.active {
+			a.interludeDots(c, interlude.progress, lit, compact, i)
+			return
+		}
 		if len(line.Words) > 0 {
 			m3.EmphasizedRichText(c, style, lyricWords(line, at, lit, glowColor)...).FontWeight(800).LineHeight(1.3)
 			return
