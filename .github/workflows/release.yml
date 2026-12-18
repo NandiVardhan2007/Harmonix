@@ -105,7 +105,9 @@ jobs:
 
       - name: Build ffmpeg.exe and fetch yt-dlp & QuickJS
         working-directory: desktop/native
-        run: bash scripts/fetch-tools.sh windows-amd64
+        run: |
+          chmod +x scripts/*.sh
+          bash scripts/fetch-tools.sh windows-amd64
 
       - name: Upload staged Windows tools
         uses: actions/upload-artifact@v4
