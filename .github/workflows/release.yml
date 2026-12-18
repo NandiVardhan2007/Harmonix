@@ -88,9 +88,35 @@ jobs:
           "$RUNNER_TEMP/Harmonix-Android.apk"
           --repo "$GITHUB_REPOSITORY" --clobber
 
+  build-windows-tools:
+    name: Build & Stage Windows Native Tools
+    needs: prepare-release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag_name || github.ref }}
+
+      - name: Install MinGW-w64 & build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-mingw-w64-x86-64 nasm make curl xz-utils unzip
+
+      - name: Build ffmpeg.exe and fetch yt-dlp & QuickJS
+        working-directory: desktop/native
+        run: bash scripts/fetch-tools.sh windows-amd64
+
+      - name: Upload staged Windows tools
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-amd64-resources
+          path: desktop/native/resources/windows-amd64
+          retention-days: 1
+
   build-desktop:
     name: Build Windows Desktop Installer
-    needs: prepare-release
+    needs: [prepare-release, build-windows-tools]
     runs-on: windows-latest
     steps:
       - name: Checkout release tag
@@ -112,10 +138,20 @@ jobs:
       - name: Install NSIS
         run: choco install nsis --no-progress -y
 
-      - name: Stage Windows native tool placeholders
-        working-directory: desktop/native
-        shell: bash
-        run: bash scripts/fetch-tools.sh --minimal windows-amd64
+      - name: Download staged Windows native tools
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-amd64-resources
+          path: desktop/native/resources/windows-amd64
+
+      - name: Verify staged Windows native tools
+        shell: pwsh
+        run: |
+          foreach ($file in @('desktop/native/resources/windows-amd64/bin/ffmpeg.exe', 'desktop/native/resources/windows-amd64/bin/yt-dlp.exe', 'desktop/native/resources/windows-amd64/bin/qjs.exe')) {
+            if (-not (Test-Path $file)) {
+              throw "Missing required Windows native tool: $file"
+            }
+          }
 
       - name: Build native Windows app
         working-directory: desktop/native
