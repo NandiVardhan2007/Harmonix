@@ -1,5 +1,6 @@
 package com.music.innertube.models
 
+import com.music.innertube.utils.parseTime
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -57,3 +58,6 @@ fun List<List<Run>>.clean(): List<List<Run>> =
   }
 
 fun List<Run>.oddElements() = filterIndexed { index, _ -> index % 2 == 0 }
+
+/** True when a plain unlinked run is a track duration like `"3:16"` or `"1:02:03"`. */
+fun Run.isDurationText(): Boolean = navigationEndpoint == null && text.trim().parseTime() != null

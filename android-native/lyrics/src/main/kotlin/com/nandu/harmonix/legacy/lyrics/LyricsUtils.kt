@@ -428,9 +428,20 @@ object LyricsUtils {
 
   private val GURMUKHI_ROMAJI_MAP: Map<String, String> =
     mapOf(
+      "ਁ" to "n",
+      "ਃ" to "h",
       "ੳ" to "o",
       "ਅ" to "a",
+      "ਆ" to "aa",
       "ੲ" to "e",
+      "ਇ" to "i",
+      "ਈ" to "ee",
+      "ਉ" to "u",
+      "ਊ" to "oo",
+      "ਏ" to "e",
+      "ਐ" to "ai",
+      "ਓ" to "o",
+      "ਔ" to "au",
       "ਸ" to "s",
       "ਹ" to "h",
       "ਕ" to "k",
@@ -469,6 +480,12 @@ object LyricsUtils {
       "ਜ਼" to "z",
       "ਫ਼" to "f",
       "ਲ਼" to "l",
+      "ਸ\u0A3C" to "sh",
+      "ਖ\u0A3C" to "kh",
+      "ਗ\u0A3C" to "g",
+      "ਜ\u0A3C" to "z",
+      "ਫ\u0A3C" to "f",
+      "ਲ\u0A3C" to "l",
       "ਾ" to "aa",
       "ਿ" to "i",
       "ੀ" to "ee",
@@ -483,6 +500,9 @@ object LyricsUtils {
       "ੱ" to "",
       "੍" to "",
       "਼" to "",
+      "ੑ" to "",
+      "ੵ" to "y",
+      "੶" to "",
       "ੴ" to "Ek Onkar",
       "੦" to "0",
       "੧" to "1",
@@ -2101,7 +2121,8 @@ object LyricsUtils {
   }
 
   fun isHindi(text: String): Boolean {
-    return text.any { char -> char in '\u0900'..'\u097F' }
+    // Exclude danda (।) and double danda (॥), which are shared punctuation used in Punjabi Gurmukhi too.
+    return text.any { char -> char in '\u0900'..'\u097F' && char != '\u0964' && char != '\u0965' }
   }
 
   suspend fun romanizeHindi(text: String): String =
@@ -2145,8 +2166,9 @@ object LyricsUtils {
         if (char == '\u0A71') {
 
           if (i + 1 < text.length) {
-            val nextCharStr = text[i + 1].toString()
-            val nextMapped = GURMUKHI_ROMAJI_MAP[nextCharStr]
+            val nextMapped =
+              (if (i + 2 < text.length) GURMUKHI_ROMAJI_MAP[text.substring(i + 1, i + 3)] else null)
+                ?: GURMUKHI_ROMAJI_MAP[text[i + 1].toString()]
             if (nextMapped != null && nextMapped.isNotEmpty()) {
               sb.append(nextMapped[0])
             }

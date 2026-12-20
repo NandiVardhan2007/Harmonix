@@ -16,6 +16,8 @@ import com.music.innertube.models.filterDislikedSongs
 import com.music.innertube.models.filterExplicit
 import com.music.innertube.models.filterVideoSongs
 import com.music.innertube.models.filterYoutubeShorts
+import com.music.innertube.models.Run
+import com.music.innertube.models.isDurationText
 import com.music.innertube.models.oddElements
 import com.music.innertube.models.splitBySeparator
 import com.music.innertube.utils.parseTime
@@ -117,7 +119,7 @@ data class SearchSummaryPage(
             id = renderer.onTap.watchEndpoint.videoId ?: return null,
             title = renderer.title.runs?.firstOrNull()?.text?.let(ApiText::clean) ?: return null,
             artists =
-              subtitle?.getOrNull(1)?.oddElements()?.map {
+              subtitle?.getOrNull(1)?.oddElements()?.filterNot(Run::isDurationText)?.map {
                 Artist(
                   name = ApiText.clean(it.text),
                   id = it.navigationEndpoint?.browseEndpoint?.browseId,
@@ -170,7 +172,7 @@ data class SearchSummaryPage(
                 ?: return null,
             title = renderer.title.runs?.firstOrNull()?.text?.let(ApiText::clean) ?: return null,
             artists =
-              subtitle?.getOrNull(1)?.oddElements()?.map {
+              subtitle?.getOrNull(1)?.oddElements()?.filterNot(Run::isDurationText)?.map {
                 Artist(
                   name = ApiText.clean(it.text),
                   id = it.navigationEndpoint?.browseEndpoint?.browseId,
@@ -279,7 +281,7 @@ data class SearchSummaryPage(
                 ?.text
                 ?.let(ApiText::clean) ?: return null,
             artists =
-              listRun.getOrNull(0)?.oddElements()?.map {
+              listRun.getOrNull(0)?.oddElements()?.filterNot(Run::isDurationText)?.map {
                 Artist(
                   name = ApiText.clean(it.text),
                   id = it.navigationEndpoint?.browseEndpoint?.browseId,

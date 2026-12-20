@@ -336,10 +336,13 @@ fun Lyrics(
               scope.launch { newEntry.romanizedTextFlow.value = romanizeCyrillic(entry.text) }
             } else if (effChinese && isChinese(entry.text)) {
               scope.launch { newEntry.romanizedTextFlow.value = romanizeChinese(entry.text) }
-            } else if (effHindi && isHindi(entry.text)) {
-              scope.launch { newEntry.romanizedTextFlow.value = romanizeHindi(entry.text) }
-            } else if (effPunjabi && isPunjabi(entry.text)) {
-              scope.launch { newEntry.romanizedTextFlow.value = romanizePunjabi(entry.text) }
+            } else if ((effHindi && isHindi(entry.text)) || (effPunjabi && isPunjabi(entry.text))) {
+              scope.launch {
+                var romanized = entry.text
+                if (effHindi && isHindi(romanized)) romanized = romanizeHindi(romanized)
+                if (effPunjabi && isPunjabi(romanized)) romanized = romanizePunjabi(romanized)
+                newEntry.romanizedTextFlow.value = romanized
+              }
             }
 
             newEntry
@@ -409,10 +412,13 @@ fun Lyrics(
             scope.launch { newEntry.romanizedTextFlow.value = romanizeCyrillic(line) }
           } else if (effChinese && isChinese(line)) {
             scope.launch { newEntry.romanizedTextFlow.value = romanizeChinese(line) }
-          } else if (effHindi && isHindi(line)) {
-            scope.launch { newEntry.romanizedTextFlow.value = romanizeHindi(line) }
-          } else if (effPunjabi && isPunjabi(line)) {
-            scope.launch { newEntry.romanizedTextFlow.value = romanizePunjabi(line) }
+          } else if ((effHindi && isHindi(line)) || (effPunjabi && isPunjabi(line))) {
+            scope.launch {
+              var romanized = line
+              if (effHindi && isHindi(romanized)) romanized = romanizeHindi(romanized)
+              if (effPunjabi && isPunjabi(romanized)) romanized = romanizePunjabi(romanized)
+              newEntry.romanizedTextFlow.value = romanized
+            }
           }
 
           newEntry

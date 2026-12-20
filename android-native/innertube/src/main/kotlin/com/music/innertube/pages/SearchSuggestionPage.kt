@@ -9,6 +9,8 @@ import com.music.innertube.models.MusicResponsiveListItemRenderer
 import com.music.innertube.models.SongItem
 import com.music.innertube.models.YTItem
 import com.music.innertube.models.clean
+import com.music.innertube.models.Run
+import com.music.innertube.models.isDurationText
 import com.music.innertube.models.oddElements
 import com.music.innertube.models.splitBySeparator
 
@@ -55,7 +57,7 @@ object SearchSuggestionPage {
               ?.text
               ?.let(ApiText::clean) ?: return null,
           artists =
-            secondaryLine?.firstOrNull()?.oddElements()?.map {
+            secondaryLine?.firstOrNull()?.oddElements()?.filterNot(Run::isDurationText)?.map {
               Artist(
                 name = ApiText.clean(it.text),
                 id = it.navigationEndpoint?.browseEndpoint?.browseId,

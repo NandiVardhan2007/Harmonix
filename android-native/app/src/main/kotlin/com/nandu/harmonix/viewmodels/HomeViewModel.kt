@@ -867,7 +867,7 @@ constructor(
           .onFailure { reportException(it) }
       }
       if (YouTube.cookie != null) {
-        launch(Dispatchers.IO) { loadAccountPlaylists() }
+        viewModelScope.launch(Dispatchers.IO) { loadAccountPlaylists() }
       }
     }
 
@@ -878,12 +878,12 @@ constructor(
 
   private suspend fun load() {
     isLoading.value = true
-
-    loadLocalDataPhase()
-
-    loadNetworkDataPhase()
-
-    isLoading.value = false
+    try {
+      loadLocalDataPhase()
+      loadNetworkDataPhase()
+    } finally {
+      isLoading.value = false
+    }
   }
 
   private val _isLoadingMore = MutableStateFlow(false)
@@ -1135,17 +1135,18 @@ constructor(
   }
 
   fun refresh() {
-    if (isRefreshing.value) return
+    if (!isRefreshing.compareAndSet(expect = false, update = true)) return
     carouselShuffleSeed.value = Random.nextInt()
     viewModelScope.launch(Dispatchers.IO) {
       try {
-        isRefreshing.value = true
-        // load() rebuilds the main Home; a selected chip keeps showing its own page.
-        val chip = selectedChip.value
-        load()
-        if (chip != null) {
-          previousHomePage.value = homePage.value
-          loadChip(chip)
+        withTimeoutOrNull(REFRESH_TIMEOUT_MS) {
+          // load() rebuilds the main Home; a selected chip keeps showing its own page.
+          val chip = selectedChip.value
+          load()
+          if (chip != null) {
+            previousHomePage.value = homePage.value
+            loadChip(chip)
+          }
         }
       } finally {
         isRefreshing.value = false
@@ -1153,6 +1154,10 @@ constructor(
     }
 
     viewModelScope.launch(Dispatchers.IO) { syncUtils.tryAutoSync() }
+  }
+
+  private companion object {
+    const val REFRESH_TIMEOUT_MS = 20_000L
   }
 
   init {
