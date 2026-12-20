@@ -2,7 +2,7 @@
 
 **Last Updated**: December 8, 2026
 
-**App Version**: 3.0.1
+**App Version**: 3.0.2
 
 ---
 
